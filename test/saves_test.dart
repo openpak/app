@@ -15,8 +15,60 @@ http.Response _json(Object body) => http.Response(jsonEncode(body), 200, headers
 void main() {
   test('platformConsole names the console behind an emulator', () {
     expect(platformConsole('citron'), 'Switch');
+    expect(platformConsole('harbor'), 'Switch');
+    expect(platformConsole('switch'), 'Switch');
     expect(platformConsole('Wii'), 'Wii');
     expect(platformConsole('ps2'), 'ps2');
+  });
+
+  testWidgets('empty saves copy matches Switch/Harbor Save Data Cloud policy and surfaces 422 storage test errors', (
+    tester,
+  ) async {
+    final api = OpenPakApi(
+      baseUrl: 'http://x',
+      token: 't',
+      client: MockClient((req) async {
+        if (req.method == 'PUT' && req.url.path == '/api/v1/me/saves/storage') {
+          return http.Response(
+            jsonEncode({'error': 'storage_test_failed', 'detail': 'write: access denied'}),
+            422,
+            headers: {'content-type': 'application/json'},
+          );
+        }
+        return switch (req.url.path) {
+          '/api/v1/me/saves' => _json({'saves': [], 'usage': {'allowance_used': 0, 'allowance': 1 << 20}}),
+          '/api/v1/me/saves/storage/kinds' => _json({'s3': true}),
+          _ => _json({'connected': false}),
+        };
+      }),
+    );
+    await tester.pumpWidget(localizedApp(theme: openPakLight(), home: Scaffold(body: SavesPage(api: api))));
+    await tester.pumpAndSettle();
+
+    expect(
+      find.text('No backups yet. A Switch or Harbor backs up from its Save Data Cloud screen.'),
+      findsOneWidget,
+    );
+
+    final adv = find.byType(ExpansionTile);
+    await tester.scrollUntilVisible(adv, 200, scrollable: find.byType(Scrollable).first);
+    await tester.tap(adv);
+    await tester.pumpAndSettle();
+
+    final webdav = find.text('WebDAV');
+    await tester.scrollUntilVisible(webdav, 200, scrollable: find.byType(Scrollable).first);
+    await tester.tap(webdav);
+    await tester.pumpAndSettle();
+
+    final fields = find.byType(TextField);
+    await tester.enterText(fields.at(0), 'https://dav.example/files');
+    await tester.enterText(fields.at(1), 'alice');
+    await tester.enterText(fields.at(2), 'secret');
+    await tester.pump();
+    await tester.tap(find.text('Test and save'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Storage was not saved: write: access denied'), findsOneWidget);
   });
 
   testWidgets('the website order: usage, the saves by game, then storage; the filter narrows', (tester) async {

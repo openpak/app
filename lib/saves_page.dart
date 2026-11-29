@@ -66,7 +66,12 @@ class SavesPageState extends State<SavesPage> {
       if (mounted) showToast(context, warning == null ? l.savesConnected : l.savesConnectedWarning(warning));
     } on ApiException catch (e) {
       if (mounted) {
-        showToast(context, e.statusCode == 502 && e.fromServer ? l.savesConnectFailed(e.message) : apiErrorText(l, e));
+        showToast(
+          context,
+          (e.statusCode == 422 || e.statusCode == 502) && e.fromServer
+              ? l.savesConnectFailed(e.message)
+              : apiErrorText(l, e),
+        );
       }
     }
     reload();
@@ -527,10 +532,10 @@ String _versionLabel(AppLocalizations l, SaveVersion v) => [
   if (v.conflict) l.savesConflict,
 ].join(' · ');
 
-/// The console behind a saves platform, for the logo and the filter: the emulators' names
-/// and the console's own. Same mapping as the website's platformConsole.
+/// The console behind a saves platform, for the logo and the filter.
+/// Same mapping as the website's platformConsole (citron kept for legacy rows).
 String platformConsole(String p) => switch (p.toLowerCase()) {
-  'citron' || 'switch' => 'Switch',
+  'citron' || 'harbor' || 'switch' => 'Switch',
   'wii' => 'Wii',
   'ds' => 'DS',
   _ => p,
@@ -577,6 +582,7 @@ class _StorageDialogState extends State<_StorageDialog> {
           obscureText: secret,
           autocorrect: false,
           enableSuggestions: false,
+          onChanged: (_) => setState(() {}),
           decoration: InputDecoration(labelText: label, hintText: hint, isDense: true),
         ),
       );

@@ -21,9 +21,10 @@ OpenPak's Companion App.
   so opening the app never takes an invitation away from your console.
 - Titles: the latest news, what has a server, who is online per console
   network, and a request for the next game.
-- Saves: usage, each game's versions to restore, download or delete, and your
-  own storage.
-- Chat with friends: tap one to open the thread.
+- Saves: usage, each game's Switch/Harbor Save Data Cloud versions to restore,
+  download or delete, and your own storage.
+- Chat with friends: tap one to open the thread (in-app polling; push
+  notifications are not enabled yet — see [notes](docs/notes.md)).
 - Account: details, avatar (a built-in or your own photo), password, email
   (confirmation and change), two-factor, linked consoles (link a Wii or DS,
   unlink any), signed-in devices, and deleting the account.

@@ -46,6 +46,17 @@ jobs:
 
       - run: flutter pub get
       - run: flutter test
+      # Ensure the tagged version matches pubspec.yaml so release APKs report the
+      # right versionName to the in-app updater and never loop on the same tag.
+      - name: Verify version matches tag
+        if: env.DRY_RUN != 'true'
+        run: |
+          TAG_VER="${GITHUB_REF_NAME#v}"
+          PUB_VER="$(awk '/^version:/ { sub(/\+.*/, "", $2); print $2; exit }' pubspec.yaml)"
+          if [ "$PUB_VER" != "$TAG_VER" ]; then
+            echo "::error::pubspec.yaml version ($PUB_VER) does not match tag ($TAG_VER)"
+            exit 1
+          fi
       # A real release refuses to fall back to the debug key; only a dry run (which
       # publishes nothing) builds debug-signed.
       - name: Set up release signing
