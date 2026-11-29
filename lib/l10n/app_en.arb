@@ -972,9 +972,9 @@
   "@savesBackupsNote": {
     "description": "Note at the bottom of the Saves tab."
   },
-  "savesNone": "No saves yet. An emulator pushes one when you quit a game; a console backs up from its Save Data Cloud screen.",
+  "savesNone": "No backups yet. A Switch or Harbor backs up from its Save Data Cloud screen.",
   "@savesNone": {
-    "description": "Shown when the account has no saves. 'Save Data Cloud' is the console's own screen name."
+    "description": "Shown when the account has no backups. 'Save Data Cloud' is the console's own screen name."
   },
   "savesShowing": "Showing {shown} / {total}",
   "@savesShowing": {
@@ -1456,13 +1456,33 @@
   "@errorUnauthorized": {
     "description": "Error shown when the server answers with the error code 'unauthorized'."
   },
-  "errorWfcNotFound": "No console has played online with that friend code yet. Check the digits, or connect the game once first.",
+  "errorWfcChooseConsole": "Several consoles are linked. Choose which one to unlink.",
+  "@errorWfcChooseConsole": {
+    "description": "Error shown when the server answers with the error code 'wfc_choose_console'."
+  },
+  "errorWfcCodeUnknown": "That code is unknown or has expired. Connect on the console again for a new one.",
+  "@errorWfcCodeUnknown": {
+    "description": "Error shown when the server answers with the error code 'wfc_code_unknown'."
+  },
+  "errorWfcLinkFailed": "The link could not be made. Connect on the console again for a new code.",
+  "@errorWfcLinkFailed": {
+    "description": "Error shown when the server answers with the error code 'wfc_link_failed'."
+  },
+  "errorWfcNotFound": "That console is not linked to this account.",
   "@errorWfcNotFound": {
     "description": "Error shown when the server answers with the error code 'wfc_not_found'."
   },
   "errorWfcUnavailable": "Wii / DS linking is not available right now.",
   "@errorWfcUnavailable": {
     "description": "Error shown when the server answers with the error code 'wfc_unavailable'."
+  },
+  "errorTooLarge": "That upload is too large.",
+  "@errorTooLarge": {
+    "description": "Error shown when the server answers with HTTP 413 or the error code 'too_large'."
+  },
+  "errorGone": "This feature is no longer available.",
+  "@errorGone": {
+    "description": "Error shown when the server answers with HTTP 410 Gone."
   },
   "errorWrongCode": "That code is not right. Check the time on your phone and try the newest code.",
   "@errorWrongCode": {

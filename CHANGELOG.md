@@ -11,6 +11,12 @@
 Generated from git history on 2026-09-15. `git log` stays the source
 of truth; this file is the readable summary.
 
+## v0.33.1 — 2026-11-29
+- Public Alpha contract alignment (`ALPHA-24`):
+  - Fixed Android version/build-number mismatch (`pubspec.yaml` `0.33.1+53`, `crash_reports.dart` `0.33.1`) and added a release workflow guard verifying `pubspec.yaml` matches the git tag.
+  - Fixed BYOS storage dialog (`onChanged` on input fields, HTTP `422 storage_test_failed` detail display, `harbor` → `Switch` mapping) and updated `savesNone` copy across all 7 locales.
+  - Mapped `wfc_code_unknown`, `wfc_link_failed`, `wfc_choose_console`, `too_large`, and HTTP `410`/`413` errors across all 7 locales; labeled chat polling / iOS availability in `README.md`.
+
 ## v0.33.0 — 2026-11-06
 - Rewards: game items are one shelf per game with the game's icon and name; the Shop filter has a chip per game.
 

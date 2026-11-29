@@ -35,6 +35,15 @@ void main() {
       en.errorBirthdayInvalid,
     );
     expect(apiErrorText(en, ApiException(500, 'x', code: 'brand_new')), en.errorGeneric(500));
+    // Live WFC and payload/retired status codes map to localized copy rather than generic HTTP errors.
+    expect(apiErrorText(en, ApiException(404, 'x', code: 'wfc_code_unknown')), en.errorWfcCodeUnknown);
+    expect(apiErrorText(en, ApiException(409, 'x', code: 'wfc_link_failed')), en.errorWfcLinkFailed);
+    expect(apiErrorText(en, ApiException(400, 'x', code: 'wfc_choose_console')), en.errorWfcChooseConsole);
+    expect(apiErrorText(en, ApiException(404, 'x', code: 'wfc_not_found')), en.errorWfcNotFound);
+    expect(en.errorWfcNotFound.toLowerCase(), isNot(contains('friend code')));
+    expect(apiErrorText(en, ApiException(413, 'x', code: 'too_large')), en.errorTooLarge);
+    expect(apiErrorText(en, ApiException(413, 'x')), en.errorTooLarge);
+    expect(apiErrorText(en, ApiException(410, 'x')), en.errorGone);
   });
 
   test('every call says which language the app is in', () async {
