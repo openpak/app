@@ -16,13 +16,14 @@ const _helpUrl = 'https://openpak.org/help';
 
 Future<void> _open(String url) => launchUrl(Uri.parse(url), mode: LaunchMode.externalApplication);
 
-/// Pakka's official mark, round.
+/// Pakka's official mark.
 class PakkaAvatar extends StatelessWidget {
   const PakkaAvatar({super.key, this.size = 32});
   final double size;
 
   @override
-  Widget build(BuildContext context) => ClipOval(
+  Widget build(BuildContext context) => ClipRRect(
+    borderRadius: BorderRadius.circular(size * 0.24),
     child: Image.asset('assets/pakka.png', width: size, height: size, fit: BoxFit.cover, semanticLabel: 'Pakka'),
   );
 }
