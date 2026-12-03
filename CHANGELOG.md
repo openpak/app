@@ -11,6 +11,11 @@
 Generated from git history on 2026-09-15. `git log` stays the source
 of truth; this file is the readable summary.
 
+## v0.34.0 — 2026-12-03
+- New OpenPak Signal Pak logo (Cobalt & Aqua) and dedicated mobile app launcher icons (Android adaptive v26 + legacy mipmaps, opaque iOS AppIcon set, and light/dark Android launch splash screens).
+- Updated Pakka assistant mark to the new Cobalt & Aqua squircle icon.
+- Refreshed light and dark themes (`lib/theme.dart`) in lockstep with openpak.org: cool titanium-slate light surfaces, deep midnight-slate dark surfaces with crisp card hairlines, Cobalt accents, Aqua selection cursor, and themed snackbars, switches, and progress indicators.
+
 ## v0.33.1 — 2026-11-29
 - Public Alpha contract alignment (`ALPHA-24`):
   - Fixed Android version/build-number mismatch (`pubspec.yaml` `0.33.1+53`, `crash_reports.dart` `0.33.1`) and added a release workflow guard verifying `pubspec.yaml` matches the git tag.

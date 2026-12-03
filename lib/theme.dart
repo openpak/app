@@ -64,66 +64,70 @@ class Tokens extends ThemeExtension<Tokens> {
   final List<BoxShadow> shadowRaised;
 
   static const light = Tokens(
-    paper2: Color(0xFFF2F4F7),
+    paper2: Color(0xFFE7ECF3),
     raised: Color(0xFFFFFFFF),
-    sunk: Color(0xFFDDE1E7),
-    ink2: Color(0xFF48505C),
-    muted: Color(0xFF6B7380),
-    faint: Color(0xFF9AA1AB),
-    line: Color(0xFFD9DDE3),
-    line2: Color(0xFFC3C9D1),
-    cardLine: Color(0xFFD9DDE3),
-    cursor: Color(0xFF0094BE),
-    cursor2: Color(0xFF39C9EA),
-    accent2: Color(0xFF6366F1),
+    sunk: Color(0xFFDDE4EE),
+    ink2: Color(0xFF334155),
+    muted: Color(0xFF5B697D),
+    faint: Color(0xFF8C99AD),
+    line: Color(0xFFDCE3ED),
+    line2: Color(0xFFC2CCDB),
+    cardLine: Color(0xFFDCE3ED),
+    cursor: Color(0xFF0891B2),
+    cursor2: Color(0xFF22D3EE),
+    accent2: Color(0xFF2563EB),
     onAccent: Color(0xFFFFFFFF),
-    accentWeak: Color(0xFFECEEFF),
-    accentLine: Color(0xFFC5CAFB),
-    ok: Color(0xFF138A45),
-    okWeak: Color(0xFFE3F5EA),
-    okLine: Color(0xFFB2E0C3),
-    warn: Color(0xFFA35F00),
-    warnWeak: Color(0xFFFDF2DC),
-    warnLine: Color(0xFFEFD39C),
-    bad: Color(0xFFC42B2B),
-    badWeak: Color(0xFFFDE9E9),
-    badLine: Color(0xFFF2BFBF),
-    shadow: [BoxShadow(color: Color(0x0F20262F), offset: Offset(0, 1))],
+    accentWeak: Color(0xFFE8F0FE),
+    accentLine: Color(0xFFBFD4FC),
+    ok: Color(0xFF0D8A4B),
+    okWeak: Color(0xFFE3F7EC),
+    okLine: Color(0xFFA7E3C3),
+    warn: Color(0xFFB45309),
+    warnWeak: Color(0xFFFEF5E1),
+    warnLine: Color(0xFFF5D694),
+    bad: Color(0xFFDC2626),
+    badWeak: Color(0xFFFEECEC),
+    badLine: Color(0xFFF7BCBC),
+    shadow: [
+      BoxShadow(color: Color(0x0D0F172A), offset: Offset(0, 1), blurRadius: 2),
+    ],
     shadowRaised: [
-      BoxShadow(color: Color(0x0F20262F), offset: Offset(0, 1)),
-      BoxShadow(color: Color(0x4020262F), offset: Offset(0, 6), blurRadius: 16, spreadRadius: -10),
+      BoxShadow(color: Color(0x0D0F172A), offset: Offset(0, 1), blurRadius: 2),
+      BoxShadow(color: Color(0x2E0F172A), offset: Offset(0, 8), blurRadius: 20, spreadRadius: -10),
     ],
   );
 
   static const dark = Tokens(
-    paper2: Color(0xFF2B2F36),
-    raised: Color(0xFF31353D),
-    sunk: Color(0xFF1D2025),
-    ink2: Color(0xFFC4C9D1),
-    muted: Color(0xFF949BA6),
-    faint: Color(0xFF6C737E),
-    line: Color(0xFF3B4048),
-    line2: Color(0xFF4A505A),
-    cardLine: Color(0x00000000),
-    cursor: Color(0xFF3AD7F2),
-    cursor2: Color(0xFFA2EFFF),
-    accent2: Color(0xFFA5ABFF),
-    onAccent: Color(0xFF15172E),
-    accentWeak: Color(0xFF2E3156),
-    accentLine: Color(0xFF4A4F8C),
-    ok: Color(0xFF4FD486),
-    okWeak: Color(0xFF1F3A2B),
-    okLine: Color(0xFF2F5C42),
-    warn: Color(0xFFF6BD4F),
-    warnWeak: Color(0xFF3F3320),
-    warnLine: Color(0xFF6A5328),
-    bad: Color(0xFFFF7676),
-    badWeak: Color(0xFF432528),
-    badLine: Color(0xFF6E3439),
-    shadow: [BoxShadow(color: Color(0x40000000), offset: Offset(0, 1))],
+    paper2: Color(0xFF151C28),
+    raised: Color(0xFF1A2232),
+    sunk: Color(0xFF0A0E15),
+    ink2: Color(0xFFCBD5E1),
+    muted: Color(0xFF8B9BB2),
+    faint: Color(0xFF5F6F86),
+    line: Color(0xFF243044),
+    line2: Color(0xFF33435D),
+    cardLine: Color(0xFF243044),
+    cursor: Color(0xFF22D3EE),
+    cursor2: Color(0xFF7EF2FF),
+    accent2: Color(0xFF93C5FD),
+    onAccent: Color(0xFF081226),
+    accentWeak: Color(0xFF142544),
+    accentLine: Color(0xFF25467D),
+    ok: Color(0xFF34D399),
+    okWeak: Color(0xFF0F2C23),
+    okLine: Color(0xFF1D5744),
+    warn: Color(0xFFFBBF24),
+    warnWeak: Color(0xFF33260F),
+    warnLine: Color(0xFF694C1A),
+    bad: Color(0xFFFB7185),
+    badWeak: Color(0xFF331620),
+    badLine: Color(0xFF6B2638),
+    shadow: [
+      BoxShadow(color: Color(0x59000000), offset: Offset(0, 1), blurRadius: 2),
+    ],
     shadowRaised: [
-      BoxShadow(color: Color(0x40000000), offset: Offset(0, 1)),
-      BoxShadow(color: Color(0x99000000), offset: Offset(0, 8), blurRadius: 18, spreadRadius: -10),
+      BoxShadow(color: Color(0x52000000), offset: Offset(0, 2), blurRadius: 4),
+      BoxShadow(color: Color(0xA6000000), offset: Offset(0, 10), blurRadius: 24, spreadRadius: -10),
     ],
   );
 
@@ -149,12 +153,12 @@ List<BoxShadow> cursorShadows(Color gap, Color ring) => [
 /// Read the palette without threading it through every widget.
 Tokens tokensOf(BuildContext context) => Theme.of(context).extension<Tokens>()!;
 
-const _accentLight = Color(0xFF4F46E5); // --accent
-const _accentDark = Color(0xFF9198FF);
-const _paperLight = Color(0xFFE9ECF0);
-const _paperDark = Color(0xFF24272D);
-const _inkLight = Color(0xFF20262F);
-const _inkDark = Color(0xFFEEF1F5);
+const _accentLight = Color(0xFF1D4ED8); // --accent (Signal Pak Cobalt)
+const _accentDark = Color(0xFF60A5FA);
+const _paperLight = Color(0xFFF1F4F8);
+const _paperDark = Color(0xFF0F141D);
+const _inkLight = Color(0xFF0F172A);
+const _inkDark = Color(0xFFF1F5F9);
 
 ThemeData _base(Brightness b, Color accent, Color paper, Color ink, Tokens t) {
   final scheme = ColorScheme.fromSeed(seedColor: accent, brightness: b).copyWith(
@@ -312,7 +316,24 @@ ThemeData _base(Brightness b, Color accent, Color paper, Color ink, Tokens t) {
     ),
     snackBarTheme: SnackBarThemeData(
       behavior: SnackBarBehavior.floating,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(radiusCard)),
+      backgroundColor: t.raised,
+      contentTextStyle: TextStyle(color: ink, fontSize: 14, fontWeight: FontWeight.w500),
+      actionTextColor: accent,
+      elevation: 4,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(radiusCard),
+        side: BorderSide(color: t.line2),
+      ),
+    ),
+    progressIndicatorTheme: ProgressIndicatorThemeData(
+      color: accent,
+      linearTrackColor: t.sunk,
+      circularTrackColor: t.sunk,
+    ),
+    switchTheme: SwitchThemeData(
+      thumbColor: WidgetStateProperty.resolveWith((s) => s.contains(WidgetState.selected) ? t.onAccent : t.muted),
+      trackColor: WidgetStateProperty.resolveWith((s) => s.contains(WidgetState.selected) ? accent : t.sunk),
+      trackOutlineColor: WidgetStateProperty.resolveWith((s) => s.contains(WidgetState.selected) ? Colors.transparent : t.line2),
     ),
     listTileTheme: ListTileThemeData(iconColor: t.ink2),
     // The phone menu is HOME's row of round system buttons: every destination
@@ -403,7 +424,7 @@ Tokens tokensFromTheme(Brightness b, Map<String, String>? raw) {
     faint: c['faint'] ?? d.faint,
     line: c['line'] ?? d.line,
     line2: c['line-2'] ?? d.line2,
-    cardLine: b == Brightness.dark ? d.cardLine : (c['line'] ?? d.cardLine),
+    cardLine: c['line'] ?? d.cardLine,
     cursor: d.cursor,
     cursor2: d.cursor2,
     accent2: c['accent-2'] ?? d.accent2,
