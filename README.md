@@ -67,6 +67,19 @@ See [deploy](docs/deploy.md).
 - [Notes](docs/notes.md)
 - [Docs index](docs/README.md)
 
+## Local testing and contributing
+
+Run the clean-checkout check without owner credentials or production access:
+
+```sh
+flutter pub get && flutter analyze && flutter test
+```
+
+Point local runs at a local website instance with `--dart-define=OPENPAK_BASE_URL=http://127.0.0.1:20010`.
+
+- **Quickstart & starter tasks:** [Repository quickstarts](https://docs.openpak.org/contributors/quickstarts/) · [Contributor backlog](https://docs.openpak.org/contributors/backlog/) · [Ports](https://docs.openpak.org/contributors/ports/)
+- **Owner & triage:** `clients` team · [Issues](https://github.com/openpak/app/issues) · [CONTRIBUTING.md](https://github.com/openpak/.github/blob/main/CONTRIBUTING.md) · [SECURITY.md](https://github.com/openpak/.github/blob/main/SECURITY.md)
+
 ## Licence
 
 See [LICENSE](LICENSE). AGPL-3.0-only.
