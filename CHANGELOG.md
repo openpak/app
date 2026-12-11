@@ -11,6 +11,9 @@
 Generated from git history on 2026-09-15. `git log` stays the source
 of truth; this file is the readable summary.
 
+## v0.34.1 — 2026-12-11
+- Clean post-purge release rebuilding Android release APKs from the rewritten repository history.
+
 ## v0.34.0 — 2026-12-03
 - New OpenPak Signal Pak logo (Cobalt & Aqua) and dedicated mobile app launcher icons (Android adaptive v26 + legacy mipmaps, opaque iOS AppIcon set, and light/dark Android launch splash screens).
 - Updated Pakka assistant mark to the new Cobalt & Aqua squircle icon.
