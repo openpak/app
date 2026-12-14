@@ -11,6 +11,12 @@
 Generated from git history on 2026-09-15. `git log` stays the source
 of truth; this file is the readable summary.
 
+## v0.35.2 — 2026-12-14
+
+- Check pending Nextcloud approval again without starting a new login.
+- Localize Nextcloud setup, handle requirements and account error messages.
+- Show a cloud storage hint that works with any enabled provider.
+
 ## v0.35.1 — 2026-12-13
 
 - OpenPak has a new launcher icon and light and dark themes in jade and navy.

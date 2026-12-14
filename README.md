@@ -22,7 +22,9 @@ OpenPak's Companion App.
 - Titles: the latest news, what has a server, who is online per console
   network, and a request for the next game.
 - Saves: usage, each game's Switch/Harbor Save Data Cloud versions to restore,
-  download or delete, and your own storage.
+  download or delete, and your own storage. The server can offer Google Drive,
+  OneDrive, Dropbox, pCloud, Nextcloud, S3 and WebDAV. If Nextcloud approval
+  is pending, tap Continue to check again without restarting setup.
 - Chat with friends: tap one to open the thread (in-app polling; push
   notifications are not enabled yet — see [notes](docs/notes.md)).
 - Account: details, avatar (a built-in or your own photo), password, email

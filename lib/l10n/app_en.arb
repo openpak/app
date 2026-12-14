@@ -1116,9 +1116,14 @@
       }
     }
   },
-  "savesCloudHint": "Google Drive or OneDrive: sign in once and saves go to a folder there.",
+  "savesCloudHint": "Choose a cloud drive for your saves.",
+  "savesNextcloudConnect": "Connect Nextcloud",
+  "savesNextcloudServer": "Nextcloud server URL",
+  "savesNextcloudApprove": "Approve in Nextcloud",
+  "savesNextcloudInstructions": "Grant access in your browser, then tap Continue.",
+  "savesNextcloudPending": "Still waiting for approval. Finish in your browser, then tap Continue to check again.",
   "@savesCloudHint": {
-    "description": "Above the Google Drive and OneDrive buttons. Product names are not translated."
+    "description": "Above the cloud storage choices enabled by the server."
   },
   "savesBrowserFailed": "Could not open the browser.",
   "@savesBrowserFailed": {

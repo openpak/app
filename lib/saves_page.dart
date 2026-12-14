@@ -109,55 +109,59 @@ class SavesPageState extends State<SavesPage> {
 
   Future<void> _connectNextcloud() async {
     final l = context.l10n;
-    final ctrl = TextEditingController();
+    var address = '';
     final server = await showDialog<String>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('Connect Nextcloud'),
+        title: Text(l.savesNextcloudConnect),
         content: TextField(
-          controller: ctrl,
+          onChanged: (value) => address = value,
+          keyboardType: TextInputType.url,
           autocorrect: false,
           enableSuggestions: false,
-          decoration: const InputDecoration(
-            labelText: 'Nextcloud server URL',
+          decoration: InputDecoration(
+            labelText: l.savesNextcloudServer,
             hintText: 'https://cloud.example.org',
             isDense: true,
           ),
         ),
         actions: [
           TextButton(onPressed: () => Navigator.pop(ctx), child: Text(l.commonCancel)),
-          FilledButton(onPressed: () => Navigator.pop(ctx, ctrl.text.trim()), child: Text(l.commonContinue)),
+          FilledButton(onPressed: () => Navigator.pop(ctx, address.trim()), child: Text(l.commonContinue)),
         ],
       ),
     );
-    ctrl.dispose();
-    if (server == null || server.isEmpty) return;
+    if (!mounted || server == null || server.isEmpty) return;
     try {
       final (loginUrl, flowToken) = await widget.api.startNextcloudStorage(server);
+      if (!mounted) return;
       if (!await launchUrl(loginUrl, mode: LaunchMode.externalApplication)) {
         if (mounted) showToast(context, l.savesBrowserFailed);
         return;
       }
       if (!mounted) return;
-      final done = await showDialog<bool>(
-        context: context,
-        builder: (ctx) => AlertDialog(
-          title: const Text('Approve in Nextcloud'),
-          content: const Text('Grant access in your Nextcloud browser tab, then tap Continue to finish.'),
-          actions: [
-            TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(l.commonCancel)),
-            FilledButton(onPressed: () => Navigator.pop(ctx, true), child: Text(l.commonContinue)),
-          ],
-        ),
-      );
-      if (done != true) return;
-      final (ready, warning) = await widget.api.pollNextcloudStorage(flowToken);
-      if (!mounted) return;
-      if (!ready) {
-        showToast(context, 'Still waiting for approval in Nextcloud.');
-      } else {
-        showToast(context, warning == null ? l.savesConnected : l.savesConnectedWarning(warning));
-        reload();
+      var pending = false;
+      while (mounted) {
+        final done = await showDialog<bool>(
+          context: context,
+          builder: (ctx) => AlertDialog(
+            title: Text(l.savesNextcloudApprove),
+            content: Text(pending ? l.savesNextcloudPending : l.savesNextcloudInstructions),
+            actions: [
+              TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(l.commonCancel)),
+              FilledButton(onPressed: () => Navigator.pop(ctx, true), child: Text(l.commonContinue)),
+            ],
+          ),
+        );
+        if (!mounted || done != true) return;
+        final (ready, warning) = await widget.api.pollNextcloudStorage(flowToken);
+        if (!mounted) return;
+        if (ready) {
+          showToast(context, warning == null ? l.savesConnected : l.savesConnectedWarning(warning));
+          reload();
+          return;
+        }
+        pending = true;
       }
     } on ApiException catch (e) {
       if (mounted) showToast(context, apiErrorText(l, e));

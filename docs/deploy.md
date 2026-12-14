@@ -2,25 +2,15 @@
 
 ## Toolchain
 
-Nothing here is system-installed; all of it lives under `~/development` and
-`~/Android` and can be deleted without touching the machine.
+The check and release workflows use Flutter 3.47.2 stable and pin GitHub
+Actions to commit hashes. The check workflow has read-only access and runs
+analysis and tests. Release builds use Temurin 21, Android platform 36 and
+build-tools 36.0.0. The release workflow has permission to publish APKs
+when a version tag is pushed. For a manual build without publication,
+select **dry_run**.
 
-| | |
-|---|---|
-| Flutter | `~/development/flutter` (3.47.2 stable) |
-| Android SDK | `~/Android/Sdk` (platform 36, build-tools 36.0.0) |
-| JDK | `~/development/jdk-21.0.12.1+1` — **required** |
-
-The JDK line is not a preference. The system JDK here is 26, and the Android
-Gradle plugin's `jlink` step fails on it (`Failed to transform
-core-for-system-modules.jar`). Flutter is configured to use the 21 above via
-`flutter config --jdk-dir`, so a plain `flutter build` works; a bare Gradle
-invocation needs `JAVA_HOME` set to it.
-
-```sh
-export ANDROID_HOME=~/Android/Sdk
-export PATH="$HOME/development/flutter/bin:$PATH"
-```
+Set `ANDROID_HOME` to your SDK directory and point Flutter at JDK 21 with
+`flutter config --jdk-dir "$JAVA_HOME"` after setting `JAVA_HOME` to that JDK.
 
 ## Running it
 
@@ -54,7 +44,7 @@ checked out next door, and fails when they differ.
 After the logo changes upstream:
 
 ```sh
-cp ../website/web/static/icon.svg assets/icon.svg
+cp ../../platforms/core/infra/website/web/static/icon.svg assets/icon.svg
 for d in mdpi:48 hdpi:72 xhdpi:96 xxhdpi:144 xxxhdpi:192; do
   rsvg-convert -w ${d##*:} -h ${d##*:} assets/icon.svg \
     -o android/app/src/main/res/mipmap-${d%%:*}/ic_launcher.png
