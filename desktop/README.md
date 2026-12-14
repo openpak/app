@@ -37,3 +37,7 @@ window, open Updates, Messages or Help, mark all read, silence the badge or
 quit. Linux needs gdbus and a StatusNotifier watcher for background operation.
 When a tray is available, closing hides the window. Without a tray, closing
 exits. Linux notifications use notify-send and contain no message text.
+
+The window can narrow to 380 × 420 logical pixels. Below 760 pixels wide,
+use the # icon on the left to switch channels. Reopening the Linux launcher
+brings the existing window forward.

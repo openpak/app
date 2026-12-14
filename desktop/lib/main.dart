@@ -16,7 +16,7 @@ import 'shared/theme.dart';
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   await windowManager.ensureInitialized();
-  await windowManager.setMinimumSize(const Size(760, 540));
+  await windowManager.setMinimumSize(const Size(380, 420));
   await windowManager.setTitle('OpenPak Community');
   final prefs = await SharedPreferences.getInstance();
   runApp(

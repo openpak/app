@@ -107,4 +107,28 @@ void main() {
       expect(find.text('Sign in'), findsOneWidget);
     },
   );
+  testWidgets(
+    'A revoked session clears the keyring and returns to a compact login',
+    (tester) async {
+      tester.view.physicalSize = const Size(380, 420);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      SharedPreferences.setMockInitialValues({});
+      final session = MemorySession()..saved = 'revoked';
+      final client = MockClient((request) async => http.Response('{}', 401));
+      await tester.pumpWidget(
+        Desktop(
+          api: OpenPakApi(baseUrl: 'https://test.invalid', client: client),
+          session: session,
+          prefs: await SharedPreferences.getInstance(),
+          useTray: false,
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(session.saved, isNull);
+      expect(find.text('Sign in'), findsOneWidget);
+      expect(find.byType(TextField), findsNWidgets(2));
+      expect(tester.takeException(), isNull);
+    },
+  );
 }
