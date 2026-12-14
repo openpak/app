@@ -10,7 +10,21 @@ import 'pakka_page.dart';
 import 'support_page.dart';
 
 class CommunityPage extends StatefulWidget {
-  const CommunityPage({super.key, required this.api});
+  const CommunityPage({
+    super.key,
+    required this.api,
+    this.sidebar,
+    this.commands,
+    this.onUnread,
+  });
+  final Widget Function(
+    List<Map> channels,
+    String current,
+    ValueChanged<String> select,
+  )?
+  sidebar;
+  final Stream<String>? commands;
+  final ValueChanged<int>? onUnread;
   final OpenPakApi api;
 
   @override
@@ -20,6 +34,7 @@ class CommunityPage extends StatefulWidget {
 class _CommunityPageState extends State<CommunityPage> {
   final draft = TextEditingController();
   late final Timer timer;
+  StreamSubscription<String>? commands;
   late final Future<List<CatalogItem>> catalogue;
   final target = TextEditingController();
   final role = TextEditingController();
@@ -49,6 +64,15 @@ class _CommunityPageState extends State<CommunityPage> {
           if (mounted) setState(() => assistant = state.visible);
         })
         .catchError((Object _) {});
+    commands = widget.commands?.listen((cmd) {
+      if (cmd == 'updates') {
+        refresh('list', {'channel': 'updates'});
+      } else if (cmd == 'read_all') {
+        refresh('read_all');
+      } else {
+        refresh();
+      }
+    });
     refresh();
     timer = Timer.periodic(const Duration(seconds: 8), (_) {
       if (WidgetsBinding.instance.lifecycleState == AppLifecycleState.resumed &&
@@ -60,6 +84,7 @@ class _CommunityPageState extends State<CommunityPage> {
 
   @override
   void dispose() {
+    commands?.cancel();
     timer.cancel();
     draft.dispose();
     target.dispose();
@@ -147,6 +172,13 @@ class _CommunityPageState extends State<CommunityPage> {
         snapshot = result;
         unavailable = false;
       });
+      if (result['channels'] is List) {
+        widget.onUnread?.call(
+          (result['channels'] as List)
+              .where((c) => c['unread'] == true && c['muted'] != true)
+              .length,
+        );
+      }
       if (action == 'report' && mounted) {
         ScaffoldMessenger.of(
           context,
@@ -154,6 +186,7 @@ class _CommunityPageState extends State<CommunityPage> {
       }
     } catch (e) {
       if (!mounted) return;
+      widget.onUnread?.call(0);
       final transient = e is! ApiException || e.statusCode >= 500;
       setState(() {
         reviewing = false;
@@ -387,20 +420,25 @@ class _CommunityPageState extends State<CommunityPage> {
     final roles = snapshot?['roles'] as List? ?? [];
     final selected = channels.where((c) => c['name'] == channel).firstOrNull;
     final write = !reviewing && selected?['write'] == true;
-    return Scaffold(
-      appBar: AppBar(
-        title: const Text('Community'),
-        actions: [
-          IconButton(
-            tooltip: 'Help & tickets',
-            icon: const Icon(Icons.support_agent),
-            onPressed: () => Navigator.push(
-              context,
-              MaterialPageRoute(builder: (_) => SupportPage(api: widget.api)),
+    final desktop = widget.sidebar != null;
+    final page = Scaffold(
+      appBar: desktop
+          ? null
+          : AppBar(
+              title: const Text('Community'),
+              actions: [
+                IconButton(
+                  tooltip: 'Help & tickets',
+                  icon: const Icon(Icons.support_agent),
+                  onPressed: () => Navigator.push(
+                    context,
+                    MaterialPageRoute(
+                      builder: (_) => SupportPage(api: widget.api),
+                    ),
+                  ),
+                ),
+              ],
             ),
-          ),
-        ],
-      ),
       body: SafeArea(
         child: Column(
           children: [
@@ -428,16 +466,17 @@ class _CommunityPageState extends State<CommunityPage> {
                             )
                           : null,
                     ),
-                    ListTile(
-                      leading: const Icon(Icons.how_to_vote_outlined),
-                      title: const Text('Did online play work?'),
-                      onTap: () => Navigator.push(
-                        context,
-                        MaterialPageRoute(
-                          builder: (_) => GameResults(api: widget.api),
+                    if (!desktop)
+                      ListTile(
+                        leading: const Icon(Icons.how_to_vote_outlined),
+                        title: const Text('Did online play work?'),
+                        onTap: () => Navigator.push(
+                          context,
+                          MaterialPageRoute(
+                            builder: (_) => GameResults(api: widget.api),
+                          ),
                         ),
                       ),
-                    ),
                     if (roles.contains('admin'))
                       ExpansionTile(
                         title: const Text('Roles & private channels'),
@@ -555,7 +594,7 @@ class _CommunityPageState extends State<CommunityPage> {
                           if (inspection.isNotEmpty) SelectableText(inspection),
                         ],
                       ),
-                    if (channels.isNotEmpty)
+                    if (!desktop && channels.isNotEmpty)
                       DropdownButton<String>(
                         isExpanded: true,
                         value: channel,
@@ -867,6 +906,18 @@ class _CommunityPageState extends State<CommunityPage> {
           ],
         ),
       ),
+    );
+    if (!desktop) return page;
+    return Row(
+      children: [
+        widget.sidebar!(
+          channels,
+          channel,
+          (next) => refresh('list', {'channel': next}),
+        ),
+        const VerticalDivider(width: 1),
+        Expanded(child: page),
+      ],
     );
   }
 }

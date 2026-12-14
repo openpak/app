@@ -109,7 +109,7 @@ two-hour rooms, reply, react, report, mute and mark read. Role assignments
 control private channels. This preview uses English controls and refreshes
 while the page is open. An unavailable pilot does not disable friend chat.
 
-The [desktop preview](desktop/README.md) shares the web interface and sign-in.
+The [desktop preview](desktop/README.md) uses native Flutter widgets and the same API as mobile. It has no embedded browser.
 
 During policy tests, Community shows private notices and a separate appeal
 action. Assigned channel staff can open the report queue, review appeals

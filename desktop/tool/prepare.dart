@@ -1,0 +1,36 @@
+// Run from desktop/ before flutter pub get. Only the API and native UI
+// sources are shared. Mobile plugins are not part of this package.
+import 'dart:io';
+
+void main() {
+  Directory('lib/shared/l10n').createSync(recursive: true);
+  for (final name in [
+    'api',
+    'api_account',
+    'api_play',
+    'api_rewards',
+    'community_page',
+    'chat_page',
+    'l10n',
+    'widgets',
+    'theme',
+    'open_url',
+    'open_sites',
+    'pakka_page',
+    'session',
+    'support_page',
+    'two_factor_page',
+  ]) {
+    File('../lib/$name.dart').copySync('lib/shared/$name.dart');
+  }
+  for (final f in Directory('../lib/l10n').listSync().whereType<File>()) {
+    if (f.path.endsWith('.arb')) {
+      f.copySync('lib/shared/l10n/${f.uri.pathSegments.last}');
+    }
+  }
+  Directory('assets/fonts').createSync(recursive: true);
+  for (final f in Directory('../assets/fonts').listSync().whereType<File>()) {
+    f.copySync('assets/fonts/${f.uri.pathSegments.last}');
+  }
+  File('../assets/pakka.png').copySync('assets/pakka.png');
+}

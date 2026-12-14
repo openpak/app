@@ -1,0 +1,110 @@
+import 'dart:convert';
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:community/main.dart';
+import 'package:community/shared/api.dart';
+import 'package:community/shared/session.dart';
+
+class MemorySession extends Session {
+  String? saved;
+  @override
+  Future<String?> read() async => saved;
+  @override
+  Future<void> write(String token) async {
+    saved = token;
+  }
+
+  @override
+  Future<void> clear() async {
+    saved = null;
+  }
+}
+
+void main() {
+  testWidgets(
+    'Native challenge, channel selection and sign-out without a toolbar',
+    (tester) async {
+      tester.view.physicalSize = const Size(1100, 760);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      SharedPreferences.setMockInitialValues({});
+      final session = MemorySession();
+      final calls = <String>[];
+      final client = MockClient((request) async {
+        final path = request.url.path;
+        calls.add(path);
+        if (path == '/api/v1/token' && request.method == 'POST') {
+          return http.Response(
+            '{"two_factor_required":true,"challenge":"test"}',
+            202,
+          );
+        }
+        if (path == '/api/v1/token/2fa') {
+          expect(jsonDecode(request.body)['challenge'], 'test');
+          return http.Response('{"token":"test-bearer"}', 200);
+        }
+        if (path == '/api/v1/me/community') {
+          expect(request.headers['Authorization'], 'Bearer test-bearer');
+          final channel = jsonDecode(request.body)['channel'];
+          return http.Response(
+            jsonEncode({
+              'channel': channel,
+              'roles': [],
+              'channels': [
+                {'name': 'updates', 'category': 'start'},
+                {
+                  'name': 'english',
+                  'category': 'chat',
+                  'write': true,
+                  'history': true,
+                },
+              ],
+              'posts': [],
+            }),
+            200,
+          );
+        }
+        return http.Response('{}', 200);
+      });
+      await tester.pumpWidget(
+        Desktop(
+          api: OpenPakApi(baseUrl: 'https://test.invalid', client: client),
+          session: session,
+          prefs: await SharedPreferences.getInstance(),
+          useTray: false,
+        ),
+      );
+      await tester.pumpAndSettle();
+      await tester.enterText(
+        find.byType(TextField).first,
+        'player@example.org',
+      );
+      await tester.enterText(find.byType(TextField).last, 'example');
+      await tester.tap(find.text('Sign in'));
+      await tester.pumpAndSettle();
+      expect(find.text('Two-factor sign-in'), findsOneWidget);
+      expect(session.saved, isNull);
+      expect(calls, ['/api/v1/token']);
+      await tester.enterText(find.byType(TextField), '123456');
+      await tester.tap(find.text('Verify'));
+      await tester.pumpAndSettle();
+      expect(session.saved, 'test-bearer');
+      expect(find.byType(AppBar), findsNothing);
+      expect(find.text('Pakka Updates'), findsOneWidget);
+      await tester.tap(find.text('english'));
+      await tester.pumpAndSettle();
+      expect(find.text('Message #english'), findsOneWidget);
+      tester.view.physicalSize = const Size(466, 510);
+      await tester.pumpAndSettle();
+      expect(find.byTooltip('Channels'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+      await tester.tap(find.byTooltip('Sign out'));
+      await tester.pumpAndSettle();
+      expect(session.saved, isNull);
+      expect(find.text('Sign in'), findsOneWidget);
+    },
+  );
+}

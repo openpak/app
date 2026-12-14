@@ -55,103 +55,87 @@ jobs:
     with:
       apple_silicon: ${{ inputs.apple_silicon || false }}
 
-  windows:
+  desktop:
     strategy:
       fail-fast: false
       matrix:
         include:
-          - {runner: windows-2025, rid: win-x64, machine: 34404}
-          - {runner: windows-11-arm, rid: win-arm64, machine: 43620}
+          - {runner: ubuntu-24.04, os: linux, arch: x64, machine: x86_64}
+          - {runner: ubuntu-24.04-arm, os: linux, arch: arm64, machine: aarch64}
+          - {runner: windows-2025, os: windows, arch: x64, machine: 34404}
+          - {runner: windows-11-arm, os: windows, arch: arm64, machine: 43620}
+          - runner: ${{ inputs.apple_silicon && 'macos-15' || 'macos-15-intel' }}
+            os: macos
+            arch: universal
     runs-on: ${{ matrix.runner }}
-    timeout-minutes: 35
+    timeout-minutes: 50
+    defaults:
+      run:
+        working-directory: desktop
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
-      - uses: actions/setup-dotnet@26b0ec14cb23fa6904739307f278c14f94c95bf1
+      - if: matrix.os == 'linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends clang cmake ninja-build pkg-config libgtk-3-dev libsecret-1-dev libayatana-appindicator3-dev liblzma-dev libstdc++-12-dev
+      # Bootstrap the pinned Flutter checkout on the host. Prepacked SDKs
+      # for Linux and Windows may carry an x64 Dart VM on ARM64.
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
         with:
-          dotnet-version: '10.0.x'
-      - name: Publish and verify the executable and native browser loader
+          repository: flutter/flutter
+          ref: abaf9c523780a608bd46686fd5e53740a07077f8
+          path: sdk
+          persist-credentials: false
+      - name: Set up Flutter 3.47.7
+        shell: bash
+        run: |
+          git -C ../sdk tag -f 3.47.7 HEAD
+          if [ "$RUNNER_OS" = Windows ]; then
+            cygpath -w "$PWD/../sdk/bin" >> "$GITHUB_PATH"
+          else
+            echo "$(cd ../sdk/bin && pwd)" >> "$GITHUB_PATH"
+          fi
+      - run: flutter --version
+      - run: dart tool/prepare.dart
+      - run: flutter pub get --enforce-lockfile
+      - if: matrix.os == 'linux' && matrix.arch == 'x64'
+        run: |
+          flutter analyze
+          flutter test
+      - run: flutter build ${{ matrix.os }} --release
+      - if: matrix.os == 'linux'
+        run: |
+          bundle=build/linux/${{ matrix.arch }}/release/bundle
+          test "$(uname -m)" = "${{ matrix.machine }}"
+          test -s "$bundle/lib/libapp.so"
+          test -s "$bundle/lib/libflutter_linux_gtk.so"
+          test -s "$bundle/lib/libtray_manager_plugin.so"
+          ldd "$bundle/openpak-community" > linked.txt
+          if grep -Ei 'not found|webengine|webkit' linked.txt; then exit 1; fi
+          cp org.openpak.community.desktop ../LICENSE README.md "$bundle/"
+          mkdir package
+          tar -C "$bundle" -czf package/OpenPak-linux-${{ matrix.arch }}.tar.gz .
+      - if: matrix.os == 'windows'
         shell: pwsh
         run: |
-          dotnet restore desktop/windows --locked-mode
-          if ($LASTEXITCODE) { exit $LASTEXITCODE }
-          dotnet publish desktop/windows -c Release -r ${{ matrix.rid }} --no-restore --self-contained true -o package
-          if ($LASTEXITCODE) { exit $LASTEXITCODE }
-          foreach ($file in 'OpenPak.Community.exe', 'WebView2Loader.dll', 'coreclr.dll') {
-            $bytes = [IO.File]::ReadAllBytes((Resolve-Path "package/$file").Path)
+          $bundle = "build/windows/${{ matrix.arch }}/runner/Release"
+          foreach ($file in 'openpak-community.exe','flutter_windows.dll','tray_manager_plugin.dll') {
+            $bytes = [IO.File]::ReadAllBytes((Resolve-Path "$bundle/$file").Path)
             $offset = [BitConverter]::ToInt32($bytes, 60)
             if ([BitConverter]::ToUInt16($bytes, $offset+4) -ne ${{ matrix.machine }}) { throw "Wrong architecture in $file" }
           }
-          $test = Start-Process ./package/OpenPak.Community.exe -ArgumentList '--test-state' -PassThru -Wait
-          if ($test.ExitCode -ne 0) { throw "Tray state test failed" }
-          Copy-Item LICENSE,desktop/README.md package
+          if (!(Test-Path "$bundle/data/app.so")) { throw "Missing Dart application" }
+          Move-Item $bundle package
+          Copy-Item ../LICENSE,README.md package
+      - if: matrix.os == 'macos'
+        run: |
+          app="build/macos/Build/Products/Release/OpenPak Community.app"
+          lipo "$app/Contents/MacOS/OpenPak Community" -verify_arch arm64 x86_64
+          lipo "$app/Contents/Frameworks/App.framework/App" -verify_arch arm64 x86_64
+          mkdir package
+          ditto -c -k --keepParent "$app" package/OpenPak-macos-universal.zip
       - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
         with:
-          name: OpenPak-${{ matrix.rid }}
-          path: package/
-          if-no-files-found: error
-
-  linux:
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - {runner: ubuntu-24.04, arch: x64, machine: x86_64}
-          - {runner: ubuntu-24.04-arm, arch: arm64, machine: aarch64}
-    runs-on: ${{ matrix.runner }}
-    container: debian:trixie
-    timeout-minutes: 35
-    steps:
-      - name: Install native Qt and build dependencies
-        run: |
-          apt-get update
-          apt-get install -y --no-install-recommends git ca-certificates cmake ninja-build g++ qt6-base-dev qt6-svg-dev qt6-webengine-dev qt6-webengine-dev-tools libgl-dev file fonts-dejavu-core
-      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
-      - name: Build and verify Linux package
-        run: |
-          test "$(uname -m)" = "${{ matrix.machine }}"
-          cmake -S desktop -B build-desktop -G Ninja -DCMAKE_BUILD_TYPE=Release
-          cmake --build build-desktop
-          useradd -m tester
-          chown -R tester build-desktop
-          runuser -u tester -- ctest --test-dir build-desktop --output-on-failure
-          cmake --install build-desktop --prefix "$PWD/package"
-          file package/bin/openpak-community
-          readelf -rW package/bin/openpak-community > relocations.txt
-          if grep -E 'R_(X86_64|AARCH64)_COPY.*@Qt' relocations.txt; then
-            echo "Qt data must be referenced indirectly"
-            exit 1
-          fi
-          tar -C package -czf OpenPak-linux-${{ matrix.arch }}.tar.gz .
-      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
-        with:
-          name: OpenPak-linux-${{ matrix.arch }}
-          path: OpenPak-linux-*.tar.gz
-          if-no-files-found: error
-
-  macos:
-    runs-on: ${{ inputs.apple_silicon && 'macos-15' || 'macos-15-intel' }}
-    timeout-minutes: 45
-    steps:
-      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
-      - uses: jurplel/install-qt-action@b344308e4483fc892e0d27b3cd1b173ebdd95f06
-        with:
-          version: '6.10.2'
-          arch: clang_64
-          modules: qtwebengine qtwebchannel qtpositioning qtshadertools qtpdf
-          aqtversion: '==3.3.0'
-      - name: Build universal macOS app and bundle Qt
-        run: |
-          cmake -S desktop -B build-desktop -DCMAKE_BUILD_TYPE=Release -DCMAKE_OSX_ARCHITECTURES="arm64;x86_64"
-          cmake --build build-desktop --parallel 3
-          ctest --test-dir build-desktop --output-on-failure
-          cmake --install build-desktop --prefix "$PWD/package"
-          app=package/openpak-community.app
-          macdeployqt "$app" -always-overwrite
-          lipo "$app/Contents/MacOS/openpak-community" -verify_arch arm64 x86_64
-          lipo "$app/Contents/Frameworks/QtWebEngineCore.framework/QtWebEngineCore" -verify_arch arm64 x86_64
-          ditto -c -k --keepParent "$app" OpenPak-macos-universal.zip
-      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
-        with:
-          name: OpenPak-macos-universal
-          path: OpenPak-macos-universal.zip
+          name: OpenPak-${{ matrix.os }}-${{ matrix.arch }}
+          path: desktop/package/
           if-no-files-found: error

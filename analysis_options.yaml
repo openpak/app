@@ -3,6 +3,7 @@ analyzer:
     - build/**
     - android/**
     - ios/**
+    - desktop/** # Independently prepared and analyzed in the desktop matrix.
 include: package:flutter_lints/flutter.yaml
 
 linter:
