@@ -299,6 +299,7 @@ class Friend {
     required this.accountId,
     required this.displayName,
     required this.online,
+    this.status,
     this.titleId,
     this.namespace,
     this.since,
@@ -314,6 +315,7 @@ class Friend {
   /// Whether they hold a live session right now. The fields below are only
   /// present when this is true.
   final bool online;
+  final String? status;
   final String? titleId;
 
   /// The account core's link namespace the session is on ("switch", "wiiu",
@@ -340,6 +342,7 @@ class Friend {
   factory Friend.fromJson(Map<String, dynamic> j) => Friend(
     accountId: j['account_id'] as String? ?? '',
     displayName: j['display_name'] as String? ?? '',
+    status: j['status'] as String?,
     online: j['online'] as bool? ?? false,
     titleId: j['title_id'] as String?,
     namespace: j['namespace'] as String?,
@@ -1173,6 +1176,14 @@ class OpenPakApi {
     return jsonDecode(utf8.decode(response.bodyBytes)) as Map<String, dynamic>;
   }
 
+  Future<Map<String, dynamic>> presence({String? mode,required bool idle}) async =>
+      _decode(await _http.post(_uri('/me/community/presence'), headers: _headers(json:true),body:jsonEncode({'idle':idle,if(mode!=null)'mode':mode})));
+
+  Future<List<Map>> serverLobbies() async {
+    final body = await _decode(await _http.post(_uri('/me/community/lobbies'), headers:_headers(json:true), body:'{}'));
+    return (body['games'] as List).cast<Map>();
+  }
+
   Future<Map<String, dynamic>> staffTickets(Map<String, Object> input) async =>
       _decode(await _http.post(_uri("/me/community/staff/tickets"), headers: _headers(json: true), body: jsonEncode(input)));
 
@@ -1181,6 +1192,15 @@ class OpenPakApi {
 
   String newsImage(String file) => _uri('/me/community/news').replace(queryParameters: {'image': file}).toString();
   Map<String, String> newsHeaders() => _headers();
+
+  Future<Map<String,dynamic>> playerCard(String peer) async {
+    try {
+      return await friendProfile(peer);
+    } on ApiException catch(e) {
+      if(e.statusCode!=404) rethrow;
+      return _decode(await _http.get(_uri('/me/community/players/${Uri.encodeComponent(peer)}'),headers:_headers()));
+    }
+  }
 
   Future<Map<String, dynamic>> friendProfile(String peer) async => _decode(
     await _http.get(_uri('/me/friends/${Uri.encodeComponent(peer)}/profile'), headers: _headers()),

@@ -13,10 +13,12 @@ class ProfileEditor extends StatefulWidget {
     required this.api,
     required this.user,
     required this.saved,
+    this.embedded = false,
   });
   final OpenPakApi api;
   final Account user;
   final ValueChanged<Account> saved;
+  final bool embedded;
   @override
   State<ProfileEditor> createState() => _ProfileEditorState();
 }
@@ -82,7 +84,7 @@ class _ProfileEditorState extends State<ProfileEditor> {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: const Text('Edit profile')),
+    appBar: widget.embedded ? null : AppBar(title: const Text('Edit profile')),
     body: SingleChildScrollView(
       padding: const EdgeInsets.all(18),
       child: Align(

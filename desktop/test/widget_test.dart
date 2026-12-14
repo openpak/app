@@ -36,6 +36,7 @@ void main() {
     final session = MemorySession();
     final calls = <String>[];
     var display = 'My Player';
+    var mode = 'online';
     final client = MockClient((request) async {
       final path = request.url.path;
       calls.add(path);
@@ -55,9 +56,15 @@ void main() {
             'display_name': display,
             'handle': 'myaccount',
             'account_id': 'me',
+            'email': 'me@example.com',
           }),
           200,
         );
+      }
+      if (path == '/api/v1/me/community/presence') {
+        final cmd = jsonDecode(request.body);
+        mode = cmd['mode'] ?? mode;
+        return http.Response(jsonEncode({'mode': mode}), 200);
       }
       if (path == '/api/v1/me/profile') {
         display = jsonDecode(request.body)['display_name'];
@@ -211,10 +218,10 @@ void main() {
     await tester.sendKeyEvent(LogicalKeyboardKey.escape);
     await tester.pumpAndSettle();
     expect(find.byTooltip('Close search'), findsNothing);
-    await tester.tap(find.text('rules'));
+    await tester.tap(find.text('Rules'));
     await tester.pumpAndSettle();
     expect(find.text('OpenPak community rules'), findsOneWidget);
-    await tester.tap(find.text('status'));
+    await tester.tap(find.text('Status'));
     await tester.pumpAndSettle();
     expect(find.text('Network status'), findsOneWidget);
     await tester.tap(find.text('Websites'));
@@ -225,7 +232,9 @@ void main() {
     await tester.tap(find.byTooltip('Mute microphone'));
     await tester.pumpAndSettle();
     expect(find.byTooltip('Unmute microphone'), findsOneWidget);
-    await tester.tap(find.byTooltip('Edit profile'));
+    await tester.tap(find.byTooltip('My profile'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Edit profile'));
     await tester.pumpAndSettle();
     await tester.enterText(
       find.widgetWithText(TextField, 'Display name'),
@@ -234,7 +243,7 @@ void main() {
     await tester.tap(find.text('Save changes'));
     await tester.pumpAndSettle();
     expect(find.text('New Player'), findsWidgets);
-    await tester.tap(find.byTooltip('Back'));
+    await tester.tap(find.byTooltip('Close preferences'));
     await tester.pumpAndSettle();
     expect(
       tester.getBottomLeft(find.byKey(const ValueKey('brand-header'))).dy,
@@ -286,7 +295,31 @@ void main() {
     expect(find.text('Taylor'), findsNothing);
     tester.view.physicalSize = const Size(941, 510);
     await tester.pumpAndSettle();
-    await tester.tap(find.byTooltip('User settings'));
+    await tester.tap(find.byTooltip('Collapse shortcuts'));
+    await tester.pumpAndSettle();
+    expect(find.text('Friends'), findsNothing);
+    expect(
+      (await SharedPreferences.getInstance()).getBool('shortcuts.me'),
+      false,
+    );
+    await tester.tap(find.byTooltip('Expand shortcuts'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Preferences'));
+    await tester.pumpAndSettle();
+    expect(find.text('me@example.com'), findsNothing);
+    await tester.tap(find.byTooltip('Reveal email'));
+    await tester.pumpAndSettle();
+    expect(find.text('me@example.com'), findsOneWidget);
+    await tester.enterText(
+      find.widgetWithText(TextField, 'Search preferences'),
+      '2fa',
+    );
+    await tester.tap(find.text('Password & security').first);
+    await tester.pumpAndSettle();
+    expect(find.text('Set up'), findsOneWidget);
+    await tester.tap(find.byTooltip('Close preferences'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('My profile'));
     await tester.pumpAndSettle();
     final strip = tester.getRect(find.byKey(const ValueKey('profile-strip')));
     final popup = tester.getRect(
@@ -298,13 +331,17 @@ void main() {
     expect(popup.bottom, lessThanOrEqualTo(strip.top));
     for (final icon in [
       Icons.manage_accounts_outlined,
-      Icons.do_not_disturb_on_outlined,
-      Icons.toggle_off_outlined,
+
       Icons.support_agent_outlined,
       Icons.logout,
     ]) {
       expect(find.byIcon(icon), findsOneWidget);
     }
+    await tester.tap(find.byKey(const ValueKey('presence-picker')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Invisible').last);
+    await tester.pumpAndSettle();
+    expect(mode, 'invisible');
     await tester.tapAt(const Offset(540, 250));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Calendar'));

@@ -6,6 +6,8 @@ import 'package:tray_manager/tray_manager.dart';
 import 'package:window_manager/window_manager.dart';
 import 'shared/api.dart';
 import 'profile.dart';
+import 'preferences.dart';
+import 'package:flutter/services.dart';
 import 'shared/widgets.dart' show AccountAvatar;
 import 'shared/chat_page.dart';
 import 'shared/community_page.dart';
@@ -84,19 +86,120 @@ class _DesktopState extends State<Desktop> with TrayListener, WindowListener {
     }
   }
 
-  Future<void> editProfile() async {
+  static const modes = {
+    'online': ('Online', Icons.circle, Color(0xff54d9a0)),
+    'away': ('Away', Icons.nightlight_round, Color(0xffffc15a)),
+    'dnd': ('Do Not Disturb', Icons.do_not_disturb_on, Color(0xffff737c)),
+    'invisible': ('Invisible', Icons.radio_button_unchecked, Color(0xffadbed0)),
+  };
+  String mode = 'online';
+  bool idle = false, silenced = false;
+  bool get quiet => silenced || mode == 'dnd';
+  String get effective => idle && mode == 'online' ? 'away' : mode;
+  bool get expanded => widget.prefs.getBool('shortcuts.${user?.id}') ?? true;
+  Timer? heartbeat, idleTimer;
+  Future<void> sending = Future.value();
+  bool keyActivity(KeyEvent e) {
+    activity();
+    return false;
+  }
+
+  void activity() {
+    if (!signed) return;
+    idleTimer?.cancel();
+    if (idle) {
+      setState(() => idle = false);
+      syncPresence();
+    }
+    idleTimer = Timer(const Duration(minutes: 5), () {
+      if (!mounted || !signed) return;
+      setState(() => idle = true);
+      syncPresence();
+    });
+  }
+
+  void startPresence() {
+    activity();
+    syncPresence();
+    heartbeat?.cancel();
+    heartbeat = Timer.periodic(
+      const Duration(seconds: 35),
+      (_) => syncPresence(),
+    );
+  }
+
+  void syncPresence([String? choice]) {
+    final token = api.token;
+    sending = sending.then((_) async {
+      if (!mounted || !signed || api.token != token) return;
+      try {
+        final v = await api
+            .presence(mode: choice, idle: idle)
+            .timeout(const Duration(seconds: 10));
+        if (!mounted || !signed || api.token != token) return;
+        if (!modes.containsKey(v['mode'])) throw const FormatException();
+        final wasQuiet = quiet;
+        setState(() => mode = v['mode']);
+        if (quiet != wasQuiet) drawTray();
+      } catch (_) {
+        final ctx = nav.currentState?.overlay?.context;
+        if (choice != null &&
+            mounted &&
+            signed &&
+            api.token == token &&
+            ctx != null &&
+            ctx.mounted) {
+          ScaffoldMessenger.of(ctx).showSnackBar(
+            const SnackBar(
+              content: Text('Status change unconfirmed. Try again.'),
+            ),
+          );
+        }
+      }
+    });
+  }
+
+  void chooseStatus(String next) {
+    if (profileMenu.isOpen) profileMenu.close();
+    activity();
+    syncPresence(next);
+  }
+
+  Future<void> preferences([int start = 0]) async {
+    if (profileMenu.isOpen) profileMenu.close();
     if (user == null) await loadUser();
     if (!mounted || !signed) return;
-    if (user != null) {
-      open('profile');
-    } else {
-      final ctx = pane.currentContext;
-      if (ctx != null && ctx.mounted) {
-        ScaffoldMessenger.of(ctx).showSnackBar(
-          const SnackBar(content: Text('Profile unavailable. Try again.')),
-        );
-      }
+    final ctx = nav.currentState!.overlay!.context;
+    if (!ctx.mounted) return;
+    if (user == null) {
+      ScaffoldMessenger.of(ctx).showSnackBar(
+        const SnackBar(content: Text('Profile unavailable. Try again.')),
+      );
+      return;
     }
+    await showDialog<void>(
+      context: ctx,
+      builder: (_) => Preferences(
+        api: api,
+        user: user!,
+        start: start,
+        saved: (a) => setState(() => user = a),
+        dnd: mode == 'dnd',
+        silenced: silenced,
+        setSilenced: (v) {
+          setState(() => silenced = v);
+          widget.prefs.setBool('quiet', v);
+          drawTray();
+        },
+      ),
+    );
+  }
+
+  void toggleProfile() =>
+      profileMenu.isOpen ? profileMenu.close() : profileMenu.open();
+  Widget statusDot(String value, {double size = 14}) {
+    final m = modes[value]!;
+    return Icon(m.$2, size: size, color: m.$3);
   }
 
   final profileMenu = MenuController();
@@ -107,7 +210,6 @@ class _DesktopState extends State<Desktop> with TrayListener, WindowListener {
       String label,
       VoidCallback run, {
       bool danger = false,
-      bool toggle = false,
     }) => SizedBox(
       width: width - 16,
       height: 38,
@@ -137,12 +239,6 @@ class _DesktopState extends State<Desktop> with TrayListener, WindowListener {
                 ),
               ),
             ),
-            if (toggle)
-              Icon(
-                quiet ? Icons.toggle_on : Icons.toggle_off_outlined,
-                size: 21,
-                color: quiet ? const Color(0xff56e5d5) : null,
-              ),
           ],
         ),
       ),
@@ -162,12 +258,125 @@ class _DesktopState extends State<Desktop> with TrayListener, WindowListener {
         ),
       ),
       menuChildren: [
-        action(Icons.manage_accounts_outlined, 'Edit profile', editProfile),
-        action(Icons.do_not_disturb_on_outlined, 'Do not disturb', () async {
-          setState(() => quiet = !quiet);
-          await widget.prefs.setBool('quiet', quiet);
-          await drawTray();
-        }, toggle: true),
+        if (me != null)
+          SizedBox(
+            width: width - 16,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                SizedBox(
+                  height: 80,
+                  child: Stack(
+                    children: [
+                      Container(
+                        height: 50,
+                        decoration: const BoxDecoration(
+                          gradient: LinearGradient(
+                            colors: [Color(0xff20475c), Color(0xff16867f)],
+                          ),
+                          borderRadius: BorderRadius.vertical(
+                            top: Radius.circular(10),
+                          ),
+                        ),
+                      ),
+                      Positioned(
+                        left: 12,
+                        bottom: 0,
+                        child: Container(
+                          padding: const EdgeInsets.all(4),
+                          decoration: const BoxDecoration(
+                            shape: BoxShape.circle,
+                            color: Color(0xff14212c),
+                          ),
+                          child: AccountAvatar(api: api, account: me, size: 54),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(14, 6, 12, 0),
+                  child: Text(
+                    me.displayName,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      fontWeight: FontWeight.w800,
+                      fontSize: 16,
+                    ),
+                  ),
+                ),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(14, 0, 12, 6),
+                  child: Text(
+                    handleFor(me),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      color: Color(0xffadbed0),
+                      fontSize: 12,
+                    ),
+                  ),
+                ),
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 10),
+                  child: DropdownButtonHideUnderline(
+                    child: DropdownButton<String>(
+                      key: const ValueKey('presence-picker'),
+                      isExpanded: true,
+                      isDense: true,
+                      itemHeight: 48,
+                      value: mode,
+                      onChanged: (value) => chooseStatus(value!),
+                      selectedItemBuilder: (_) => [
+                        for (final k in modes.keys)
+                          Row(
+                            children: [
+                              statusDot(k == mode ? effective : k),
+                              const SizedBox(width: 8),
+                              Expanded(
+                                child: Text(
+                                  k == mode && idle && mode == 'online'
+                                      ? 'Away (automatic)'
+                                      : modes[k]!.$1,
+                                  style: const TextStyle(fontSize: 13),
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                              ),
+                            ],
+                          ),
+                      ],
+                      items: [
+                        for (final k in modes.keys)
+                          DropdownMenuItem(
+                            value: k,
+                            child: Row(
+                              children: [
+                                statusDot(k),
+                                const SizedBox(width: 8),
+                                Expanded(
+                                  child: Text(
+                                    modes[k]!.$1,
+                                    style: const TextStyle(fontSize: 13),
+                                    overflow: TextOverflow.ellipsis,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                      ],
+                    ),
+                  ),
+                ),
+                const Divider(height: 16, indent: 12, endIndent: 12),
+              ],
+            ),
+          ),
+        action(
+          Icons.manage_accounts_outlined,
+          'Edit profile',
+          () => preferences(1),
+        ),
         action(
           Icons.support_agent_outlined,
           'Help & tickets',
@@ -185,16 +394,36 @@ class _DesktopState extends State<Desktop> with TrayListener, WindowListener {
             children: [
               Expanded(
                 child: Tooltip(
-                  message: 'Edit profile',
+                  message: 'My profile',
                   child: InkWell(
-                    onTap: editProfile,
+                    onTap: toggleProfile,
                     borderRadius: BorderRadius.circular(8),
                     child: Row(
                       children: [
                         if (me == null)
                           const Icon(Icons.account_circle_outlined, size: 32)
                         else
-                          AccountAvatar(api: api, account: me, size: 34),
+                          Stack(
+                            clipBehavior: Clip.none,
+                            children: [
+                              AccountAvatar(api: api, account: me, size: 34),
+                              Positioned(
+                                right: -2,
+                                bottom: -2,
+                                child: Tooltip(
+                                  message: modes[effective]!.$1,
+                                  child: Container(
+                                    padding: const EdgeInsets.all(2),
+                                    decoration: const BoxDecoration(
+                                      shape: BoxShape.circle,
+                                      color: Color(0xff14212c),
+                                    ),
+                                    child: statusDot(effective, size: 12),
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
                         const SizedBox(width: 8),
                         Expanded(
                           child: Column(
@@ -260,11 +489,9 @@ class _DesktopState extends State<Desktop> with TrayListener, WindowListener {
                   tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                   padding: const EdgeInsets.all(4),
                 ),
-                tooltip: 'User settings',
+                tooltip: 'Preferences',
                 icon: const Icon(Icons.settings_outlined, size: 19),
-                onPressed: () => profileMenu.isOpen
-                    ? profileMenu.close()
-                    : profileMenu.open(),
+                onPressed: () => preferences(),
               ),
             ],
           ),
@@ -281,14 +508,15 @@ class _DesktopState extends State<Desktop> with TrayListener, WindowListener {
       titles ??= api.requests().catchError((Object _) => <CatalogItem>[]);
   final commands = StreamController<String>.broadcast();
   Timer? timer;
-  bool ready = false, signed = false, quiet = false, hidden = false;
+  bool ready = false, signed = false, hidden = false;
   int count = 0;
   OpenPakApi get api => widget.api;
   @override
   void initState() {
     super.initState();
     api.onUnauthorized = () => endSession(false);
-    quiet = widget.prefs.getBool('quiet') ?? false;
+    silenced = widget.prefs.getBool('quiet') ?? false;
+    HardwareKeyboard.instance.addHandler(keyActivity);
     restore();
     if (widget.useTray) initTray();
   }
@@ -301,7 +529,10 @@ class _DesktopState extends State<Desktop> with TrayListener, WindowListener {
       ready = true;
       signed = token != null;
     });
-    if (signed) loadUser();
+    if (signed) {
+      loadUser();
+      startPresence();
+    }
   }
 
   Future<void> loggedIn(String token) async {
@@ -312,12 +543,17 @@ class _DesktopState extends State<Desktop> with TrayListener, WindowListener {
     }
     if (mounted) {
       setState(() => signed = true);
+      startPresence();
       loadUser();
     }
   }
 
   Future<void> endSession(bool revoke) async {
     if (!mounted || !signed) return;
+    heartbeat?.cancel();
+    idleTimer?.cancel();
+    idle = false;
+    mode = 'online';
     nav.currentState?.popUntil((route) => route.isFirst);
     setState(() {
       signed = false;
@@ -392,7 +628,7 @@ class _DesktopState extends State<Desktop> with TrayListener, WindowListener {
           MenuItem(key: 'read_all', label: 'Mark all as read ($count)'),
           MenuItem(
             key: 'quiet',
-            label: quiet ? 'Turn off Do not disturb' : 'Do not disturb',
+            label: mode == 'dnd' ? 'Turn off Do not disturb' : 'Do not disturb',
           ),
           MenuItem.separator(),
           MenuItem(key: 'quit', label: 'Quit OpenPak'),
@@ -451,9 +687,7 @@ class _DesktopState extends State<Desktop> with TrayListener, WindowListener {
       return;
     }
     if (key == 'quiet') {
-      quiet = !quiet;
-      await widget.prefs.setBool('quiet', quiet);
-      await drawTray();
+      if (signed) chooseStatus(mode == 'dnd' ? 'online' : 'dnd');
       return;
     }
     if (key == 'read_all') {
@@ -527,11 +761,6 @@ class _DesktopState extends State<Desktop> with TrayListener, WindowListener {
     final key = section;
     final page = switch (key) {
       'friends' => FriendsDirectory(api: api),
-      'profile' when user != null => ProfileEditor(
-        api: api,
-        user: user!,
-        saved: (a) => setState(() => user = a),
-      ),
       'voice' => VoicePage(api: api, desktop: true, microphoneMuted: muted),
       'messages' => ConversationsPage(api: api),
       'help' => SupportPage(api: api),
@@ -566,6 +795,9 @@ class _DesktopState extends State<Desktop> with TrayListener, WindowListener {
 
   @override
   void dispose() {
+    HardwareKeyboard.instance.removeHandler(keyActivity);
+    heartbeat?.cancel();
+    idleTimer?.cancel();
     api.onUnauthorized = null;
     timer?.cancel();
     commands.close();
@@ -621,6 +853,10 @@ class _DesktopState extends State<Desktop> with TrayListener, WindowListener {
                 ),
               ),
               IconButton(
+                style: IconButton.styleFrom(
+                  minimumSize: const Size.square(36),
+                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                ),
                 tooltip: 'Channels',
                 icon: const Icon(Icons.menu),
                 onPressed: () => showDialog<void>(
@@ -644,6 +880,10 @@ class _DesktopState extends State<Desktop> with TrayListener, WindowListener {
                 'help': Icons.help_outline,
               }.entries)
                 IconButton(
+                  style: IconButton.styleFrom(
+                    minimumSize: const Size.square(36),
+                    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                  ),
                   tooltip: const {
                     'friends': 'Friends',
                     'messages': 'DMs',
@@ -659,6 +899,19 @@ class _DesktopState extends State<Desktop> with TrayListener, WindowListener {
                   icon: Icon(e.value),
                 ),
               IconButton(
+                style: IconButton.styleFrom(
+                  minimumSize: const Size.square(36),
+                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                ),
+                tooltip: 'Preferences',
+                icon: const Icon(Icons.settings_outlined),
+                onPressed: () => preferences(),
+              ),
+              IconButton(
+                style: IconButton.styleFrom(
+                  minimumSize: const Size.square(36),
+                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                ),
                 tooltip: 'Sign out',
                 icon: const Icon(Icons.logout),
                 onPressed: () => endSession(true),
@@ -732,7 +985,9 @@ class _DesktopState extends State<Desktop> with TrayListener, WindowListener {
         g: <Map>[],
     };
     for (final c in channels) {
-      if (c['name'] != 'updates') (groups[groupFor(c)] ??= []).add(c);
+      if (!const {'updates', 'rules', 'status'}.contains(c['name'])) {
+        (groups[groupFor(c)] ??= []).add(c);
+      }
     }
     const staffOrder = ['staff', 'tickets', 'alerts', 'logs', 'moderation'];
     groups['Staff']!.sort(
@@ -752,75 +1007,113 @@ class _DesktopState extends State<Desktop> with TrayListener, WindowListener {
         child: SafeArea(
           child: Column(
             children: [
-              const CommunityHeader(
+              CommunityHeader(
                 key: ValueKey("brand-header"),
                 child: Padding(
-                  padding: EdgeInsets.fromLTRB(19, 0, 12, 0),
+                  padding: const EdgeInsets.fromLTRB(14, 0, 6, 0),
                   child: Row(
                     children: [
                       logo,
-                      SizedBox(width: 12),
-                      Text(
+                      const SizedBox(width: 8),
+                      const Text(
                         'OpenPak',
                         style: TextStyle(
                           fontWeight: FontWeight.w800,
                           fontSize: 16,
                         ),
                       ),
+                      const Spacer(),
+                      IconButton(
+                        tooltip: expanded
+                            ? 'Collapse shortcuts'
+                            : 'Expand shortcuts',
+                        icon: Icon(
+                          expanded ? Icons.expand_less : Icons.expand_more,
+                          size: 19,
+                        ),
+                        onPressed: () => setState(() {
+                          widget.prefs.setBool(
+                            'shortcuts.${user?.id}',
+                            !expanded,
+                          );
+                        }),
+                      ),
                     ],
                   ),
                 ),
               ),
-              Padding(
-                padding: const EdgeInsets.fromLTRB(10, 10, 10, 0),
-                child: Column(
-                  children: [
-                    link(
-                      Icons.people_outline,
-                      'Friends',
-                      () => open('friends'),
-                      active: section == 'friends',
-                    ),
-                    link(
-                      Icons.campaign_outlined,
-                      'Updates',
-                      () => select('updates'),
-                      active: current == 'updates',
-                      unread: channels.any(
-                        (c) =>
-                            c['name'] == 'updates' &&
-                            c['unread'] == true &&
-                            c['muted'] != true,
+              if (expanded)
+                ConstrainedBox(
+                  constraints: BoxConstraints(
+                    maxHeight: MediaQuery.sizeOf(context).height * .55,
+                  ),
+                  child: SingleChildScrollView(
+                    child: Padding(
+                      padding: const EdgeInsets.fromLTRB(10, 6, 10, 0),
+                      child: Column(
+                        children: [
+                          link(
+                            Icons.people_outline,
+                            'Friends',
+                            () => open('friends'),
+                            active: section == 'friends',
+                          ),
+                          link(
+                            Icons.campaign_outlined,
+                            'Updates',
+                            () => select('updates'),
+                            active: current == 'updates',
+                            unread: channels.any(
+                              (c) =>
+                                  c['name'] == 'updates' &&
+                                  c['unread'] == true &&
+                                  c['muted'] != true,
+                            ),
+                          ),
+                          link(
+                            Icons.forum_outlined,
+                            'DMs',
+                            () => open('messages'),
+                            active: section == 'messages',
+                          ),
+                          link(
+                            Icons.calendar_month_outlined,
+                            'Calendar',
+                            () => open('calendar'),
+                            active: section == 'calendar',
+                          ),
+                          link(
+                            Icons.how_to_vote_outlined,
+                            'Game reports',
+                            () => open('votes'),
+                            active: section == 'votes',
+                          ),
+                          link(
+                            Icons.groups_outlined,
+                            'Lobbies',
+                            () => open('lobbies'),
+                            active: section == 'lobbies',
+                          ),
+                          if (channels.any((c) => c['name'] == 'rules'))
+                            link(
+                              Icons.rule,
+                              'Rules',
+                              () => select('rules'),
+                              active: current == 'rules',
+                            ),
+                          if (channels.any((c) => c['name'] == 'status'))
+                            link(
+                              Icons.monitor_heart_outlined,
+                              'Status',
+                              () => select('status'),
+                              active: current == 'status',
+                            ),
+                          const Divider(height: 12),
+                        ],
                       ),
                     ),
-                    link(
-                      Icons.forum_outlined,
-                      'DMs',
-                      () => open('messages'),
-                      active: section == 'messages',
-                    ),
-                    link(
-                      Icons.calendar_month_outlined,
-                      'Calendar',
-                      () => open('calendar'),
-                      active: section == 'calendar',
-                    ),
-                    link(
-                      Icons.how_to_vote_outlined,
-                      'Game reports',
-                      () => open('votes'),
-                      active: section == 'votes',
-                    ),
-                    link(
-                      Icons.groups_outlined,
-                      'Lobbies',
-                      () => open('lobbies'),
-                      active: section == 'lobbies',
-                    ),
-                    const Divider(height: 20),
-                  ],
+                  ),
                 ),
-              ),
               Expanded(
                 child: StatefulBuilder(
                   builder: (ctx, update) => ListView(
@@ -984,6 +1277,13 @@ class _DesktopState extends State<Desktop> with TrayListener, WindowListener {
   @override
   Widget build(BuildContext context) => MaterialApp(
     navigatorKey: nav,
+    builder: (_, child) => Listener(
+      onPointerDown: (_) => activity(),
+      onPointerHover: (_) => activity(),
+      onPointerMove: (_) => activity(),
+      onPointerSignal: (_) => activity(),
+      child: child,
+    ),
     debugShowCheckedModeBanner: false,
     title: 'OpenPak Community',
     theme: openPakLight(),

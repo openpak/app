@@ -1,3 +1,4 @@
+import 'package:community/shared/player_avatar.dart';
 import 'dart:async';
 import 'dart:convert';
 import 'package:flutter/material.dart';
@@ -11,6 +12,45 @@ import 'package:community/shared/staff_panel.dart';
 import 'package:community/shared/lobbies.dart';
 
 void main() {
+  testWidgets(
+    'OpenVerse profile requests friendship using only the verified handle',
+    (tester) async {
+      Map? sent;
+      final api = OpenPakApi(
+        baseUrl: 'https://test.invalid',
+        client: MockClient((req) async {
+          expect(req.url.path, endsWith('/me/friends/requests'));
+          sent = jsonDecode(req.body);
+          return http.Response('{}', 200);
+        }),
+      );
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: desktopTheme(),
+          home: Scaffold(
+            body: Center(
+              child: PlayerAvatar(
+                api: api,
+                name: '',
+                lookup: () async => {
+                  'handle': 'player',
+                  'relationship': 'none',
+                  'display_name': 'Private name',
+                },
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.tap(find.byType(PlayerAvatar));
+      await tester.pumpAndSettle();
+      expect(find.text('@player'), findsOneWidget);
+      expect(find.text('Private name'), findsNothing);
+      await tester.tap(find.text('Add friend'));
+      await tester.pumpAndSettle();
+      expect(sent, {'kind': 'handle', 'friend_code': 'player'});
+    },
+  );
   testWidgets(
     'Empty help, latest at bottom, share a link and follow the original',
     (tester) async {
@@ -169,6 +209,12 @@ void main() {
     final api = OpenPakApi(
       baseUrl: 'https://test.invalid',
       client: MockClient((req) async {
+        if (req.url.path.endsWith('/community/lobbies')) {
+          return http.Response(
+            '{"games":[{"title":"ARMS","rooms":[{"players":["self",""],"capacity":4}],"available":true},{"title":"Splatoon 2","available":false}]}',
+            200,
+          );
+        }
         if (req.method == 'GET') return http.Response('{"friends":[]}', 200);
         return http.Response(
           jsonEncode({
@@ -198,6 +244,14 @@ void main() {
         home: Lobbies(api: api, catalogue: Future.value([])),
       ),
     );
+    await tester.pumpAndSettle();
+    expect(find.text('Worldwide race'), findsNothing);
+    expect(find.text('Feed unavailable'), findsOneWidget);
+    await tester.tap(find.text('Lobby 1'));
+    await tester.pumpAndSettle();
+    expect(find.text('Player 2'), findsOneWidget);
+    expect(find.text('You'), findsOneWidget);
+    await tester.tap(find.text('Community groups'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Worldwide race'));
     await tester.pumpAndSettle();

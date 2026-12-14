@@ -103,7 +103,12 @@ class _VerseFeedState extends State<VerseFeed> {
               children: [
                 PlayerAvatar(
                   api: widget.api,
-                  name: p['author'],
+                  name: '',
+                  lookup: () => widget.api.verse({
+                    'game': int.parse(widget.game.id),
+                    'action': 'profile',
+                    'post': id,
+                  }),
                   avatarUrl: media(p['avatar']),
                   contextLabel: p['official'] == true
                       ? 'Official account'
@@ -251,7 +256,11 @@ class _VerseFeedState extends State<VerseFeed> {
             child: const Text('OpenVerse unavailable · Retry'),
           ),
         const SizedBox(height: 8),
-        if (!loading && !error && posts.isEmpty)
+        if ((feed?['unavailable'] as int? ?? 0) > 0)
+          const Text(
+            'Some posts are unavailable while their authors are verified.',
+          )
+        else if (!loading && !error && posts.isEmpty)
           const Padding(
             padding: EdgeInsets.symmetric(vertical: 28),
             child: Center(child: Text('No posts yet in this community.')),

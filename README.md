@@ -160,8 +160,7 @@ Desktop game channels use the signed-in OpenVerse feed. The public composer
 requires an explicit action and observes account restrictions and the
 280-character limit. Calendar opens a daily schedule and individual details.
 
-Tap a player avatar to check their card. Confirmed friends see the OpenPak
-handle and can start a DM. When both qualify for Community, the card includes
+Tap a player avatar to check their card. Eligible players see a handle and can request friendship. Confirmed friends can start a DM. When both qualify for Community, the card includes
 up to five recent games and playtime. No real names appear on the card.
 
 Channel search includes archived Updates and Rules. Network status uses
@@ -170,3 +169,7 @@ the public status dashboard and refreshes once per minute while active.
 ### Community conversations
 
 Use Share to send a reference and optional note to another writable channel. Previews require access to the original post. New messages appear at the bottom. Scroll up to load earlier history. Public Community groups and player limits are in Lobbies. The message composer has no room-size menu.
+
+Choose Game servers in Lobbies to search supported public matchmaking rooms. Occupied games appear first. Only the viewer and visible friends have identifiable slots. Community groups are listed separately. OpenVerse shows verified handles and withholds unresolved posts.
+
+On desktop, the sidebar avatar opens the presence dropdown and the gear opens searchable preferences. Online switches to Away after five idle minutes in the app. Manual Away, Do not disturb and Invisible persist. Toggle the shortcut section beside the logo to hide or show Rules, Status and the other shortcuts for this account.
