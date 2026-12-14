@@ -1,6 +1,11 @@
 name: Community builds
 on:
   workflow_dispatch:
+    inputs:
+      apple_silicon:
+        description: Use an Apple Silicon host instead of Intel for Apple builds
+        type: boolean
+        default: false
   pull_request:
   push:
     branches: [community-pilot-468, main]
@@ -47,6 +52,8 @@ jobs:
           if-no-files-found: error
   ios:
     uses: ./.github/workflows/ios.yml
+    with:
+      apple_silicon: ${{ inputs.apple_silicon || false }}
 
   windows:
     strategy:
@@ -117,7 +124,7 @@ jobs:
           if-no-files-found: error
 
   macos:
-    runs-on: macos-15
+    runs-on: ${{ inputs.apple_silicon && 'macos-15' || 'macos-15-intel' }}
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09

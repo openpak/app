@@ -140,3 +140,8 @@ An unconfirmed send keeps its retry ID until edited or access is lost.
 
 Staff-approved Community announcements appear under Pakka Updates with
 their publication key and revision. Only the server supplies these cards.
+
+Apple jobs default to an Intel Mac host. For a manual run, select
+**Use an Apple Silicon host** to switch both Apple jobs to the other
+runner pool. Either host must produce both macOS slices and the ARM64
+iPhone binary. The workflow checks the binaries before upload.
