@@ -11,6 +11,8 @@ void main() {
     'api_rewards',
     'community_page',
     'chat_page',
+    'voice',
+    'voice_page',
     'l10n',
     'widgets',
     'theme',

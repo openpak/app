@@ -9,9 +9,8 @@ import 'widgets.dart';
 
 /// What a message shows: its text, or what kind of message it was, as the
 /// website words it.
-String chatLine(AppLocalizations l, ChatMessage m) => m.isText
-    ? m.body
-    : l.chatSpecialMessage('${m.kind[0].toUpperCase()}${m.kind.substring(1)}');
+String chatLine(AppLocalizations l, ChatMessage m) =>
+    m.isText ? m.body : l.chatSpecialMessage('${m.kind[0].toUpperCase()}${m.kind.substring(1)}');
 
 /// Conversations, newest first, as on the website's chat page. A peer who is
 /// not a friend any more shows by account id, the same as there.
@@ -33,10 +32,10 @@ class _ConversationsPageState extends State<ConversationsPage> {
   }
 
   void _reload() => setState(() {
-    _data = Future.wait([widget.api.conversations(), widget.api.friends()]).then((r) => (
-      r[0] as List<Conversation>,
-      {for (final f in r[1] as List<Friend>) f.accountId: f.displayName},
-    ));
+    _data = Future.wait([
+      widget.api.conversations(),
+      widget.api.friends(),
+    ]).then((r) => (r[0] as List<Conversation>, {for (final f in r[1] as List<Friend>) f.accountId: f.displayName}));
   });
 
   @override
@@ -45,7 +44,22 @@ class _ConversationsPageState extends State<ConversationsPage> {
     final l = context.l10n;
     return Scaffold(
       extendBodyBehindAppBar: true,
-      appBar: glassAppBar(title: Text(l.chatTitle)),
+      appBar: glassAppBar(
+        title: Text(l.chatTitle),
+        actions: [
+          TextButton.icon(
+            icon: const Icon(Icons.edit_square),
+            label: const Text('New message'),
+            onPressed: () async {
+              await Navigator.push(
+                context,
+                MaterialPageRoute(builder: (_) => FriendsDirectory(api: widget.api, compose: true)),
+              );
+              if (mounted) _reload();
+            },
+          ),
+        ],
+      ),
       body: RefreshIndicator(
         edgeOffset: glassTop(context),
         onRefresh: () async => _reload(),
@@ -82,9 +96,11 @@ class _ConversationsPageState extends State<ConversationsPage> {
                             style: TextStyle(color: t.muted),
                           ),
                           onTap: () async {
-                            await Navigator.of(context).push(MaterialPageRoute(
-                              builder: (_) => ChatPage(api: widget.api, peer: c.peer, name: names[c.peer] ?? c.peer),
-                            ));
+                            await Navigator.of(context).push(
+                              MaterialPageRoute(
+                                builder: (_) => ChatPage(api: widget.api, peer: c.peer, name: names[c.peer] ?? c.peer),
+                              ),
+                            );
                             _reload();
                           },
                         ),
@@ -159,7 +175,8 @@ class _ChatPageState extends State<ChatPage> {
     setState(() => _sending = true);
     try {
       await widget.api.sendChat(widget.peer, text);
-      _input.clear();
+      if (!mounted) return;
+      if (_input.text.trim() == text) _input.clear();
       await _fetch();
     } on ApiException catch (e) {
       if (mounted) showToast(context, apiErrorText(context.l10n, e));
@@ -182,7 +199,9 @@ class _ChatPageState extends State<ChatPage> {
                 : !_loaded
                 ? const Center(child: CircularProgressIndicator())
                 : _messages.isEmpty
-                ? Center(child: Text(l.chatNoMessages, style: TextStyle(color: t.muted)))
+                ? Center(
+                    child: Text(l.chatNoMessages, style: TextStyle(color: t.muted)),
+                  )
                 : ListView.builder(
                     reverse: true,
                     padding: const EdgeInsets.all(16),
@@ -215,6 +234,9 @@ class _ChatPageState extends State<ChatPage> {
                   Expanded(
                     child: TextField(
                       controller: _input,
+                      autofocus: true,
+                      textInputAction: TextInputAction.send,
+                      onEditingComplete: () {},
                       minLines: 1,
                       maxLines: 4,
                       textCapitalization: TextCapitalization.sentences,
@@ -222,11 +244,7 @@ class _ChatPageState extends State<ChatPage> {
                       onSubmitted: (_) => _send(),
                     ),
                   ),
-                  IconButton(
-                    tooltip: l.chatSend,
-                    onPressed: _sending ? null : _send,
-                    icon: const Icon(Icons.send),
-                  ),
+                  IconButton(tooltip: l.chatSend, onPressed: _sending ? null : _send, icon: const Icon(Icons.send)),
                 ],
               ),
             ),
@@ -235,4 +253,69 @@ class _ChatPageState extends State<ChatPage> {
       ),
     );
   }
+}
+
+class FriendsDirectory extends StatefulWidget {
+  const FriendsDirectory({super.key, required this.api, this.compose = false});
+  final OpenPakApi api;
+  final bool compose;
+  @override
+  State<FriendsDirectory> createState() => _FriendsDirectoryState();
+}
+
+class _FriendsDirectoryState extends State<FriendsDirectory> {
+  String query = "";
+  late Future<List<Friend>> friends = widget.api.friends();
+  @override
+  Widget build(BuildContext context) => Scaffold(
+    appBar: AppBar(
+      title: Text(widget.compose ? 'New message' : 'Friends'),
+      actions: [
+        IconButton(
+          tooltip: 'Refresh',
+          onPressed: () => setState(() => friends = widget.api.friends()),
+          icon: const Icon(Icons.refresh),
+        ),
+      ],
+    ),
+    body: FutureBuilder(
+      future: friends,
+      builder: (context, state) {
+        if (state.hasError) return const Center(child: Text('Could not load friends. Try Refresh.'));
+        if (!state.hasData) return const Center(child: CircularProgressIndicator());
+        if (state.data!.isEmpty) return const Center(child: Text('Your OpenPak friends will appear here.'));
+        final matches = state.data!.where(
+          (f) => f.displayName.toLowerCase().contains(query) || f.accountId.toLowerCase().contains(query),
+        );
+        return ListView(
+          padding: const EdgeInsets.all(16),
+          children: [
+            TextField(
+              autofocus: widget.compose,
+              decoration: const InputDecoration(prefixIcon: Icon(Icons.search), hintText: 'Search friends'),
+              onChanged: (v) => setState(() => query = v.trim().toLowerCase()),
+            ),
+            if (matches.isEmpty) const ListTile(title: Text('No matching friends')),
+            for (final f in matches)
+              ListTile(
+                leading: Icon(Icons.circle, color: f.online ? const Color(0xff70e5d3) : Colors.grey, size: 12),
+                title: Text(f.displayName),
+                subtitle: Text(f.online ? f.titleName ?? 'Online' : 'Offline'),
+                trailing: const Icon(Icons.chat_bubble_outline),
+                onTap: () {
+                  final route = MaterialPageRoute<void>(
+                    builder: (_) => ChatPage(api: widget.api, peer: f.accountId, name: f.displayName),
+                  );
+                  if (widget.compose) {
+                    Navigator.pushReplacement(context, route);
+                  } else {
+                    Navigator.push(context, route);
+                  }
+                },
+              ),
+          ],
+        );
+      },
+    ),
+  );
 }

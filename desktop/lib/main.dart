@@ -8,7 +8,7 @@ import 'shared/api.dart';
 import 'shared/chat_page.dart';
 import 'shared/community_page.dart';
 import 'shared/l10n.dart';
-import 'shared/pakka_page.dart';
+import 'shared/voice_page.dart';
 import 'shared/session.dart';
 import 'shared/support_page.dart';
 import 'shared/theme.dart';
@@ -141,8 +141,8 @@ class _DesktopState extends State<Desktop> with TrayListener, WindowListener {
       Menu(
         items: [
           MenuItem(key: 'show', label: 'Show OpenPak'),
-          MenuItem(key: 'updates', label: 'Pakka Updates'),
-          MenuItem(key: 'messages', label: 'Messages'),
+          MenuItem(key: 'updates', label: 'Updates'),
+          MenuItem(key: 'messages', label: 'DMs'),
           MenuItem(key: 'help', label: 'Help'),
           MenuItem.separator(),
           MenuItem(key: 'read_all', label: 'Mark all as read ($count)'),
@@ -228,6 +228,8 @@ class _DesktopState extends State<Desktop> with TrayListener, WindowListener {
       return;
     }
     final page = switch (key) {
+      'friends' => FriendsDirectory(api: api),
+      'voice' => VoicePage(api: api, desktop: true),
       'messages' => ConversationsPage(api: api),
       'help' => SupportPage(api: api),
       'votes' => GameResults(api: api),
@@ -248,62 +250,84 @@ class _DesktopState extends State<Desktop> with TrayListener, WindowListener {
     super.dispose();
   }
 
+  final collapsed = <String>{};
+  String groupFor(Map c) {
+    final category = c['category'] as String? ?? 'community';
+    if (category == 'start') return 'Start here';
+    if (category == 'platforms') return 'Platforms';
+    if (category != 'community' && category != 'support') return category;
+    return switch (c['name']) {
+      'help' || 'ayuda' || 'ajuda' => 'Help',
+      'development' || 'bugs' || 'suggestions' => 'Development',
+      'staff' => 'Staff',
+      'splatoon' || 'openmaker' || 'mario-kart' || 'minecraft' => 'Games',
+      _ => category == 'support' ? 'Help' : 'Community',
+    };
+  }
+
   Widget sidebar(
     BuildContext context,
     List<Map> channels,
     String current,
-    ValueChanged<String> select,
-  ) {
-    if (MediaQuery.sizeOf(context).width < 760) {
+    ValueChanged<String> select, {
+    bool drawer = false,
+  }) {
+    const accent = Color(0xff70e5d3);
+    const logo = Image(
+      image: AssetImage('assets/openpak.png'),
+      width: 34,
+      height: 34,
+    );
+    if (!drawer && MediaQuery.sizeOf(context).width < 700) {
       return Material(
         color: const Color(0xff10161e),
         child: SizedBox(
           width: 54,
-          child: SafeArea(
-            child: ListView(
-              padding: const EdgeInsets.symmetric(vertical: 10),
-              children: [
+          child: ListView(
+            children: [
+              IconButton(
+                tooltip: 'Updates',
+                icon: logo,
+                onPressed: () => select('updates'),
+              ),
+              IconButton(
+                tooltip: 'Channels',
+                icon: const Icon(Icons.menu),
+                onPressed: () => showDialog<void>(
+                  context: context,
+                  builder: (ctx) => Align(
+                    alignment: Alignment.centerLeft,
+                    child: sidebar(ctx, channels, current, (name) {
+                      Navigator.pop(ctx);
+                      select(name);
+                    }, drawer: true),
+                  ),
+                ),
+              ),
+              for (final e in {
+                'friends': Icons.people_outline,
+                'messages': Icons.forum_outlined,
+                'voice': Icons.headset_mic_outlined,
+                'votes': Icons.how_to_vote_outlined,
+                'help': Icons.help_outline,
+              }.entries)
                 IconButton(
-                  tooltip: 'Pakka Updates',
-                  icon: const PakkaAvatar(),
-                  onPressed: () => select('updates'),
+                  tooltip: const {
+                    'friends': 'Friends',
+                    'messages': 'DMs',
+                    'voice': 'Voice channels',
+                    'votes': 'Game reports',
+                    'help': 'Help & tickets',
+                  }[e.key],
+                  onPressed: () => open(e.key),
+                  icon: Icon(e.value),
                 ),
-                PopupMenuButton<String>(
-                  tooltip: 'Channels',
-                  icon: const Icon(Icons.tag),
-                  onSelected: select,
-                  itemBuilder: (_) => [
-                    for (final c in channels)
-                      PopupMenuItem(
-                        value: c['name'] as String,
-                        child: Text(
-                          "${c['private'] == true ? '🔒 ' : '# '}${c['name']}${c['unread'] == true && c['muted'] != true ? ' •' : ''}",
-                        ),
-                      ),
-                  ],
-                ),
-                IconButton(
-                  tooltip: 'Messages',
-                  onPressed: () => open('messages'),
-                  icon: const Icon(Icons.forum_outlined),
-                ),
-                IconButton(
-                  tooltip: 'Game reports',
-                  onPressed: () => open('votes'),
-                  icon: const Icon(Icons.how_to_vote_outlined),
-                ),
-                IconButton(
-                  tooltip: 'Help & tickets',
-                  onPressed: () => open('help'),
-                  icon: const Icon(Icons.help_outline),
-                ),
-                IconButton(
-                  tooltip: 'Sign out',
-                  onPressed: () => endSession(true),
-                  icon: const Icon(Icons.logout),
-                ),
-              ],
-            ),
+              IconButton(
+                tooltip: 'Sign out',
+                icon: const Icon(Icons.logout),
+                onPressed: () => endSession(true),
+              ),
+            ],
           ),
         ),
       );
@@ -314,113 +338,206 @@ class _DesktopState extends State<Desktop> with TrayListener, WindowListener {
       VoidCallback action, {
       bool active = false,
       bool unread = false,
-    }) => ListTile(
-      dense: true,
-      selected: active,
-      selectedTileColor: const Color(0xff174744),
-      selectedColor: const Color(0xff7ef4dc),
-      textColor: const Color(0xffd0d5df),
-      iconColor: const Color(0xffa5b1be),
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-      leading: Icon(icon, size: 19),
-      title: Text(name, overflow: TextOverflow.ellipsis),
-      trailing: unread
-          ? const Icon(Icons.circle, size: 8, color: Color(0xff66e8cf))
-          : null,
-      onTap: action,
+      bool followed = false,
+    }) => Padding(
+      padding: const EdgeInsets.symmetric(vertical: 1),
+      child: Material(
+        color: active ? const Color(0xff204743) : Colors.transparent,
+        borderRadius: BorderRadius.circular(8),
+        child: InkWell(
+          onTap: action,
+          borderRadius: BorderRadius.circular(8),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+            child: Row(
+              children: [
+                Icon(
+                  icon,
+                  size: 18,
+                  color: active ? accent : const Color(0xff9aa9bd),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Text(
+                    name,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: 15,
+                      fontWeight: active || unread
+                          ? FontWeight.w700
+                          : FontWeight.w500,
+                      color: active || unread
+                          ? Colors.white
+                          : const Color(0xffc2ccda),
+                    ),
+                  ),
+                ),
+                if (followed)
+                  const Icon(Icons.star_rounded, size: 15, color: accent),
+                if (unread) const Icon(Icons.circle, size: 8, color: accent),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+    final groups = {
+      for (final g in [
+        'Start here',
+        'Community',
+        'Voice channels',
+        'Games',
+        'Help',
+        'Development',
+        'Platforms',
+        'Staff',
+      ])
+        g: <Map>[],
+    };
+    for (final c in channels) {
+      if (c['name'] != 'updates') (groups[groupFor(c)] ??= []).add(c);
+    }
+    groups['Help']!.sort(
+      (a, b) => ['help', 'ayuda', 'ajuda']
+          .indexOf(a['name'])
+          .compareTo(['help', 'ayuda', 'ajuda'].indexOf(b['name'])),
     );
     return SizedBox(
-      width: 240,
+      width: 234,
       child: Material(
         color: const Color(0xff10161e),
         child: SafeArea(
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(12, 18, 12, 10),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                const Padding(
-                  padding: EdgeInsets.only(left: 12, bottom: 22),
-                  child: Row(
-                    children: [
-                      PakkaAvatar(size: 42),
-                      SizedBox(width: 12),
-                      Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            'OpenPak',
-                            style: TextStyle(
-                              fontSize: 18,
-                              fontWeight: FontWeight.w800,
-                              color: Colors.white,
-                            ),
-                          ),
-                          Text(
-                            'Community',
-                            style: TextStyle(color: Color(0xff64dec5)),
-                          ),
-                        ],
+          child: Column(
+            children: [
+              const Padding(
+                padding: EdgeInsets.fromLTRB(19, 15, 12, 15),
+                child: Row(
+                  children: [
+                    logo,
+                    SizedBox(width: 12),
+                    Text(
+                      'OpenPak',
+                      style: TextStyle(
+                        fontWeight: FontWeight.w800,
+                        fontSize: 19,
                       ),
-                    ],
-                  ),
+                    ),
+                  ],
                 ),
-                link(
-                  Icons.campaign_outlined,
-                  'Pakka Updates',
-                  () => select('updates'),
-                  active: current == 'updates',
-                ),
-                link(Icons.forum_outlined, 'Messages', () => open('messages')),
-                link(
-                  Icons.how_to_vote_outlined,
-                  'Game reports',
-                  () => open('votes'),
-                ),
-                const Divider(height: 24, color: Color(0xff2b3542)),
-                Expanded(
-                  child: ListView(
+              ),
+              const Divider(height: 1),
+              Expanded(
+                child: StatefulBuilder(
+                  builder: (ctx, update) => ListView(
+                    padding: const EdgeInsets.all(10),
                     children: [
-                      for (final group
-                          in channels
-                              .where((c) => c['name'] != 'updates')
-                              .map((c) => c['category'] ?? 'Community')
-                              .toSet()) ...[
-                        Padding(
-                          padding: const EdgeInsets.fromLTRB(14, 15, 0, 6),
-                          child: Text(
-                            group.toString().toUpperCase(),
-                            style: const TextStyle(
-                              letterSpacing: 1.6,
-                              fontSize: 11,
-                              color: Color(0xff899aae),
-                              fontWeight: FontWeight.bold,
+                      link(
+                        Icons.people_outline,
+                        'Friends',
+                        () => open('friends'),
+                      ),
+                      link(
+                        Icons.campaign_outlined,
+                        'Updates',
+                        () => select('updates'),
+                        active: current == 'updates',
+                        unread: channels.any(
+                          (c) =>
+                              c['name'] == 'updates' &&
+                              c['unread'] == true &&
+                              c['muted'] != true,
+                        ),
+                      ),
+                      link(Icons.forum_outlined, 'DMs', () => open('messages')),
+                      link(
+                        Icons.how_to_vote_outlined,
+                        'Game reports',
+                        () => open('votes'),
+                      ),
+                      const Divider(height: 20),
+                      for (final g in groups.entries)
+                        if (g.value.isNotEmpty ||
+                            g.key == 'Voice channels') ...[
+                          InkWell(
+                            onTap: () => update(() {
+                              if (!collapsed.remove(g.key)) {
+                                collapsed.add(g.key);
+                              }
+                            }),
+                            child: Padding(
+                              padding: const EdgeInsets.symmetric(vertical: 8),
+                              child: Row(
+                                children: [
+                                  Icon(
+                                    collapsed.contains(g.key)
+                                        ? Icons.chevron_right
+                                        : Icons.expand_more,
+                                    size: 17,
+                                    color: const Color(0xff93a4ba),
+                                  ),
+                                  const SizedBox(width: 4),
+                                  Expanded(
+                                    child: Text(
+                                      g.key.toUpperCase(),
+                                      style: const TextStyle(
+                                        fontWeight: FontWeight.w800,
+                                        letterSpacing: 1.2,
+                                        fontSize: 11.5,
+                                        color: Color(0xffa0aec0),
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ),
                             ),
                           ),
-                        ),
-                        for (final c in channels.where(
-                          (c) =>
-                              c['name'] != 'updates' &&
-                              (c['category'] ?? 'Community') == group,
-                        ))
-                          link(
-                            c['private'] == true
-                                ? Icons.lock_outline
-                                : Icons.tag,
-                            c['name'],
-                            () => select(c['name']),
-                            active: current == c['name'],
-                            unread: c['unread'] == true && c['muted'] != true,
-                          ),
-                      ],
+                          if (g.key == 'Voice channels' &&
+                              !collapsed.contains(g.key))
+                            link(
+                              Icons.volume_up_outlined,
+                              'Game & code rooms',
+                              () => open('voice'),
+                            ),
+                          for (final c in g.value)
+                            if (!collapsed.contains(g.key) ||
+                                current == c['name'] ||
+                                c['unread'] == true && c['muted'] != true)
+                              link(
+                                c['private'] == true
+                                    ? Icons.lock_outline
+                                    : c['name'] == 'rules'
+                                    ? Icons.rule
+                                    : Icons.tag,
+                                c['name'],
+                                () => select(c['name']),
+                                active: current == c['name'],
+                                unread:
+                                    c['unread'] == true && c['muted'] != true,
+                                followed: c['following'] == true,
+                              ),
+                        ],
                     ],
                   ),
                 ),
-                const Divider(color: Color(0xff2b3542)),
-                link(Icons.help_outline, 'Help & tickets', () => open('help')),
-                link(Icons.logout, 'Sign out', () => endSession(true)),
-              ],
-            ),
+              ),
+              const Divider(height: 1),
+              Row(
+                children: [
+                  Expanded(
+                    child: link(
+                      Icons.support_agent,
+                      'Help & tickets',
+                      () => open('help'),
+                    ),
+                  ),
+                  IconButton(
+                    tooltip: 'Sign out',
+                    icon: const Icon(Icons.logout, size: 19),
+                    onPressed: () => endSession(true),
+                  ),
+                ],
+              ),
+            ],
           ),
         ),
       ),
@@ -553,7 +670,11 @@ class _LoginState extends State<Login> {
                   children: [
                     const Row(
                       children: [
-                        PakkaAvatar(size: 64),
+                        Image(
+                          image: AssetImage('assets/openpak.png'),
+                          width: 64,
+                          height: 64,
+                        ),
                         SizedBox(width: 18),
                         Column(
                           crossAxisAlignment: CrossAxisAlignment.start,

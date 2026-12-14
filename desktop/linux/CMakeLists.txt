@@ -73,6 +73,10 @@ set_target_properties(${BINARY_NAME}
 # Generated plugin build rules, which manage building the plugins and adding
 # them to the application.
 include(flutter/generated_plugins.cmake)
+# WebRTC sets an unused global messenger on newer Clang releases.
+if(TARGET flutter_webrtc_plugin AND CMAKE_CXX_COMPILER_ID MATCHES "Clang")
+  target_compile_options(flutter_webrtc_plugin PRIVATE -Wno-error=unused-but-set-global -Wno-unknown-warning-option)
+endif()
 
 
 # === Installation ===

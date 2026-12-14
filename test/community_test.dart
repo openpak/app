@@ -92,7 +92,7 @@ void main() {
       );
       await tester.pumpWidget(localizedApp(home: CommunityPage(api: api)));
       await tester.pumpAndSettle();
-      expect(find.text('Pakka · Official'), findsOneWidget);
+      expect(find.text('Ask Pakka'), findsNothing);
       expect(find.byType(TextField), findsNothing);
       await tester.tap(find.byType(DropdownButton<String>));
       await tester.pumpAndSettle();

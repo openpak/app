@@ -32,12 +32,18 @@ assets/icon.svg as ~/.local/share/icons/hicolor/scalable/apps/org.openpak.commun
 ## Controls
 
 Use the sidebar for channels, messages, game reports, tickets and sign-out.
-Narrow windows show the channel picker under #. The tray menu can restore the
-window, open Updates, Messages or Help, mark all read, silence the badge or
+Narrow windows show the channel picker under Channels. The tray menu can restore the
+window, open Updates, DMs or Help, mark all read, silence the badge or
 quit. Linux needs gdbus and a StatusNotifier watcher for background operation.
 When a tray is available, closing hides the window. Without a tray, closing
 exits. Linux notifications use notify-send and contain no message text.
 
-The window can narrow to 380 × 420 logical pixels. Below 760 pixels wide,
-use the # icon on the left to switch channels. Reopening the Linux launcher
+The window can narrow to 380 × 420 logical pixels. Below 700 pixels wide,
+use the menu icon on the left to switch channels. Reopening the Linux launcher
 brings the existing window forward.
+
+Choose Friends or DMs → New message to search for a friend and start a chat.
+Voice channels opens game and invite-code rooms. Joining starts audio. Leave
+before hiding the app to end the call. Linux builds require libpulse-dev.
+The paperclip adds one PNG, JPEG, TXT or LOG up to 1 MiB to a regular channel
+message. Channel settings under the three dots include staff controls.

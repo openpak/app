@@ -14,8 +14,9 @@ String gameName(String title) =>
 /// joined by its code. Once joined, the page is the call: who is there, who
 /// is talking, mute and leave.
 class VoicePage extends StatefulWidget {
-  const VoicePage({super.key, required this.api, this.sessionFactory = VoiceSession.new});
+  const VoicePage({super.key, required this.api, this.desktop = false, this.sessionFactory = VoiceSession.new});
   final OpenPakApi api;
+  final bool desktop;
 
   /// Tests replace the WebRTC session; the app never does.
   final VoiceSession Function(OpenPakApi api, String code) sessionFactory;
@@ -129,7 +130,12 @@ class _VoicePageState extends State<VoicePage> {
       child: ListView(
         padding: pagePadding(context),
         children: [
-          Text(l.voiceIntro, style: TextStyle(color: t.muted)),
+          Text(
+            widget.desktop
+                ? "Join your game or share a room code. Your microphone starts when you join or create a room."
+                : l.voiceIntro,
+            style: TextStyle(color: t.muted),
+          ),
           const SizedBox(height: 8),
           SectionLabel(l.voiceYourGame),
           FutureBuilder(
@@ -286,67 +292,70 @@ class _VoicePageState extends State<VoicePage> {
       // Clear of the glass header; the call does not scroll under it.
       padding: EdgeInsets.only(top: glassTop(context)),
       child: Column(
-      children: [
-        ListTile(
-          title: Text(room.isGame ? l.voiceGameRoom(gameName(room.title), room.code) : l.voiceCodeRoom(room.code)),
-          subtitle: Text(l.voiceCount(peers.length + 1, room.maxMembers)),
-          trailing: IconButton(
-            tooltip: l.voiceCopyCode,
-            icon: const Icon(Icons.copy),
-            onPressed: () => copyToClipboard(context, room.code, l.voiceCodeCopied),
+        children: [
+          ListTile(
+            title: Text(room.isGame ? l.voiceGameRoom(gameName(room.title), room.code) : l.voiceCodeRoom(room.code)),
+            subtitle: Text(l.voiceCount(peers.length + 1, room.maxMembers)),
+            trailing: IconButton(
+              tooltip: l.voiceCopyCode,
+              icon: const Icon(Icons.copy),
+              onPressed: () => copyToClipboard(context, room.code, l.voiceCodeCopied),
+            ),
           ),
-        ),
-        const Divider(height: 1),
-        Expanded(
-          child: ListView(
-            padding: const EdgeInsets.symmetric(vertical: 8),
-            children: [
-              _PeerTile(peer: me, self: true),
-              for (final p in peers) _PeerTile(peer: p),
-              if (peers.isEmpty)
-                Padding(
-                  padding: const EdgeInsets.all(24),
-                  child: Text(
-                    l.voiceAlone(room.code),
-                    textAlign: TextAlign.center,
-                    style: TextStyle(color: t.muted),
-                  ),
-                ),
-            ],
-          ),
-        ),
-        SafeArea(
-          top: false,
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
-            child: Row(
+          const Divider(height: 1),
+          Expanded(
+            child: ListView(
+              padding: const EdgeInsets.symmetric(vertical: 8),
               children: [
-                IconButton.filledTonal(
-                  tooltip: l.voiceSpeaker,
-                  isSelected: s.speaker,
-                  icon: const Icon(Icons.volume_down),
-                  selectedIcon: const Icon(Icons.volume_up),
-                  onPressed: s.toggleSpeaker,
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: FilledButton.icon(
-                    // A plain backgroundBuilder, or the theme's gradient paints over the red.
-                    style: s.muted
-                        ? FilledButton.styleFrom(backgroundColor: t.bad).copyWith(backgroundBuilder: (_, _, child) => child!)
-                        : null,
-                    icon: Icon(s.muted ? Icons.mic_off : Icons.mic),
-                    label: Text(s.muted ? l.voiceUnmute : l.voiceMute),
-                    onPressed: s.toggleMute,
+                _PeerTile(peer: me, self: true),
+                for (final p in peers) _PeerTile(peer: p),
+                if (peers.isEmpty)
+                  Padding(
+                    padding: const EdgeInsets.all(24),
+                    child: Text(
+                      l.voiceAlone(room.code),
+                      textAlign: TextAlign.center,
+                      style: TextStyle(color: t.muted),
+                    ),
                   ),
-                ),
-                const SizedBox(width: 12),
-                OutlinedButton.icon(icon: const Icon(Icons.call_end), label: Text(l.voiceLeave), onPressed: _leave),
               ],
             ),
           ),
-        ),
-      ],
+          SafeArea(
+            top: false,
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
+              child: Row(
+                children: [
+                  if (!widget.desktop)
+                    IconButton.filledTonal(
+                      tooltip: l.voiceSpeaker,
+                      isSelected: s.speaker,
+                      icon: const Icon(Icons.volume_down),
+                      selectedIcon: const Icon(Icons.volume_up),
+                      onPressed: s.toggleSpeaker,
+                    ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: FilledButton.icon(
+                      // A plain backgroundBuilder, or the theme's gradient paints over the red.
+                      style: s.muted
+                          ? FilledButton.styleFrom(
+                              backgroundColor: t.bad,
+                            ).copyWith(backgroundBuilder: (_, _, child) => child!)
+                          : null,
+                      icon: Icon(s.muted ? Icons.mic_off : Icons.mic),
+                      label: Text(s.muted ? l.voiceUnmute : l.voiceMute),
+                      onPressed: s.toggleMute,
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  OutlinedButton.icon(icon: const Icon(Icons.call_end), label: Text(l.voiceLeave), onPressed: _leave),
+                ],
+              ),
+            ),
+          ),
+        ],
       ),
     );
   }

@@ -103,7 +103,7 @@ After a rate-limited claim, the app keeps the current screen and waits for the s
 
 ## Community preview
 
-Friends → forum icon opens Pakka Updates, support, OpenVerse game communities
+Friends → forum icon opens Updates, support, OpenVerse game communities
 and the other game sites. Enrolled test accounts can select channels, start
 two-hour rooms, reply, react, report, mute and mark read. Role assignments
 control private channels. This preview uses English controls and refreshes
@@ -133,15 +133,19 @@ from signed releases. The web client is served by the account website.
 Channel tools include follows, history search, pagination and staff controls
 for slow mode, categories, per-role or member permissions and audit history.
 
-Pakka Updates shows official cups and rotations on configured servers.
+Updates shows official cups and rotations on configured servers.
 Reminders follow the account while Community is open. Find players opens
 the matching channel. Plan a room prepares a draft for the active event.
 An unconfirmed send keeps its retry ID until edited or access is lost.
 
-Staff-approved Community announcements appear under Pakka Updates with
+Staff-approved Community announcements appear under Updates with
 their publication key and revision. Only the server supplies these cards.
 
 Apple jobs default to an Intel Mac host. For a manual run, select
 **Use an Apple Silicon host** to switch both Apple jobs to the other
 runner pool. Either host must produce both macOS slices and the ARM64
 iPhone binary. The workflow checks the binaries before upload.
+
+DMs → New message searches friends even before the first conversation.
+Community messages support one file up to 1 MiB (PNG, JPEG, TXT or LOG).
+Pakka moderates in the background. Channel settings hold the role controls.

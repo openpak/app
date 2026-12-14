@@ -46,6 +46,16 @@ void main() {
           expect(jsonDecode(request.body)['challenge'], 'test');
           return http.Response('{"token":"test-bearer"}', 200);
         }
+        if (path == '/api/v1/me/friends') {
+          return http.Response(
+            '{"friends":[{"account_id":"test-friend","display_name":"Taylor"},{"account_id":"second","display_name":"Alex"}]}',
+            200,
+          );
+        }
+        if (path == '/api/v1/me/chat/test-friend' && request.method == 'POST') {
+          expect(jsonDecode(request.body)['body'], 'Hello');
+          calls.add('sent-first-dm');
+        }
         if (path == '/api/v1/me/community') {
           expect(request.headers['Authorization'], 'Bearer test-bearer');
           final channel = jsonDecode(request.body)['channel'];
@@ -93,7 +103,27 @@ void main() {
       await tester.pumpAndSettle();
       expect(session.saved, 'test-bearer');
       expect(find.byType(AppBar), findsNothing);
-      expect(find.text('Pakka Updates'), findsOneWidget);
+      expect(find.text('Updates'), findsWidgets);
+      expect(find.text('Ask Pakka'), findsNothing);
+      expect(find.text('Friends'), findsOneWidget);
+      expect(find.text('DMs'), findsOneWidget);
+      await tester.tap(find.text('DMs'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('New message'));
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byType(TextField), 'tay');
+      await tester.pumpAndSettle();
+      expect(find.text('Alex'), findsNothing);
+      await tester.tap(find.text('Taylor'));
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byType(TextField), 'Hello');
+      await tester.tap(find.byIcon(Icons.send));
+      await tester.pumpAndSettle();
+      expect(calls, contains('sent-first-dm'));
+      await tester.pageBack();
+      await tester.pumpAndSettle();
+      await tester.pageBack();
+      await tester.pumpAndSettle();
       await tester.tap(find.text('english'));
       await tester.pumpAndSettle();
       expect(find.text('Message #english'), findsOneWidget);
