@@ -1464,6 +1464,9 @@ class OpenPakApi {
     await _decode(await http.Response.fromStream(await _http.send(req)), signOutOn401: false);
   }
 
+  Future<Map<String, dynamic>> community(Map<String, Object> command) async =>
+      _decode(await _http.post(_uri("/me/community"), headers: _headers(json: true), body: jsonEncode(command)));
+
   /// GET /me/chat — one entry per peer, newest message first.
   Future<List<Conversation>> conversations() async {
     final body = await _decode(await _http.get(_uri('/me/chat'), headers: _headers()));

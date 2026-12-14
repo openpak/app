@@ -100,3 +100,17 @@ See [LICENSE](LICENSE). AGPL-3.0-only.
 ## Rewards cooldown
 
 After a rate-limited claim, the app keeps the current screen and waits for the server’s cooldown before enabling actions again. It never resubmits the claim automatically.
+
+## Community preview
+
+Friends → forum icon opens Pakka Updates, support, OpenVerse game communities
+and the other game sites. Enrolled test accounts can select channels, start
+two-hour rooms, reply, react, report, mute and mark read. Role assignments
+control private channels. This preview uses English controls and refreshes
+while the page is open. An unavailable pilot does not disable friend chat.
+
+The [desktop preview](desktop/README.md) shares the web interface and sign-in.
+
+During policy tests, Community shows private notices and a separate appeal
+action. Assigned channel staff can open the report queue, review appeals
+and remove posts. These controls do not change game or account access.

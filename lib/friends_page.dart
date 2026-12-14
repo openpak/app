@@ -4,6 +4,7 @@ import 'package:flutter_svg/flutter_svg.dart';
 
 import 'api.dart';
 import 'chat_page.dart';
+import 'community_page.dart';
 import 'l10n.dart';
 import 'theme.dart';
 import 'titles_page.dart' show consoleAsset;
@@ -102,6 +103,13 @@ class FriendsPageState extends State<FriendsPage> {
       appBar: glassAppBar(
         title: Text(l.friendsTitle),
         actions: [
+          IconButton(
+            tooltip: 'Community',
+            icon: const Icon(Icons.forum_outlined),
+            onPressed: () => Navigator.of(context).push(MaterialPageRoute(
+              builder: (_) => CommunityPage(api: widget.api),
+            )),
+          ),
           IconButton(
             tooltip: l.voiceTitle,
             icon: const Icon(Icons.headset_mic_outlined),

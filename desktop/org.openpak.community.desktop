@@ -1,0 +1,7 @@
+[Desktop Entry]
+Type=Application
+Name=OpenPak Community
+Exec=openpak-community
+Icon=org.openpak.community
+Categories=Network;Chat;
+Terminal=false
