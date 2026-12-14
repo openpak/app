@@ -57,7 +57,7 @@ a game and vote on the same setup. OpenVerse posts and replies use a native publ
 Staff rooms expose review counts, the ticket queue link and admin audit
 history where authorised. The original staff channel appears as staff-chat.
 
-Avatar cards show handles only to friends. Recent games require both
+Avatar cards show handles and friendship actions. Recent games require both
 friends to be eligible for Community. Calendar includes scheduled special
 events from Pakka. Challenges are listed by session. Header actions share
 a 14 logical pixel trailing inset.
@@ -69,6 +69,6 @@ to navigate results with the arrows or Enter and Shift+Enter. Escape closes it.
 Rules is a snapshot of the Discord post. Status reads the public network-wide
 dashboard without sending account credentials.
 
-The settings menu opens above the profile bar. Channel descriptions stay in the header.
-Share sends a post link with an optional note. Lobbies lists active public Community groups and participants. It does not enumerate private console sessions.
+Select your avatar for the presence dropdown. Online switches to Away after five idle minutes in the app. The gear opens searchable preferences. The arrow beside OpenPak toggles the shortcuts, including Rules and Status, and remembers your choice. Channel descriptions stay in the header.
+Share sends a post link with an optional note. Lobbies shows public matchmaking from supported game servers. Search by game and expand a room to see occupancy and visible friends. Community groups have a separate tab. It does not enumerate private console sessions.
 Staff tools include incident and report queues, audit logs, and a ticket desk restricted to authorized site administrators. Pakka drafts require review. Opening a T3 Code thread requires confirmation.
