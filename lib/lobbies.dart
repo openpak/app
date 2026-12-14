@@ -11,6 +11,26 @@ const _games = {
   'openmaker': 'Super Mario Maker',
 };
 
+// Some server labels are abbreviated or missing from the voting catalogue.
+String? lobbyCover(String title, List<CatalogItem> catalogue) {
+  final name = title.toLowerCase().replaceAll('’', "'");
+  final id = switch (name) {
+    'astroneer' => '0100E63013E60000',
+    "tmnt: shredder's revenge" => '0100FE701475A000',
+    _ => null,
+  };
+  if (id != null) return '/titles/icon/$id';
+  for (final game in catalogue) {
+    if (game.isTitle &&
+        game.name.toLowerCase().replaceAll('’', "'") == name &&
+        game.artUrl.startsWith('/') &&
+        !game.artUrl.startsWith('//')) {
+      return game.artUrl;
+    }
+  }
+  return null;
+}
+
 class Lobbies extends StatefulWidget {
   const Lobbies({super.key, required this.api, required this.catalogue});
   final OpenPakApi api;
@@ -22,6 +42,7 @@ class Lobbies extends StatefulWidget {
 class _LobbiesState extends State<Lobbies> {
   late final Timer timer;
   List<Map>? servers;
+  int unavailable = 0;
   bool groups = false;
   String filter = '';
   Iterable<Map> get games => (servers ?? <Map>[]).where(
@@ -58,13 +79,32 @@ class _LobbiesState extends State<Lobbies> {
       );
       if (!mounted) return;
       int count(Map g) => (g['rooms'] as List?)?.length ?? 0;
-      servers = live?.toList()
-        ?..sort((a, b) {
-          final byRooms = count(b).compareTo(count(a));
-          return byRooms != 0
-              ? byRooms
-              : a['title'].toString().compareTo(b['title'].toString());
-        });
+      unavailable = live?.where((g) => g['available'] != true).length ?? 0;
+      servers =
+          live == null || live.length == unavailable
+                ? null
+                : [
+                    for (final g in live)
+                      if (g['available'] == true)
+                        {
+                          ...g,
+                          'rooms': (g['rooms'] as List? ?? [])
+                              .whereType<Map>()
+                              .where(
+                                (room) =>
+                                    (room['players'] as List?)?.isNotEmpty ==
+                                    true,
+                              )
+                              .toList(),
+                        },
+                  ]
+            ?..removeWhere((g) => count(g) == 0)
+            ..sort((a, b) {
+              final byRooms = count(b).compareTo(count(a));
+              return byRooms != 0
+                  ? byRooms
+                  : a['title'].toString().compareTo(b['title'].toString());
+            });
       final snapshot = await widget.api.community({'action': 'lobbies'});
       final game = await widget.api.voiceCurrent().catchError((_) => null);
       final peers = await widget.api.friends().catchError((_) => <Friend>[]);
@@ -205,8 +245,36 @@ class _LobbiesState extends State<Lobbies> {
           const SizedBox(height: 10),
           if (busy) const LinearProgressIndicator(),
           if (!groups) ...[
-            if (!busy && (servers == null || servers!.isEmpty))
+            if (!busy && servers == null)
               const Text('Game servers unavailable. Refresh to retry.'),
+            if (servers?.isEmpty == true)
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: 48),
+                child: Column(
+                  children: [
+                    Icon(
+                      Icons.sports_esports_outlined,
+                      size: 40,
+                      color: Theme.of(context).colorScheme.primary,
+                    ),
+                    const SizedBox(height: 12),
+                    const Text(
+                      'No active public lobbies',
+                      style: TextStyle(
+                        fontSize: 16,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                    const SizedBox(height: 6),
+                    Text(
+                      unavailable == 0
+                          ? 'Checking again every 20 seconds.'
+                          : 'Some servers are unavailable. Checking again every 20 seconds.',
+                      textAlign: TextAlign.center,
+                    ),
+                  ],
+                ),
+              ),
             if (servers?.isNotEmpty == true) ...[
               TextFormField(
                 initialValue: filter,
@@ -214,7 +282,7 @@ class _LobbiesState extends State<Lobbies> {
                     setState(() => filter = value.trim().toLowerCase()),
                 decoration: const InputDecoration(
                   prefixIcon: Icon(Icons.search),
-                  hintText: 'Search game servers',
+                  hintText: 'Search active games',
                 ),
               ),
               if (games.isEmpty)
@@ -305,7 +373,7 @@ class _LobbiesState extends State<Lobbies> {
 
   Widget serverGroup(Map game) {
     final rooms = (game['rooms'] as List? ?? []).cast<Map>();
-    final live = game['available'] == true;
+
     final title = game['title'] as String;
     final peers = rooms
         .expand((r) => r['players'] as List)
@@ -319,21 +387,14 @@ class _LobbiesState extends State<Lobbies> {
           leading: FutureBuilder<List<CatalogItem>>(
             future: widget.catalogue,
             builder: (_, state) {
-              final cover = state.data
-                  ?.where(
-                    (g) =>
-                        g.isTitle &&
-                        g.name.toLowerCase() == title.toLowerCase() &&
-                        g.artUrl.startsWith('/'),
-                  )
-                  .firstOrNull;
+              final cover = lobbyCover(title, state.data ?? const []);
               const fallback = Icon(Icons.sports_esports_outlined, size: 34);
               return cover == null
                   ? fallback
                   : ClipRRect(
                       borderRadius: BorderRadius.circular(10),
                       child: Image.network(
-                        widget.api.absolute(cover.artUrl),
+                        widget.api.absolute(cover),
                         width: 46,
                         height: 46,
                         fit: BoxFit.cover,
@@ -350,16 +411,11 @@ class _LobbiesState extends State<Lobbies> {
             spacing: 8,
             crossAxisAlignment: WrapCrossAlignment.center,
             children: [
-              Icon(
-                Icons.circle,
-                size: 9,
-                color: live ? const Color(0xff65e39f) : Colors.amber,
+              Icon(Icons.circle, size: 9, color: const Color(0xff65e39f)),
+
+              Text(
+                "${rooms.length} ${rooms.length == 1 ? 'lobby' : 'lobbies'}",
               ),
-              Text(live ? 'Operational' : 'Feed unavailable'),
-              if (live)
-                Text(
-                  "${rooms.length} ${rooms.length == 1 ? 'lobby' : 'lobbies'}",
-                ),
               if (peers.isNotEmpty)
                 Text(
                   "${peers.length} ${peers.length == 1 ? 'friend' : 'friends'}",

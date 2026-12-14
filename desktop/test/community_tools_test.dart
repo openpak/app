@@ -12,6 +12,18 @@ import 'package:community/shared/staff_panel.dart';
 import 'package:community/shared/lobbies.dart';
 
 void main() {
+  test('Lobby covers resolve even without the voting catalogue', () {
+    expect(lobbyCover('ASTRONEER', []), '/titles/icon/0100E63013E60000');
+    expect(
+      lobbyCover('TMNT: Shredder’s Revenge', []),
+      '/titles/icon/0100FE701475A000',
+    );
+    expect(
+      lobbyCover("TMNT: Shredder's Revenge", []),
+      '/titles/icon/0100FE701475A000',
+    );
+    expect(lobbyCover('Other', []), isNull);
+  });
   testWidgets(
     'OpenVerse profile requests friendship using only the verified handle',
     (tester) async {
@@ -206,12 +218,30 @@ void main() {
     expect(actions, ['list', 'view', 'draft', 'reply', 'view']);
   });
   testWidgets('Public lobby expands into a roster', (tester) async {
+    int refreshes = 0;
     final api = OpenPakApi(
       baseUrl: 'https://test.invalid',
       client: MockClient((req) async {
         if (req.url.path.endsWith('/community/lobbies')) {
           return http.Response(
-            '{"games":[{"title":"ARMS","rooms":[{"players":["self",""],"capacity":4}],"available":true},{"title":"Splatoon 2","available":false}]}',
+            jsonEncode({
+              'games': [
+                if (refreshes++ == 0)
+                  {
+                    'title': 'ARMS',
+                    'rooms': [
+                      {
+                        'players': ['self', ''],
+                        'capacity': 4,
+                      },
+                    ],
+                    'available': true,
+                  },
+                if (refreshes < 3)
+                  {'title': 'Empty', 'rooms': [], 'available': true},
+                {'title': 'Splatoon 2', 'available': false},
+              ],
+            }),
             200,
           );
         }
@@ -246,11 +276,23 @@ void main() {
     );
     await tester.pumpAndSettle();
     expect(find.text('Worldwide race'), findsNothing);
-    expect(find.text('Feed unavailable'), findsOneWidget);
+    expect(find.text('Splatoon 2'), findsNothing);
+    expect(find.text('Empty'), findsNothing);
+    expect(find.text('ARMS'), findsOneWidget);
     await tester.tap(find.text('Lobby 1'));
     await tester.pumpAndSettle();
     expect(find.text('Player 2'), findsOneWidget);
     expect(find.text('You'), findsOneWidget);
+    await tester.tap(find.byTooltip('Refresh lobbies'));
+    await tester.pumpAndSettle();
+    expect(find.text('ARMS'), findsNothing);
+    expect(find.text('No active public lobbies'), findsOneWidget);
+    await tester.tap(find.byTooltip('Refresh lobbies'));
+    await tester.pumpAndSettle();
+    expect(
+      find.text('Game servers unavailable. Refresh to retry.'),
+      findsOneWidget,
+    );
     await tester.tap(find.text('Community groups'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Worldwide race'));
