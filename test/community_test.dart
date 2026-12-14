@@ -56,6 +56,7 @@ void main() {
     'Pakka first, private access revocation clears channel and draft',
     (tester) async {
       bool revoked = false;
+      final attempts = <String>[];
       final api = OpenPakApi(
         baseUrl: 'https://example.test',
         token: 'session',
@@ -67,6 +68,10 @@ void main() {
           final cmd = jsonDecode(req.body);
           final room = cmd['channel'];
           if (revoked) return http.Response('', 403);
+          if (cmd['action'] == 'send') {
+            attempts.add(cmd['nonce']);
+            if (attempts.length == 1) return http.Response('', 503);
+          }
           return http.Response(
             jsonEncode({
               'channel': room,
@@ -94,6 +99,16 @@ void main() {
       await tester.tap(find.text('Private · development').last);
       await tester.pumpAndSettle();
       expect(find.text('Private test'), findsOneWidget);
+      await tester.enterText(find.byType(TextField), 'draft');
+      await tester.tap(find.byTooltip('Send'));
+      await tester.pumpAndSettle();
+      expect(find.text('Private test'), findsNothing);
+      await tester.tap(find.text('Check delivery access'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Delivery unconfirmed · Retry send'));
+      await tester.pumpAndSettle();
+      expect(attempts.length, 2);
+      expect(attempts.first, attempts.last);
       await tester.enterText(find.byType(TextField), 'draft');
       revoked = true;
       await tester.tap(find.byTooltip('Send'));

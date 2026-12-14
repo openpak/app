@@ -132,3 +132,11 @@ from signed releases. The web client is served by the account website.
 
 Channel tools include follows, history search, pagination and staff controls
 for slow mode, categories, per-role or member permissions and audit history.
+
+Pakka Updates shows official cups and rotations on configured servers.
+Reminders follow the account while Community is open. Find players opens
+the matching channel. Plan a room prepares a draft for the active event.
+An unconfirmed send keeps its retry ID until edited or access is lost.
+
+Staff-approved Community announcements appear under Pakka Updates with
+their publication key and revision. Only the server supplies these cards.

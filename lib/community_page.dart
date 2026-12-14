@@ -25,10 +25,10 @@ class _CommunityPageState extends State<CommunityPage> {
   final role = TextEditingController();
   late final Future<List<NewsArticle>> articles;
   Map<String, dynamic>? snapshot;
-  bool reviewing = false;
+  bool reviewing = false, retrySend = false;
   bool busy = false, assistant = false, unavailable = false;
   String channel = 'updates';
-  String? nonce;
+  String? nonce, eventID;
   int capacity = 0, reply = 0, before = 0;
   String search = '',
       scope = 'channel',
@@ -125,9 +125,22 @@ class _CommunityPageState extends State<CommunityPage> {
               (c) => c['name'] == result['channel'] && c['write'] == true,
             ) ||
             (action == 'send' && draft.text == text)) {
+          retrySend = false;
           draft.clear();
           nonce = null;
+          eventID = null;
           capacity = reply = 0;
+        }
+        if (eventID != null &&
+            !(result['events'] as List? ?? []).any(
+              (e) =>
+                  e['id'] == eventID &&
+                  DateTime.parse(e['end']).isAfter(DateTime.now()),
+            )) {
+          eventID = null;
+          nonce = null;
+          capacity = reply = 0;
+          draft.clear();
         }
         channel = result['channel'] as String;
         reviewing = action == 'queue';
@@ -139,12 +152,25 @@ class _CommunityPageState extends State<CommunityPage> {
           context,
         ).showSnackBar(const SnackBar(content: Text('Report submitted')));
       }
-    } catch (_) {
+    } catch (e) {
       if (!mounted) return;
+      final transient = e is! ApiException || e.statusCode >= 500;
       setState(() {
         reviewing = false;
         snapshot = null;
         unavailable = true;
+        if (transient &&
+            (action == 'send' || retrySend) &&
+            nonce != null &&
+            draft.text == text) {
+          retrySend = true;
+          inspection = '';
+          target.clear();
+          role.clear();
+          category.clear();
+          return;
+        }
+        retrySend = false;
         draft.clear();
         target.clear();
         role.clear();
@@ -152,6 +178,7 @@ class _CommunityPageState extends State<CommunityPage> {
         inspection = '';
         search = '';
         before = 0;
+        eventID = null;
         channel = 'updates';
         nonce = null;
         capacity = reply = 0;
@@ -218,7 +245,77 @@ class _CommunityPageState extends State<CommunityPage> {
       'nonce': nonce!,
       'post': reply,
       'capacity': capacity,
+      if (eventID != null) 'event': eventID!,
     });
+  }
+
+  Widget eventCard(Map e, bool writable) {
+    final now = DateTime.now(),
+        start = DateTime.parse(e['start']).toLocal(),
+        end = DateTime.parse(e['end']).toLocal();
+    final live = !now.isBefore(start) && now.isBefore(end);
+    final muted = (snapshot?['channels'] as List? ?? []).any(
+      (c) => c['name'] == e['channel'] && c['muted'] == true,
+    );
+    final due = e['remind'] == true && live && !muted;
+    if (channel != 'updates' && channel != e['channel'] && !due) {
+      return const SizedBox.shrink();
+    }
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(14),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              "${due ? 'Reminder · ' : ''}${e['game']} · ${e['title']}",
+              style: Theme.of(context).textTheme.titleMedium,
+            ),
+            Text(
+              "${live
+                  ? 'Live'
+                  : now.isBefore(start)
+                  ? 'Upcoming'
+                  : 'Ended'} · $start – $end",
+            ),
+            if (e['detail'] != null) Text(e['detail']),
+            if (now.isBefore(end) && e['code'] != null)
+              SelectableText(e['code']),
+            Wrap(
+              children: [
+                if (now.isBefore(end))
+                  TextButton(
+                    onPressed: () => refresh(
+                      e['remind'] == true ? 'forget' : 'remind',
+                      {'event': e['id'] as String},
+                    ),
+                    child: Text(
+                      e['remind'] == true ? 'Remove reminder' : 'Remind me',
+                    ),
+                  ),
+                if (channel != e['channel'])
+                  TextButton(
+                    onPressed: () =>
+                        refresh('list', {'channel': e['channel'] as String}),
+                    child: const Text('Find players'),
+                  ),
+                if (channel == e['channel'] && writable && live)
+                  TextButton(
+                    onPressed: () => setState(() {
+                      eventID = e['id'];
+                      draft.text = e['title'];
+                      capacity = 4;
+                      nonce = null;
+                      reply = 0;
+                    }),
+                    child: const Text('Plan a room'),
+                  ),
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
   }
 
   Widget post(Map p, bool mod, bool writable, bool react) {
@@ -243,7 +340,10 @@ class _CommunityPageState extends State<CommunityPage> {
             if (mod && p['review'] != null) Text("Pakka · ${p['review']}"),
             if (p['reply'] != null) Text('Reply to #${p['reply']}'),
             SelectableText(p['body'] as String),
-            if (size > 0) Text('${p['players'] ?? 0}/$size players · 2h room'),
+            if (size > 0)
+              Text(
+                "${p['players'] ?? 0}/$size players · ${p['expires'] == null ? '2h room' : 'until ${DateTime.parse(p['expires']).toLocal()}'}",
+              ),
             Wrap(
               children: [
                 if (size > 0 && p['joined'] == true)
@@ -512,7 +612,23 @@ class _CommunityPageState extends State<CommunityPage> {
                           ],
                         ),
                       ),
+                    for (final ev in snapshot?['events'] as List? ?? [])
+                      eventCard(ev, write),
+                    if (channel == 'updates')
+                      for (final item
+                          in snapshot?['announcements'] as List? ?? [])
+                        Card(
+                          child: ListTile(
+                            leading: const PakkaAvatar(size: 36),
+                            title: Text("Pakka · ${item['title']}"),
+                            subtitle: SelectableText(
+                              "${item['body']}\n${item['key']} · revision ${item['revision']}",
+                            ),
+                          ),
+                        ),
                     if (channel == 'updates') ...[
+                      for (final game in snapshot?['offline'] as List? ?? [])
+                        Text('$game · schedule unavailable'),
                       Wrap(
                         spacing: 8,
                         children: [
@@ -569,6 +685,11 @@ class _CommunityPageState extends State<CommunityPage> {
                         ),
                       ),
                     ],
+                    if (unavailable && retrySend)
+                      TextButton(
+                        onPressed: () => refresh(),
+                        child: const Text('Check delivery access'),
+                      ),
                     if (unavailable)
                       const Text(
                         'Community pilot unavailable. Pull down to retry.',
@@ -676,6 +797,21 @@ class _CommunityPageState extends State<CommunityPage> {
               ),
             ),
             if (write) ...[
+              if (retrySend)
+                TextButton(
+                  onPressed: send,
+                  child: const Text('Delivery unconfirmed · Retry send'),
+                ),
+              if (eventID != null)
+                TextButton(
+                  onPressed: () => setState(() {
+                    eventID = null;
+                    nonce = null;
+                    capacity = 0;
+                    draft.clear();
+                  }),
+                  child: const Text('Cancel event room'),
+                ),
               if (reply != 0)
                 TextButton(
                   onPressed: () => setState(() {
@@ -693,6 +829,7 @@ class _CommunityPageState extends State<CommunityPage> {
                     ),
                     onSelected: (n) => setState(() {
                       capacity = n;
+                      if (n == 0) eventID = null;
                       nonce = null;
                     }),
                     itemBuilder: (_) => [
@@ -706,7 +843,10 @@ class _CommunityPageState extends State<CommunityPage> {
                   Expanded(
                     child: TextField(
                       controller: draft,
-                      onChanged: (_) => nonce = null,
+                      onChanged: (_) {
+                        nonce = null;
+                        if (retrySend) setState(() => retrySend = false);
+                      },
                       maxLength: 1000,
                       decoration: InputDecoration(
                         counterText: '',
