@@ -11,6 +11,14 @@
 Generated from git history on 2026-09-15. `git log` stays the source
 of truth; this file is the readable summary.
 
+## v0.36.2 — 2026-12-14
+
+- Reward claims respect the server cooldown. The app keeps the current balance visible and waits for you to retry.
+
+## v0.36.1 — 2026-12-14
+
+- The Android release stopped before publication because its release notes were missing.
+
 ## v0.36.0 — 2026-12-14
 
 - Check online friends, invitations, recent play and storage on Home. Revisit a tab to refresh it.
