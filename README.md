@@ -96,3 +96,7 @@ Point local runs at a local website instance with `--dart-define=OPENPAK_BASE_UR
 ## Licence
 
 See [LICENSE](LICENSE). AGPL-3.0-only.
+
+## Rewards cooldown
+
+After a rate-limited claim, the app keeps the current screen and waits for the server’s cooldown before enabling actions again. It never resubmits the claim automatically.

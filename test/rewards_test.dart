@@ -131,6 +131,8 @@ class Fake {
   Map<String, Object?> view = fullView();
   final writes = <String>[];
   final headers = <Map<String, String>>[];
+  bool throttleClaim = false;
+  int reads = 0;
   int redeemFailures = 0;
   int status = 200;
 
@@ -140,6 +142,7 @@ class Fake {
     client: MockClient((req) async {
       final path = req.url.path;
       if (req.method == 'GET' && path == '/api/v1/me/rewards') {
+        reads++;
         return status == 200 ? json(view) : json({'error': 'off', 'code': 'rewards_unavailable'}, status);
       }
       if (req.method == 'GET' && path == '/api/v1/me/rewards/theme') return json({'theme': null});
@@ -151,6 +154,9 @@ class Fake {
       if (path.endsWith('/redeem') && redeemFailures > 0) {
         redeemFailures--;
         return json({'error': 'x', 'code': 'rewards_unavailable'}, 502);
+      }
+      if (path.endsWith('/claim') && throttleClaim) {
+        return http.Response('{"code":"rate_limited"}', 429, headers: {'retry-after': '7'});
       }
       if (path.endsWith('/claim')) return json({'points': 10});
       return json({'ok': true});
@@ -244,6 +250,19 @@ void main() {
       await tester.pumpAndSettle();
       expect(fake.writes, ['POST /api/v1/me/rewards/claim {"mission":"daily-play-30","period":"2026-11-02"}']);
       expect(find.text('Claimed 10 points.'), findsOneWidget);
+    });
+
+    testWidgets('a throttled claim waits without refreshing or replaying', (tester) async {
+      fake.throttleClaim = true;
+      await pump(tester);
+      final button = find.widgetWithText(FilledButton, 'Claim 10 points');
+      await tester.tap(button);
+      await tester.pumpAndSettle();
+      expect(tester.widget<FilledButton>(button).onPressed, isNull);
+      expect(fake.reads, 1);
+      await tester.pump(const Duration(seconds: 7));
+      expect(tester.widget<FilledButton>(button).onPressed, isNotNull);
+      expect(fake.writes, hasLength(1));
     });
 
     testWidgets('a frozen account cannot claim', (tester) async {

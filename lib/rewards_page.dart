@@ -27,6 +27,25 @@ class _RewardsPageState extends State<RewardsPage> {
   Object? _error;
   bool _loading = true;
   bool _busy = false;
+  Timer? _cooldown;
+
+  @override
+  void dispose() {
+    _cooldown?.cancel();
+    super.dispose();
+  }
+
+  void _throttle(ApiException e) {
+    _cooldown?.cancel();
+    _busy = true;
+    _cooldown = Timer(Duration(seconds: (e.retryAfterSeconds ?? 30).clamp(1, 3600).toInt()), () {
+      setState(() {
+        _cooldown = null;
+        _busy = false;
+      });
+    });
+  }
+
   _Tab _tab = _Tab.missions;
   String _kind = '';
   ({String text, bool bad})? _msg;
@@ -43,6 +62,7 @@ class _RewardsPageState extends State<RewardsPage> {
 
   /// Reads the screens. A refresh that fails keeps what is already shown.
   Future<void> _load() async {
+    if (_cooldown != null && _view != null) return;
     try {
       final v = await api.rewards();
       if (!mounted) return;
@@ -58,7 +78,12 @@ class _RewardsPageState extends State<RewardsPage> {
       if (!mounted) return;
       setState(() {
         _loading = false;
-        if (_view == null) _error = e;
+        if (_view == null) {
+          _error = e;
+        } else if (e is ApiException && e.statusCode == 429) {
+          _throttle(e);
+          _msg = (text: apiErrorText(context.l10n, e), bad: true);
+        }
       });
     }
   }
@@ -66,6 +91,7 @@ class _RewardsPageState extends State<RewardsPage> {
   /// Runs one write: disables the buttons meanwhile, shows its outcome as a
   /// message, then re-reads the screens.
   Future<void> _act(Future<String> Function(AppLocalizations l) run) async {
+    if (_busy) return;
     final l = context.l10n;
     setState(() {
       _busy = true;
@@ -75,16 +101,17 @@ class _RewardsPageState extends State<RewardsPage> {
     try {
       ok = await run(l);
     } on ApiException catch (e) {
+      if (mounted && e.statusCode == 429) _throttle(e);
       bad = apiErrorText(l, e);
     } catch (e) {
       bad = LoadFailure.reasonOf(l, e);
     }
     if (!mounted) return;
     setState(() {
-      _busy = false;
+      _busy = _cooldown != null;
       _msg = ok != null ? (text: ok, bad: false) : (text: bad ?? '', bad: true);
     });
-    await _load();
+    if (_cooldown == null) await _load();
   }
 
   Future<void> _claim(RewardsTile t) => _act((l) async {

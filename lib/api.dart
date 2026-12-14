@@ -23,7 +23,8 @@ part 'api_account.dart';
 /// (see apiErrorText in l10n.dart). [code] is null from a server older than
 /// the error codes, and for failures the client raises itself.
 class ApiException implements Exception {
-  ApiException(this.statusCode, this.message, {this.code, this.fromServer = false, this.path});
+  ApiException(this.statusCode, this.message, {this.code, this.fromServer = false, this.path, this.retryAfterSeconds});
+  final int? retryAfterSeconds;
   final int statusCode;
   final String message;
   final String? code;
@@ -1008,7 +1009,14 @@ class OpenPakApi {
       token = null;
       onUnauthorized?.call();
     }
-    throw ApiException(r.statusCode, message, code: code, fromServer: fromServer, path: path);
+    throw ApiException(
+      r.statusCode,
+      message,
+      code: code,
+      fromServer: fromServer,
+      path: path,
+      retryAfterSeconds: int.tryParse(r.headers['retry-after'] ?? ''),
+    );
   }
 
   /// POST /token — mints the bearer and keeps it on this instance. Throws
