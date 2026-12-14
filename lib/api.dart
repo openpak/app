@@ -1464,6 +1464,11 @@ class OpenPakApi {
     await _decode(await http.Response.fromStream(await _http.send(req)), signOutOn401: false);
   }
 
+  Future<List<Map<String, dynamic>>> gameResults(Map<String, Object> input) async {
+    final body = await _decode(await _http.post(_uri('/me/community/results'), headers: _headers(json: true), body: jsonEncode(input)));
+    return (body['options'] as List? ?? const []).cast<Map<String, dynamic>>();
+  }
+
   Future<Map<String, dynamic>> community(Map<String, Object> command) async =>
       _decode(await _http.post(_uri("/me/community"), headers: _headers(json: true), body: jsonEncode(command)));
 

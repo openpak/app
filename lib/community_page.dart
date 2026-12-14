@@ -230,6 +230,16 @@ class _CommunityPageState extends State<CommunityPage> {
                             )
                           : null,
                     ),
+                    ListTile(
+                      leading: const Icon(Icons.how_to_vote_outlined),
+                      title: const Text('Did online play work?'),
+                      onTap: () => Navigator.push(
+                        context,
+                        MaterialPageRoute(
+                          builder: (_) => GameResults(api: widget.api),
+                        ),
+                      ),
+                    ),
                     if (roles.contains('admin'))
                       ExpansionTile(
                         title: const Text('Roles & private channels'),
@@ -493,6 +503,142 @@ class _CommunityPageState extends State<CommunityPage> {
               ),
             ],
           ],
+        ),
+      ),
+    );
+  }
+}
+
+class GameResults extends StatefulWidget {
+  const GameResults({super.key, required this.api});
+  final OpenPakApi api;
+  @override
+  State<GameResults> createState() => _GameResultsState();
+}
+
+class _GameResultsState extends State<GameResults> {
+  List<Map<String, dynamic>> rows = [];
+  String filter = '';
+  bool busy = true, failed = false;
+  @override
+  void initState() {
+    super.initState();
+    load();
+  }
+
+  Future<void> load([Map<String, dynamic>? row, bool? works]) async {
+    setState(() {
+      busy = true;
+      failed = false;
+    });
+    try {
+      final next = await widget.api.gameResults({
+        if (row != null) ...{
+          'game': row['game'] as int,
+          'client': row['client'] as String,
+          'os': row['os'] as String,
+          'works': works!,
+        },
+      });
+      if (!mounted) return;
+      setState(() {
+        rows = next;
+        busy = false;
+      });
+      if (row != null) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              "Result saved for ${row['name']} · ${row['client']} / ${row['os']}",
+            ),
+          ),
+        );
+      }
+    } catch (_) {
+      if (mounted) {
+        setState(() {
+          busy = false;
+          failed = true;
+          rows = [];
+        });
+      }
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final visible = rows
+        .where(
+          (r) => "${r['name']} ${r['console']} ${r['client']} ${r['os']}"
+              .toLowerCase()
+              .contains(filter),
+        )
+        .toList();
+    return Scaffold(
+      appBar: AppBar(title: const Text('Online play results')),
+      body: SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.all(16),
+          child: Column(
+            children: [
+              const Text(
+                'Report your latest test. Voting again replaces your result for that setup. Player reports are separate from verification.',
+              ),
+              TextField(
+                decoration: const InputDecoration(
+                  labelText: 'Find game or device',
+                ),
+                onChanged: (v) =>
+                    setState(() => filter = v.trim().toLowerCase()),
+              ),
+              if (busy) const LinearProgressIndicator(),
+              if (failed)
+                TextButton(
+                  onPressed: () => load(),
+                  child: const Text('Results unavailable · Retry'),
+                ),
+              if (!failed && !busy && visible.isEmpty)
+                const Text('No matching games'),
+              Expanded(
+                child: ListView.builder(
+                  itemCount: visible.length,
+                  itemBuilder: (_, i) {
+                    final r = visible[i];
+                    return Card(
+                      child: Padding(
+                        padding: const EdgeInsets.all(12),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              "${r['name']} (${r['console']})",
+                              style: Theme.of(context).textTheme.titleMedium,
+                            ),
+                            Text("${r['client']} / ${r['os']}"),
+                            Text(
+                              "${r['works']} worked · ${r['broken']} didn’t work",
+                            ),
+                            Wrap(
+                              children: [
+                                TextButton(
+                                  onPressed: busy ? null : () => load(r, true),
+                                  child: const Text('Worked'),
+                                ),
+                                TextButton(
+                                  onPressed: busy ? null : () => load(r, false),
+                                  child: const Text('Didn’t work'),
+                                ),
+                              ],
+                            ),
+                          ],
+                        ),
+                      ),
+                    );
+                  },
+                ),
+              ),
+            ],
+          ),
         ),
       ),
     );

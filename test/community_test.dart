@@ -9,6 +9,50 @@ import 'localized.dart';
 
 void main() {
   testWidgets(
+    'a failed online test sends an explicit false for the selected setup',
+    (tester) async {
+      final api = OpenPakApi(
+        baseUrl: 'https://example.test',
+        token: 'session',
+        client: MockClient((req) async {
+          expect(req.url.path, endsWith('/me/community/results'));
+          expect(req.headers['Authorization'], 'Bearer session');
+          final data = jsonDecode(req.body) as Map;
+          if (data.isNotEmpty) {
+            expect(data, {
+              'game': 17,
+              'client': 'Harbor',
+              'os': 'Linux',
+              'works': false,
+            });
+          }
+          return http.Response(
+            jsonEncode({
+              'options': [
+                {
+                  'game': 17,
+                  'name': 'Race',
+                  'console': 'Switch',
+                  'client': 'Harbor',
+                  'os': 'Linux',
+                  'works': 2,
+                  'broken': data.isEmpty ? 0 : 1,
+                },
+              ],
+            }),
+            200,
+          );
+        }),
+      );
+      await tester.pumpWidget(localizedApp(home: GameResults(api: api)));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Didn’t work'));
+      await tester.pumpAndSettle();
+      expect(find.text('2 worked · 1 didn’t work'), findsOneWidget);
+    },
+  );
+
+  testWidgets(
     'Pakka first, private access revocation clears channel and draft',
     (tester) async {
       bool revoked = false;

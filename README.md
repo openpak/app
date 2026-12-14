@@ -114,3 +114,8 @@ The [desktop preview](desktop/README.md) shares the web interface and sign-in.
 During policy tests, Community shows private notices and a separate appeal
 action. Assigned channel staff can open the report queue, review appeals
 and remove posts. These controls do not change game or account access.
+
+In pilot builds, Community → Did online play work? searches live and beta
+games by name, console or device. Choose the exact setup and record the
+online result. Voting again replaces your previous answer for that setup.
+The website aggregates the same reports across devices.
