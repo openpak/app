@@ -166,3 +166,7 @@ up to five recent games and playtime. No real names appear on the card.
 
 Channel search includes archived Updates and Rules. Network status uses
 the public status dashboard and refreshes once per minute while active.
+
+### Community conversations
+
+Use Share to send a reference and optional note to another writable channel. Previews require access to the original post. New messages appear at the bottom. Scroll up to load earlier history. Public Community groups and player limits are in Lobbies. The message composer has no room-size menu.

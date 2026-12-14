@@ -9,6 +9,7 @@ import 'profile.dart';
 import 'shared/widgets.dart' show AccountAvatar;
 import 'shared/chat_page.dart';
 import 'shared/community_page.dart';
+import 'shared/lobbies.dart';
 import 'shared/l10n.dart';
 import 'shared/voice_page.dart';
 import 'shared/session.dart';
@@ -98,110 +99,175 @@ class _DesktopState extends State<Desktop> with TrayListener, WindowListener {
     }
   }
 
-  Widget profileBar() {
+  final profileMenu = MenuController();
+  Widget profileBar(double width) {
     final me = user;
-    return Material(
-      color: const Color(0xff14212c),
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(9, 8, 6, 8),
+    Widget action(
+      IconData icon,
+      String label,
+      VoidCallback run, {
+      bool danger = false,
+      bool toggle = false,
+    }) => SizedBox(
+      width: width - 16,
+      height: 38,
+      child: MenuItemButton(
+        style: const ButtonStyle(
+          padding: WidgetStatePropertyAll(EdgeInsets.symmetric(horizontal: 12)),
+        ),
+        onPressed: run,
         child: Row(
           children: [
+            Icon(
+              icon,
+              size: 17,
+              color: danger ? const Color(0xffff9494) : null,
+            ),
+            const SizedBox(width: 10),
             Expanded(
-              child: Tooltip(
-                message: 'Edit profile',
-                child: InkWell(
-                  onTap: editProfile,
-                  borderRadius: BorderRadius.circular(8),
-                  child: Row(
-                    children: [
-                      if (me == null)
-                        const Icon(Icons.account_circle_outlined, size: 32)
-                      else
-                        AccountAvatar(api: api, account: me, size: 34),
-                      const SizedBox(width: 8),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Text(
-                              me?.displayName ?? 'My profile',
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(
-                                fontWeight: FontWeight.w700,
-                                fontSize: 14,
-                              ),
-                            ),
-                            Text(
-                              me == null ? 'OpenPak' : handleFor(me),
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(
-                                color: Color(0xffa4bacd),
-                                fontSize: 12,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ],
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                alignment: Alignment.centerLeft,
+                child: Text(
+                  label,
+                  style: TextStyle(
+                    fontSize: 13,
+                    color: danger ? const Color(0xffff9494) : null,
                   ),
                 ),
               ),
             ),
-            ValueListenableBuilder<bool>(
-              valueListenable: muted,
-              builder: (_, off, _) => IconButton(
-                tooltip: off ? 'Unmute microphone' : 'Mute microphone',
-                icon: Icon(
-                  off ? Icons.mic_off_outlined : Icons.mic_none_outlined,
-                  color: off ? const Color(0xffff9494) : null,
-                  size: 19,
-                ),
-                onPressed: () => muted.value = !off,
+            if (toggle)
+              Icon(
+                quiet ? Icons.toggle_on : Icons.toggle_off_outlined,
+                size: 21,
+                color: quiet ? const Color(0xff56e5d5) : null,
               ),
-            ),
-            IconButton(
-              tooltip: 'Voice rooms',
-              icon: const Icon(Icons.headset_outlined, size: 18),
-              onPressed: () => open('voice'),
-            ),
-            PopupMenuButton<String>(
-              tooltip: 'User settings',
-              icon: const Icon(Icons.settings_outlined, size: 19),
-              onSelected: (value) async {
-                switch (value) {
-                  case 'profile':
-                    await editProfile();
-                  case 'quiet':
-                    setState(() => quiet = !quiet);
-                    await widget.prefs.setBool('quiet', quiet);
-                    await drawTray();
-                  case 'help':
-                    open('help');
-                  case 'logout':
-                    await endSession(true);
-                }
-              },
-              itemBuilder: (_) => [
-                const PopupMenuItem(
-                  value: 'profile',
-                  child: Text('Edit profile'),
-                ),
-                CheckedPopupMenuItem(
-                  value: 'quiet',
-                  checked: quiet,
-                  child: const Text('Do not disturb'),
-                ),
-                const PopupMenuItem(
-                  value: 'help',
-                  child: Text('Help & tickets'),
-                ),
-                const PopupMenuItem(value: 'logout', child: Text('Sign out')),
-              ],
-            ),
           ],
+        ),
+      ),
+    );
+    return MenuAnchor(
+      controller: profileMenu,
+      alignmentOffset: const Offset(8, 6),
+      style: MenuStyle(
+        fixedSize: WidgetStatePropertyAll(Size.fromWidth(width - 16)),
+        alignment: AlignmentDirectional.bottomStart,
+        padding: WidgetStatePropertyAll(EdgeInsets.symmetric(vertical: 5)),
+        shape: WidgetStatePropertyAll(
+          RoundedRectangleBorder(
+            borderRadius: BorderRadius.all(Radius.circular(12)),
+            side: BorderSide(color: Color(0xff314859)),
+          ),
+        ),
+      ),
+      menuChildren: [
+        action(Icons.manage_accounts_outlined, 'Edit profile', editProfile),
+        action(Icons.do_not_disturb_on_outlined, 'Do not disturb', () async {
+          setState(() => quiet = !quiet);
+          await widget.prefs.setBool('quiet', quiet);
+          await drawTray();
+        }, toggle: true),
+        action(
+          Icons.support_agent_outlined,
+          'Help & tickets',
+          () => open('help'),
+        ),
+        const Divider(height: 9, indent: 10, endIndent: 10),
+        action(Icons.logout, 'Sign out', () => endSession(true), danger: true),
+      ],
+      child: Material(
+        key: const ValueKey('profile-strip'),
+        color: const Color(0xff14212c),
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(9, 8, 6, 8),
+          child: Row(
+            children: [
+              Expanded(
+                child: Tooltip(
+                  message: 'Edit profile',
+                  child: InkWell(
+                    onTap: editProfile,
+                    borderRadius: BorderRadius.circular(8),
+                    child: Row(
+                      children: [
+                        if (me == null)
+                          const Icon(Icons.account_circle_outlined, size: 32)
+                        else
+                          AccountAvatar(api: api, account: me, size: 34),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Text(
+                                me?.displayName ?? 'My profile',
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(
+                                  fontWeight: FontWeight.w700,
+                                  fontSize: 14,
+                                ),
+                              ),
+                              Text(
+                                me == null ? 'OpenPak' : handleFor(me),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(
+                                  color: Color(0xffa4bacd),
+                                  fontSize: 12,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+              ValueListenableBuilder<bool>(
+                valueListenable: muted,
+                builder: (_, off, _) => IconButton(
+                  style: IconButton.styleFrom(
+                    minimumSize: Size.square(width < 210 ? 29 : 32),
+                    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                    padding: const EdgeInsets.all(4),
+                  ),
+                  tooltip: off ? 'Unmute microphone' : 'Mute microphone',
+                  icon: Icon(
+                    off ? Icons.mic_off_outlined : Icons.mic_none_outlined,
+                    color: off ? const Color(0xffff9494) : null,
+                    size: 19,
+                  ),
+                  onPressed: () => muted.value = !off,
+                ),
+              ),
+              IconButton(
+                style: IconButton.styleFrom(
+                  minimumSize: Size.square(width < 210 ? 29 : 32),
+                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                  padding: const EdgeInsets.all(4),
+                ),
+                tooltip: 'Voice rooms',
+                icon: const Icon(Icons.headset_outlined, size: 18),
+                onPressed: () => open('voice'),
+              ),
+              IconButton(
+                style: IconButton.styleFrom(
+                  minimumSize: Size.square(width < 210 ? 29 : 32),
+                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                  padding: const EdgeInsets.all(4),
+                ),
+                tooltip: 'User settings',
+                icon: const Icon(Icons.settings_outlined, size: 19),
+                onPressed: () => profileMenu.isOpen
+                    ? profileMenu.close()
+                    : profileMenu.open(),
+              ),
+            ],
+          ),
         ),
       ),
     );
@@ -470,6 +536,7 @@ class _DesktopState extends State<Desktop> with TrayListener, WindowListener {
       'messages' => ConversationsPage(api: api),
       'help' => SupportPage(api: api),
       'calendar' => calendar,
+      'lobbies' => Lobbies(api: api, catalogue: catalogue),
       final String k when k.startsWith('games/') => familyView(k.substring(6)),
       'votes' => GameResults(api: api, desktop: true, catalogue: catalogue),
       _ =>
@@ -572,6 +639,7 @@ class _DesktopState extends State<Desktop> with TrayListener, WindowListener {
                 'messages': Icons.forum_outlined,
                 'voice': Icons.headset_mic_outlined,
                 'calendar': Icons.calendar_month_outlined,
+                'lobbies': Icons.groups_outlined,
                 'votes': Icons.how_to_vote_outlined,
                 'help': Icons.help_outline,
               }.entries)
@@ -581,6 +649,7 @@ class _DesktopState extends State<Desktop> with TrayListener, WindowListener {
                     'messages': 'DMs',
                     'voice': 'Voice channels',
                     'calendar': 'Calendar',
+                    'lobbies': 'Lobbies',
                     'votes': 'Game reports',
                     'help': 'Help & tickets',
                   }[e.key],
@@ -742,6 +811,12 @@ class _DesktopState extends State<Desktop> with TrayListener, WindowListener {
                       () => open('votes'),
                       active: section == 'votes',
                     ),
+                    link(
+                      Icons.groups_outlined,
+                      'Lobbies',
+                      () => open('lobbies'),
+                      active: section == 'lobbies',
+                    ),
                     const Divider(height: 20),
                   ],
                 ),
@@ -896,7 +971,9 @@ class _DesktopState extends State<Desktop> with TrayListener, WindowListener {
                 ),
               ),
               const Divider(height: 1),
-              profileBar(),
+              profileBar(
+                MediaQuery.sizeOf(context).width < 700 && !drawer ? 190 : 234,
+              ),
             ],
           ),
         ),

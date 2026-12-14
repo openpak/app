@@ -68,3 +68,7 @@ Updates displays published Pakka announcements. Use the channel search bar
 to navigate results with the arrows or Enter and Shift+Enter. Escape closes it.
 Rules is a snapshot of the Discord post. Status reads the public network-wide
 dashboard without sending account credentials.
+
+The settings menu opens above the profile bar. Channel descriptions stay in the header.
+Share sends a post link with an optional note. Lobbies lists active public Community groups and participants. It does not enumerate private console sessions.
+Staff tools include incident and report queues, audit logs, and a ticket desk restricted to authorized site administrators. Pakka drafts require review. Opening a T3 Code thread requires confirmation.

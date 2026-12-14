@@ -3,8 +3,13 @@ import 'package:flutter/material.dart';
 import 'api.dart';
 
 class NetworkDashboard extends StatefulWidget {
-  const NetworkDashboard({super.key, required this.api});
+  const NetworkDashboard({
+    super.key,
+    required this.api,
+    this.alertsOnly = false,
+  });
   final OpenPakApi api;
+  final bool alertsOnly;
   @override
   State<NetworkDashboard> createState() => _NetworkDashboardState();
 }
@@ -86,61 +91,64 @@ class _NetworkDashboardState extends State<NetworkDashboard> {
           ),
           const SizedBox(height: 14),
           for (final n in view['Networks'])
-            Card(
-              margin: const EdgeInsets.only(bottom: 8),
-              child: ExpansionTile(
-                key: PageStorageKey(n['ID']),
-                initiallyExpanded: n['State'] != 'ok',
-                leading: Icon(
-                  n['State'] == 'ok'
-                      ? Icons.check_circle_outline
-                      : Icons.warning_amber_rounded,
-                  color: n['State'] == 'ok' ? good : bad,
-                  size: 21,
-                ),
-                title: Text(
-                  n['Title'],
-                  style: const TextStyle(
-                    fontWeight: FontWeight.w700,
-                    fontSize: 15,
+            if (!widget.alertsOnly || n['State'] != 'ok')
+              Card(
+                margin: const EdgeInsets.only(bottom: 8),
+                child: ExpansionTile(
+                  key: PageStorageKey(n['ID']),
+                  initiallyExpanded: n['State'] != 'ok',
+                  leading: Icon(
+                    n['State'] == 'ok'
+                        ? Icons.check_circle_outline
+                        : Icons.warning_amber_rounded,
+                    color: n['State'] == 'ok' ? good : bad,
+                    size: 21,
                   ),
-                ),
-                subtitle: Text(
-                  "${n['Label']}   ·   ${n['Up']} / ${n['Total']} checks passing",
-                  style: const TextStyle(fontSize: 13),
-                ),
-                children: [
-                  for (final cat in n['Cats'] ?? []) ...[
-                    Padding(
-                      padding: const EdgeInsets.fromLTRB(18, 10, 18, 6),
-                      child: Align(
-                        alignment: Alignment.centerLeft,
-                        child: Text(
-                          cat['Title'],
-                          style: const TextStyle(
-                            color: good,
-                            fontWeight: FontWeight.w700,
+                  title: Text(
+                    n['Title'],
+                    style: const TextStyle(
+                      fontWeight: FontWeight.w700,
+                      fontSize: 15,
+                    ),
+                  ),
+                  subtitle: Text(
+                    "${n['Label']}   ·   ${n['Up']} / ${n['Total']} checks passing",
+                    style: const TextStyle(fontSize: 13),
+                  ),
+                  children: [
+                    for (final cat in n['Cats'] ?? []) ...[
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(18, 10, 18, 6),
+                        child: Align(
+                          alignment: Alignment.centerLeft,
+                          child: Text(
+                            cat['Title'],
+                            style: const TextStyle(
+                              color: good,
+                              fontWeight: FontWeight.w700,
+                            ),
                           ),
                         ),
                       ),
-                    ),
-                    for (final row in cat['Rows'] ?? [])
-                      ListTile(
-                        dense: true,
-                        leading: Icon(
-                          row['Up'] == true ? Icons.check : Icons.error_outline,
-                          size: 17,
-                          color: row['Up'] == true ? good : bad,
+                      for (final row in cat['Rows'] ?? [])
+                        ListTile(
+                          dense: true,
+                          leading: Icon(
+                            row['Up'] == true
+                                ? Icons.check
+                                : Icons.error_outline,
+                            size: 17,
+                            color: row['Up'] == true ? good : bad,
+                          ),
+                          title: Text(row['Name']),
+                          subtitle: Text(
+                            "${row['Up'] == true ? 'Up' : 'Down'} · ${row['Checked']} · ${row['Latency']}",
+                          ),
                         ),
-                        title: Text(row['Name']),
-                        subtitle: Text(
-                          "${row['Up'] == true ? 'Up' : 'Down'} · ${row['Checked']} · ${row['Latency']}",
-                        ),
-                      ),
+                    ],
                   ],
-                ],
+                ),
               ),
-            ),
         ],
       ],
     );

@@ -10,6 +10,9 @@ import 'package:intl/intl.dart';
 import 'api.dart';
 import 'player_avatar.dart';
 import 'community_news.dart';
+import 'staff_panel.dart';
+import 'post_share.dart';
+import 'lobbies.dart';
 import 'network_status.dart';
 import 'open_url.dart';
 
@@ -72,7 +75,7 @@ class _CommunityPageState extends State<CommunityPage> {
   void jumpToLatest() {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted && timeline.hasClients) {
-        timeline.jumpTo(timeline.position.maxScrollExtent);
+        timeline.jumpTo(0);
       }
     });
   }
@@ -175,11 +178,24 @@ class _CommunityPageState extends State<CommunityPage> {
       searching = false;
       before = 0;
     }
+    if (args['before'] is int) {
+      before = args['before'] as int;
+    }
+    final prior = snapshot?['posts'] as List? ?? [];
+    final reading =
+        action == 'list' &&
+        args.isEmpty &&
+        before == 0 &&
+        prior.isNotEmpty &&
+        timeline.hasClients &&
+        timeline.position.axisDirection == AxisDirection.up &&
+        timeline.offset > 60;
     final text = draft.text;
     try {
       final result = await widget.api.community({
         'action': action,
         if (before > 0) 'before': before,
+        if (reading) 'before': (prior.last['id'] as int) + 1,
 
         'channel': channel,
         ...args,
@@ -243,18 +259,7 @@ class _CommunityPageState extends State<CommunityPage> {
           toolsOpen = false;
           searching = false;
         }
-        final wasAtBottom =
-            timeline.hasClients && timeline.position.extentAfter < 60;
-        final newPosts = result['posts'] as List? ?? [];
-        final oldPosts = snapshot?['posts'] as List? ?? [];
-        if (action == 'send' ||
-            (newPosts.isNotEmpty &&
-                result['channel'] != 'updates' &&
-                before == 0 &&
-                !toolsOpen &&
-                (changed ||
-                    wasAtBottom &&
-                        newPosts.last['id'] != oldPosts.lastOrNull?['id']))) {
+        if (changed || action == 'send' || args['before'] != null) {
           jumpToLatest();
         }
         channel = result['channel'] as String;
@@ -638,6 +643,10 @@ class _CommunityPageState extends State<CommunityPage> {
   Widget post(Map p, bool mod, bool writable, bool react) {
     final id = p['id'] as int;
     final author = p['author'] as String;
+    final body = p['body'] as String;
+    final ref = postLink.firstMatch(body);
+    final preview = ref == null ? null : snapshot?['previews']?[ref[2]] as Map?;
+    final note = body.replaceFirst(postLink, '');
     final size = p['capacity'] as int? ?? 0;
     Widget act(String title, String action) => TextButton(
       onPressed: () => refresh(action, {'post': id}),
@@ -674,11 +683,31 @@ class _CommunityPageState extends State<CommunityPage> {
             if (p['pinned'] == true) const Text('Pinned'),
             if (mod && p['review'] != null) Text("Pakka · ${p['review']}"),
             if (p['reply'] != null) Text('Reply to #${p['reply']}'),
-            SelectableText(
-              p['body'] as String,
-              style: const TextStyle(fontSize: 15, height: 1.45),
-            ),
+            if (note.isNotEmpty)
+              SelectableText(
+                note,
+                style: const TextStyle(fontSize: 15, height: 1.45),
+              ),
 
+            if (ref != null)
+              SharedPost(
+                preview: preview,
+                open: () async {
+                  if (preview == null) return;
+                  final original = preview['id'] as int;
+                  final origin = preview['channel'] as String;
+                  await refresh('list', {
+                    'channel': origin,
+                    'before': original + 1,
+                  });
+                  if (channel != origin ||
+                      !(snapshot?['posts'] as List? ?? []).any(
+                        (p) => p['id'] == original,
+                      )) {
+                    notify('Original unavailable');
+                  }
+                },
+              ),
             if (p['filename'] != null)
               TextButton.icon(
                 onPressed: () => download(p),
@@ -704,6 +733,23 @@ class _CommunityPageState extends State<CommunityPage> {
                       nonce = null;
                     }),
                     child: const Text('Reply'),
+                  ),
+                if (size == 0 && !reviewing && ref == null)
+                  TextButton.icon(
+                    onPressed: () async {
+                      final dest = await sharePost(
+                        context,
+                        widget.api,
+                        channel,
+                        p,
+                        (snapshot!['channels'] as List).cast<Map>(),
+                      );
+                      if (dest != null) {
+                        notify('Shared to #$dest');
+                      }
+                    },
+                    icon: const Icon(Icons.shortcut, size: 16),
+                    label: const Text('Share'),
                   ),
                 if (react)
                   act(
@@ -733,7 +779,13 @@ class _CommunityPageState extends State<CommunityPage> {
     final posts = (snapshot?['posts'] as List? ?? []).cast<Map>();
     final roles = snapshot?['roles'] as List? ?? [];
     final selected = channels.where((c) => c['name'] == channel).firstOrNull;
-    final write = !reviewing && selected?['write'] == true;
+    final staff =
+        !reviewing &&
+        staffTools.contains(channel) &&
+        selected?['private'] == true &&
+        selected?['history'] == true &&
+        selected?['manage'] == true;
+    final write = !staff && !reviewing && selected?['write'] == true;
     final desktop = widget.sidebar != null;
     final status =
         channel == 'status' && selected != null && selected['history'] != false;
@@ -751,6 +803,22 @@ class _CommunityPageState extends State<CommunityPage> {
       ],
     ];
 
+    if (channel == 'updates') {
+      news.sort(
+        (a, b) => (a['date'] ?? '9999').toString().compareTo(
+          (b['date'] ?? '9999').toString(),
+        ),
+      );
+    }
+    final bottomUp =
+        !staff &&
+        !reviewing &&
+        !status &&
+        !toolsOpen &&
+        channel != 'rules' &&
+        (posts.isNotEmpty || news.isNotEmpty);
+    List<Widget> ordered(List<Widget> items) =>
+        bottomUp ? items.reversed.toList() : items;
     final now = DateTime.now();
     final events = (snapshot?['events'] as List? ?? [])
         .cast<Map>()
@@ -766,12 +834,78 @@ class _CommunityPageState extends State<CommunityPage> {
     final upcoming = events
         .where((e) => DateTime.parse(e['start']).isAfter(now))
         .toList();
+    final subtitle = reviewing
+        ? 'Reports and flagged messages'
+        : switch (channel) {
+            'help' => 'Ask a question in English.',
+            'ayuda' => 'Pregúntanos en español.',
+            'ajuda' => 'Faça a sua pergunta em português.',
+            'bugs' => 'Include your device and game version.',
+            'suggestions' => 'Suggest improvements to OpenPak.',
+            'updates' => 'News from Pakka',
+            'rules' => 'Community guidelines',
+            'status' => 'Services across all networks',
+            'staff' => 'Private staff discussion',
+            'tickets' => 'Player support',
+            'moderation' => 'Review reports and appeals',
+            'alerts' => 'Service incidents and reports',
+            'logs' => 'Channel activity',
+            'english' => 'Community chat in English',
+            'deutsch' => 'Unterhalte dich auf Deutsch.',
+            'español' => 'Conversa en español.',
+            'français' => 'Discutez en français.',
+            'italiano' => 'Parliamo in italiano.',
+            'português' => 'Converse em português.',
+            _ =>
+              selected?['private'] == true
+                  ? 'Private channel'
+                  : selected?['category'] == 'platforms'
+                  ? 'Platform discussion'
+                  : write
+                  ? 'Community discussion'
+                  : 'Read-only channel',
+          };
+    final empty =
+        !staff &&
+        !toolsOpen &&
+        !unavailable &&
+        selected != null &&
+        !status &&
+        channel != 'rules' &&
+        channel != 'updates' &&
+        posts.isEmpty &&
+        (reviewing || events.isEmpty) &&
+        before == 0 &&
+        (snapshot?['notices'] ?? []).isEmpty &&
+        (snapshot?['appeals'] ?? []).isEmpty;
     final page = Scaffold(
       appBar: desktop
           ? null
           : AppBar(
               title: const Text('Community'),
               actions: [
+                IconButton(
+                  tooltip: 'Game reports',
+                  icon: const Icon(Icons.how_to_vote_outlined),
+                  onPressed: () => Navigator.push(
+                    context,
+                    MaterialPageRoute(
+                      builder: (_) =>
+                          GameResults(api: widget.api, catalogue: catalogue),
+                    ),
+                  ),
+                ),
+                IconButton(
+                  tooltip: 'Lobbies',
+                  icon: const Icon(Icons.groups_outlined),
+                  onPressed: () => Navigator.push(
+                    context,
+                    MaterialPageRoute(
+                      builder: (_) =>
+                          Lobbies(api: widget.api, catalogue: catalogue),
+                    ),
+                  ),
+                ),
                 IconButton(
                   tooltip: 'Help & tickets',
                   icon: const Icon(Icons.support_agent),
@@ -806,25 +940,48 @@ class _CommunityPageState extends State<CommunityPage> {
                       ),
                       const SizedBox(width: 10),
                       Expanded(
-                        child: Text(
-                          reviewing
-                              ? 'Report queue'
-                              : status
-                              ? 'Network status'
-                              : channel == 'updates'
-                              ? 'Updates'
-                              : channel == 'staff'
-                              ? 'staff-chat'
-                              : channel,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
-                            fontWeight: FontWeight.w800,
-                            fontSize: desktop ? 16 : 19,
-                          ),
+                        child: Column(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              reviewing
+                                  ? 'Report queue'
+                                  : status
+                                  ? 'Network status'
+                                  : channel == 'updates'
+                                  ? 'Updates'
+                                  : channel == 'staff'
+                                  ? 'staff-chat'
+                                  : channel,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                fontWeight: FontWeight.w800,
+                                fontSize: 15,
+                                height: 1.2,
+                              ),
+                            ),
+                            const SizedBox(height: 2),
+                            Tooltip(
+                              message: subtitle,
+                              child: Text(
+                                subtitle,
+                                overflow: TextOverflow.ellipsis,
+                                maxLines: 1,
+                                style: const TextStyle(
+                                  fontSize: 12,
+                                  height: 1.25,
+                                  color: Color(0xffadbed0),
+                                ),
+                              ),
+                            ),
+                          ],
                         ),
                       ),
                       if (selected != null) ...[
-                        if (!reviewing &&
+                        if (!staff &&
+                            !reviewing &&
                             !status &&
                             selected['history'] != false)
                           IconButton(
@@ -864,6 +1021,24 @@ class _CommunityPageState extends State<CommunityPage> {
                 ),
               ),
             ),
+            if (!desktop && channels.isNotEmpty)
+              DropdownButton<String>(
+                isExpanded: true,
+                value: channel,
+                items: [
+                  for (final c in channels)
+                    DropdownMenuItem(
+                      value: c['name'] as String,
+                      child: Text(
+                        "${c['following'] == true ? '★ ' : ''}${c['private'] == true ? 'Private · ' : '# '}${c['name']}${c['unread'] == true && c['muted'] != true ? ' •' : ''}",
+                      ),
+                    ),
+                ],
+                onChanged: (v) {
+                  if (v != null) refresh('list', {'channel': v});
+                },
+              ),
+
             Expanded(
               child: Stack(
                 fit: StackFit.expand,
@@ -871,105 +1046,32 @@ class _CommunityPageState extends State<CommunityPage> {
                   RefreshIndicator(
                     onRefresh: () => refresh(),
                     child: ListView(
-                      key: ValueKey(channel),
+                      key: ValueKey((channel, bottomUp, before)),
+                      reverse: bottomUp,
                       controller: timeline,
                       padding: const EdgeInsets.all(16),
                       physics: const AlwaysScrollableScrollPhysics(),
-                      children: [
-                        if (!desktop)
-                          ListTile(
-                            leading: const Icon(Icons.how_to_vote_outlined),
-                            title: const Text('Did online play work?'),
-                            onTap: () => Navigator.push(
-                              context,
-                              MaterialPageRoute(
-                                builder: (_) => GameResults(
-                                  api: widget.api,
-                                  catalogue: catalogue,
-                                ),
-                              ),
-                            ),
-                          ),
-                        if (!desktop && channels.isNotEmpty)
-                          DropdownButton<String>(
-                            isExpanded: true,
-                            value: channel,
-                            items: [
-                              for (final c in channels)
-                                DropdownMenuItem(
-                                  value: c['name'] as String,
-                                  child: Text(
-                                    "${c['following'] == true ? '★ ' : ''}${c['private'] == true ? 'Private · ' : '# '}${c['name']}${c['unread'] == true && c['muted'] != true ? ' •' : ''}",
-                                  ),
-                                ),
-                            ],
-                            onChanged: (v) {
-                              if (v != null) refresh('list', {'channel': v});
+                      children: ordered([
+                        if (!toolsOpen &&
+                            !reviewing &&
+                            snapshot?['older'] != null)
+                          TextButton(
+                            onPressed: () {
+                              before = snapshot!['older'];
+                              refresh();
                             },
+                            child: const Text('Older messages'),
                           ),
-
-                        if (selected?['manage'] == true &&
-                            selected?['private'] == true &&
-                            !reviewing) ...[
-                          if (channel == 'tickets')
-                            Align(
-                              alignment: Alignment.centerLeft,
-                              child: TextButton.icon(
-                                icon: const Icon(Icons.open_in_new, size: 16),
-                                label: const Text('Open staff ticket queue'),
-                                onPressed: () => openExternalUrl(
-                                  Uri.parse(
-                                    widget.api.absolute('/admin/tickets'),
-                                  ),
-                                ),
-                              ),
-                            ),
-                          if (channel == 'alerts' || channel == 'moderation')
-                            Wrap(
-                              spacing: 8,
-                              runSpacing: 6,
-                              children: [
-                                for (final c in channels)
-                                  if (c['manage'] == true &&
-                                      ((c['reports'] ?? 0) > 0 ||
-                                          (c['pending'] ?? 0) > 0))
-                                    ActionChip(
-                                      label: Text(
-                                        "#${c['name']}  ·  ${c['reports'] ?? 0} reports  ·  ${c['pending'] ?? 0} pending",
-                                      ),
-                                      onPressed: () => refresh('queue', {
-                                        'channel': c['name'] as String,
-                                      }),
-                                    ),
-                                if (!channels.any(
-                                  (c) =>
-                                      c['manage'] == true &&
-                                      ((c['reports'] ?? 0) > 0 ||
-                                          (c['pending'] ?? 0) > 0),
-                                ))
-                                  const Text('No pending checks or reports.'),
-                              ],
-                            ),
-                          if (channel == 'logs' && roles.contains('admin')) ...[
-                            DropdownButton<String>(
-                              isExpanded: true,
-                              hint: const Text('View channel audit log'),
-                              items: [
-                                for (final c in channels)
-                                  if (c['manage'] == true)
-                                    DropdownMenuItem(
-                                      value: c['name'] as String,
-                                      child: Text("#${c['name']}"),
-                                    ),
-                              ],
-                              onChanged: (v) {
-                                if (v != null) refresh('audit', {'channel': v});
-                              },
-                            ),
-                            if (inspection.isNotEmpty)
-                              SelectableText(inspection),
-                          ],
-                        ],
+                        if (staff && !toolsOpen)
+                          StaffPanel(
+                            key: ValueKey(channel),
+                            api: widget.api,
+                            tool: channel,
+                            channels: channels,
+                            admin: roles.contains('admin'),
+                            review: (name) =>
+                                refresh('queue', {'channel': name}),
+                          ),
                         if (toolsOpen) ...[
                           if (selected != null) ...[
                             Wrap(
@@ -1182,7 +1284,7 @@ class _CommunityPageState extends State<CommunityPage> {
                                 refresh('list', {'channel': channel}),
                             child: const Text('Back to chat'),
                           ),
-                        if (!toolsOpen && (before > 0))
+                        if (!bottomUp && !toolsOpen && (before > 0))
                           TextButton(
                             onPressed: () {
                               before = 0;
@@ -1231,7 +1333,7 @@ class _CommunityPageState extends State<CommunityPage> {
                               ],
                             ),
                           ),
-                        if (!reviewing && before == 0) ...[
+                        if (!staff && !reviewing && before == 0) ...[
                           if (status) NetworkDashboard(api: widget.api),
                           if (!status &&
                               channel != 'rules' &&
@@ -1300,58 +1402,6 @@ class _CommunityPageState extends State<CommunityPage> {
                               ),
                           ],
                         ],
-                        if (posts.isEmpty &&
-                            selected != null &&
-                            !status &&
-                            channel != 'rules' &&
-                            channel != 'updates')
-                          Padding(
-                            padding: const EdgeInsets.symmetric(
-                              vertical: 32,
-                              horizontal: 10,
-                            ),
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Icon(
-                                  selected['private'] == true
-                                      ? Icons.lock_outline
-                                      : Icons.chat_bubble_outline,
-                                  size: 32,
-                                  color: const Color(0xff70e5d3),
-                                ),
-                                const SizedBox(height: 12),
-                                Text(
-                                  reviewing
-                                      ? 'No reports to review'
-                                      : 'Welcome to #$channel',
-                                  style: const TextStyle(
-                                    fontWeight: FontWeight.w800,
-                                    fontSize: 21,
-                                  ),
-                                ),
-                                if (!reviewing)
-                                  Text(
-                                    switch (channel) {
-                                      'bugs' =>
-                                        'Describe what happened and include your device and game version.',
-                                      'help' => 'Ask a question in English.',
-                                      'ayuda' => 'Pregúntanos en español.',
-                                      'ajuda' =>
-                                        'Faça a sua pergunta em português.',
-                                      _ =>
-                                        write
-                                            ? 'Start the conversation.'
-                                            : 'This channel is read-only.',
-                                    },
-                                    style: const TextStyle(
-                                      fontSize: 15,
-                                      color: Color(0xffadbed0),
-                                    ),
-                                  ),
-                              ],
-                            ),
-                          ),
                         if (unavailable && retrySend)
                           TextButton(
                             onPressed: () => refresh(),
@@ -1361,16 +1411,94 @@ class _CommunityPageState extends State<CommunityPage> {
                           const Text(
                             'Community pilot unavailable. Pull down to retry.',
                           ),
-                        for (final p in posts)
-                          post(
-                            p,
-                            selected?['manage'] == true,
-                            write,
-                            selected?['react'] == true,
-                          ),
-                      ],
+                        if (!staff)
+                          for (final p in posts)
+                            post(
+                              p,
+                              selected?['manage'] == true,
+                              write,
+                              selected?['react'] == true,
+                            ),
+                      ]),
                     ),
                   ),
+                  if (empty)
+                    IgnorePointer(
+                      child: Center(
+                        child: SingleChildScrollView(
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(horizontal: 18),
+                            child: Column(
+                              key: const ValueKey('empty-conversation'),
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                CircleAvatar(
+                                  radius: 27,
+                                  backgroundColor: const Color(0xff183c40),
+                                  child: Icon(
+                                    reviewing
+                                        ? Icons.task_alt
+                                        : Icons.forum_outlined,
+                                    color: const Color(0xff70e5d3),
+                                    size: 25,
+                                  ),
+                                ),
+                                const SizedBox(height: 12),
+                                Text(
+                                  reviewing
+                                      ? 'No reports to review'
+                                      : switch (channel) {
+                                          'ayuda' => 'Todavía no hay mensajes',
+                                          'ajuda' => 'Ainda não há mensagens',
+                                          _ => 'No messages yet',
+                                        },
+                                  textAlign: TextAlign.center,
+                                  style: const TextStyle(
+                                    fontWeight: FontWeight.w700,
+                                    fontSize: 17,
+                                  ),
+                                ),
+                                if (write) ...[
+                                  const SizedBox(height: 4),
+                                  Text(
+                                    switch (channel) {
+                                      'ayuda' =>
+                                        'Escribe tu primera pregunta aquí.',
+                                      'ajuda' =>
+                                        'Faça a primeira pergunta aqui.',
+                                      'help' => 'Ask the first question here.',
+                                      _ =>
+                                        'Start the conversation in #$channel.',
+                                    },
+                                    textAlign: TextAlign.center,
+                                    style: const TextStyle(
+                                      color: Color(0xffadbed0),
+                                      fontSize: 13,
+                                    ),
+                                  ),
+                                ],
+                              ],
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                  if (bottomUp && before > 0)
+                    Align(
+                      alignment: Alignment.bottomRight,
+                      child: Padding(
+                        padding: const EdgeInsets.all(12),
+                        child: FilledButton.icon(
+                          onPressed: () {
+                            before = 0;
+                            refresh();
+                            jumpToLatest();
+                          },
+                          icon: const Icon(Icons.arrow_downward),
+                          label: const Text('Latest'),
+                        ),
+                      ),
+                    ),
                   Align(
                     alignment: Alignment.topCenter,
                     child: AnimatedSwitcher(
@@ -1448,23 +1576,6 @@ class _CommunityPageState extends State<CommunityPage> {
                         tooltip: 'Attach file · PNG, JPEG, TXT or LOG · 1 MiB',
                         onPressed: attach,
                         icon: const Icon(Icons.attach_file),
-                      ),
-                    if (filename == null)
-                      PopupMenuButton<int>(
-                        tooltip: 'Room size',
-                        icon: Icon(Icons.sports_esports_outlined),
-                        onSelected: (n) => setState(() {
-                          capacity = n;
-                          if (n == 0) eventID = null;
-                          nonce = null;
-                        }),
-                        itemBuilder: (_) => [
-                          for (final n in [0, 2, 4, 8, 12])
-                            PopupMenuItem(
-                              value: n,
-                              child: Text(n == 0 ? 'Message' : '$n players'),
-                            ),
-                        ],
                       ),
                     Expanded(
                       child: TextField(

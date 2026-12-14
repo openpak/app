@@ -1173,6 +1173,9 @@ class OpenPakApi {
     return jsonDecode(utf8.decode(response.bodyBytes)) as Map<String, dynamic>;
   }
 
+  Future<Map<String, dynamic>> staffTickets(Map<String, Object> input) async =>
+      _decode(await _http.post(_uri("/me/community/staff/tickets"), headers: _headers(json: true), body: jsonEncode(input)));
+
   Future<Map<String, dynamic>> communityNews() async =>
       _decode(await _http.get(_uri('/me/community/news'), headers: _headers()));
 

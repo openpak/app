@@ -286,6 +286,27 @@ void main() {
     expect(find.text('Taylor'), findsNothing);
     tester.view.physicalSize = const Size(941, 510);
     await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('User settings'));
+    await tester.pumpAndSettle();
+    final strip = tester.getRect(find.byKey(const ValueKey('profile-strip')));
+    final popup = tester.getRect(
+      find
+          .ancestor(of: find.text('Sign out'), matching: find.byType(Material))
+          .at(1),
+    );
+    expect(popup.right, lessThanOrEqualTo(strip.right));
+    expect(popup.bottom, lessThanOrEqualTo(strip.top));
+    for (final icon in [
+      Icons.manage_accounts_outlined,
+      Icons.do_not_disturb_on_outlined,
+      Icons.toggle_off_outlined,
+      Icons.support_agent_outlined,
+      Icons.logout,
+    ]) {
+      expect(find.byIcon(icon), findsOneWidget);
+    }
+    await tester.tapAt(const Offset(540, 250));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Calendar'));
     await tester.pumpAndSettle();
     expect(find.text('Today'), findsOneWidget);
