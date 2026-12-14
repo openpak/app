@@ -15,8 +15,9 @@ void main() {
         baseUrl: 'https://example.test',
         token: 'session',
         client: MockClient((req) async {
-          if (req.url.path.endsWith('/requests'))
+          if (req.url.path.endsWith('/requests')) {
             return http.Response('{"items":[]}', 200);
+          }
           expect(req.url.path, endsWith('/me/community/results'));
           expect(req.headers['Authorization'], 'Bearer session');
           final data = jsonDecode(req.body) as Map;
