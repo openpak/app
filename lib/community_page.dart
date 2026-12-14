@@ -42,6 +42,32 @@ class CommunityHeader extends StatelessWidget {
   }
 }
 
+PopupMenuItem<String> notificationEntry(String scope, Map selected) {
+  final muted =
+      selected['${scope}_muted'] ??
+      (scope == 'channel' && selected['muted'] == true);
+  final target = switch (scope) {
+    'channel' => '#${selected['name']}',
+    'category' => selected['notification_group'],
+    _ => 'whole app',
+  };
+  return PopupMenuItem(
+    value: scope,
+    child: Row(
+      children: [
+        Icon(
+          muted
+              ? Icons.notifications_active_outlined
+              : Icons.notifications_off_outlined,
+          size: 18,
+        ),
+        const SizedBox(width: 10),
+        Flexible(child: Text("${muted ? 'Unmute' : 'Mute'} $target")),
+      ],
+    ),
+  );
+}
+
 class CommunityPage extends StatefulWidget {
   const CommunityPage({
     super.key,
@@ -128,7 +154,10 @@ class _CommunityPageState extends State<CommunityPage> {
         widget.titles ??
         widget.api.requests().catchError((Object _) => <CatalogItem>[]);
     commands = widget.commands?.listen((cmd) {
-      if (cmd.startsWith('room/')) {
+      if (cmd.startsWith('mute/') || cmd.startsWith('unmute/')) {
+        final parts = cmd.split('/');
+        refresh(parts.first, {'scope': 'category', 'target': parts.last});
+      } else if (cmd.startsWith('room/')) {
         refresh('list', {'channel': cmd.substring(5)});
       } else if (cmd == 'updates') {
         refresh('list', {'channel': 'updates'});
@@ -274,7 +303,12 @@ class _CommunityPageState extends State<CommunityPage> {
       if (result['channels'] is List) {
         widget.onUnread?.call(
           (result['channels'] as List)
-              .where((c) => c['unread'] == true && c['muted'] != true)
+              .where(
+                (c) =>
+                    c['name'] != 'welcome' &&
+                    c['unread'] == true &&
+                    c['muted'] != true,
+              )
               .length,
         );
       }
@@ -780,6 +814,7 @@ class _CommunityPageState extends State<CommunityPage> {
   @override
   Widget build(BuildContext context) {
     final channels = (snapshot?['channels'] as List? ?? []).cast<Map>();
+    final navigation = channels.where((c) => c['name'] != 'welcome').toList();
     final posts = (snapshot?['posts'] as List? ?? []).cast<Map>();
     final roles = snapshot?['roles'] as List? ?? [];
     final selected = channels.where((c) => c['name'] == channel).firstOrNull;
@@ -787,8 +822,8 @@ class _CommunityPageState extends State<CommunityPage> {
         !reviewing &&
         staffTools.contains(channel) &&
         selected?['private'] == true &&
-        selected?['history'] == true &&
-        selected?['manage'] == true;
+        ((channel == 'logs' && selected?['activity'] == true) ||
+            (selected?['history'] == true && selected?['manage'] == true));
     final roomUrl = selected?['verse_url'] as String?;
     final mapped =
         roomUrl != null &&
@@ -860,7 +895,7 @@ class _CommunityPageState extends State<CommunityPage> {
             'tickets' => 'Player support',
             'moderation' => 'Review reports and appeals',
             'alerts' => 'Service incidents and reports',
-            'logs' => 'Channel activity',
+            'logs' => 'Staff activity',
             'english' =>
               mapped
                   ? 'OpenVerse discussions in English'
@@ -1007,19 +1042,33 @@ class _CommunityPageState extends State<CommunityPage> {
                                 setState(() => searching = !searching),
                             icon: const Icon(Icons.search, size: 21),
                           ),
-                        IconButton(
-                          tooltip: selected['muted'] == true
-                              ? 'Unmute'
-                              : 'Mute',
-                          onPressed: () => refresh(
-                            selected['muted'] == true ? 'unmute' : 'mute',
-                          ),
+                        PopupMenuButton<String>(
+                          tooltip: 'Notification settings',
+                          onSelected: (scope) {
+                            final muted =
+                                selected['${scope}_muted'] ??
+                                (scope == 'channel' &&
+                                    selected['muted'] == true);
+                            refresh(muted ? 'unmute' : 'mute', {
+                              'scope': scope,
+                            });
+                          },
                           icon: Icon(
                             selected['muted'] == true
                                 ? Icons.notifications_off_outlined
                                 : Icons.notifications_outlined,
                             size: 21,
                           ),
+                          itemBuilder: (_) => [
+                            for (final scope in [
+                              'channel',
+                              if (selected['notification_group'] != null) ...[
+                                'category',
+                                'app',
+                              ],
+                            ])
+                              notificationEntry(scope, selected),
+                          ],
                         ),
                         IconButton(
                           tooltip: 'Channel settings',
@@ -1038,12 +1087,12 @@ class _CommunityPageState extends State<CommunityPage> {
                 ),
               ),
             ),
-            if (!desktop && channels.isNotEmpty)
+            if (!desktop && navigation.isNotEmpty)
               DropdownButton<String>(
                 isExpanded: true,
-                value: channel,
+                value: channel == 'welcome' ? null : channel,
                 items: [
-                  for (final c in channels)
+                  for (final c in navigation)
                     DropdownMenuItem(
                       value: c['name'] as String,
                       child: Text(
@@ -1070,7 +1119,23 @@ class _CommunityPageState extends State<CommunityPage> {
                   ),
                 ),
               ),
-            if (showRoom)
+            if (staff &&
+                !toolsOpen &&
+                (channel == 'tickets' || channel == 'logs'))
+              Expanded(
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(14, 8, 14, 12),
+                  child: StaffPanel(
+                    key: ValueKey(channel),
+                    api: widget.api,
+                    tool: channel,
+                    channels: channels,
+                    admin: roles.contains('admin'),
+                    review: (name) => refresh('queue', {'channel': name}),
+                  ),
+                ),
+              )
+            else if (showRoom)
               Expanded(
                 child: VerseFeed(
                   key: ValueKey(roomUrl),
@@ -1088,7 +1153,7 @@ class _CommunityPageState extends State<CommunityPage> {
                         const Padding(
                           padding: EdgeInsets.symmetric(vertical: 16),
                           child: Text(
-                            'Welcome to OpenPak! Read the rules, choose your language and visit Help if you need a hand.',
+                            'Welcome to OpenPak! Read the rules, choose your language and visit #help if you need a hand.',
                             style: TextStyle(
                               fontSize: 16,
                               fontWeight: FontWeight.w600,
@@ -1689,7 +1754,7 @@ class _CommunityPageState extends State<CommunityPage> {
     return Row(
       children: [
         widget.sidebar!(
-          channels,
+          navigation,
           channel,
           (next) => refresh('list', {'channel': next}),
         ),

@@ -8,6 +8,8 @@ Game site links open the system browser.
 
 The sidebar stays visible while you switch views. In Friends, select All friends or Online and search within that list. A teal underline marks the active tab. Public OpenVerse channels keep their old chat history under Earlier messages.
 
+Open Troubleshooting in the sidebar for the public English (#help), Spanish (#ayuda) and Portuguese (#ajuda) discussions. Use Help & tickets for private account support.
+
 ## Build
 
 Use Flutter 3.47.7 from this directory. The preparation step copies the
@@ -45,7 +47,7 @@ use the menu icon on the left to switch channels. Reopening the Linux launcher
 brings the existing window forward.
 
 Choose Friends or DMs → New message to search for a friend and start a chat.
-Voice channels opens game and invite-code rooms. Joining starts audio. Leave
+Voice channels opens public, game and invite-code rooms. The public list refreshes every 20 seconds. Use + to start a listed room. Joining starts audio. Leave
 before hiding the app to end the call. Linux builds require libpulse-dev.
 The paperclip adds one PNG, JPEG, TXT or LOG up to 1 MiB to a regular channel
 message. Channel settings under the three dots include staff controls.
@@ -74,3 +76,5 @@ dashboard without sending account credentials.
 Select your avatar for the presence dropdown. Online switches to Away after five idle minutes in the app. The gear opens searchable preferences. The arrow beside OpenPak toggles the shortcuts, including Rules and Status, and remembers your choice. Channel descriptions stay in the header.
 Share sends a post link with an optional note. Lobbies shows public matchmaking from supported game servers. Search by game and expand a room to see occupancy and visible friends. Community groups have a separate tab. Private sessions stay hidden in public discovery. The single-account pilot can show anonymous private occupancy on supported servers.
 Staff tools include incident and report queues, audit logs, and a ticket desk restricted to authorized site administrators. Pakka drafts require review. Opening a T3 Code thread requires confirmation.
+
+Use the plus buttons beside Games and Platforms to manage local shortcuts per account. The Games picker searches the OpenVerse catalogue. Removing a shortcut preserves the community and its posts. Staff Logs is one filterable timeline. The server decides which events are visible. Ticket attachments open through the site's administrator route in the system browser.

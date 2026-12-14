@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 
 import 'api.dart';
@@ -32,6 +33,8 @@ final _inline = FilledButton.styleFrom(minimumSize: const Size(0, 48));
 
 class _VoicePageState extends State<VoicePage> {
   late Future<VoiceRoom?> _current;
+  late Future<List<Map>> _rooms;
+  late Timer _timer;
   final _code = TextEditingController();
   VoiceSession? _session;
   bool _busy = false;
@@ -41,16 +44,21 @@ class _VoicePageState extends State<VoicePage> {
     super.initState();
     widget.microphoneMuted?.addListener(_syncMic);
     _reload();
+    _timer=Timer.periodic(const Duration(seconds:20),(_){
+      if(_session==null&&!_busy&&ModalRoute.of(context)?.isCurrent==true&&WidgetsBinding.instance.lifecycleState==AppLifecycleState.resumed)_reload();
+    });
   }
 
   void _reload() => setState(() {
     _current = widget.api.voiceCurrent();
+    _rooms=widget.api.voiceDirectory();
   });
 
   @override
   void dispose() {
     widget.microphoneMuted?.removeListener(_syncMic);
     _session?.dispose();
+    _timer.cancel();
     _code.dispose();
     super.dispose();
   }
@@ -91,7 +99,7 @@ class _VoicePageState extends State<VoicePage> {
     setState(() => _busy = true);
     try {
       final room = await widget.api.voiceRoom(code);
-      await _join(room.code);
+      if(mounted)await _join(room.code);
     } on ApiException catch (e) {
       if (mounted) showToast(context, apiErrorText(context.l10n, e));
     } finally {
@@ -99,12 +107,16 @@ class _VoicePageState extends State<VoicePage> {
     }
   }
 
-  Future<void> _create() async {
+  Future<void> _create({bool listed=false}) async {
+    if(listed){
+      final confirmed=await showDialog<bool>(context:context,builder:(ctx)=>AlertDialog(title:const Text('Start public voice chat?'),content:const Text('Anyone in Community can join while this room is active. Your microphone starts when you join. Use a private code room for invited friends.'),actions:[TextButton(onPressed:()=>Navigator.pop(ctx,false),child:const Text('Cancel')),FilledButton(style:_inline,onPressed:()=>Navigator.pop(ctx,true),child:const Text('Start room'))]));
+      if(!mounted||confirmed!=true)return;
+    }
     if (_busy) return;
     setState(() => _busy = true);
     try {
-      final room = await widget.api.createVoiceRoom();
-      await _join(room.code);
+      final room = await widget.api.createVoiceRoom(listed:listed);
+      if(mounted)await _join(room.code);
     } on ApiException catch (e) {
       if (mounted) showToast(context, apiErrorText(context.l10n, e));
     } finally {
@@ -214,6 +226,24 @@ class _VoicePageState extends State<VoicePage> {
             },
           ),
           const SizedBox(height: 8),
+          FutureBuilder<List<Map>>(future:_rooms,builder:(_,state){
+            final rooms=state.data??[];
+            if(state.error is ApiException&&(state.error as ApiException).statusCode==403)return const SizedBox.shrink();
+            return Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
+              Row(children:[
+                Expanded(child:Text('Public voice rooms (${rooms.length})',style:const TextStyle(fontWeight:FontWeight.bold,fontSize:15))),
+                IconButton(tooltip:'Refresh rooms',onPressed:_reload,icon:const Icon(Icons.refresh,size:19)),
+                if(!state.hasError)IconButton(tooltip:'Start public room',onPressed:_busy?null:()=>_create(listed:true),icon:const Icon(Icons.add,size:20)),
+              ]),
+              if(state.hasError)const Text('Unable to load public rooms.')
+              else if(!state.hasData)const LinearProgressIndicator()
+              else if(rooms.isEmpty)Padding(padding:const EdgeInsets.only(bottom:12),child:Text('No active public rooms. Use + to start one.',style:TextStyle(color:t.muted)))
+              else for(final r in rooms)Card(margin:const EdgeInsets.only(bottom:8),child:ListTile(
+                leading:const Icon(Icons.spatial_audio_off_outlined),title:Text("Room ${r['code']}"),
+                subtitle:Text("${r['count']} / ${r['capacity']} in voice"),
+                trailing:TextButton(onPressed:_busy||r['count']>=r['capacity']?null:()=>_join(r['code']),child:Text(r['count']>=r['capacity']?'Full':'Join room')))),
+            ]);
+          }),
           SectionLabel(l.voiceByCode),
           Panel(
             child: Padding(
@@ -307,7 +337,7 @@ class _VoicePageState extends State<VoicePage> {
       child: Column(
         children: [
           ListTile(
-            title: Text(room.isGame ? l.voiceGameRoom(gameName(room.title), room.code) : l.voiceCodeRoom(room.code)),
+            title: Text(room.kind=='public'?'Public room ${room.code}':room.isGame ? l.voiceGameRoom(gameName(room.title), room.code) : l.voiceCodeRoom(room.code)),
             subtitle: Text(l.voiceCount(peers.length + 1, room.maxMembers)),
             trailing: IconButton(
               tooltip: l.voiceCopyCode,

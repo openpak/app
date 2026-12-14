@@ -230,6 +230,88 @@ void main() {
       expect(find.text('Post 20'), findsOneWidget);
     },
   );
+  testWidgets('Staff sees failures only and clears activity on revocation', (
+    tester,
+  ) async {
+    bool denied = false;
+    final api = OpenPakApi(
+      baseUrl: 'https://test.invalid',
+      client: MockClient((req) async {
+        if (req.url.path == '/api/status') {
+          return http.Response(
+            jsonEncode({
+              'Total': 2,
+              'Down': 1,
+              'Generated': '10:00 UTC',
+              'Networks': [
+                {
+                  'Title': 'Shared services',
+                  'Cats': [
+                    {
+                      'Title': 'Core',
+                      'Rows': [
+                        {
+                          'Name': 'Database connections',
+                          'Up': false,
+                          'Latency': '28 ms',
+                          'Checked': 'now',
+                        },
+                        {'Name': 'Cloud saves', 'Up': true},
+                      ],
+                    },
+                  ],
+                },
+              ],
+            }),
+            200,
+          );
+        }
+        if (denied) return http.Response('{}', 403);
+        return http.Response(
+          jsonEncode({
+            'events': [
+              {
+                'at': '2026-12-14T10:00:00Z',
+                'kind': 'error',
+                'message': 'Example reported an error',
+              },
+            ],
+          }),
+          200,
+        );
+      }),
+    );
+    for (final tool in ['alerts', 'logs']) {
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: desktopTheme(),
+          home: Scaffold(
+            body: StaffPanel(
+              key: ValueKey(tool),
+              api: api,
+              tool: tool,
+              channels: const [],
+              admin: false,
+              review: (_) {},
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      if (tool == 'alerts') {
+        expect(find.text('Database connections'), findsOneWidget);
+        expect(find.text('Cloud saves'), findsNothing);
+      } else {
+        expect(find.text('Example reported an error'), findsOneWidget);
+        denied = true;
+        await tester.tap(find.byTooltip('Refresh activity'));
+        await tester.pumpAndSettle();
+        expect(find.text('Example reported an error'), findsNothing);
+        expect(find.textContaining('Unable to load'), findsOneWidget);
+      }
+    }
+    await tester.pumpWidget(const SizedBox());
+  });
   testWidgets('Pakka drafts require review, T3 must be confirmed', (
     tester,
   ) async {
@@ -249,40 +331,52 @@ void main() {
               'status': 'open',
               'category': 'Setup',
             },
-            'messages': [],
+            'messages': [
+              {
+                'id': 10,
+                'from': 'player',
+                'body': '**Example issue** with `setup`',
+                'attachment': {'name': 'capture.jpg'},
+              },
+              {'from': 'staff', 'body': 'Try this solution.'},
+            ],
             'result': 'Test draft',
           }),
           200,
         );
       }),
     );
+    tester.view.physicalSize = const Size(675, 920);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
     await tester.pumpWidget(
       MaterialApp(
+        theme: desktopTheme(),
         home: Scaffold(
-          body: ListView(
-            children: [
-              StaffPanel(
-                tool: 'tickets',
-                admin: true,
-                api: api,
-                channels: const [],
-                review: (_) {},
-              ),
-            ],
+          body: StaffPanel(
+            tool: 'tickets',
+            admin: true,
+            api: api,
+            channels: const [],
+            review: (_) {},
           ),
         ),
       ),
     );
     await tester.pumpAndSettle();
-    for (final label in [
-      '#1  Help',
-      'Draft with Pakka',
-      'Open T3 Code thread',
-      'Cancel',
-    ]) {
+    await tester.tap(find.text('#1  Help'));
+    await tester.pumpAndSettle();
+    expect(tester.getBottomLeft(find.text('Send reply')).dy, greaterThan(830));
+    for (final size in [const Size(320, 640), const Size(675, 920)]) {
+      tester.view.physicalSize = size;
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+    }
+    for (final label in ['Draft with Pakka', 'Open T3 Code thread', 'Cancel']) {
       await tester.tap(find.text(label));
       await tester.pumpAndSettle();
     }
+    expect(find.text('capture.jpg'), findsOneWidget);
     expect(actions, ['list', 'view', 'draft']);
     expect(find.text('Test draft'), findsOneWidget);
     await tester.tap(find.text('Send reply'));

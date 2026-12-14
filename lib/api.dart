@@ -1184,6 +1184,9 @@ class OpenPakApi {
     return (body['games'] as List).cast<Map>();
   }
 
+  Future<Map<String, dynamic>> staffActivity() async =>
+      _decode(await _http.post(_uri("/me/community/staff/logs"), headers: _headers(json: true), body: '{}'));
+
   Future<Map<String, dynamic>> staffTickets(Map<String, Object> input) async =>
       _decode(await _http.post(_uri("/me/community/staff/tickets"), headers: _headers(json: true), body: jsonEncode(input)));
 
@@ -1548,7 +1551,12 @@ class OpenPakApi {
     return ChatMessage.fromJson(body['message'] as Map<String, dynamic>? ?? const {});
   }
 
-  /// GET /me/voice — the room of the game you are playing, or null.
+  /// Occupied, explicitly listed Community voice rooms.
+  Future<List<Map>> voiceDirectory() async {
+    final result = await _decode(await _http.get(_uri('/me/voice/rooms'), headers: _headers()));
+    return (result['rooms'] as List? ?? []).cast<Map>();
+  }
+
   Future<VoiceRoom?> voiceCurrent() async {
     final body = await _decode(await _http.get(_uri('/me/voice'), headers: _headers()));
     final room = body['room'];
@@ -1556,8 +1564,8 @@ class OpenPakApi {
   }
 
   /// POST /me/voice/rooms — a new room to share by its code.
-  Future<VoiceRoom> createVoiceRoom() async {
-    final body = await _decode(await _http.post(_uri('/me/voice/rooms'), headers: _headers()));
+  Future<VoiceRoom> createVoiceRoom({bool listed = false}) async {
+    final body = await _decode(await _http.post(_uri(listed ? '/me/voice/rooms?listed=true' : '/me/voice/rooms'), headers: _headers()));
     return VoiceRoom.fromJson(body['room'] as Map<String, dynamic>? ?? const {});
   }
 

@@ -48,6 +48,21 @@ class _FakeSession extends VoiceSession {
 }
 
 void main() {
+  testWidgets('Only a deliberate tap joins a listed room', (tester) async {
+    _FakeSession.started.clear();
+    final api=OpenPakApi(baseUrl:'https://openpak.test',token:'t',client:MockClient((req) async =>
+        req.url.path.endsWith('/rooms')?_json({'rooms':[{'code':'PQRS22','count':2,'capacity':8}]}):_json({})));
+    await tester.pumpWidget(localizedApp(theme:openPakLight(),home:VoicePage(api:api,sessionFactory:_FakeSession.new)));
+    await tester.pumpAndSettle();
+    expect(find.text('2 / 8 in voice'),findsOneWidget);
+    expect(_FakeSession.started,isEmpty);
+    await tester.ensureVisible(find.text('Join room'));
+    await tester.tap(find.text('Join room'));
+    await tester.pumpAndSettle();
+    expect(_FakeSession.started,['PQRS22']);
+    await tester.pumpWidget(const SizedBox());
+  });
+
   test('the roster: the newcomer offers to everyone there; others only answer', () {
     final r = VoiceRoster();
     final offerTo = r.apply({
@@ -149,6 +164,7 @@ void main() {
     expect(find.text('In voice chat'), findsOneWidget);
     expect(find.text('Not in voice chat'), findsOneWidget);
 
+    await tester.ensureVisible(find.byType(TextField));
     await tester.enterText(find.byType(TextField), 'nope22');
     await tester.tap(find.text('Join'));
     await tester.pumpAndSettle();
@@ -157,6 +173,7 @@ void main() {
     await tester.pump(const Duration(seconds: 5)); // the toast goes
     await tester.pumpAndSettle();
 
+    await tester.ensureVisible(find.text('Join voice chat'));
     await tester.tap(find.text('Join voice chat'));
     await tester.pumpAndSettle();
     expect(_FakeSession.started, ['KX7P2Q']);

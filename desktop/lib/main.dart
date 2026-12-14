@@ -502,8 +502,172 @@ class _DesktopState extends State<Desktop> with TrayListener, WindowListener {
 
   Future<List<CatalogItem>>? titles;
   CatalogItem? game;
-  String verseFilter = '';
-  int shown = 6;
+  String get gameKey => 'games.${user?.id}';
+  Set<String> get pinned =>
+      (widget.prefs.getStringList(gameKey) ?? const <String>[]).toSet();
+  bool hasCommunity(CatalogItem item) =>
+      item.isTitle &&
+      item.verseUrl.startsWith('https://verse.openpak.org/communities/');
+
+  String get platformKey => 'platforms.${user?.id}';
+  Set<String> get platforms =>
+      (widget.prefs.getStringList(platformKey) ?? const <String>[]).toSet();
+  Future<void> editPlatforms(BuildContext ctx, List<Map> rooms) async {
+    final key = platformKey;
+    final chosen = platforms;
+    final saved = await showDialog<bool>(
+      context: ctx,
+      builder: (dialog) => StatefulBuilder(
+        builder: (context, change) => AlertDialog(
+          title: const Text('Choose platforms'),
+          insetPadding: const EdgeInsets.all(14),
+          contentPadding: const EdgeInsets.fromLTRB(18, 12, 18, 0),
+          content: SizedBox(
+            width: 360,
+            child: ListView(
+              shrinkWrap: true,
+              children: [
+                for (final room in rooms)
+                  CheckboxListTile(
+                    dense: true,
+                    contentPadding: EdgeInsets.zero,
+                    title: Text('# ${room['name']}'),
+                    value: chosen.contains(room['name']),
+                    onChanged: (v) => change(() {
+                      if (v == true) {
+                        chosen.add(room['name']);
+                      } else {
+                        chosen.remove(room['name']);
+                      }
+                    }),
+                  ),
+              ],
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialog, false),
+              child: const Text('Cancel'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(dialog, true),
+              child: Text('Save (${chosen.length})'),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (!mounted || saved != true || key != platformKey) return;
+    await widget.prefs.setStringList(key, chosen.toList());
+    if (mounted && key == platformKey) {
+      setState(() {
+        collapsed.remove('Platforms');
+      });
+    }
+  }
+
+  Future<void> editGames(BuildContext ctx) async {
+    final key = gameKey;
+    final chosen = pinned;
+    var filter = '';
+    final saved = await showDialog<bool>(
+      context: ctx,
+      builder: (dialog) => StatefulBuilder(
+        builder: (context, change) => AlertDialog(
+          title: const Text('Choose game communities'),
+          insetPadding: const EdgeInsets.all(14),
+          contentPadding: const EdgeInsets.fromLTRB(18, 12, 18, 0),
+          content: SizedBox(
+            width: 430,
+            height: 420,
+            child: Column(
+              children: [
+                TextField(
+                  autofocus: true,
+                  decoration: const InputDecoration(
+                    prefixIcon: Icon(Icons.search),
+                    hintText: 'Search games or consoles',
+                  ),
+                  onChanged: (v) =>
+                      change(() => filter = v.trim().toLowerCase()),
+                ),
+                const SizedBox(height: 8),
+                Expanded(
+                  child: FutureBuilder<List<CatalogItem>>(
+                    future: catalogue,
+                    builder: (_, state) {
+                      if (!state.hasData) {
+                        return const Center(child: CircularProgressIndicator());
+                      }
+                      final all = state.data!.where(hasCommunity).toList();
+                      if (all.isEmpty) {
+                        return Center(
+                          child: TextButton(
+                            onPressed: () => change(() => titles = null),
+                            child: const Text('Reload communities'),
+                          ),
+                        );
+                      }
+                      final items = all
+                          .where(
+                            (item) => '${item.name} ${item.console}'
+                                .toLowerCase()
+                                .contains(filter),
+                          )
+                          .toList();
+                      if (items.isEmpty) {
+                        return const Center(child: Text('No matches'));
+                      }
+                      return ListView.builder(
+                        key: ValueKey(filter),
+                        itemCount: items.length,
+                        itemBuilder: (_, i) {
+                          final t = items[i];
+                          final value = t.verseUrl;
+                          return CheckboxListTile(
+                            dense: true,
+                            contentPadding: EdgeInsets.zero,
+                            title: Text(t.name),
+                            subtitle: Text(t.console),
+                            value: chosen.contains(value),
+                            onChanged: (v) => change(() {
+                              if (v == true) {
+                                chosen.add(value);
+                              } else {
+                                chosen.remove(value);
+                              }
+                            }),
+                          );
+                        },
+                      );
+                    },
+                  ),
+                ),
+              ],
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialog, false),
+              child: const Text('Cancel'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(dialog, true),
+              child: Text('Save (${chosen.length})'),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (!mounted || saved != true || key != gameKey) return;
+    await widget.prefs.setStringList(key, chosen.toList());
+    if (mounted && key == gameKey) {
+      setState(() {
+        collapsed.remove('Games');
+      });
+    }
+  }
+
   Future<List<CatalogItem>> get catalogue =>
       titles ??= api.requests().catchError((Object _) => <CatalogItem>[]);
   final commands = StreamController<String>.broadcast();
@@ -562,8 +726,6 @@ class _DesktopState extends State<Desktop> with TrayListener, WindowListener {
       collapsed.clear();
       titles = null;
       game = null;
-      verseFilter = '';
-      shown = 6;
       ready = false;
     });
     updateBadge(0);
@@ -817,11 +979,11 @@ class _DesktopState extends State<Desktop> with TrayListener, WindowListener {
     if (category == 'platforms') return 'Platforms';
     if (category != 'community' && category != 'support') return category;
     return switch (c['name']) {
-      'help' || 'ayuda' || 'ajuda' => 'Help',
+      'help' || 'ayuda' || 'ajuda' => 'Troubleshooting',
       'development' || 'bugs' || 'suggestions' => 'Development',
       'staff' => 'Staff',
       'splatoon' || 'openmaker' || 'mario-kart' || 'minecraft' => 'Games',
-      _ => category == 'support' ? 'Help' : 'Community',
+      _ => category == 'support' ? 'Troubleshooting' : 'Community',
     };
   }
 
@@ -928,6 +1090,7 @@ class _DesktopState extends State<Desktop> with TrayListener, WindowListener {
       bool active = false,
       bool unread = false,
       bool followed = false,
+      bool silenced = false,
     }) => Padding(
       padding: const EdgeInsets.symmetric(vertical: 1),
       child: Material(
@@ -961,6 +1124,8 @@ class _DesktopState extends State<Desktop> with TrayListener, WindowListener {
                     ),
                   ),
                 ),
+                if (silenced)
+                  const Icon(Icons.notifications_off_outlined, size: 15),
                 if (followed)
                   const Icon(Icons.star_rounded, size: 15, color: accent),
                 if (unread) const Icon(Icons.circle, size: 8, color: accent),
@@ -974,13 +1139,12 @@ class _DesktopState extends State<Desktop> with TrayListener, WindowListener {
       for (final g in [
         'Start here',
         'Community',
-        'Voice channels',
         'Games',
-        'Help',
-        'Development',
         'Platforms',
+        'Voice channels',
+        'Troubleshooting',
+        'Development',
         'Staff',
-        'OpenVerse',
       ])
         g: <Map>[],
     };
@@ -995,7 +1159,7 @@ class _DesktopState extends State<Desktop> with TrayListener, WindowListener {
           .indexOf(a['name'])
           .compareTo(staffOrder.indexOf(b['name'])),
     );
-    groups['Help']!.sort(
+    groups['Troubleshooting']!.sort(
       (a, b) => ['help', 'ayuda', 'ajuda']
           .indexOf(a['name'])
           .compareTo(['help', 'ayuda', 'ajuda'].indexOf(b['name'])),
@@ -1120,7 +1284,7 @@ class _DesktopState extends State<Desktop> with TrayListener, WindowListener {
                     padding: const EdgeInsets.fromLTRB(10, 0, 10, 10),
                     children: [
                       for (final g in groups.entries)
-                        if (g.key == 'OpenVerse' ||
+                        if (g.key == 'Games' ||
                             g.value.isNotEmpty ||
                             g.key == 'Voice channels') ...[
                           InkWell(
@@ -1152,6 +1316,53 @@ class _DesktopState extends State<Desktop> with TrayListener, WindowListener {
                                       ),
                                     ),
                                   ),
+                                  if (g.value.isNotEmpty &&
+                                      g.value.first['notification_group'] ==
+                                          g.key)
+                                    IconButton(
+                                      tooltip:
+                                          "${g.value.first['category_muted'] == true ? 'Unmute' : 'Mute'} ${g.key}",
+                                      padding: EdgeInsets.zero,
+                                      constraints:
+                                          const BoxConstraints.tightFor(
+                                            width: 26,
+                                            height: 26,
+                                          ),
+                                      onPressed: () => commands.add(
+                                        "${g.value.first['category_muted'] == true ? 'unmute' : 'mute'}/${g.value.first['name']}",
+                                      ),
+                                      icon: Icon(
+                                        g.value.first['category_muted'] == true
+                                            ? Icons.notifications_off_outlined
+                                            : Icons.notifications_none,
+                                        size: 15,
+                                      ),
+                                    ),
+                                  if (g.key == 'Platforms')
+                                    IconButton(
+                                      tooltip: 'Choose platforms',
+                                      onPressed: () =>
+                                          editPlatforms(ctx, g.value),
+                                      padding: EdgeInsets.zero,
+                                      constraints:
+                                          const BoxConstraints.tightFor(
+                                            width: 30,
+                                            height: 26,
+                                          ),
+                                      icon: const Icon(Icons.add, size: 18),
+                                    ),
+                                  if (g.key == 'Games')
+                                    IconButton(
+                                      tooltip: 'Choose game communities',
+                                      onPressed: () => editGames(ctx),
+                                      padding: EdgeInsets.zero,
+                                      constraints:
+                                          const BoxConstraints.tightFor(
+                                            width: 30,
+                                            height: 26,
+                                          ),
+                                      icon: const Icon(Icons.add, size: 18),
+                                    ),
                                 ],
                               ),
                             ),
@@ -1160,49 +1371,26 @@ class _DesktopState extends State<Desktop> with TrayListener, WindowListener {
                               !collapsed.contains(g.key))
                             link(
                               Icons.volume_up_outlined,
-                              'Game & code rooms',
+                              'Voice rooms',
                               () => open('voice'),
                               active: section == 'voice',
                             ),
-                          if (g.key == 'OpenVerse' &&
-                              !collapsed.contains(g.key))
+                          if (g.key == 'Games' &&
+                              !collapsed.contains(g.key) &&
+                              pinned.isNotEmpty)
                             FutureBuilder<List<CatalogItem>>(
                               future: catalogue,
                               builder: (_, state) {
-                                final games = (state.data ?? [])
-                                    .where(
-                                      (item) =>
-                                          item.isTitle &&
-                                          item.verseUrl.startsWith(
-                                            'https://verse.openpak.org/communities/',
-                                          ) &&
-                                          '${item.name} ${item.console}'
-                                              .toLowerCase()
-                                              .contains(verseFilter),
-                                    )
-                                    .toList();
+                                final selected = pinned;
+                                final items = <String, CatalogItem>{
+                                  for (final t in state.data ?? <CatalogItem>[])
+                                    if (hasCommunity(t) &&
+                                        selected.contains(t.verseUrl))
+                                      t.verseUrl: t,
+                                };
                                 return Column(
                                   children: [
-                                    TextFormField(
-                                      initialValue: verseFilter,
-                                      style: const TextStyle(fontSize: 13),
-                                      decoration: const InputDecoration(
-                                        hintText: 'Find a community',
-                                        prefixIcon: Icon(
-                                          Icons.search,
-                                          size: 16,
-                                        ),
-                                      ),
-                                      onChanged: (v) => update(() {
-                                        verseFilter = v.trim().toLowerCase();
-                                        shown = 6;
-                                      }),
-                                    ),
-                                    if (!state.hasData)
-                                      const LinearProgressIndicator()
-                                    else if (games.isEmpty)
-                                      const Text('No communities found'),
-                                    for (final title in games.take(shown))
+                                    for (final title in items.values)
                                       Tooltip(
                                         message:
                                             '${title.name} · ${title.console}',
@@ -1217,19 +1405,15 @@ class _DesktopState extends State<Desktop> with TrayListener, WindowListener {
                                               section == 'verse/${title.id}',
                                         ),
                                       ),
-                                    if (games.length > shown)
-                                      TextButton(
-                                        onPressed: () =>
-                                            update(() => shown += 20),
-                                        child: Text(
-                                          'Show more (${games.length - shown})',
-                                        ),
-                                      ),
                                   ],
                                 );
                               },
                             ),
-                          for (final c in g.value)
+                          for (final c in g.value.where(
+                            (room) =>
+                                g.key != "Platforms" ||
+                                platforms.contains(room["name"]),
+                          ))
                             if (!collapsed.contains(g.key) ||
                                 current == c['name'] ||
                                 c['unread'] == true && c['muted'] != true)
@@ -1256,6 +1440,7 @@ class _DesktopState extends State<Desktop> with TrayListener, WindowListener {
                                     section == "games/${c['name']}",
                                 unread:
                                     c['unread'] == true && c['muted'] != true,
+                                silenced: c['muted'] == true,
                                 followed: c['following'] == true,
                               ),
                         ],

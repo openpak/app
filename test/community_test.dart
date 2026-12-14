@@ -83,7 +83,8 @@ void main() {
               'channel': room,
               'roles': ['tester'],
               'channels': [
-                {'name': 'updates', 'write': false},
+                {'name': 'welcome', 'write': false},
+                {'name': 'updates', 'write': false,'notification_group':'Shortcuts'},
                 {'name': 'development', 'write': true, 'private': true},
               ],
               'posts': room == 'updates'
@@ -104,9 +105,16 @@ void main() {
       );
       await tester.pumpAndSettle();
       expect(find.text('Ask Pakka'), findsNothing);
+      await tester.tap(find.byTooltip('Notification settings'));
+      await tester.pumpAndSettle();
+      expect(find.text('Mute #updates'), findsOneWidget);
+      expect(find.text('Mute Shortcuts'), findsOneWidget);
+      await tester.tap(find.text('Mute whole app'));
+      await tester.pumpAndSettle();
       expect(find.byType(TextField), findsNothing);
       await tester.tap(find.byType(DropdownButton<String>));
       await tester.pumpAndSettle();
+      expect(find.text('# welcome'), findsNothing);
       await tester.tap(find.text('Private · development').last);
       await tester.pumpAndSettle();
       expect(find.text('Private test'), findsOneWidget);

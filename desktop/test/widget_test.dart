@@ -152,6 +152,11 @@ void main() {
               {'name': 'updates', 'category': 'start'},
               {'name': 'rules', 'category': 'start'},
               {'name': 'status', 'category': 'start'},
+              {'name': 'ps3', 'category': 'platforms'},
+              {'name': 'welcome', 'category': 'start'},
+              {'name': 'ajuda', 'category': 'support'},
+              {'name': 'help', 'category': 'community'},
+              {'name': 'ayuda', 'category': 'support'},
               {
                 'name': 'english',
                 'category': 'chat',
@@ -188,6 +193,20 @@ void main() {
     expect(session.saved, 'test-bearer');
     expect(find.byType(AppBar), findsNothing);
     expect(find.text('Updates'), findsWidgets);
+    expect(find.text('START HERE'), findsNothing);
+    expect(find.text('welcome'), findsNothing);
+    final support = find.text('TROUBLESHOOTING');
+    expect(support, findsOneWidget);
+    final rooms = [
+      'help',
+      'ayuda',
+      'ajuda',
+    ].map((name) => tester.getTopLeft(find.text(name)).dy).toList();
+    expect(rooms[0], lessThan(rooms[1]));
+    expect(rooms[1], lessThan(rooms[2]));
+    await tester.tap(support);
+    await tester.pumpAndSettle();
+    expect(find.text('ayuda'), findsNothing);
     expect(find.text('Ask Pakka'), findsNothing);
     expect(find.text('@myaccount'), findsOneWidget);
     expect(find.text('OpenSplat'), findsNothing);
@@ -374,6 +393,29 @@ void main() {
     await tester.pumpAndSettle();
     tester.view.physicalSize = const Size(1100, 900);
     await tester.pumpAndSettle();
+    expect(find.text('ps3'), findsNothing);
+    await tester.tap(find.byTooltip('Choose platforms'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('# ps3'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Save (1)'));
+    await tester.pumpAndSettle();
+    expect(find.text('ps3'), findsOneWidget);
+    expect(find.text('Race'), findsNothing);
+    await tester.tap(find.byTooltip('Choose game communities'));
+    await tester.pumpAndSettle();
+    await tester.enterText(
+      find.widgetWithText(TextField, 'Search games or consoles'),
+      'switch',
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Race'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Save (1)'));
+    await tester.pumpAndSettle();
+    expect((await SharedPreferences.getInstance()).getStringList('games.me'), [
+      'https://verse.openpak.org/communities/17',
+    ]);
     await tester.tap(find.text('Race').first);
     await tester.pumpAndSettle();
     expect(find.text('Sample feed'), findsOneWidget);
