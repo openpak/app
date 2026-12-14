@@ -6,7 +6,7 @@ permissions:
   contents: read
 jobs:
   ios:
-    runs-on: macos-26
+    runs-on: macos-15
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
@@ -14,12 +14,18 @@ jobs:
         with:
           flutter-version: '3.47.2'
           channel: stable
+      - name: Select installed Xcode 26
+        run: |
+          xcode=$(find /Applications -maxdepth 1 -name "Xcode_26*.app" | sort -V | tail -1)
+          test -n "$xcode"
+          sudo xcode-select --switch "$xcode/Contents/Developer"
+          xcodebuild -version
       - run: flutter pub get
       - run: flutter build ios --release --no-codesign
       - name: Verify iPhone binary and preserve the app bundle
         run: |
           app=build/ios/iphoneos/Runner.app
-          lipo -verify_arch arm64 "$app/Runner"
+          lipo "$app/Runner" -verify_arch arm64
           ditto -c -k --keepParent "$app" OpenPak-ios-arm64-unsigned.zip
       - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
         with:
