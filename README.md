@@ -150,8 +150,10 @@ DMs → New message searches friends even before the first conversation.
 Community messages support one file up to 1 MiB (PNG, JPEG, TXT or LOG).
 Pakka moderates in the background. Channel settings hold the role controls.
 
-Game reports shows one tile per game for the selected setup. Use the thumb
-icons to replace your vote. Friends shows profile images or initials and
+Game reports shows one tile per game for the selected setup. Choose a console
+and the actual device used, including backward-compatible hardware. The
+cover and title open the game’s OpenVerse feed when available. Use the
+thumb icons to replace your vote without opening the game. Friends shows profile images or initials and
 a separate availability indicator.
 
 Desktop game channels use the signed-in OpenVerse feed. The public composer

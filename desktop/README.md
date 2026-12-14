@@ -48,8 +48,11 @@ before hiding the app to end the call. Linux builds require libpulse-dev.
 The paperclip adds one PNG, JPEG, TXT or LOG up to 1 MiB to a regular channel
 message. Channel settings under the three dots include staff controls.
 
-Calendar shows events on local dates. Game reports uses catalogue artwork
-and one device selector. OpenVerse in the channel list lets you search for
+Calendar fills the pane with local dates and event counts. Select a day,
+then an event for its artwork, schedule and actions. Game reports filters
+by console and test device. Original hardware uses the game’s own console.
+Select a cover or title to open its OpenVerse feed when available. Back
+restores the report filters. Voting is limited to live and beta games. OpenVerse in the channel list lets you search for
 a game and vote on the same setup. OpenVerse posts and replies use a native public composer. The chat icon opens the separate local game channel. Use the month grid to choose a day and then an event to see the details and matching cover.
 Staff rooms expose review counts, the ticket queue link and admin audit
 history where authorised. The original staff channel appears as staff-chat.

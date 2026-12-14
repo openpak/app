@@ -79,7 +79,7 @@ void main() {
         final data = jsonDecode(request.body);
         if (data['works'] == true && data['game'] == 17) calls.add('voted');
         return http.Response(
-          '{"options":[{"game":17,"name":"Race","console":"Switch","client":"Switch","os":"hardware","works":2,"broken":0}]}',
+          '{"options":[{"game":17,"name":"Race","console":"Switch","client":"Switch","os":"hardware","works":2,"broken":0},{"game":17,"name":"Race","console":"Switch","client":"Harbor","os":"Linux","works":4,"broken":0},{"game":18,"name":"Match","console":"Wii","client":"Wii U","os":"hardware","works":1,"broken":1}]}',
           200,
         );
       }
@@ -96,6 +96,7 @@ void main() {
                 'game': 'Race',
                 'channel': 'english',
                 'title': 'Example event',
+                'detail': 'regular · turf war · stages 20 / 1',
                 'start': DateTime.now()
                     .subtract(const Duration(minutes: 10))
                     .toIso8601String(),
@@ -178,21 +179,32 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Message #english'), findsOneWidget);
     expect(find.text('Taylor'), findsNothing);
+    tester.view.physicalSize = const Size(941, 510);
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Calendar'));
     await tester.pumpAndSettle();
     expect(find.text('Today'), findsOneWidget);
+    final now = DateTime.now();
+    final last = DateUtils.getDaysInMonth(now.year, now.month);
+    expect(
+      tester.getBottomLeft(find.byKey(ValueKey('day-$last'))).dy,
+      greaterThan(480),
+    );
     await tester.tap(find.byKey(ValueKey('day-${DateTime.now().day}')));
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('event-demo')));
     await tester.pumpAndSettle();
     expect(find.text('Event details'), findsOneWidget);
+    expect(find.text('Turf war'), findsOneWidget);
+    expect(find.text('20 / 1'), findsOneWidget);
+    expect(find.text('Find players'), findsOneWidget);
     await tester.tap(find.byTooltip('Back to day'));
     await tester.pumpAndSettle();
     await tester.tap(find.byTooltip('Back to month'));
     await tester.pumpAndSettle();
     await tester.tap(find.byTooltip('Next month'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Race'));
+    await tester.tap(find.text('Race').first);
     await tester.pumpAndSettle();
     expect(find.text('Sample feed'), findsOneWidget);
     await tester.tap(find.text('New post'));
@@ -209,6 +221,33 @@ void main() {
     await tester.pumpAndSettle();
     expect(calls, contains('voted'));
     await tester.tap(find.text('Game reports'));
+    await tester.pumpAndSettle();
+    expect(find.text('All consoles'), findsOneWidget);
+    Future<void> selectConsole(String name) async {
+      await tester.tap(find.byKey(const ValueKey('reports-console')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(name).last);
+      await tester.pumpAndSettle();
+    }
+
+    await selectConsole('Wii');
+    expect(find.text('Wii U · Hardware'), findsOneWidget);
+    expect(find.byKey(const ValueKey('report-18')), findsOneWidget);
+    await selectConsole('PS4');
+    expect(find.textContaining('No live or beta games'), findsOneWidget);
+    expect(find.byTooltip('Worked'), findsNothing);
+    await selectConsole('Switch');
+    await tester.tap(find.text('Switch · Hardware'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Harbor · Linux').last);
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('report-17')));
+    await tester.pumpAndSettle();
+    expect(find.text('Sample feed'), findsOneWidget);
+    expect(find.text('Harbor · Linux'), findsOneWidget);
+    await tester.tap(find.byTooltip('Back'));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('report-17')), findsOneWidget);
     await tester.pumpAndSettle();
     expect(find.text('DMs'), findsOneWidget);
     await tester.tap(find.text('Updates'));

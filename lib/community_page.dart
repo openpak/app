@@ -5,6 +5,7 @@ import 'dart:async';
 import 'dart:math';
 
 import 'package:flutter/material.dart';
+import 'package:intl/intl.dart';
 
 import 'api.dart';
 import 'open_sites.dart';
@@ -447,6 +448,107 @@ class _CommunityPageState extends State<CommunityPage> {
     );
     final when =
         '${date(start)}  ·  ${time(start)} – ${DateUtils.isSameDay(start, end) ? "" : "${date(end)} "}${time(end)}';
+    void remind() => refresh(e['remind'] == true ? 'forget' : 'remind', {
+      'event': e['id'] as String,
+    });
+    void players() {
+      if (calendar) widget.onShowChannel?.call();
+      refresh('list', {'channel': e['channel'] as String});
+    }
+
+    if (calendar) {
+      final saved = e['remind'] == true;
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Wrap(
+            spacing: 10,
+            runSpacing: 4,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                decoration: BoxDecoration(
+                  color: live
+                      ? const Color(0xff174643)
+                      : const Color(0xff243f5b),
+                  borderRadius: BorderRadius.circular(6),
+                ),
+                child: Text(
+                  live ? '●  LIVE NOW' : 'UPCOMING',
+                  style: TextStyle(
+                    color: live
+                        ? const Color(0xff75e4c9)
+                        : const Color(0xffaecbff),
+                    fontSize: 12,
+                    letterSpacing: .7,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ),
+              Text(
+                e['game'],
+                style: const TextStyle(
+                  color: Color(0xffbed1e1),
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          Text(
+            e['title'],
+            style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w700),
+          ),
+          const SizedBox(height: 8),
+          Row(
+            children: [
+              const Icon(Icons.schedule, size: 17, color: Color(0xffacc2d2)),
+              const SizedBox(width: 7),
+              Expanded(
+                child: Text(
+                  when,
+                  style: const TextStyle(color: Color(0xffc7d7e3)),
+                ),
+              ),
+            ],
+          ),
+          if ((e['code'] as String? ?? '').isNotEmpty)
+            Padding(
+              padding: const EdgeInsets.only(top: 10),
+              child: SelectableText(
+                "Room code   ${e['code']}",
+                style: const TextStyle(
+                  letterSpacing: 1,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+            ),
+          const SizedBox(height: 14),
+          Wrap(
+            spacing: 8,
+            runSpacing: 6,
+            children: [
+              FilledButton.icon(
+                onPressed: players,
+                icon: const Icon(Icons.group_outlined, size: 17),
+                label: const Text('Find players'),
+              ),
+              OutlinedButton.icon(
+                onPressed: remind,
+                icon: Icon(
+                  saved
+                      ? Icons.notifications_active_outlined
+                      : Icons.notifications_none,
+                  size: 17,
+                ),
+                label: Text(saved ? 'Remove reminder' : 'Remind me'),
+              ),
+            ],
+          ),
+        ],
+      );
+    }
     return Card(
       margin: const EdgeInsets.only(bottom: 10),
       color: live ? const Color(0xff123436) : const Color(0xff162534),
@@ -511,20 +613,14 @@ class _CommunityPageState extends State<CommunityPage> {
               children: [
                 if (now.isBefore(end))
                   TextButton(
-                    onPressed: () => refresh(
-                      e['remind'] == true ? 'forget' : 'remind',
-                      {'event': e['id'] as String},
-                    ),
+                    onPressed: remind,
                     child: Text(
                       e['remind'] == true ? 'Remove reminder' : 'Remind me',
                     ),
                   ),
-                if (calendar || channel != e['channel'])
+                if (channel != e['channel'])
                   TextButton(
-                    onPressed: () {
-                      if (calendar) widget.onShowChannel?.call();
-                      refresh('list', {'channel': e['channel'] as String});
-                    },
+                    onPressed: players,
                     child: const Text('Find players'),
                   ),
                 if (channel == e['channel'] && writable && live)
@@ -1403,11 +1499,13 @@ class GameResults extends StatefulWidget {
     this.openChat,
     this.editions = const [],
     this.chooseEdition,
+    this.initialDevice,
   });
   final Future<List<CatalogItem>>? catalogue;
   final bool desktop;
   final CatalogItem? game;
   final String? room;
+  final String? initialDevice;
   final VoidCallback? openChat;
   final List<CatalogItem> editions;
   final ValueChanged<CatalogItem>? chooseEdition;
@@ -1423,6 +1521,7 @@ class _GameResultsState extends State<GameResults> {
   @override
   void initState() {
     super.initState();
+    device = widget.initialDevice;
     load();
     loadCovers();
   }
@@ -1472,9 +1571,10 @@ class _GameResultsState extends State<GameResults> {
   }
 
   String setup(Map r) => r['os'] == 'hardware'
-      ? 'Console hardware'
+      ? "${r['client']} · Hardware"
       : "${r['client']} · ${r['os']}";
-  String? device;
+  String? device, console;
+  List<CatalogItem> catalogueTitles = [];
   final choices = <(int, String, String), bool>{};
   (int, String, String) choiceKey(Map r) =>
       (r['game'] as int, r['client'] as String, r['os'] as String);
@@ -1484,6 +1584,9 @@ class _GameResultsState extends State<GameResults> {
       final titles = await (widget.catalogue ?? widget.api.requests());
       if (mounted) {
         setState(() {
+          catalogueTitles = titles
+              .where((t) => t.isTitle && t.console.isNotEmpty)
+              .toList();
           for (final t in titles) {
             if (t.isTitle && t.artUrl.startsWith('/')) {
               art[t.id] = widget.api.absolute(t.artUrl);
@@ -1546,9 +1649,35 @@ class _GameResultsState extends State<GameResults> {
     );
   }
 
-  Widget tile(Map<String, dynamic> row) {
+  Widget tile(Map<String, dynamic> row, {String? status}) {
     final name = row['name'] as String;
     final url = art[row['game'].toString()];
+
+    final title = catalogueTitles
+        .where(
+          (g) =>
+              g.id == row['game'].toString() &&
+              g.verseUrl.startsWith('https://verse.openpak.org/communities/'),
+        )
+        .firstOrNull;
+    void openVerse() {
+      if (title == null) return;
+      Navigator.of(context)
+          .push(
+            MaterialPageRoute<void>(
+              builder: (_) => GameResults(
+                api: widget.api,
+                desktop: widget.desktop,
+                game: title,
+                initialDevice: setup(row),
+                catalogue: widget.catalogue,
+              ),
+            ),
+          )
+          .then((_) {
+            if (mounted) load();
+          });
+    }
 
     final fallback = ColoredBox(
       color: const Color(0xff20374a),
@@ -1561,86 +1690,103 @@ class _GameResultsState extends State<GameResults> {
       ),
     );
     return Card(
-      key: ValueKey(choiceKey(row)),
+      key: status == null ? ValueKey(choiceKey(row)) : ValueKey(row["game"]),
       clipBehavior: Clip.antiAlias,
       child: Padding(
         padding: const EdgeInsets.all(8),
         child: Column(
           children: [
             Expanded(
-              child: Stack(
-                fit: StackFit.expand,
-                children: [
-                  ClipRRect(
-                    borderRadius: BorderRadius.circular(9),
-                    child: url == null
-                        ? fallback
-                        : Image.network(
-                            url,
-                            fit: BoxFit.cover,
-                            cacheWidth: 320,
-                            excludeFromSemantics: true,
-                            errorBuilder: (_, _, _) => fallback,
-                          ),
-                  ),
-                  Positioned(
-                    left: 5,
-                    bottom: 5,
-                    child: DecoratedBox(
-                      decoration: BoxDecoration(
-                        color: const Color(0xd9111b26),
-                        borderRadius: BorderRadius.circular(5),
-                      ),
-                      child: Padding(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 6,
-                          vertical: 2,
+              child: Tooltip(
+                message: title == null ? name : 'Open $name on OpenVerse',
+                child: InkWell(
+                  key: ValueKey("report-${row['game']}"),
+                  onTap: title == null ? null : openVerse,
+                  child: Column(
+                    children: [
+                      Expanded(
+                        child: Stack(
+                          fit: StackFit.expand,
+                          children: [
+                            ClipRRect(
+                              borderRadius: BorderRadius.circular(9),
+                              child: url == null
+                                  ? fallback
+                                  : Image.network(
+                                      url,
+                                      fit: BoxFit.cover,
+                                      cacheWidth: 320,
+                                      excludeFromSemantics: true,
+                                      errorBuilder: (_, _, _) => fallback,
+                                    ),
+                            ),
+                            Positioned(
+                              left: 5,
+                              bottom: 5,
+                              child: DecoratedBox(
+                                decoration: BoxDecoration(
+                                  color: const Color(0xd9111b26),
+                                  borderRadius: BorderRadius.circular(5),
+                                ),
+                                child: Padding(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 6,
+                                    vertical: 2,
+                                  ),
+                                  child: Text(
+                                    row['console'],
+                                    style: const TextStyle(
+                                      color: Colors.white,
+                                      fontSize: 11,
+                                      fontWeight: FontWeight.w700,
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ],
                         ),
-                        child: Text(
-                          row['console'],
-                          style: const TextStyle(
-                            color: Colors.white,
-                            fontSize: 11,
-                            fontWeight: FontWeight.w700,
+                      ),
+                      SizedBox(
+                        height: max(
+                          42.0,
+                          MediaQuery.textScalerOf(context).scale(13) * 2.65,
+                        ),
+                        child: Align(
+                          alignment: Alignment.centerLeft,
+                          child: Text(
+                            name,
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                              fontWeight: FontWeight.w700,
+                              fontSize: 13,
+                              height: 1.2,
+                            ),
                           ),
                         ),
                       ),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            SizedBox(
-              height: max(
-                42.0,
-                MediaQuery.textScalerOf(context).scale(13) * 2.65,
-              ),
-              child: Align(
-                alignment: Alignment.centerLeft,
-                child: Tooltip(
-                  message: name,
-                  child: Text(
-                    name,
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                      fontWeight: FontWeight.w700,
-                      fontSize: 13,
-                      height: 1.2,
-                    ),
+                    ],
                   ),
                 ),
               ),
             ),
             SizedBox(
               height: widget.desktop ? 32 : 44,
-              child: Row(
-                children: [
-                  vote(row, true),
-                  const SizedBox(width: 6),
-                  vote(row, false),
-                ],
-              ),
+              child: status != null
+                  ? Center(
+                      child: Text(
+                        status,
+                        style: const TextStyle(color: Color(0xffabbccc)),
+                      ),
+                    )
+                  : Row(
+                      children: [
+                        vote(row, true),
+                        const SizedBox(width: 6),
+                        vote(row, false),
+                      ],
+                    ),
             ),
           ],
         ),
@@ -1650,15 +1796,68 @@ class _GameResultsState extends State<GameResults> {
 
   @override
   Widget build(BuildContext context) {
-    final devices = rows.map(setup).toSet().toList();
+    final consoles = <String>{
+      for (final r in rows) r['console'] as String,
+      for (final t in catalogueTitles) t.console,
+      // Platform rooms can exist before their first catalogue entry.
+      'PS3', 'PS4', 'Xbox', 'Xbox 360',
+    }.toList()..sort();
+    final scoped = rows.where(
+      (r) => console == null || r['console'] == console,
+    );
+    const native = 'Original hardware';
+    final devices = <String>{
+      if (console == null &&
+          widget.game == null &&
+          scoped.any(
+            (r) => r['os'] == 'hardware' && r['client'] == r['console'],
+          ))
+        native,
+      ...scoped.map(setup),
+    };
     final selected = devices.contains(device) ? device : devices.firstOrNull;
-    final visible = rows
+    bool matches(String name, String platform) =>
+        '$name $platform'.toLowerCase().contains(filter);
+    final visible = scoped
         .where(
           (r) =>
-              setup(r) == selected &&
-              "${r['name']} ${r['console']}".toLowerCase().contains(filter),
+              (selected == native
+                  ? r['os'] == 'hardware' && r['client'] == r['console']
+                  : setup(r) == selected) &&
+              matches(r['name'], r['console']),
         )
         .toList();
+    final preview = console != null && scoped.isEmpty && !busy && !failed;
+    if (preview) {
+      for (final t in catalogueTitles.where(
+        (t) => t.console == console && matches(t.name, t.console),
+      )) {
+        visible.add({
+          'game': t.id,
+          'name': t.name,
+          'console': t.console,
+          'status': toBeginningOfSentenceCase(t.status),
+        });
+      }
+    }
+    final platform = DropdownButtonFormField<String>(
+      key: const ValueKey('reports-console'),
+      initialValue: console ?? '',
+      isExpanded: true,
+      decoration: const InputDecoration(isDense: true, labelText: 'Console'),
+      items: [
+        const DropdownMenuItem(value: '', child: Text('All consoles')),
+        for (final name in consoles)
+          DropdownMenuItem(
+            value: name,
+            child: Text(name, overflow: TextOverflow.ellipsis),
+          ),
+      ],
+      onChanged: (v) => setState(() {
+        console = v == '' ? null : v;
+        device = null;
+      }),
+    );
     final search = TextField(
       decoration: const InputDecoration(
         isDense: true,
@@ -1668,12 +1867,13 @@ class _GameResultsState extends State<GameResults> {
       onChanged: (v) => setState(() => filter = v.trim().toLowerCase()),
     );
     final picker = DropdownButtonFormField<String>(
-      key: ValueKey(selected),
+      key: ValueKey((console, selected)),
       initialValue: selected,
       isExpanded: true,
       decoration: const InputDecoration(
         isDense: true,
-        prefixIcon: Icon(Icons.devices, size: 18),
+        labelText: 'Tested on',
+        hintText: 'Unavailable',
       ),
       items: [
         for (final d in devices)
@@ -1686,7 +1886,9 @@ class _GameResultsState extends State<GameResults> {
             ),
           ),
       ],
-      onChanged: (value) => setState(() => device = value),
+      onChanged: devices.isEmpty
+          ? null
+          : (value) => setState(() => device = value),
     );
     return Scaffold(
       appBar: AppBar(
@@ -1733,7 +1935,7 @@ class _GameResultsState extends State<GameResults> {
               builder: (ctx) => AlertDialog(
                 title: const Text('Online play results'),
                 content: const Text(
-                  'Choose the device you tested. Thumbs up means online play worked. Thumbs down means it failed. A new vote replaces your result for that setup. These counts are player reports, separate from verification.',
+                  'Choose the game console, then the device you tested. Original hardware uses each game’s own console. Only live and beta games accept reports. Thumbs up means online play worked. Thumbs down means it failed. A new vote replaces your result for that setup. These counts are player reports, separate from verification.',
                 ),
                 actions: [
                   TextButton(
@@ -1811,18 +2013,26 @@ class _GameResultsState extends State<GameResults> {
               }
               return Column(
                 children: [
-                  if (box.maxWidth >= 460)
+                  if (box.maxWidth >= 590)
                     Row(
                       children: [
                         Expanded(child: search),
                         const SizedBox(width: 10),
-                        SizedBox(width: 220, child: picker),
+                        SizedBox(width: 156, child: platform),
+                        const SizedBox(width: 10),
+                        SizedBox(width: 194, child: picker),
                       ],
                     )
                   else ...[
                     search,
-                    const SizedBox(height: 6),
-                    picker,
+                    const SizedBox(height: 10),
+                    Row(
+                      children: [
+                        Expanded(child: platform),
+                        const SizedBox(width: 8),
+                        Expanded(child: picker),
+                      ],
+                    ),
                   ],
                   const SizedBox(height: 10),
                   SizedBox(
@@ -1834,7 +2044,17 @@ class _GameResultsState extends State<GameResults> {
                       onPressed: () => load(),
                       child: const Text('Results unavailable · Retry'),
                     ),
-                  if (!failed && !busy && visible.isEmpty)
+                  if (preview)
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 10),
+                      child: Text(
+                        'No live or beta games for $console yet. Voting opens when a game enters beta.',
+                      ),
+                    ),
+                  if (!failed &&
+                      !busy &&
+                      visible.isEmpty &&
+                      (!preview || filter.isNotEmpty))
                     Text(
                       widget.game == null
                           ? 'No matching games'
@@ -1842,7 +2062,7 @@ class _GameResultsState extends State<GameResults> {
                     ),
                   Expanded(
                     child: GridView.builder(
-                      key: ValueKey((selected, filter)),
+                      key: ValueKey((console, selected, filter)),
                       gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
                         crossAxisCount: count,
                         crossAxisSpacing: 12,
@@ -1854,7 +2074,8 @@ class _GameResultsState extends State<GameResults> {
                             max(0, scale - 1) * 30,
                       ),
                       itemCount: visible.length,
-                      itemBuilder: (_, i) => tile(visible[i]),
+                      itemBuilder: (_, i) =>
+                          tile(visible[i], status: visible[i]['status']),
                     ),
                   ),
                 ],
@@ -1903,123 +2124,222 @@ class _EventCalendarState extends State<EventCalendar> {
     final agenda = widget.events.where((e) => includes(e, day)).toList()
       ..sort((a, b) => a['start'].compareTo(b['start']));
     const teal = Color(0xff70e5d3);
+    final weeks = (days + offset + 6) ~/ 7;
+    final locale = Localizations.localeOf(context).toString();
     Widget cell(DateTime d) {
       final picked = DateUtils.isSameDay(d, day);
       final today = DateUtils.isSameDay(d, DateTime.now());
-      final n = widget.events.where((e) => includes(e, d)).length;
+      final events = widget.events.where((e) => includes(e, d)).toList();
+      final titles = events.map((e) => e['title'] as String).toSet();
+      final n = events.length;
+      final accent = events.firstOrNull?['channel'] == 'mario-kart'
+          ? const Color(0xffffca83)
+          : const Color(0xff9fbcff);
       return Tooltip(
-        message: "${loc.formatMediumDate(d)} · $n events",
+        message: [loc.formatMediumDate(d), ...titles].join('\n'),
         child: Material(
-          color: picked ? const Color(0xff23564f) : Colors.transparent,
+          color: picked ? const Color(0xff194142) : const Color(0xff112431),
           shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(9),
-            side: today ? const BorderSide(color: teal) : BorderSide.none,
+            borderRadius: BorderRadius.circular(7),
+            side: BorderSide(color: today ? teal : const Color(0xff223844)),
           ),
           child: InkWell(
-            borderRadius: BorderRadius.circular(9),
+            borderRadius: BorderRadius.circular(7),
             key: ValueKey('day-${d.day}'),
             onTap: () => setState(() {
               day = d;
               dayView = true;
             }),
-            child: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                Text(
-                  '${d.day}',
-                  style: TextStyle(
-                    fontSize: 14,
-                    color: picked || n > 0
-                        ? Colors.white
-                        : const Color(0xff90a3b6),
-                    fontWeight: n > 0 ? FontWeight.bold : FontWeight.normal,
-                  ),
-                ),
-                SizedBox(
-                  height: 6,
-                  child: Row(
-                    mainAxisAlignment: MainAxisAlignment.center,
+            child: LayoutBuilder(
+              builder: (_, box) {
+                final small = box.maxWidth < 76;
+                final line =
+                    MediaQuery.textScalerOf(context).scale(12) * 1.3 + 6;
+                final capacity = ((box.maxHeight - 30) / line).floor();
+                return Padding(
+                  padding: const EdgeInsets.all(5),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      for (var i = 0; i < min(n, 3); i++)
-                        const Padding(
-                          padding: EdgeInsets.symmetric(horizontal: 1),
-                          child: Icon(Icons.circle, size: 4, color: teal),
+                      SizedBox(
+                        height: 19,
+                        child: Row(
+                          children: [
+                            Expanded(
+                              child: Align(
+                                alignment: Alignment.centerLeft,
+                                child: FittedBox(
+                                  fit: BoxFit.scaleDown,
+                                  child: Text(
+                                    '${d.day}',
+                                    style: TextStyle(
+                                      fontWeight: n > 0 || picked
+                                          ? FontWeight.w700
+                                          : FontWeight.w500,
+                                      color: today
+                                          ? teal
+                                          : n > 0
+                                          ? Colors.white
+                                          : const Color(0xff9ab1c1),
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ),
+                            if (n > 0 && box.maxWidth >= 45)
+                              FittedBox(
+                                child: Text(
+                                  '$n',
+                                  style: TextStyle(
+                                    color: accent,
+                                    fontSize: 12,
+                                    fontWeight: FontWeight.bold,
+                                  ),
+                                ),
+                              ),
+                          ],
                         ),
+                      ),
+                      if (n > 0 && (small || capacity < 1)) ...[
+                        const Spacer(),
+                        Container(
+                          height: 4,
+                          decoration: BoxDecoration(
+                            color: accent,
+                            borderRadius: BorderRadius.circular(3),
+                          ),
+                        ),
+                      ] else
+                        for (final title in titles.take(max(0, capacity)))
+                          Container(
+                            height: line - 2,
+                            margin: const EdgeInsets.only(top: 2),
+                            padding: const EdgeInsets.symmetric(horizontal: 4),
+                            alignment: Alignment.centerLeft,
+                            decoration: BoxDecoration(
+                              color: accent.withValues(alpha: .14),
+                              borderRadius: BorderRadius.circular(4),
+                            ),
+                            child: Text(
+                              title,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                fontSize: 12,
+                                fontWeight: FontWeight.w600,
+                                color: accent,
+                              ),
+                            ),
+                          ),
                     ],
                   ),
-                ),
-              ],
+                );
+              },
             ),
           ),
         ),
       );
     }
 
-    final calendar = Card(
-      child: Padding(
-        padding: const EdgeInsets.all(8),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
+    final calendar = Column(
+      children: [
+        Row(
           children: [
-            Row(
-              children: [
-                IconButton(
-                  tooltip: 'Previous month',
-                  onPressed: () =>
-                      setState(() => day = DateTime(day.year, day.month - 1)),
-                  icon: const Icon(Icons.chevron_left),
-                ),
-                Expanded(
-                  child: Text(
-                    loc.formatMonthYear(first),
-                    textAlign: TextAlign.center,
-                    style: const TextStyle(
-                      fontWeight: FontWeight.w700,
-                      fontSize: 15,
-                    ),
-                  ),
-                ),
-                IconButton(
-                  tooltip: 'Next month',
-                  onPressed: () =>
-                      setState(() => day = DateTime(day.year, day.month + 1)),
-                  icon: const Icon(Icons.chevron_right),
-                ),
-              ],
+            IconButton(
+              tooltip: 'Previous month',
+              onPressed: () =>
+                  setState(() => day = DateTime(day.year, day.month - 1)),
+              icon: const Icon(Icons.chevron_left),
             ),
-            Row(
-              children: [
-                for (int j = 0; j < 7; j++)
-                  Expanded(
-                    child: Center(
+            Expanded(
+              child: Text(
+                loc.formatMonthYear(first),
+                textAlign: TextAlign.center,
+                style: const TextStyle(
+                  fontSize: 18,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+            ),
+            IconButton(
+              tooltip: 'Next month',
+              onPressed: () =>
+                  setState(() => day = DateTime(day.year, day.month + 1)),
+              icon: const Icon(Icons.chevron_right),
+            ),
+          ],
+        ),
+        if (widget.unavailable) const Text('Some schedules are unavailable.'),
+        SizedBox(
+          height: 28,
+          child: Row(
+            children: [
+              for (int j = 0; j < 7; j++)
+                Expanded(
+                  child: Center(
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
                       child: Text(
-                        loc.narrowWeekdays[(j + loc.firstDayOfWeekIndex) % 7],
-                        style: const TextStyle(color: teal),
+                        DateFormat.E(locale)
+                            .format(
+                              DateTime(
+                                2023,
+                                1,
+                                1 + j + loc.firstDayOfWeekIndex,
+                              ),
+                            )
+                            .toUpperCase(),
+                        style: const TextStyle(
+                          color: teal,
+                          letterSpacing: 1,
+                          fontSize: 12,
+                          fontWeight: FontWeight.bold,
+                        ),
                       ),
                     ),
                   ),
-              ],
-            ),
-            const SizedBox(height: 6),
-            for (int i = 0; i < days + offset; i += 7)
-              SizedBox(
-                height: 40,
-                child: Row(
+                ),
+            ],
+          ),
+        ),
+        Expanded(
+          child: LayoutBuilder(
+            builder: (_, grid) {
+              final height = max(44.0, grid.maxHeight / weeks);
+              return SingleChildScrollView(
+                child: Column(
                   children: [
-                    for (int j = i; j < i + 7; j++)
-                      Expanded(
-                        child: j < offset || j >= days + offset
-                            ? const SizedBox()
-                            : cell(
-                                DateTime(day.year, day.month, j - offset + 1),
+                    for (int i = 0; i < weeks * 7; i += 7)
+                      SizedBox(
+                        height: height,
+                        child: Row(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            for (int j = i; j < i + 7; j++)
+                              Expanded(
+                                child: Padding(
+                                  padding: const EdgeInsets.all(2),
+                                  child: j < offset || j >= days + offset
+                                      ? const SizedBox()
+                                      : cell(
+                                          DateTime(
+                                            day.year,
+                                            day.month,
+                                            j - offset + 1,
+                                          ),
+                                        ),
+                                ),
                               ),
+                          ],
+                        ),
                       ),
                   ],
                 ),
-              ),
-          ],
+              );
+            },
+          ),
         ),
-      ),
+      ],
     );
     final detail = agenda.where((e) => e['id'] == eventId).firstOrNull;
     final locTime = MaterialLocalizations.of(context);
@@ -2139,45 +2459,50 @@ class _EventCalendarState extends State<EventCalendar> {
           ),
       ],
     );
-    final body = eventId != null
-        ? detail == null
-              ? const Center(child: Text('This event is no longer scheduled.'))
-              : LayoutBuilder(
-                  builder: (_, box) {
-                    final cover = art(detail, min(216, box.maxWidth));
-                    final info = widget.card(detail);
-                    return box.maxWidth >= 570
-                        ? Row(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              cover,
-                              const SizedBox(width: 16),
-                              Expanded(child: info),
-                            ],
-                          )
-                        : Column(
-                            crossAxisAlignment: CrossAxisAlignment.stretch,
-                            children: [
-                              Center(child: cover),
-                              const SizedBox(height: 12),
-                              info,
-                            ],
-                          );
-                  },
-                )
-        : dayView
+    final body = eventId == null
         ? list
-        : Column(
-            children: [
-              calendar,
-              const SizedBox(height: 14),
-              Text(
-                widget.unavailable
-                    ? 'Some schedules are unavailable.'
-                    : 'Select a day to see events. Dots mark scheduled events.',
-                style: const TextStyle(color: Color(0xffa4b7c8)),
-              ),
-            ],
+        : detail == null
+        ? const Center(child: Text('This event is no longer scheduled.'))
+        : LayoutBuilder(
+            builder: (_, box) {
+              final wide = box.maxWidth >= 510;
+              final cover = art(
+                detail,
+                min(
+                  box.maxWidth,
+                  wide ? box.maxWidth.clamp(520, 800) * .26 : 148.0,
+                ),
+              );
+              final info = widget.card(detail);
+              return Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Card(
+                    margin: EdgeInsets.zero,
+                    child: Padding(
+                      padding: const EdgeInsets.all(14),
+                      child: wide
+                          ? Row(
+                              children: [
+                                cover,
+                                const SizedBox(width: 20),
+                                Expanded(child: info),
+                              ],
+                            )
+                          : Column(
+                              children: [
+                                cover,
+                                const SizedBox(height: 12),
+                                info,
+                              ],
+                            ),
+                    ),
+                  ),
+                  if (detail['detail'] != null)
+                    _EventBreakdown(detail['detail']),
+                ],
+              );
+            },
           );
     return Scaffold(
       appBar: AppBar(
@@ -2197,20 +2522,90 @@ class _EventCalendarState extends State<EventCalendar> {
           overflow: TextOverflow.ellipsis,
         ),
         actions: [
-          TextButton(
-            onPressed: () => setState(() {
-              day = DateUtils.dateOnly(DateTime.now());
-              eventId = null;
-            }),
-            child: const Text('Today'),
+          Padding(
+            padding: const EdgeInsets.only(right: 14),
+            child: OutlinedButton(
+              style: OutlinedButton.styleFrom(
+                minimumSize: const Size(0, 32),
+                padding: const EdgeInsets.symmetric(horizontal: 14),
+                side: const BorderSide(color: Color(0xff32796e)),
+                backgroundColor: const Color(0xff143338),
+              ),
+              onPressed: () => setState(() {
+                day = DateUtils.dateOnly(DateTime.now());
+                eventId = null;
+              }),
+              child: const Text('Today'),
+            ),
           ),
         ],
       ),
-      body: SingleChildScrollView(
-        key: ValueKey((dayView, eventId, day)),
-        padding: const EdgeInsets.all(14),
-        child: body,
+      body: !dayView
+          ? Padding(
+              padding: const EdgeInsets.fromLTRB(12, 4, 12, 12),
+              child: calendar,
+            )
+          : SingleChildScrollView(
+              key: ValueKey((dayView, eventId, day)),
+              padding: const EdgeInsets.all(14),
+              child: body,
+            ),
+    );
+  }
+}
+
+class _EventBreakdown extends StatelessWidget {
+  const _EventBreakdown(this.text);
+  final String text;
+  @override
+  Widget build(BuildContext context) {
+    final rows = text.split('\n').map((line) => line.split(' · ')).toList();
+    final rotation = rows.every(
+      (r) => r.length == 3 && r.last.startsWith('stages '),
+    );
+    Widget row(List<String> cells, {bool header = false}) => Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 9),
+      child: Row(
+        children: [
+          for (int i = 0; i < cells.length; i++)
+            Expanded(
+              flex: i == 2 ? 2 : 3,
+              child: Text(
+                cells[i],
+                textAlign: i == 2 ? TextAlign.end : TextAlign.start,
+                style: TextStyle(
+                  color: header
+                      ? const Color(0xff82b6c3)
+                      : i == 2
+                      ? const Color(0xff85e5d7)
+                      : Colors.white,
+                  fontSize: header ? 12 : 14,
+                  fontWeight: header || i == 0
+                      ? FontWeight.w700
+                      : FontWeight.normal,
+                ),
+              ),
+            ),
+        ],
       ),
+    );
+    return Card(
+      margin: const EdgeInsets.only(top: 14),
+      child: rotation
+          ? Column(
+              children: [
+                row(['MODE', 'RULE', 'STAGES'], header: true),
+                for (final r in rows) ...[
+                  const Divider(height: 1),
+                  row([
+                    toBeginningOfSentenceCase(r[0]),
+                    toBeginningOfSentenceCase(r[1]),
+                    r.last.substring(7),
+                  ]),
+                ],
+              ],
+            )
+          : Padding(padding: const EdgeInsets.all(16), child: Text(text)),
     );
   }
 }
