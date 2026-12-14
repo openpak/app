@@ -29,6 +29,10 @@ from this directory. The archive requires compatible system Qt libraries.
 Run `openpak-community --test-tray` in a desktop session to register the tray
 icon for a few seconds without visiting a website.
 
+If a Linux build exits at startup with a Qt copy relocation error, replace
+it with a current archive. The Linux client uses position-independent code
+so it can load Qt builds that require indirect access to exported data.
+
 ## CI packages
 
 Community builds produces separate archives for Linux x64 and ARM64 using

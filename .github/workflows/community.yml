@@ -116,6 +116,11 @@ jobs:
           runuser -u tester -- ctest --test-dir build-desktop --output-on-failure
           cmake --install build-desktop --prefix "$PWD/package"
           file package/bin/openpak-community
+          readelf -rW package/bin/openpak-community > relocations.txt
+          if grep -E 'R_(X86_64|AARCH64)_COPY.*@Qt' relocations.txt; then
+            echo "Qt data must be referenced indirectly"
+            exit 1
+          fi
           tar -C package -czf OpenPak-linux-${{ matrix.arch }}.tar.gz .
       - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
         with:

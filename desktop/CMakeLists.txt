@@ -11,6 +11,9 @@ set_target_properties(openpak-community PROPERTIES
     MACOSX_BUNDLE_BUNDLE_NAME "OpenPak Community")
 install(TARGETS openpak-community BUNDLE DESTINATION . RUNTIME DESTINATION bin)
 if(UNIX AND NOT APPLE)
+  # Avoid ELF copy relocations for Qt data, including staticMetaObject.
+  # Newer Qt builds require indirect external access even from PIE executables.
+  target_compile_options(openpak-community PRIVATE -fPIC)
   install(FILES org.openpak.community.desktop DESTINATION share/applications)
   install(FILES ../assets/icon.svg DESTINATION share/icons/hicolor/scalable/apps RENAME org.openpak.community.svg)
 endif()
