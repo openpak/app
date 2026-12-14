@@ -1,0 +1,4 @@
+"NSCameraUsageDescription" = "Scannez un code de liaison Wii ou DS.";
+"NSMicrophoneUsageDescription" = "Parlez aux autres joueurs dans le chat vocal.";
+"NSPhotoLibraryUsageDescription" = "Choisissez une photo pour votre avatar.";
+"NSFaceIDUsageDescription" = "Ouvrez le contrôle parental avec Face ID.";

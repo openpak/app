@@ -17,10 +17,9 @@ so the generated Dart is not committed. Terms follow the website's glossary
 (`website/docs/glossary.md`). `app_pt.arb` carries the same strings as
 `app_pt_BR.arb`: gen-l10n needs a base `pt` for the regional one.
 
-## Not here yet
+## Platform availability
 
-- **Push.** The server side is built (`POST /api/v1/me/push` and a notifier);
-  the app does not register a device token yet, and the server needs a Firebase
-  service account before anything is delivered.
-- **iOS.** Builds from a Mac, but push and TestFlight both need a paid Apple
-  Developer account. Android needs none of that.
+Android releases are published on GitHub. Push requires a configured Firebase
+project and server plus explicit opt-in under Account. iOS signing and TestFlight
+require Apple Developer access. See [deployment](deploy.md) and the
+[feature audit](parity.md) for verification steps.

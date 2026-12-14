@@ -4,6 +4,8 @@ import 'account_details_page.dart';
 import 'account_hub.dart';
 import 'api.dart';
 import 'console_password_row.dart';
+import 'console_scan.dart';
+import 'push.dart';
 import 'crash_reports.dart';
 import 'discord_row.dart';
 import 'l10n.dart';
@@ -26,10 +28,10 @@ class AccountPage extends StatefulWidget {
   final VoidCallback? onOpenSaves;
 
   @override
-  State<AccountPage> createState() => _AccountPageState();
+  State<AccountPage> createState() => AccountPageState();
 }
 
-class _AccountPageState extends State<AccountPage> {
+class AccountPageState extends State<AccountPage> {
   late Future<_AccountData> _data;
   late final RewardsGlance _glance = widget.glance ?? RewardsGlance();
 
@@ -40,10 +42,10 @@ class _AccountPageState extends State<AccountPage> {
   @override
   void initState() {
     super.initState();
-    _reload();
+    reload();
   }
 
-  void _reload() => setState(() {
+  void reload() => setState(() {
     _glance.load(widget.api);
     // Friends and requests only feed the stat cards and the requests card:
     // unreachable, the page shows zeros rather than failing.
@@ -71,7 +73,7 @@ class _AccountPageState extends State<AccountPage> {
     return Scaffold(
       appBar: AppBar(title: Text(l.accountTitle)),
       body: RefreshIndicator(
-        onRefresh: () async => _reload(),
+        onRefresh: () async => reload(),
         child: FutureBuilder<_AccountData>(
           future: _data,
           builder: (context, snap) {
@@ -208,10 +210,19 @@ class _AccountPageState extends State<AccountPage> {
                           leading: const Icon(Icons.add_link),
                           title: Text(l.accountLinkWfc),
                           onTap: _linkWfc,
+                          trailing: IconButton(
+                            tooltip: l.scanConsole,
+                            icon: const Icon(Icons.qr_code_scanner),
+                            onPressed: () async {
+                              final code = await Navigator.push<String>(context, MaterialPageRoute(builder: (_) => const ConsoleScan()));
+                              if (mounted && code != null) await _linkWfc(code);
+                            },
+                          ),
                         ),
                       if (me.linkedPlatforms.contains('wiiu'))
                         ConsolePasswordRow(api: widget.api, twoFactor: me.twoFactorEnabled),
                       DiscordRow(api: widget.api),
+                      if (Push.enabled) PushRow(api: widget.api),
                     ],
                   ),
                 ),
@@ -371,7 +382,7 @@ class _AccountPageState extends State<AccountPage> {
         builder: (_) => AccountDetailsPage(api: widget.api, account: me),
       ),
     );
-    if (changed ?? false) _reload();
+    if (changed ?? false) reload();
   }
 
   /// [errors] words a status the way the website does, where the generic
@@ -384,7 +395,7 @@ class _AccountPageState extends State<AccountPage> {
     } on ApiException catch (e) {
       if (mounted) showToast(context, errors[e.statusCode] ?? apiErrorText(l, e));
     }
-    _reload();
+    reload();
   }
 
   /// The change happens on the website, when the link mailed to the new
@@ -430,7 +441,7 @@ class _AccountPageState extends State<AccountPage> {
       MaterialPageRoute(builder: (_) => TwoFactorSetupPage(api: widget.api, secret: secret)),
     );
     if ((on ?? false) && mounted) showToast(context, l.twoFactorIsOn);
-    _reload();
+    reload();
   }
 
   Future<void> _disableTwoFactor() async {
@@ -501,12 +512,13 @@ class _AccountPageState extends State<AccountPage> {
     await _act(() => widget.api.unlink(ns, linkId: linkId), l.accountUnlinked(name));
   }
 
-  Future<void> _linkWfc() async {
+  Future<void> _linkWfc([String code = '']) async {
     final l = context.l10n;
     final v = await promptForm(
       context,
       title: l.accountLinkWfc,
       labels: [l.accountLinkWfcField, l.accountLinkWfcName],
+      initial: [code, ''],
       hints: const ['XXXX-XXXX / 24829', ''],
       action: l.accountLink,
       help: l.accountLinkWfcHelp,
@@ -545,7 +557,7 @@ class _AccountPageState extends State<AccountPage> {
     } on ApiException catch (e) {
       if (mounted) showToast(context, apiErrorText(l, e));
     }
-    _reload();
+    reload();
   }
 
   String _when(AppLocalizations l, DateTime? d) =>

@@ -13,7 +13,7 @@ import 'trophies_page.dart';
 import 'widgets.dart';
 
 /// The account area's way in to everything that is yours but not a tab: three
-/// small groups of cards under the profile, so the bottom bar stays at five.
+/// small groups of cards under the profile.
 class AccountHub extends StatelessWidget {
   const AccountHub({super.key, required this.api});
   final OpenPakApi api;

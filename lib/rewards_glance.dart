@@ -13,6 +13,12 @@ import 'widgets.dart';
 /// a deployment without rewards, or any failure, leaves it empty and nothing is drawn.
 class RewardsGlance extends ChangeNotifier {
   RewardsView? view;
+  bool _disposed = false;
+  @override
+  void dispose() {
+    _disposed = true;
+    super.dispose();
+  }
 
   int get ready => view?.ready ?? 0;
 
@@ -22,12 +28,12 @@ class RewardsGlance extends ChangeNotifier {
     } catch (_) {
       view = null;
     }
-    notifyListeners();
+    if (!_disposed) notifyListeners();
   }
 
   void clear() {
     view = null;
-    notifyListeners();
+    if (!_disposed) notifyListeners();
   }
 }
 

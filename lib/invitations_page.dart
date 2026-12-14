@@ -12,20 +12,20 @@ class InvitationsPage extends StatefulWidget {
   final OpenPakApi api;
 
   @override
-  State<InvitationsPage> createState() => _InvitationsPageState();
+  State<InvitationsPage> createState() => InvitationsPageState();
 }
 
-class _InvitationsPageState extends State<InvitationsPage> {
+class InvitationsPageState extends State<InvitationsPage> {
   late Future<(List<Invitation>, Map<String, String>)> _data;
 
   @override
   void initState() {
     super.initState();
-    _reload();
+    reload();
   }
 
   // A block, not an arrow: an arrow would hand setState the Future it assigns.
-  void _reload() => setState(() {
+  void reload() => setState(() {
     // The catalog only turns a title id into a game's name, as on Friends:
     // unreachable, the row keeps the id rather than losing the page.
     _data = Future.wait([
@@ -48,7 +48,7 @@ class _InvitationsPageState extends State<InvitationsPage> {
     } on ApiException catch (e) {
       if (mounted) showToast(context, apiErrorText(l, e));
     }
-    _reload();
+    reload();
   }
 
   @override
@@ -60,7 +60,7 @@ class _InvitationsPageState extends State<InvitationsPage> {
       appBar: glassAppBar(title: Text(l.invitationsTitle)),
       body: RefreshIndicator(
         edgeOffset: glassTop(context),
-        onRefresh: () async => _reload(),
+        onRefresh: () async => reload(),
         child: FutureBuilder<(List<Invitation>, Map<String, String>)>(
           future: _data,
           builder: (context, snap) {

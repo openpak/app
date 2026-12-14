@@ -1,10 +1,10 @@
 name: openpak
 description: OpenPak companion app — your account, friends and invitations.
 publish_to: none
-version: 0.35.3+59
+version: 0.36.0+60
 
 environment:
-  sdk: ^3.9.0
+  sdk: ^3.12.0
 
 dependencies:
   url_launcher: ^6.3.1
@@ -40,6 +40,10 @@ dependencies:
   crypto: ^3.0.6
   # A ticket takes any file up to 10 MB, like the website: the system picker, any type.
   file_picker: ^10.3.10
+  app_links: ^7.2.2
+  mobile_scanner: ^7.5.1
+  firebase_core: ^5.2.0
+  firebase_messaging: ^17.1.0
 
 dev_dependencies:
   flutter_test:

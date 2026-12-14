@@ -1,8 +1,11 @@
 import 'dart:async';
 
+import 'package:app_links/app_links.dart';
 import 'package:flutter/material.dart';
 
 import 'api.dart';
+import 'dashboard.dart';
+import 'push.dart';
 import 'crash_reports.dart';
 import 'l10n.dart';
 import 'rewards_theme.dart';
@@ -35,6 +38,35 @@ class OpenPakApp extends StatefulWidget {
 }
 
 class _OpenPakAppState extends State<OpenPakApp> {
+  final _shell = GlobalKey<ShellState>();
+  StreamSubscription<Uri>? _links;
+  Uri? _pending;
+
+  void _open(Uri uri) {
+    if (!mounted || destinationFor(uri) == null) return;
+    if (_shell.currentState == null || _api.token == null) {
+      _pending = uri;
+      return;
+    }
+    _navigator.currentState?.popUntil((route) => route.isFirst);
+    _shell.currentState!.openLink(uri);
+  }
+
+  void _afterLogin() {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || _api.token == null) return;
+      final uri = _pending;
+      _pending = null;
+      if (uri != null) _open(uri);
+    });
+  }
+
+  @override
+  void dispose() {
+    _links?.cancel();
+    super.dispose();
+  }
+
   final _session = Session();
   final _api = OpenPakApi(baseUrl: baseUrl);
   final _navigator = GlobalKey<NavigatorState>();
@@ -49,7 +81,11 @@ class _OpenPakAppState extends State<OpenPakApp> {
     // The claim below is only true because of this line: the client raises it
     // once, from wherever the 401 came from, and the whole app returns to the
     // sign-in form instead of every tab failing to load forever.
+    _links = AppLinks().uriLinkStream.listen(_open, onError: (Object _) {});
     _api.onUnauthorized = () {
+      unawaited(OverviewCache.clear());
+      unawaited(Push.stop(_api));
+      _navigator.currentState?.popUntil((route) => route.isFirst);
       _session.clear();
       _themes.clear();
       if (mounted) setState(() {});
@@ -81,6 +117,8 @@ class _OpenPakAppState extends State<OpenPakApp> {
   Future<void> _restore() async {
     _api.token = await _session.read();
     if (mounted) setState(() => _restoring = false);
+    unawaited(Push.start(_api, _open));
+    _afterLogin();
     // The equipped theme arrives when it arrives; the first frame never waits.
     if (_api.token != null) unawaited(_themes.load());
     WidgetsBinding.instance.addPostFrameCallback((_) async {
@@ -102,12 +140,19 @@ class _OpenPakAppState extends State<OpenPakApp> {
 
   Future<void> _onSignedIn(String token) async {
     await _session.write(token);
+    _afterLogin();
     setState(() {});
     unawaited(_themes.load());
   }
 
   Future<void> _onSignedOut() async {
-    await _api.signOut();
+    await Push.stop(_api);
+    await OverviewCache.clear();
+    try {
+      await _api.signOut();
+    } catch (_) {
+      _api.token = null;
+    }
     await _session.clear();
     _themes.clear();
     setState(() {});
@@ -140,7 +185,7 @@ class _OpenPakAppState extends State<OpenPakApp> {
               ? const Scaffold(body: Center(child: CircularProgressIndicator()))
               : _api.token == null
               ? SignInPage(api: _api, onSignedIn: _onSignedIn)
-              : Shell(api: _api, onSignedOut: _onSignedOut),
+              : Shell(key: _shell, api: _api, onSignedOut: _onSignedOut),
         ),
       ),
     );

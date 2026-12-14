@@ -81,7 +81,16 @@ jobs:
 
       # One APK per ABI: armeabi-v7a (ARM 32-bit), arm64-v8a (ARM 64-bit), x86_64. Named so a
       # change in Flutter's defaults can't drop one. 32-bit x86 has no release engine.
-      - run: flutter build apk --release --split-per-abi --target-platform android-arm,android-arm64,android-x64
+      - name: Build Android packages
+        env:
+          FCM_APP_ID: ${{ vars.FCM_ANDROID_APP_ID }}
+          FCM_API_KEY: ${{ vars.FCM_ANDROID_API_KEY }}
+          FCM_PROJECT_ID: ${{ vars.FCM_PROJECT_ID }}
+          FCM_SENDER_ID: ${{ vars.FCM_SENDER_ID }}
+        run: |
+          flutter build apk --release --split-per-abi --target-platform android-arm,android-arm64,android-x64 \
+            --dart-define="FCM_APP_ID=$FCM_APP_ID" --dart-define="FCM_API_KEY=$FCM_API_KEY" \
+            --dart-define="FCM_PROJECT_ID=$FCM_PROJECT_ID" --dart-define="FCM_SENDER_ID=$FCM_SENDER_ID"
 
       # The keystore must not outlive the job.
       - name: Remove signing material

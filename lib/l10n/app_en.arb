@@ -1,5 +1,14 @@
 {
   "@@locale": "en",
+  "navHome": "Home",
+  "savedCopy": "Offline copy · up to 7 days old",
+  "browseList": "Show list",
+  "scanConsole": "Scan a Wii or DS code",
+  "cameraFailed": "Camera unavailable. Go back to enter the code manually.",
+  "scanInvalid": "Scan only the console linking code.",
+  "linkMissing": "This title is unavailable.",
+  "pushLabel": "Push notifications",
+  "pushFailed": "Check notification permissions and try again.",
   "navFriends": "Friends",
   "@navFriends": {
     "description": "Bottom navigation bar: the Friends tab."

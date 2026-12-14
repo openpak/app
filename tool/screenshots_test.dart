@@ -383,6 +383,10 @@ class Fake {
             {'id': 's2', 'created_at': '2026-10-20T08:00:00Z', 'expires_at': '2026-11-19T08:00:00Z'},
           ],
         });
+      case '/me/invitations':
+        return _json({'invitations': [{'invitation_id':'one','from':'Han','expires_at':'2099-12-01T10:00:00Z'}]});
+      case '/me/saves':
+        return _json({'usage':{'allowance':26214400,'allowance_used':14680064},'saves':[]});
       case '/me/friends':
         return _json({
           'friends': [
@@ -664,8 +668,9 @@ void main() {
     await tester.drag(page, const Offset(0, -120));
     await _settle(tester);
   });
+  _screen('dashboard', (api, l) => Shell(api: api, onSignedOut: () async {}), full: false);
   _screen('shell-account-tab', (api, l) => Shell(api: api, onSignedOut: () async {}), full: false, act: (tester, l, fake) async {
-    await _tap(tester, find.text(l.navAccount).last);
+    await _tap(tester, find.byIcon(Icons.person_outline).last);
   });
   _screen('friends-list', (api, l) => FriendsPage(api: api), full: false);
   _screen('titles-list', (api, l) => TitlesPage(api: api), full: false);

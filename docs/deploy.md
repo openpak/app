@@ -53,3 +53,28 @@ for d in mdpi:48 hdpi:72 xhdpi:96 xxhdpi:144 xxxhdpi:192; do
     -o android/app/src/main/res/mipmap-${d%%:*}/ic_launcher.png
 done
 ```
+
+## Optional notifications
+
+Use the Firebase client configuration for the package `org.openpak.openpak`.
+The Android release workflow takes repository variables `FCM_ANDROID_APP_ID`,
+`FCM_ANDROID_API_KEY`, `FCM_PROJECT_ID` and `FCM_SENDER_ID`. A local build
+takes the corresponding Dart defines `FCM_APP_ID`, `FCM_API_KEY`,
+`FCM_PROJECT_ID` and `FCM_SENDER_ID`. Use the platform-specific app ID and
+client key. Never bundle a service account or APNs key in an app. Without
+all four values the switch stays hidden. The website must be configured
+for the same Firebase project. Test real delivery before enabling it for users.
+
+## iOS and TestFlight
+
+The iOS workflow compiles an unsigned release on macOS. It does not publish.
+For a signed build, open `ios/Runner.xcworkspace` in Xcode, select the
+Apple Developer team, and enable Push Notifications for the registered app
+identifier. Verify the app record and bundle identifier in App Store Connect.
+Use a fresh build number. Configure APNs in Firebase for push-enabled builds.
+
+Run `flutter build ipa --release` on the Mac with the appropriate client
+defines. Validate the Runner archive in Organizer and distribute to App Store
+Connect for TestFlight. Check camera denial, deep links, Face ID, microphone,
+photos and notifications with an internal tester before external distribution.
+Review the store privacy disclosures for the offline cache and optional push.

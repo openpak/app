@@ -11,6 +11,14 @@
 Generated from git history on 2026-09-15. `git log` stays the source
 of truth; this file is the readable summary.
 
+## v0.36.0 — 2026-12-14
+
+- Check online friends, invitations, recent play and storage on Home. Revisit a tab to refresh it.
+- Read a limited offline copy of profile, friend and game names and recent play.
+- Scan Wii and DS linking codes from QR images and open account, game and invitation shortcuts.
+- Improve small-screen navigation, localize permission prompts and update the Pakka mascot.
+- Add optional notification support for configured builds. Public push delivery and TestFlight remain unavailable.
+
 ## v0.35.3 — 2026-12-14
 
 - Match the website’s sign-in header, selected tab, navigation surfaces and focused fields in light and dark mode.

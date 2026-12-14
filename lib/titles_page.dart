@@ -181,6 +181,20 @@ class TitlesPageState extends State<TitlesPage> {
   }
 
   /// A game's page: status, its Open site and, when it has them, rankings, stats and trades.
+  Future<void> openLinkedTitle(String id) async {
+    try {
+      final item = (await _data).where((g) => g.isTitle && g.id == id).firstOrNull;
+      if (!mounted) return;
+      if (item == null) {
+        showToast(context, context.l10n.linkMissing);
+      } else {
+        await _openTitle(item);
+      }
+    } catch (_) {
+      if (mounted) showToast(context, context.l10n.commonNoConnection);
+    }
+  }
+
   Future<void> _openTitle(CatalogItem item) async {
     final all = await _companion;
     if (!mounted) return;

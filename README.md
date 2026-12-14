@@ -13,6 +13,14 @@ header uses the website’s matching light or dark wordmark.
 
 ## What it does
 
+- Home shows the account, online friends, pending invitations, recent play,
+  save usage and catalog. Returning to a tab refreshes it. Offline copies on
+  Home are read-only and available for up to seven days.
+- Open `openpak://profile`, `openpak://invitations` or `openpak://titles/29`
+  to visit your account, inbox or a catalog entry. Links never perform actions.
+- Scan a QR image containing a Wii or DS linking code under Account. Review
+  the code before linking. Manual entry remains available.
+
 - Sign in with an OpenPak account (and its two-factor code, when it has one),
   or create one; the bearer is kept in the platform keystore. A forgotten
   password is reset by mail.
@@ -27,8 +35,7 @@ header uses the website’s matching light or dark wordmark.
   download or delete, and your own storage. The server can offer Google Drive,
   OneDrive, Dropbox, pCloud, Nextcloud, S3 and WebDAV. If Nextcloud approval
   is pending, tap Continue to check again without restarting setup.
-- Chat with friends: tap one to open the thread (in-app polling; push
-  notifications are not enabled yet — see [notes](docs/notes.md)).
+- Chat with friends: tap one to open the thread (in-app polling, with optional push on configured builds — see [notes](docs/notes.md)).
 - Account: details, avatar (a built-in or your own photo), password, email
   (confirmation and change), two-factor, linked consoles (link a Wii or DS,
   unlink any), signed-in devices, and deleting the account.
@@ -64,6 +71,8 @@ flutter run                     # against https://openpak.org
 See [deploy](docs/deploy.md).
 
 ## Docs
+
+- [Website feature audit and device checks](docs/parity.md)
 
 - [Protocol](docs/protocol.md)
 - [Evidence](docs/evidence.md)
