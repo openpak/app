@@ -100,9 +100,9 @@ class Tokens extends ThemeExtension<Tokens> {
     ink2: Color(0xFFCBD5E1),
     muted: Color(0xFF8B9BB2),
     faint: Color(0xFF5F6F86),
-    line: Color(0xFF243044),
-    line2: Color(0xFF33435D),
-    cardLine: Color(0xFF243044),
+    line: Color(0xFF233B4A),
+    line2: Color(0xFF324B5B),
+    cardLine: Color(0xFF233B4A),
     cursor: Color(0xFF53D3C4),
     cursor2: Color(0xFF92EBDC),
     accent2: Color(0xFF92EBDC),
@@ -135,7 +135,7 @@ class Tokens extends ThemeExtension<Tokens> {
 }
 
 /// Tile radius (the site's --radius-card is 14); large panels use [radiusLg].
-const radiusCard = 14.0;
+const radiusCard = 16.0;
 const radiusLg = 18.0;
 
 /// The selection cursor's rings: a 3px gap in the page's own colour, then a
@@ -227,7 +227,7 @@ ThemeData _base(Brightness b, Color accent, Color paper, Color ink, Tokens t) {
       elevation: 0,
       scrolledUnderElevation: 0,
       centerTitle: false,
-      titleTextStyle: TextStyle(fontFamily: uiFont, color: ink, fontSize: 22, fontWeight: FontWeight.w800),
+      titleTextStyle: TextStyle(fontFamily: uiFont, color: ink, fontSize: 19, fontWeight: FontWeight.w800),
       shape: Border(bottom: BorderSide(color: t.line)),
     ),
     // A well sunk into the tile, and the cursor when it has focus.
@@ -281,8 +281,8 @@ ThemeData _base(Brightness b, Color accent, Color paper, Color ink, Tokens t) {
     segmentedButtonTheme: SegmentedButtonThemeData(
       style: SegmentedButton.styleFrom(
         backgroundColor: t.sunk,
-        selectedBackgroundColor: t.raised,
-        selectedForegroundColor: ink,
+        selectedBackgroundColor: t.accentWeak,
+        selectedForegroundColor: accent,
         foregroundColor: t.muted,
         side: BorderSide(color: t.line),
         shape: pill,
@@ -292,10 +292,10 @@ ThemeData _base(Brightness b, Color accent, Color paper, Color ink, Tokens t) {
     chipTheme: ChipThemeData(
       shape: StadiumBorder(side: BorderSide(color: t.line)),
       backgroundColor: t.raised,
-      selectedColor: ink,
+      selectedColor: t.accentWeak,
       labelStyle: TextStyle(fontFamily: uiFont, color: ink, fontWeight: FontWeight.w700),
-      secondaryLabelStyle: TextStyle(fontFamily: uiFont, color: paper, fontWeight: FontWeight.w700),
-      checkmarkColor: paper,
+      secondaryLabelStyle: TextStyle(fontFamily: uiFont, color: accent, fontWeight: FontWeight.w700),
+      checkmarkColor: accent,
       showCheckmark: false,
     ),
     dialogTheme: DialogThemeData(
@@ -335,7 +335,14 @@ ThemeData _base(Brightness b, Color accent, Color paper, Color ink, Tokens t) {
       trackColor: WidgetStateProperty.resolveWith((s) => s.contains(WidgetState.selected) ? accent : t.sunk),
       trackOutlineColor: WidgetStateProperty.resolveWith((s) => s.contains(WidgetState.selected) ? Colors.transparent : t.line2),
     ),
-    listTileTheme: ListTileThemeData(iconColor: t.ink2),
+    listTileTheme: ListTileThemeData(
+      iconColor: t.ink2, selectedColor: accent, selectedTileColor: t.accentWeak,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+    ),
+    tabBarTheme: TabBarThemeData(
+      indicatorSize: TabBarIndicatorSize.label, indicatorColor: accent,
+      labelColor: accent, unselectedLabelColor: t.ink2, dividerColor: t.line,
+    ),
     // The website's mobile tab bar uses a raised surface and a soft jade pill.
     navigationBarTheme: NavigationBarThemeData(
       backgroundColor: t.raised,
@@ -466,3 +473,79 @@ ThemeData openPakTheme(Brightness b, [Map<String, String>? raw]) {
 
 ThemeData openPakLight([Map<String, String>? tokens]) => openPakTheme(Brightness.light, tokens);
 ThemeData openPakDark([Map<String, String>? tokens]) => openPakTheme(Brightness.dark, tokens);
+
+
+/// Shared surface for a page heading, game banner or account panel.
+LinearGradient sectionGradient(BuildContext context) {
+  final colors = Theme.of(context).colorScheme;
+  return LinearGradient(colors: [
+    Color.alphaBlend(colors.primary.withValues(alpha: .13), colors.surfaceContainer),
+    colors.surface,
+  ]);
+}
+
+class SectionSurface extends StatelessWidget {
+  const SectionSurface({super.key, this.child});
+  final Widget? child;
+
+  @override
+  Widget build(BuildContext context) => DecoratedBox(
+    decoration: BoxDecoration(gradient: sectionGradient(context)),
+    child: child ?? const SizedBox.expand(),
+  );
+}
+
+class SectionTab extends StatelessWidget {
+  const SectionTab({super.key, required this.label, required this.icon, required this.selected, required this.onTap});
+  final String label;
+  final IconData icon;
+  final bool selected;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    final color = selected ? colors.primary : colors.onSurfaceVariant;
+    return Semantics(
+      selected: selected,
+      button: true,
+      child: InkWell(
+        onTap: onTap,
+        child: Container(
+          constraints: const BoxConstraints(minHeight: 44),
+          padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 6),
+          decoration: BoxDecoration(
+            border: Border(bottom: BorderSide(width: 2, color: selected ? color : Colors.transparent)),
+          ),
+          child: Row(mainAxisSize: MainAxisSize.min, children: [
+            Icon(icon, size: 17, color: color),
+            const SizedBox(width: 7),
+            Flexible(child: Text(label, style: TextStyle(color: color, fontSize: 13, fontWeight: FontWeight.w600))),
+          ]),
+        ),
+      ),
+    );
+  }
+}
+
+class SectionToolbar extends StatelessWidget {
+  const SectionToolbar({super.key, required this.tabs, this.search});
+  final Widget tabs;
+  final Widget? search;
+
+  @override
+  Widget build(BuildContext context) => LayoutBuilder(
+    builder: (_, box) {
+      if (box.maxWidth < 540) {
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [tabs, if (search != null) ...[const SizedBox(height: 12), search!]],
+        );
+      }
+      return Row(children: [
+        Expanded(child: Align(alignment: Alignment.centerLeft, child: tabs)),
+        if (search != null) SizedBox(width: 212, child: search),
+      ]);
+    },
+  );
+}

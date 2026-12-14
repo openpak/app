@@ -840,7 +840,7 @@ class _DesktopState extends State<Desktop> with TrayListener, WindowListener {
     );
     if (!drawer && MediaQuery.sizeOf(context).width < 560) {
       return Material(
-        color: const Color(0xff10161e),
+        color: const Color(0xff0a1722),
         child: SizedBox(
           width: 54,
           child: ListView(
@@ -931,7 +931,7 @@ class _DesktopState extends State<Desktop> with TrayListener, WindowListener {
     }) => Padding(
       padding: const EdgeInsets.symmetric(vertical: 1),
       child: Material(
-        color: active ? const Color(0xff204743) : Colors.transparent,
+        color: active ? accent.withValues(alpha: .13) : Colors.transparent,
         borderRadius: BorderRadius.circular(8),
         child: InkWell(
           onTap: action,
@@ -1003,7 +1003,7 @@ class _DesktopState extends State<Desktop> with TrayListener, WindowListener {
     return SizedBox(
       width: MediaQuery.sizeOf(context).width < 700 && !drawer ? 190 : 234,
       child: Material(
-        color: const Color(0xff10161e),
+        color: const Color(0xff0a1722),
         child: SafeArea(
           child: Column(
             children: [

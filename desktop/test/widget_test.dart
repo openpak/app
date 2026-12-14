@@ -287,6 +287,11 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Taylor'), findsOneWidget);
     expect(find.text('DMs'), findsOneWidget);
+    await tester.tap(find.text('Online (0)'));
+    await tester.pumpAndSettle();
+    expect(find.text('No matching friends'), findsOneWidget);
+    await tester.tap(find.text('All friends'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Taylor'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('english'));
@@ -311,7 +316,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('me@example.com'), findsOneWidget);
     await tester.enterText(
-      find.widgetWithText(TextField, 'Search preferences'),
+      find.widgetWithText(TextField, 'Find settings'),
       '2fa',
     );
     await tester.tap(find.text('Password & security').first);

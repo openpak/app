@@ -12,6 +12,78 @@ import 'package:community/shared/staff_panel.dart';
 import 'package:community/shared/lobbies.dart';
 
 void main() {
+  testWidgets(
+    'Public channel uses OpenVerse and earlier messages remain readable',
+    (tester) async {
+      final commands = StreamController<String>.broadcast();
+      addTearDown(commands.close);
+      final calls = <Map>[];
+      final api = OpenPakApi(
+        baseUrl: 'https://test.invalid',
+        client: MockClient((req) async {
+          if (req.method != 'POST') return http.Response('{}', 200);
+          final cmd = jsonDecode(req.body);
+          if (req.url.path.endsWith('/community/verse')) {
+            calls.add(cmd);
+            return http.Response(
+              '{"posts":[],"writable":true,"rules":true}',
+              200,
+            );
+          }
+          return http.Response(
+            jsonEncode({
+              'channel': cmd['channel'],
+              'channels': [
+                {'name': 'updates', 'history': true},
+                {
+                  'name': 'english',
+                  'history': true,
+                  'private': false,
+                  'write': false,
+                  'verse_url': 'https://verse.openpak.org/communities/123',
+                },
+              ],
+              'posts': [
+                {'id': 1, 'author': 'other', 'body': 'Earlier sample'},
+              ],
+              'roles': [],
+            }),
+            200,
+          );
+        }),
+      );
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: desktopTheme(),
+          home: CommunityPage(
+            api: api,
+            commands: commands.stream,
+            sidebar: (_, _, _) => const SizedBox(width: 234),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      commands.add('room/english');
+      await tester.pumpAndSettle();
+      expect(find.text('Earlier sample'), findsNothing);
+      await tester.tap(find.text('New post'));
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byType(TextField), 'Room example');
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Post to OpenVerse'));
+      await tester.pumpAndSettle();
+      expect(calls.map((m) => m['action']), ['fresh', 'post', 'fresh']);
+      expect(
+        calls.every((m) => m['channel'] == 'english' && !m.containsKey('game')),
+        isTrue,
+      );
+      await tester.tap(find.text('Earlier messages'));
+      await tester.pumpAndSettle();
+      expect(find.text('Earlier sample'), findsOneWidget);
+      expect(find.text('New post'), findsNothing);
+    },
+  );
+
   test('Lobby covers resolve even without the voting catalogue', () {
     expect(lobbyCover('ASTRONEER', []), '/titles/icon/0100E63013E60000');
     expect(
@@ -234,6 +306,11 @@ void main() {
                         'players': ['self', ''],
                         'capacity': 4,
                       },
+                      {
+                        'private': true,
+                        'players': ['', ''],
+                        'capacity': 2,
+                      },
                     ],
                     'available': true,
                   },
@@ -279,6 +356,15 @@ void main() {
     expect(find.text('Splatoon 2'), findsNothing);
     expect(find.text('Empty'), findsNothing);
     expect(find.text('ARMS'), findsOneWidget);
+    expect(find.text('Private'), findsOneWidget);
+    await tester.tap(find.text('Lobby 2'));
+    await tester.pumpAndSettle();
+    expect(
+      find.text('Player identities and join codes are hidden.'),
+      findsOneWidget,
+    );
+    await tester.tap(find.text('Lobby 2'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Lobby 1'));
     await tester.pumpAndSettle();
     expect(find.text('Player 2'), findsOneWidget);
@@ -286,7 +372,7 @@ void main() {
     await tester.tap(find.byTooltip('Refresh lobbies'));
     await tester.pumpAndSettle();
     expect(find.text('ARMS'), findsNothing);
-    expect(find.text('No active public lobbies'), findsOneWidget);
+    expect(find.text('No active lobbies'), findsOneWidget);
     await tester.tap(find.byTooltip('Refresh lobbies'));
     await tester.pumpAndSettle();
     expect(

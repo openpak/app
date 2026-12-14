@@ -71,7 +71,7 @@ class AccountPageState extends State<AccountPage> {
     final t = tokensOf(context);
     final l = context.l10n;
     return Scaffold(
-      appBar: AppBar(title: Text(l.accountTitle)),
+      appBar: AppBar(flexibleSpace: const SectionSurface(), title: Text(l.accountTitle)),
       body: RefreshIndicator(
         onRefresh: () async => reload(),
         child: FutureBuilder<_AccountData>(

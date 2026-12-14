@@ -48,7 +48,11 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.textContaining('Splatoon 3'), findsWidgets);
       expect(
-        tester.widget<FilledButton>(find.byType(FilledButton)).onPressed,
+        tester
+            .widget<FilledButton>(
+              find.widgetWithIcon(FilledButton, Icons.send_rounded),
+            )
+            .onPressed,
         isNull,
       );
       await tester.enterText(

@@ -124,7 +124,7 @@ class _TitleDetailPageState extends State<TitleDetailPage> {
     );
     final feats = _features;
     return Scaffold(
-      appBar: AppBar(title: Text(item.name)),
+      appBar: AppBar(flexibleSpace: const SectionSurface(), title: Text(item.name)),
       body: feats == null
           ? Column(
               children: [

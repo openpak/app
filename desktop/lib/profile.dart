@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'shared/theme.dart' show SectionSurface;
 import 'package:file_picker/file_picker.dart';
 import 'shared/api.dart';
 import 'shared/widgets.dart';
@@ -84,7 +85,12 @@ class _ProfileEditorState extends State<ProfileEditor> {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    appBar: widget.embedded ? null : AppBar(title: const Text('Edit profile')),
+    appBar: widget.embedded
+        ? null
+        : AppBar(
+            flexibleSpace: const SectionSurface(),
+            title: const Text('Edit profile'),
+          ),
     body: SingleChildScrollView(
       padding: const EdgeInsets.all(18),
       child: Align(

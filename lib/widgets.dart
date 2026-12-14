@@ -799,7 +799,7 @@ Widget glass(Widget child) => ClipRect(
 AppBar glassAppBar({Widget? title, List<Widget>? actions}) => AppBar(
   title: title,
   actions: actions,
-  flexibleSpace: glass(const SizedBox.expand()),
+  flexibleSpace: const SectionSurface(),
 );
 
 /// How far down a page's content starts under the glass header: where a

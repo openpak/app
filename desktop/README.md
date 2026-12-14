@@ -6,6 +6,8 @@ codes. The session token uses the platform credential store. If it cannot be
 saved the current session stays in memory. Use Sign out to revoke the token.
 Game site links open the system browser.
 
+The sidebar stays visible while you switch views. In Friends, select All friends or Online and search within that list. A teal underline marks the active tab. Public OpenVerse channels keep their old chat history under Earlier messages.
+
 ## Build
 
 Use Flutter 3.47.7 from this directory. The preparation step copies the
@@ -70,5 +72,5 @@ Rules is a snapshot of the Discord post. Status reads the public network-wide
 dashboard without sending account credentials.
 
 Select your avatar for the presence dropdown. Online switches to Away after five idle minutes in the app. The gear opens searchable preferences. The arrow beside OpenPak toggles the shortcuts, including Rules and Status, and remembers your choice. Channel descriptions stay in the header.
-Share sends a post link with an optional note. Lobbies shows public matchmaking from supported game servers. Search by game and expand a room to see occupancy and visible friends. Community groups have a separate tab. It does not enumerate private console sessions.
+Share sends a post link with an optional note. Lobbies shows public matchmaking from supported game servers. Search by game and expand a room to see occupancy and visible friends. Community groups have a separate tab. Private sessions stay hidden in public discovery. The single-account pilot can show anonymous private occupancy on supported servers.
 Staff tools include incident and report queues, audit logs, and a ticket desk restricted to authorized site administrators. Pakka drafts require review. Opening a T3 Code thread requires confirmation.

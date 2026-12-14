@@ -210,7 +210,7 @@ class _SignInPageState extends State<SignInPage> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const OpenPakWordmark(), centerTitle: false),
+      appBar: AppBar(flexibleSpace: const SectionSurface(), title: const OpenPakWordmark(), centerTitle: false),
       body: SafeArea(
         child: Center(
           child: SingleChildScrollView(

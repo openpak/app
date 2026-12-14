@@ -3,6 +3,7 @@ import 'shared/api.dart';
 import 'shared/two_factor_page.dart';
 import 'shared/widgets.dart';
 import 'profile.dart';
+import 'shared/theme.dart';
 
 class Preferences extends StatefulWidget {
   const Preferences({
@@ -327,7 +328,7 @@ class _PreferencesState extends State<Preferences> {
     ];
     final search = TextField(
       decoration: const InputDecoration(
-        hintText: 'Search preferences',
+        hintText: 'Find settings',
         prefixIcon: Icon(Icons.search, size: 18),
       ),
       onChanged: (v) => setState(() => query = v.trim().toLowerCase()),
@@ -347,7 +348,7 @@ class _PreferencesState extends State<Preferences> {
               SizedBox(
                 width: 218,
                 child: Material(
-                  color: const Color(0xff101923),
+                  color: Theme.of(context).scaffoldBackgroundColor,
                   child: ListView(
                     padding: const EdgeInsets.fromLTRB(12, 20, 12, 12),
                     children: [
@@ -367,7 +368,9 @@ class _PreferencesState extends State<Preferences> {
                             borderRadius: BorderRadius.circular(9),
                           ),
                           selected: i == tab,
-                          selectedTileColor: const Color(0xff204743),
+                          selectedTileColor: Theme.of(
+                            context,
+                          ).colorScheme.primary.withValues(alpha: .14),
                           leading: Icon(sections[i].$2, size: 18),
                           title: Text(
                             sections[i].$1,
@@ -383,7 +386,10 @@ class _PreferencesState extends State<Preferences> {
             Expanded(
               child: Column(
                 children: [
-                  Padding(
+                  Container(
+                    decoration: BoxDecoration(
+                      gradient: sectionGradient(context),
+                    ),
                     padding: const EdgeInsets.fromLTRB(18, 6, 12, 6),
                     child: Row(
                       children: [

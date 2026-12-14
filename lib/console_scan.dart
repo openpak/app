@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'theme.dart';
 import 'package:mobile_scanner/mobile_scanner.dart';
 import 'l10n.dart';
 
@@ -25,7 +26,7 @@ class _ConsoleScanState extends State<ConsoleScan> {
   Widget build(BuildContext context) {
     final l = context.l10n;
     return Scaffold(
-      appBar: AppBar(title: Text(l.scanConsole)),
+      appBar: AppBar(flexibleSpace: const SectionSurface(), title: Text(l.scanConsole)),
       body: SafeArea(
         child: Column(
           children: [

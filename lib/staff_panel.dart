@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'theme.dart';
 import 'package:intl/intl.dart';
 import 'api.dart';
 import 'network_status.dart';
@@ -233,12 +234,17 @@ class _StaffPanelState extends State<StaffPanel> {
             spacing: 8,
             children: [
               for (final s in ['open', 'waiting', 'closed'])
-                ChoiceChip(
-                  label: Text(s[0].toUpperCase() + s.substring(1)),
+                SectionTab(
+                  icon: s == 'open'
+                      ? Icons.inbox_outlined
+                      : s == 'waiting'
+                      ? Icons.schedule
+                      : Icons.task_alt,
+                  label: s[0].toUpperCase() + s.substring(1),
                   selected: status == s,
-                  onSelected: busy
+                  onTap: busy
                       ? null
-                      : (_) {
+                      : () {
                           status = s;
                           select(null);
                         },

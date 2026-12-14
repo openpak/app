@@ -213,7 +213,10 @@ class _ChatPageState extends State<ChatPage> {
     final t = tokensOf(context);
     final l = context.l10n;
     return Scaffold(
-      appBar: AppBar(title: Text(widget.name)),
+      appBar: AppBar(
+        flexibleSpace: const SectionSurface(),
+        title: Text(widget.name),
+      ),
       body: Column(
         children: [
           Expanded(
@@ -324,11 +327,13 @@ class _FriendsDirectoryState extends State<FriendsDirectory> {
     }
   }
 
+  bool onlineOnly = false;
   String query = "";
   late Future<List<Friend>> friends = widget.api.friends();
   @override
   Widget build(BuildContext context) => Scaffold(
     appBar: AppBar(
+      flexibleSpace: const SectionSurface(),
       title: Text(widget.compose ? 'New message' : 'Friends'),
       actions: [
         if (!widget.compose)
@@ -366,20 +371,48 @@ class _FriendsDirectoryState extends State<FriendsDirectory> {
         }
         final matches = state.data!.where(
           (f) =>
-              f.displayName.toLowerCase().contains(query) ||
-              f.accountId.toLowerCase().contains(query),
+              (!onlineOnly || f.online) &&
+              (f.displayName.toLowerCase().contains(query) ||
+                  f.accountId.toLowerCase().contains(query)),
         );
         return ListView(
           padding: const EdgeInsets.all(16),
           children: [
-            TextField(
-              autofocus: widget.compose,
-              decoration: const InputDecoration(
-                prefixIcon: Icon(Icons.search),
-                hintText: 'Search friends',
+            SectionToolbar(
+              tabs: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Flexible(
+                    child: SectionTab(
+                      icon: Icons.people_outline,
+                      label: 'All friends',
+                      selected: !onlineOnly,
+                      onTap: () => setState(() => onlineOnly = false),
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  Flexible(
+                    child: SectionTab(
+                      icon: Icons.circle_outlined,
+                      label:
+                          'Online (${state.data!.where((f) => f.online).length})',
+                      selected: onlineOnly,
+                      onTap: () => setState(() => onlineOnly = true),
+                    ),
+                  ),
+                ],
               ),
-              onChanged: (v) => setState(() => query = v.trim().toLowerCase()),
+              search: TextField(
+                autofocus: widget.compose,
+                decoration: const InputDecoration(
+                  prefixIcon: Icon(Icons.search),
+                  hintText: 'Search friends',
+                ),
+                onChanged: (v) =>
+                    setState(() => query = v.trim().toLowerCase()),
+              ),
             ),
+            const SizedBox(height: 14),
             if (matches.isEmpty)
               const ListTile(title: Text('No matching friends')),
             for (final f in matches)

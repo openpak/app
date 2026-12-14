@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'package:crypto/crypto.dart';
 import 'package:flutter/material.dart';
+import 'theme.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'activity_page.dart';
 import 'api.dart';
@@ -238,7 +239,7 @@ class DashboardState extends State<Dashboard> {
 
     final u = usage;
     return Scaffold(
-      appBar: AppBar(
+      appBar: AppBar(flexibleSpace: const SectionSurface(),
         title: Text(l.navHome),
         actions: [
           IconButton(

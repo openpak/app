@@ -133,7 +133,7 @@ from signed releases. The web client is served by the account website.
 Channel tools include follows, history search, pagination and staff controls
 for slow mode, categories, per-role or member permissions and audit history.
 
-Updates shows official cups and rotations on configured servers.
+The desktop Calendar shows official cups and rotations on configured servers. Updates carries announcements. Shared Flutter controls use teal headers and underlined tabs across Community, with search below the tabs on narrow screens.
 Reminders follow the account while Community is open. Find players opens
 the matching channel. Plan a room prepares a draft for the active event.
 An unconfirmed send keeps its retry ID until edited or access is lost.
@@ -170,6 +170,8 @@ the public status dashboard and refreshes once per minute while active.
 
 Use Share to send a reference and optional note to another writable channel. Previews require access to the original post. New messages appear at the bottom. Scroll up to load earlier history. Public Community groups and player limits are in Lobbies. The message composer has no room-size menu.
 
-Choose Game servers in Lobbies to search supported public matchmaking rooms. Only games with occupied public rooms appear. The list refreshes every 20 seconds. Only the viewer and visible friends have identifiable slots. Community groups are listed separately. OpenVerse shows verified handles and withholds unresolved posts.
+Choose Game servers in Lobbies to search supported public matchmaking rooms. Only games with visible occupied rooms appear. The list refreshes every 20 seconds. Only the viewer and visible friends have identifiable slots. Community groups are listed separately. OpenVerse shows verified handles and withholds unresolved posts.
 
 On desktop, the sidebar avatar opens the presence dropdown and the gear opens searchable preferences. Online switches to Away after five idle minutes in the app. Manual Away, Do not disturb and Invisible persist. Toggle the shortcut section beside the logo to hide or show Rules, Status and the other shortcuts for this account.
+
+Public channels with a server-provided OpenVerse destination use the native post and reply composer. Earlier messages opens the existing read-only chat archive. Rules, Welcome and Updates are read-only. Staff, voice and direct messages remain separate. The game directory shows available seats, verified friend handles and, during single-account tests, anonymous private occupancy when enabled by the operator.

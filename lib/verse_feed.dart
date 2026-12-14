@@ -1,7 +1,11 @@
 import 'package:flutter/material.dart';
+import 'theme.dart';
 import 'api.dart';
 import 'player_avatar.dart';
 import 'open_url.dart';
+
+Map<String, Object> _destination(CatalogItem item) =>
+    item.kind == 'room' ? {'channel': item.id} : {'game': int.parse(item.id)};
 
 /// OpenVerse posts have their own permissions and audience. Never use a
 /// Community channel draft or the chat send command to publish here.
@@ -38,7 +42,7 @@ class _VerseFeedState extends State<VerseFeed> {
     });
     try {
       final result = await widget.api.verse({
-        'game': int.parse(widget.game.id),
+        ..._destination(widget.game),
         'action': thread != null
             ? 'thread'
             : popular
@@ -105,7 +109,7 @@ class _VerseFeedState extends State<VerseFeed> {
                   api: widget.api,
                   name: '',
                   lookup: () => widget.api.verse({
-                    'game': int.parse(widget.game.id),
+                    ..._destination(widget.game),
                     'action': 'profile',
                     'post': id,
                   }),
@@ -216,12 +220,15 @@ class _VerseFeedState extends State<VerseFeed> {
                 style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
               ),
               for (final order in [false, true])
-                ChoiceChip(
-                  label: Text(order ? 'Popular' : 'Latest'),
+                SectionTab(
+                  icon: order
+                      ? Icons.local_fire_department_outlined
+                      : Icons.schedule,
+                  label: order ? 'Popular' : 'Latest',
                   selected: popular == order,
-                  onSelected: loading
+                  onTap: loading
                       ? null
-                      : (_) {
+                      : () {
                           popular = order;
                           page = 1;
                           feed = null;
@@ -235,7 +242,15 @@ class _VerseFeedState extends State<VerseFeed> {
               icon: const Icon(Icons.refresh, size: 18),
             ),
             if (feed?['writable'] == true)
-              TextButton.icon(
+              FilledButton.icon(
+                style: FilledButton.styleFrom(
+                  minimumSize: const Size(0, 36),
+                  padding: const EdgeInsets.symmetric(horizontal: 14),
+                  textStyle: const TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
                 icon: const Icon(Icons.edit_outlined, size: 16),
                 label: Text(thread == null ? 'New post' : 'Reply'),
                 onPressed: loading ? null : compose,
@@ -260,7 +275,11 @@ class _VerseFeedState extends State<VerseFeed> {
           const Text(
             'Some posts are unavailable while their authors are verified.',
           )
-        else if (!loading && !error && posts.isEmpty)
+        else if (!loading &&
+            !error &&
+            posts.isEmpty &&
+            widget.game.id != 'rules' &&
+            widget.game.id != 'welcome')
           const Padding(
             padding: EdgeInsets.symmetric(vertical: 28),
             child: Center(child: Text('No posts yet in this community.')),
@@ -332,7 +351,7 @@ class _ComposerState extends State<_Composer> {
     });
     try {
       await widget.api.verse({
-        'game': int.parse(widget.game.id),
+        ..._destination(widget.game),
         'action': widget.parent == null ? 'post' : 'reply',
         if (widget.parent != null) 'post': widget.parent!,
         'body': draft.text.trim(),

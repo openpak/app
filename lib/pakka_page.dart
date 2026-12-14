@@ -242,10 +242,10 @@ class _PakkaPageState extends State<PakkaPage> {
       future: _state,
       builder: (context, snap) {
         if (snap.connectionState == ConnectionState.waiting) {
-          return Scaffold(appBar: AppBar(title: Text(l.pakkaTitle)), body: const Center(child: CircularProgressIndicator()));
+          return Scaffold(appBar: AppBar(flexibleSpace: const SectionSurface(), title: Text(l.pakkaTitle)), body: const Center(child: CircularProgressIndicator()));
         }
         if (snap.hasError) {
-          return Scaffold(appBar: AppBar(title: Text(l.pakkaTitle)), body: LoadFailure(snap.error));
+          return Scaffold(appBar: AppBar(flexibleSpace: const SectionSurface(), title: Text(l.pakkaTitle)), body: LoadFailure(snap.error));
         }
         if (!snap.data!.visible) return _Unavailable(l: l);
         return _chat(context, snap.data!);
@@ -258,7 +258,7 @@ class _PakkaPageState extends State<PakkaPage> {
     final l = context.l10n;
     return Scaffold(
       key: _scaffold,
-      appBar: AppBar(
+      appBar: AppBar(flexibleSpace: const SectionSurface(),
         title: Row(
           mainAxisSize: MainAxisSize.min,
           children: [const PakkaAvatar(size: 28), const SizedBox(width: 10), Text(l.pakkaTitle)],
@@ -464,7 +464,7 @@ class _Unavailable extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: Text(l.pakkaTitle)),
+    appBar: AppBar(flexibleSpace: const SectionSurface(), title: Text(l.pakkaTitle)),
     body: Center(
       child: Padding(
         padding: const EdgeInsets.all(24),
