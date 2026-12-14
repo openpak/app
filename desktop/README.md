@@ -17,6 +17,9 @@ web sign-in handles authenticator and recovery codes. External HTTPS links
 open in the default browser. The desktop preview never reads session secrets
 into its native controls.
 
+The desktop window has no native toolbar. Right-click the tray icon for
+Pakka Updates, Messages, Help and notification controls.
+
 When a tray host exists, closing keeps the window available through the
 OpenPak icon. Show OpenPak restores it, while Quit ends background activity.
 The badge counts unread, unmuted channels. Do not disturb silences native

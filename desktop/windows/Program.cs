@@ -135,17 +135,12 @@ internal sealed class CommunityWindow : Form
         Directory.CreateDirectory(profile);
         string muteFile = Path.Combine(profile, "quiet");
         quiet = File.Exists(muteFile);
-        var bar = new ToolStrip { GripStyle = ToolStripGripStyle.Hidden };
         Controls.Add(web);
-        Controls.Add(bar);
-        bar.Items.Add("Back", null, (_, _) => { if (web.CanGoBack) web.GoBack(); });
-        bar.Items.Add("Reload", null, (_, _) => web.CoreWebView2?.Reload());
         menu.Items.Add("Show OpenPak", null, (_, _) => RestoreWindow());
         void Link(string label, string url)
         {
             void Open(object? sender, EventArgs e) { RestoreWindow(); web.CoreWebView2?.Navigate(url); }
             menu.Items.Add(label, null, Open);
-            bar.Items.Add(label, null, Open);
         }
         Link("Pakka Updates", Home);
         Link("Messages", Origin + "/account/chat");
@@ -201,6 +196,7 @@ internal sealed class CommunityWindow : Form
         if (args.Contains("--test-state"))
         {
             using var test = new CommunityWindow();
+            if (test.Controls.OfType<ToolStrip>().Any()) return 3;
             test.quiet = true;
             test.ShowCount(2);
             if (test.tray.Icon != test.normal || !Trusted(Home) || Trusted("https://openpak.org.invalid") ||

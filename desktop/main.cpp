@@ -135,17 +135,12 @@ public:
     auto *page = new Site(view);
     view->setPage(page);
     setCentralWidget(view);
-    auto *bar = addToolBar(tr("Community"));
-    bar->setMovable(false);
-    bar->addAction(page->action(QWebEnginePage::Back));
-    bar->addAction(page->action(QWebEnginePage::Reload));
     menu.addAction(tr("Show OpenPak"), this, [this] { restore(); });
-    auto link = [this, bar](QString label, QUrl url) {
-      auto *act = menu.addAction(label, this, [this, url] {
+    auto link = [this](QString label, QUrl url) {
+      menu.addAction(label, this, [this, url] {
         restore();
         view->load(url);
       });
-      bar->addAction(act);
     };
     link(tr("Pakka Updates"), home);
     link(tr("Messages"), home.resolved(QUrl("/account/chat")));
@@ -206,6 +201,7 @@ int main(int argc, char **argv) {
   }
   if (app.arguments().contains("--test-window")) {
     Window test(false);
+    if (test.findChild<QToolBar *>() || test.menuWidget()) return 9;
     test.quiet = false;
     test.show();
     test.refreshBadge(2);
