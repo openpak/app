@@ -1,11 +1,12 @@
 import 'dart:convert';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:community/main.dart';
-import 'package:community/shared/widgets.dart' show Avatar;
+import 'package:community/shared/player_avatar.dart';
 import 'package:community/shared/api.dart';
 import 'package:community/shared/session.dart';
 
@@ -34,6 +35,7 @@ void main() {
     SharedPreferences.setMockInitialValues({});
     final session = MemorySession();
     final calls = <String>[];
+    var display = 'My Player';
     final client = MockClient((request) async {
       final path = request.url.path;
       calls.add(path);
@@ -46,6 +48,40 @@ void main() {
       if (path == '/api/v1/token/2fa') {
         expect(jsonDecode(request.body)['challenge'], 'test');
         return http.Response('{"token":"test-bearer"}', 200);
+      }
+      if (path == '/api/v1/me') {
+        return http.Response(
+          jsonEncode({
+            'display_name': display,
+            'handle': 'myaccount',
+            'account_id': 'me',
+          }),
+          200,
+        );
+      }
+      if (path == '/api/v1/me/profile') {
+        display = jsonDecode(request.body)['display_name'];
+        return http.Response('{}', 200);
+      }
+      if (path == '/api/status') {
+        expect(request.url.host, 'status.openpak.org');
+        expect(request.headers.containsKey('Authorization'), isFalse);
+        return http.Response(
+          '{"Headline":"Working","Generated":"10:00 UTC","Total":1,"Down":0,"Networks":[{"ID":"web","Title":"Websites","Label":"Operational","State":"ok","Up":1,"Total":1,"Cats":[{"Title":"Public","Rows":[{"Name":"Registration","Up":true,"Latency":"5 ms","Checked":"1 min ago"}]}]}]}',
+          200,
+        );
+      }
+      if (path == '/api/v1/me/community/news') {
+        return http.Response(
+          '{"rules":{"title":"OpenPak community rules","body":"Treat people with respect."},"items":[{"title":"Winter season","body":"First update"},{"title":"Winter news","body":"Second update"}]}',
+          200,
+        );
+      }
+      if (path == '/api/v1/me/friends/test-friend/profile') {
+        return http.Response(
+          '{"handle":"pilot","recent":[{"game":"Kart","minutes":125,"network":"switch"}]}',
+          200,
+        );
       }
       if (path == '/api/v1/me/friends') {
         return http.Response(
@@ -107,6 +143,8 @@ void main() {
             ],
             'channels': [
               {'name': 'updates', 'category': 'start'},
+              {'name': 'rules', 'category': 'start'},
+              {'name': 'status', 'category': 'start'},
               {
                 'name': 'english',
                 'category': 'chat',
@@ -144,6 +182,60 @@ void main() {
     expect(find.byType(AppBar), findsNothing);
     expect(find.text('Updates'), findsWidgets);
     expect(find.text('Ask Pakka'), findsNothing);
+    expect(find.text('@myaccount'), findsOneWidget);
+    expect(find.text('OpenSplat'), findsNothing);
+    expect(find.text('Example event'), findsNothing);
+    await tester.tap(find.byTooltip('Search'));
+    await tester.pumpAndSettle();
+    await tester.enterText(
+      find.widgetWithText(TextField, 'Search #updates'),
+      'winter',
+    );
+    await tester.pump(const Duration(milliseconds: 330));
+    await tester.pumpAndSettle();
+    expect(find.text('1 / 2'), findsOneWidget);
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    await tester.pumpAndSettle();
+    expect(find.text('2 / 2'), findsOneWidget);
+    await tester.sendKeyDownEvent(LogicalKeyboardKey.shiftLeft);
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    await tester.sendKeyUpEvent(LogicalKeyboardKey.shiftLeft);
+    await tester.pumpAndSettle();
+    expect(find.text('1 / 2'), findsOneWidget);
+    await tester.tap(find.byTooltip('Next match'));
+    await tester.pumpAndSettle();
+    expect(find.text('2 / 2'), findsOneWidget);
+    await tester.tap(find.byTooltip('Previous match'));
+    await tester.pumpAndSettle();
+    expect(find.text('1 / 2'), findsOneWidget);
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await tester.pumpAndSettle();
+    expect(find.byTooltip('Close search'), findsNothing);
+    await tester.tap(find.text('rules'));
+    await tester.pumpAndSettle();
+    expect(find.text('OpenPak community rules'), findsOneWidget);
+    await tester.tap(find.text('status'));
+    await tester.pumpAndSettle();
+    expect(find.text('Network status'), findsOneWidget);
+    await tester.tap(find.text('Websites'));
+    await tester.pumpAndSettle();
+    expect(find.text('Registration'), findsOneWidget);
+    await tester.tap(find.text('Updates'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Mute microphone'));
+    await tester.pumpAndSettle();
+    expect(find.byTooltip('Unmute microphone'), findsOneWidget);
+    await tester.tap(find.byTooltip('Edit profile'));
+    await tester.pumpAndSettle();
+    await tester.enterText(
+      find.widgetWithText(TextField, 'Display name'),
+      'New Player',
+    );
+    await tester.tap(find.text('Save changes'));
+    await tester.pumpAndSettle();
+    expect(find.text('New Player'), findsWidgets);
+    await tester.tap(find.byTooltip('Back'));
+    await tester.pumpAndSettle();
     expect(
       tester.getBottomLeft(find.byKey(const ValueKey('brand-header'))).dy,
       tester.getBottomLeft(find.byKey(const ValueKey('room-header'))).dy,
@@ -161,8 +253,21 @@ void main() {
     );
     await tester.pumpAndSettle();
     expect(find.text('Alex'), findsNothing);
-    expect(find.byType(Avatar), findsOneWidget);
-    await tester.tap(find.text('Taylor'));
+    expect(find.byType(PlayerAvatar), findsOneWidget);
+    expect(
+      tester.getTopRight(find.byTooltip('Refresh')).dx,
+      lessThanOrEqualTo(1086),
+    );
+    await tester.tap(find.byType(PlayerAvatar));
+    await tester.pumpAndSettle();
+    expect(find.text('@pilot'), findsOneWidget);
+    expect(find.text('Kart'), findsOneWidget);
+    expect(find.text('2 h 5 min'), findsOneWidget);
+    expect(
+      find.descendant(of: find.byType(Dialog), matching: find.text('Taylor')),
+      findsNothing,
+    );
+    await tester.tap(find.text('Message'));
     await tester.pumpAndSettle();
     await tester.enterText(find.widgetWithText(TextField, 'Message'), 'Hello');
     await tester.tap(find.byIcon(Icons.send));
@@ -203,6 +308,8 @@ void main() {
     await tester.tap(find.byTooltip('Back to month'));
     await tester.pumpAndSettle();
     await tester.tap(find.byTooltip('Next month'));
+    await tester.pumpAndSettle();
+    tester.view.physicalSize = const Size(1100, 900);
     await tester.pumpAndSettle();
     await tester.tap(find.text('Race').first);
     await tester.pumpAndSettle();
@@ -256,6 +363,17 @@ void main() {
     tester.view.physicalSize = const Size(466, 510);
     await tester.pumpAndSettle();
     expect(find.byTooltip('Channels'), findsOneWidget);
+    await tester.tap(find.byTooltip('Search'));
+    await tester.pumpAndSettle();
+    await tester.enterText(
+      find.widgetWithText(TextField, 'Search #updates'),
+      'winter',
+    );
+    await tester.pump(const Duration(milliseconds: 330));
+    await tester.pumpAndSettle();
+    expect(find.text('1 / 2'), findsOneWidget);
+    await tester.tap(find.byTooltip('Close search'));
+    await tester.pumpAndSettle();
     expect(tester.takeException(), isNull);
     await tester.tap(find.byTooltip('Sign out'));
     await tester.pumpAndSettle();

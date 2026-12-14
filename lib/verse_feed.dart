@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'api.dart';
-import 'widgets.dart';
+import 'player_avatar.dart';
 import 'open_url.dart';
 
 /// OpenVerse posts have their own permissions and audience. Never use a
@@ -101,7 +101,14 @@ class _VerseFeedState extends State<VerseFeed> {
           children: [
             Row(
               children: [
-                Avatar(name: p['author'], avatarUrl: media(p['avatar'])),
+                PlayerAvatar(
+                  api: widget.api,
+                  name: p['author'],
+                  avatarUrl: media(p['avatar']),
+                  contextLabel: p['official'] == true
+                      ? 'Official account'
+                      : 'OpenVerse member',
+                ),
                 const SizedBox(width: 10),
                 Expanded(
                   child: Column(

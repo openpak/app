@@ -56,3 +56,15 @@ restores the report filters. Voting is limited to live and beta games. OpenVerse
 a game and vote on the same setup. OpenVerse posts and replies use a native public composer. The chat icon opens the separate local game channel. Use the month grid to choose a day and then an event to see the details and matching cover.
 Staff rooms expose review counts, the ticket queue link and admin audit
 history where authorised. The original staff channel appears as staff-chat.
+
+Avatar cards show handles only to friends. Recent games require both
+friends to be eligible for Community. Calendar includes scheduled special
+events from Pakka. Challenges are listed by session. Header actions share
+a 14 logical pixel trailing inset.
+
+Use the profile strip at the bottom of the sidebar to edit your display name
+and image, mute the microphone, open voice rooms or access user settings.
+Updates displays published Pakka announcements. Use the channel search bar
+to navigate results with the arrows or Enter and Shift+Enter. Escape closes it.
+Rules is a snapshot of the Discord post. Status reads the public network-wide
+dashboard without sending account credentials.

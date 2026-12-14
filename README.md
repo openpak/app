@@ -159,3 +159,10 @@ a separate availability indicator.
 Desktop game channels use the signed-in OpenVerse feed. The public composer
 requires an explicit action and observes account restrictions and the
 280-character limit. Calendar opens a daily schedule and individual details.
+
+Tap a player avatar to check their card. Confirmed friends see the OpenPak
+handle and can start a DM. When both qualify for Community, the card includes
+up to five recent games and playtime. No real names appear on the card.
+
+Channel search includes archived Updates and Rules. Network status uses
+the public status dashboard and refreshes once per minute while active.

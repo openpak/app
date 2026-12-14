@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 
 import 'api.dart';
+import 'player_avatar.dart';
 import 'l10n.dart';
 import 'theme.dart';
 import 'widgets.dart';
@@ -84,7 +85,8 @@ class _ConversationsPageState extends State<ConversationsPage> {
                       for (final (i, c) in convs.indexed) ...[
                         if (i > 0) const Divider(height: 1),
                         ListTile(
-                          leading: Avatar(
+                          leading: PlayerAvatar(
+                            api: widget.api, peer: c.peer,
                             name: names[c.peer] ?? c.peer,
                             avatarUrl: c.avatarUrl != null ? widget.api.absolute(c.avatarUrl!) : null,
                           ),
@@ -301,7 +303,8 @@ class _FriendsDirectoryState extends State<FriendsDirectory> {
                 leading: Stack(
                   clipBehavior: Clip.none,
                   children: [
-                    Avatar(
+                    PlayerAvatar(
+                      api: widget.api, peer: f.accountId,
                       name: f.displayName,
                       online: f.online,
                       avatarUrl: f.avatarUrl == null || f.avatarUrl!.isEmpty ? null : widget.api.absolute(f.avatarUrl!),

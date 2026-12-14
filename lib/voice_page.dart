@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import 'api.dart';
+import 'player_avatar.dart';
 import 'l10n.dart';
 import 'theme.dart';
 import 'voice.dart';
@@ -14,9 +15,10 @@ String gameName(String title) =>
 /// joined by its code. Once joined, the page is the call: who is there, who
 /// is talking, mute and leave.
 class VoicePage extends StatefulWidget {
-  const VoicePage({super.key, required this.api, this.desktop = false, this.sessionFactory = VoiceSession.new});
+  const VoicePage({super.key, required this.api, this.desktop = false, this.microphoneMuted, this.sessionFactory = VoiceSession.new});
   final OpenPakApi api;
   final bool desktop;
+  final ValueNotifier<bool>? microphoneMuted;
 
   /// Tests replace the WebRTC session; the app never does.
   final VoiceSession Function(OpenPakApi api, String code) sessionFactory;
@@ -37,6 +39,7 @@ class _VoicePageState extends State<VoicePage> {
   @override
   void initState() {
     super.initState();
+    widget.microphoneMuted?.addListener(_syncMic);
     _reload();
   }
 
@@ -46,6 +49,7 @@ class _VoicePageState extends State<VoicePage> {
 
   @override
   void dispose() {
+    widget.microphoneMuted?.removeListener(_syncMic);
     _session?.dispose();
     _code.dispose();
     super.dispose();
@@ -55,10 +59,18 @@ class _VoicePageState extends State<VoicePage> {
     final s = widget.sessionFactory(widget.api, code);
     s.addListener(_changed);
     setState(() => _session = s);
+    _syncMic();
     await s.start();
   }
 
+  void _syncMic() {
+    final s = _session;
+    final muted = widget.microphoneMuted?.value;
+    if (s != null && muted != null && muted != s.muted) s.toggleMute();
+  }
+
   void _changed() {
+    if (_session != null) widget.microphoneMuted?.value = _session!.muted;
     if (mounted) setState(() {});
   }
 
@@ -179,7 +191,8 @@ class _VoicePageState extends State<VoicePage> {
                     for (final m in room.members)
                       ListTile(
                         dense: true,
-                        leading: Avatar(
+                        leading: PlayerAvatar(
+                          api: widget.api, peer: m.accountId, contextLabel: 'Voice participant',
                           name: m.displayName,
                           online: m.inVoice,
                           avatarUrl: m.avatarUrl != null ? widget.api.absolute(m.avatarUrl!) : null,
@@ -307,8 +320,8 @@ class _VoicePageState extends State<VoicePage> {
             child: ListView(
               padding: const EdgeInsets.symmetric(vertical: 8),
               children: [
-                _PeerTile(peer: me, self: true),
-                for (final p in peers) _PeerTile(peer: p),
+                _PeerTile(api: widget.api, peer: me, self: true),
+                for (final p in peers) _PeerTile(api: widget.api, peer: p),
                 if (peers.isEmpty)
                   Padding(
                     padding: const EdgeInsets.all(24),
@@ -363,7 +376,8 @@ class _VoicePageState extends State<VoicePage> {
 
 /// One person in the call. The ring around the avatar is the speaking light.
 class _PeerTile extends StatelessWidget {
-  const _PeerTile({required this.peer, this.self = false});
+  final OpenPakApi api;
+  const _PeerTile({required this.api, required this.peer, this.self = false});
   final VoicePeer peer;
   final bool self;
 
@@ -387,7 +401,7 @@ class _PeerTile extends StatelessWidget {
           shape: BoxShape.circle,
           border: Border.all(color: talking ? t.ok : Colors.transparent, width: 3),
         ),
-        child: Avatar(name: peer.name),
+        child: PlayerAvatar(api: api, peer: peer.id, self: self, name: peer.name, contextLabel: 'Voice participant'),
       ),
       title: Text(self ? l.voiceYou(peer.name) : peer.name),
       subtitle: status == null ? null : Text(status, style: TextStyle(color: talking ? t.ok : t.muted)),

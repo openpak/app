@@ -220,6 +220,7 @@ ThemeData _base(Brightness b, Color accent, Color paper, Color ink, Tokens t) {
     ),
     // The site's glass header: the page tint, a hairline under it.
     appBarTheme: AppBarTheme(
+      actionsPadding: const EdgeInsetsDirectional.only(end: 14),
       backgroundColor: t.raised.withValues(alpha: 0.94),
       toolbarHeight: 62,
       foregroundColor: ink,

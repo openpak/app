@@ -131,6 +131,9 @@ class VoiceSession extends ChangeNotifier {
       _fail('microphone');
       return;
     }
+    for (final track in _local!.getAudioTracks()) {
+      track.enabled = !muted;
+    }
     await _route();
     try {
       _ws = await WebSocket.connect(

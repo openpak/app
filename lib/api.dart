@@ -1166,6 +1166,23 @@ class OpenPakApi {
         .toList(growable: false);
   }
 
+  Future<Map<String, dynamic>> networkHealth() async {
+    // Separate public status host. Never forward the player's session.
+    final response = await _http.get(Uri.parse('https://status.openpak.org/api/status')).timeout(const Duration(seconds: 12));
+    if (response.statusCode != 200) throw const FormatException();
+    return jsonDecode(utf8.decode(response.bodyBytes)) as Map<String, dynamic>;
+  }
+
+  Future<Map<String, dynamic>> communityNews() async =>
+      _decode(await _http.get(_uri('/me/community/news'), headers: _headers()));
+
+  String newsImage(String file) => _uri('/me/community/news').replace(queryParameters: {'image': file}).toString();
+  Map<String, String> newsHeaders() => _headers();
+
+  Future<Map<String, dynamic>> friendProfile(String peer) async => _decode(
+    await _http.get(_uri('/me/friends/${Uri.encodeComponent(peer)}/profile'), headers: _headers()),
+  );
+
   /// GET /me/friends — carries presence.
   Future<List<Friend>> friends() async {
     final body = await _decode(

@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:openpak/api.dart';
+import 'package:openpak/theme.dart';
 import 'package:openpak/community_page.dart';
 import 'localized.dart';
 
@@ -95,7 +96,12 @@ void main() {
           );
         }),
       );
-      await tester.pumpWidget(localizedApp(home: CommunityPage(api: api)));
+      await tester.pumpWidget(
+        localizedApp(
+          theme: openPakLight(),
+          home: CommunityPage(api: api),
+        ),
+      );
       await tester.pumpAndSettle();
       expect(find.text('Ask Pakka'), findsNothing);
       expect(find.byType(TextField), findsNothing);

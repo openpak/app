@@ -8,9 +8,11 @@ import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 
 import 'api.dart';
-import 'open_sites.dart';
+import 'player_avatar.dart';
+import 'community_news.dart';
+import 'network_status.dart';
 import 'open_url.dart';
-import 'pakka_page.dart';
+
 import 'support_page.dart';
 import 'verse_feed.dart';
 
@@ -81,15 +83,31 @@ class _CommunityPageState extends State<CommunityPage> {
   late final Future<List<CatalogItem>> catalogue;
   final target = TextEditingController();
   final role = TextEditingController();
-  late final Future<List<NewsArticle>> articles;
+  List<Map> archive = [];
+  Map? rulePost;
+  bool newsFailed = false, searching = false;
+  Future<void> readArchive() async {
+    try {
+      final items = await widget.api.communityNews();
+      if (mounted) {
+        setState(() {
+          archive = (items['items'] as List? ?? []).cast<Map>();
+          rulePost = items['rules'] as Map?;
+          newsFailed = false;
+        });
+      }
+    } catch (_) {
+      if (mounted) setState(() => newsFailed = true);
+    }
+  }
+
   Map<String, dynamic>? snapshot;
   bool reviewing = false, retrySend = false;
   bool unavailable = false;
   String channel = 'updates';
   String? nonce, eventID;
   int capacity = 0, reply = 0, before = 0;
-  String search = '',
-      scope = 'channel',
+  String scope = 'channel',
       capability = 'view',
       effect = 'inherit',
       kind = 'role',
@@ -99,7 +117,7 @@ class _CommunityPageState extends State<CommunityPage> {
   @override
   void initState() {
     super.initState();
-    articles = widget.api.news().catchError((Object _) => <NewsArticle>[]);
+    readArchive();
     catalogue =
         widget.titles ??
         widget.api.requests().catchError((Object _) => <CatalogItem>[]);
@@ -154,7 +172,7 @@ class _CommunityPageState extends State<CommunityPage> {
     if ((args['channel'] != null && args['channel'] != channel) ||
         action == 'send' ||
         action == 'queue') {
-      search = '';
+      searching = false;
       before = 0;
     }
     final text = draft.text;
@@ -162,7 +180,7 @@ class _CommunityPageState extends State<CommunityPage> {
       final result = await widget.api.community({
         'action': action,
         if (before > 0) 'before': before,
-        if (search.isNotEmpty) 'search': search,
+
         'channel': channel,
         ...args,
       });
@@ -221,7 +239,10 @@ class _CommunityPageState extends State<CommunityPage> {
           resetFile();
         }
         final changed = channel != result['channel'];
-        if (changed) toolsOpen = false;
+        if (changed) {
+          toolsOpen = false;
+          searching = false;
+        }
         final wasAtBottom =
             timeline.hasClients && timeline.position.extentAfter < 60;
         final newPosts = result['posts'] as List? ?? [];
@@ -230,7 +251,6 @@ class _CommunityPageState extends State<CommunityPage> {
             (newPosts.isNotEmpty &&
                 result['channel'] != 'updates' &&
                 before == 0 &&
-                search.isEmpty &&
                 !toolsOpen &&
                 (changed ||
                     wasAtBottom &&
@@ -280,7 +300,7 @@ class _CommunityPageState extends State<CommunityPage> {
         role.clear();
         category.clear();
         inspection = '';
-        search = '';
+        searching = false;
         before = 0;
         eventID = null;
         channel = 'updates';
@@ -290,34 +310,6 @@ class _CommunityPageState extends State<CommunityPage> {
     } finally {
       activeRequest!.complete();
       activeRequest = null;
-    }
-  }
-
-  Future<void> findPosts() async {
-    var query = search;
-    final term = await showDialog<String>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: Text('Search #$channel'),
-        content: TextFormField(
-          initialValue: search,
-          autofocus: true,
-          maxLength: 120,
-          onChanged: (v) => query = v,
-          onFieldSubmitted: (v) => Navigator.pop(ctx, v),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx, query),
-            child: const Text('Search'),
-          ),
-        ],
-      ),
-    );
-    if (mounted && term != null) {
-      before = 0;
-      search = term.trim();
-      await refresh();
     }
   }
 
@@ -658,10 +650,27 @@ class _CommunityPageState extends State<CommunityPage> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(
-              "${p['own'] == true ? 'You' : 'Player ${author.substring(0, min(8, author.length))}'} · #$id${p['created'] == null ? '' : '  ·  ${MaterialLocalizations.of(context).formatTimeOfDay(TimeOfDay.fromDateTime(DateTime.parse(p['created']).toLocal()))}'}",
-              style: Theme.of(context).textTheme.labelLarge,
+            Row(
+              children: [
+                PlayerAvatar(
+                  api: widget.api,
+                  peer: author,
+                  name: '',
+                  self: p['own'] == true,
+                  avatarUrl: widget.api.absolute(
+                    '/media/avatars/${Uri.encodeComponent(author)}/256',
+                  ),
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Text(
+                    "${p['own'] == true ? 'You' : 'Player ${author.substring(0, min(8, author.length))}'} · #$id${p['created'] == null ? '' : '  ·  ${MaterialLocalizations.of(context).formatTimeOfDay(TimeOfDay.fromDateTime(DateTime.parse(p['created']).toLocal()))}'}",
+                    style: Theme.of(context).textTheme.labelLarge,
+                  ),
+                ),
+              ],
             ),
+            const SizedBox(height: 8),
             if (p['pinned'] == true) const Text('Pinned'),
             if (mod && p['review'] != null) Text("Pakka · ${p['review']}"),
             if (p['reply'] != null) Text('Reply to #${p['reply']}'),
@@ -726,6 +735,21 @@ class _CommunityPageState extends State<CommunityPage> {
     final selected = channels.where((c) => c['name'] == channel).firstOrNull;
     final write = !reviewing && selected?['write'] == true;
     final desktop = widget.sidebar != null;
+    final status =
+        channel == 'status' && selected != null && selected['history'] != false;
+    final news = <Map>[
+      if (channel == 'rules' &&
+          selected != null &&
+          selected['history'] != false &&
+          rulePost != null)
+        rulePost!,
+      if (channel == 'updates' &&
+          selected != null &&
+          selected['history'] != false) ...[
+        ...(snapshot?['announcements'] as List? ?? []).cast<Map>(),
+        ...archive,
+      ],
+    ];
 
     final now = DateTime.now();
     final events = (snapshot?['events'] as List? ?? [])
@@ -768,7 +792,7 @@ class _CommunityPageState extends State<CommunityPage> {
               child: CommunityHeader(
                 key: const ValueKey("room-header"),
                 child: Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 0, 6, 0),
+                  padding: const EdgeInsetsDirectional.fromSTEB(16, 0, 14, 0),
                   child: Row(
                     children: [
                       Icon(
@@ -785,6 +809,8 @@ class _CommunityPageState extends State<CommunityPage> {
                         child: Text(
                           reviewing
                               ? 'Report queue'
+                              : status
+                              ? 'Network status'
                               : channel == 'updates'
                               ? 'Updates'
                               : channel == 'staff'
@@ -798,10 +824,13 @@ class _CommunityPageState extends State<CommunityPage> {
                         ),
                       ),
                       if (selected != null) ...[
-                        if (!reviewing && selected['history'] != false)
+                        if (!reviewing &&
+                            !status &&
+                            selected['history'] != false)
                           IconButton(
                             tooltip: 'Search',
-                            onPressed: findPosts,
+                            onPressed: () =>
+                                setState(() => searching = !searching),
                             icon: const Icon(Icons.search, size: 21),
                           ),
                         IconButton(
@@ -836,524 +865,538 @@ class _CommunityPageState extends State<CommunityPage> {
               ),
             ),
             Expanded(
-              child: RefreshIndicator(
-                onRefresh: () => refresh(),
-                child: ListView(
-                  key: ValueKey(channel),
-                  controller: timeline,
-                  padding: const EdgeInsets.all(16),
-                  physics: const AlwaysScrollableScrollPhysics(),
-                  children: [
-                    if (!desktop)
-                      ListTile(
-                        leading: const Icon(Icons.how_to_vote_outlined),
-                        title: const Text('Did online play work?'),
-                        onTap: () => Navigator.push(
-                          context,
-                          MaterialPageRoute(
-                            builder: (_) => GameResults(
-                              api: widget.api,
-                              catalogue: catalogue,
-                            ),
-                          ),
-                        ),
-                      ),
-                    if (!desktop && channels.isNotEmpty)
-                      DropdownButton<String>(
-                        isExpanded: true,
-                        value: channel,
-                        items: [
-                          for (final c in channels)
-                            DropdownMenuItem(
-                              value: c['name'] as String,
-                              child: Text(
-                                "${c['following'] == true ? '★ ' : ''}${c['private'] == true ? 'Private · ' : '# '}${c['name']}${c['unread'] == true && c['muted'] != true ? ' •' : ''}",
+              child: Stack(
+                fit: StackFit.expand,
+                children: [
+                  RefreshIndicator(
+                    onRefresh: () => refresh(),
+                    child: ListView(
+                      key: ValueKey(channel),
+                      controller: timeline,
+                      padding: const EdgeInsets.all(16),
+                      physics: const AlwaysScrollableScrollPhysics(),
+                      children: [
+                        if (!desktop)
+                          ListTile(
+                            leading: const Icon(Icons.how_to_vote_outlined),
+                            title: const Text('Did online play work?'),
+                            onTap: () => Navigator.push(
+                              context,
+                              MaterialPageRoute(
+                                builder: (_) => GameResults(
+                                  api: widget.api,
+                                  catalogue: catalogue,
+                                ),
                               ),
                             ),
-                        ],
-                        onChanged: (v) {
-                          if (v != null) refresh('list', {'channel': v});
-                        },
-                      ),
-
-                    if (selected?['manage'] == true &&
-                        selected?['private'] == true &&
-                        !reviewing) ...[
-                      if (channel == 'tickets')
-                        Align(
-                          alignment: Alignment.centerLeft,
-                          child: TextButton.icon(
-                            icon: const Icon(Icons.open_in_new, size: 16),
-                            label: const Text('Open staff ticket queue'),
-                            onPressed: () => openExternalUrl(
-                              Uri.parse(widget.api.absolute('/admin/tickets')),
-                            ),
                           ),
-                        ),
-                      if (channel == 'alerts' || channel == 'moderation')
-                        Wrap(
-                          spacing: 8,
-                          runSpacing: 6,
-                          children: [
-                            for (final c in channels)
-                              if (c['manage'] == true &&
-                                  ((c['reports'] ?? 0) > 0 ||
-                                      (c['pending'] ?? 0) > 0))
-                                ActionChip(
-                                  label: Text(
-                                    "#${c['name']}  ·  ${c['reports'] ?? 0} reports  ·  ${c['pending'] ?? 0} pending",
-                                  ),
-                                  onPressed: () => refresh('queue', {
-                                    'channel': c['name'] as String,
-                                  }),
-                                ),
-                            if (!channels.any(
-                              (c) =>
-                                  c['manage'] == true &&
-                                  ((c['reports'] ?? 0) > 0 ||
-                                      (c['pending'] ?? 0) > 0),
-                            ))
-                              const Text('No pending checks or reports.'),
-                          ],
-                        ),
-                      if (channel == 'logs' && roles.contains('admin')) ...[
-                        DropdownButton<String>(
-                          isExpanded: true,
-                          hint: const Text('View channel audit log'),
-                          items: [
-                            for (final c in channels)
-                              if (c['manage'] == true)
+                        if (!desktop && channels.isNotEmpty)
+                          DropdownButton<String>(
+                            isExpanded: true,
+                            value: channel,
+                            items: [
+                              for (final c in channels)
                                 DropdownMenuItem(
                                   value: c['name'] as String,
-                                  child: Text("#${c['name']}"),
+                                  child: Text(
+                                    "${c['following'] == true ? '★ ' : ''}${c['private'] == true ? 'Private · ' : '# '}${c['name']}${c['unread'] == true && c['muted'] != true ? ' •' : ''}",
+                                  ),
                                 ),
-                          ],
-                          onChanged: (v) {
-                            if (v != null) refresh('audit', {'channel': v});
-                          },
-                        ),
-                        if (inspection.isNotEmpty) SelectableText(inspection),
-                      ],
-                    ],
-                    if (toolsOpen) ...[
-                      if (selected != null) ...[
-                        Wrap(
-                          crossAxisAlignment: WrapCrossAlignment.center,
-                          spacing: 12,
-                          runSpacing: 8,
-                          children: [
-                            TextButton(
-                              onPressed: () => refresh(
-                                selected['following'] == true
-                                    ? 'unfollow'
-                                    : 'follow',
-                              ),
-                              child: Text(
-                                selected['following'] == true
-                                    ? 'Unfollow'
-                                    : 'Follow',
+                            ],
+                            onChanged: (v) {
+                              if (v != null) refresh('list', {'channel': v});
+                            },
+                          ),
+
+                        if (selected?['manage'] == true &&
+                            selected?['private'] == true &&
+                            !reviewing) ...[
+                          if (channel == 'tickets')
+                            Align(
+                              alignment: Alignment.centerLeft,
+                              child: TextButton.icon(
+                                icon: const Icon(Icons.open_in_new, size: 16),
+                                label: const Text('Open staff ticket queue'),
+                                onPressed: () => openExternalUrl(
+                                  Uri.parse(
+                                    widget.api.absolute('/admin/tickets'),
+                                  ),
+                                ),
                               ),
                             ),
-                            if (snapshot?['older'] != null)
-                              TextButton(
-                                onPressed: () {
-                                  before = snapshot!['older'] as int;
-                                  refresh();
-                                },
-                                child: const Text('Older messages'),
-                              ),
-                            if (before != 0 || search != '')
-                              TextButton(
-                                onPressed: () {
-                                  before = 0;
-                                  search = '';
-                                  refresh();
-                                },
-                                child: const Text('Latest'),
-                              ),
-                            if (selected['manage'] == true)
-                              PopupMenuButton<int>(
-                                onSelected: (n) =>
-                                    refresh('slow', {'seconds': n}),
-                                itemBuilder: (_) => [
-                                  for (final n in [0, 5, 15, 30, 60, 300])
-                                    PopupMenuItem(
-                                      value: n,
-                                      child: Text(
-                                        n == 0 ? 'Off' : '$n seconds',
+                          if (channel == 'alerts' || channel == 'moderation')
+                            Wrap(
+                              spacing: 8,
+                              runSpacing: 6,
+                              children: [
+                                for (final c in channels)
+                                  if (c['manage'] == true &&
+                                      ((c['reports'] ?? 0) > 0 ||
+                                          (c['pending'] ?? 0) > 0))
+                                    ActionChip(
+                                      label: Text(
+                                        "#${c['name']}  ·  ${c['reports'] ?? 0} reports  ·  ${c['pending'] ?? 0} pending",
                                       ),
+                                      onPressed: () => refresh('queue', {
+                                        'channel': c['name'] as String,
+                                      }),
                                     ),
-                                ],
-                                child: Text(
-                                  "Slow mode · ${selected['slow'] ?? 0}s",
-                                ),
-                              ),
-                            if (selected['manage'] == true)
-                              Text(
-                                "${selected['pending'] ?? 0} awaiting Pakka",
-                              ),
-                            if (selected['manage'] == true)
-                              TextButton(
-                                onPressed: () => refresh(
-                                  reviewing ? 'list' : 'queue',
-                                  {'channel': channel},
-                                ),
-                                child: Text(
-                                  reviewing
-                                      ? 'Back to chat'
-                                      : "Review reports (${selected['reports'] ?? 0})",
-                                ),
-                              ),
-                            if (!reviewing &&
-                                posts.isNotEmpty &&
-                                selected['unread'] == true)
-                              TextButton(
-                                onPressed: () => refresh('read', {
-                                  'post': posts
-                                      .map((p) => p['id'] as int)
-                                      .reduce(max),
-                                }),
-                                child: const Text('Mark read'),
-                              ),
-                          ],
-                        ),
-                      ],
-                      if (roles.contains('admin'))
-                        ExpansionTile(
-                          title: const Text('Roles & private channels'),
-                          children: [
-                            TextField(
-                              controller: target,
-                              decoration: const InputDecoration(
-                                labelText: 'Member ID or channel slug',
-                              ),
-                            ),
-                            TextField(
-                              controller: role,
-                              decoration: const InputDecoration(
-                                labelText: 'Role',
-                              ),
-                            ),
-                            Wrap(
-                              children: [
-                                for (final entry in const {
-                                  'grant': 'Grant',
-                                  'revoke': 'Revoke',
-                                  'create_private': 'Create private',
-                                  'allow_role': 'Allow role',
-                                  'deny_role': 'Remove role',
-                                }.entries)
-                                  TextButton(
-                                    onPressed: () {
-                                      final isMember = [
-                                        'grant',
-                                        'revoke',
-                                      ].contains(entry.key);
-                                      refresh(entry.key, {
-                                        (isMember ? 'target' : 'channel'):
-                                            target.text.trim(),
-                                        'role': role.text.trim(),
-                                      });
-                                    },
-                                    child: Text(entry.value),
-                                  ),
+                                if (!channels.any(
+                                  (c) =>
+                                      c['manage'] == true &&
+                                      ((c['reports'] ?? 0) > 0 ||
+                                          (c['pending'] ?? 0) > 0),
+                                ))
+                                  const Text('No pending checks or reports.'),
                               ],
                             ),
-                          ],
-                        ),
-                      if (roles.contains('admin') && selected != null)
-                        ExpansionTile(
-                          title: Text('Permissions · $channel'),
-                          children: [
-                            TextField(
-                              controller: category,
-                              decoration: InputDecoration(
-                                labelText:
-                                    "Category · ${selected['category'] ?? ''}",
-                              ),
-                            ),
-                            TextButton(
-                              onPressed: () => refresh('category', {
-                                'category': category.text.trim(),
-                              }),
-                              child: const Text('Move channel'),
-                            ),
-                            choice('Applies to', kind, [
-                              'role',
-                              'member',
-                            ], (v) => kind = v),
-                            TextField(
-                              controller: kind == 'role' ? role : target,
-                              decoration: InputDecoration(
-                                labelText: kind == 'role'
-                                    ? 'Role slug'
-                                    : 'Member ID',
-                              ),
-                            ),
-                            choice('Scope', scope, [
-                              'channel',
-                              'category',
-                            ], (v) => scope = v),
-                            choice('Permission', capability, [
-                              'view',
-                              'history',
-                              'send',
-                              'react',
-                              'manage',
-                            ], (v) => capability = v),
-                            choice('Decision', effect, [
-                              'inherit',
-                              'deny',
-                              'allow',
-                            ], (v) => effect = v),
-                            Wrap(
-                              children: [
-                                for (final action in ['preview', 'override'])
-                                  TextButton(
-                                    onPressed: () => refresh(action, {
-                                      if (kind == 'role')
-                                        'role': role.text.trim()
-                                      else
-                                        'target': target.text.trim(),
-                                      'scope': scope,
-                                      'capability': capability,
-                                      'effect': effect,
-                                    }),
-                                    child: Text(
-                                      action == 'preview'
-                                          ? 'Check current access'
-                                          : 'Save rule',
+                          if (channel == 'logs' && roles.contains('admin')) ...[
+                            DropdownButton<String>(
+                              isExpanded: true,
+                              hint: const Text('View channel audit log'),
+                              items: [
+                                for (final c in channels)
+                                  if (c['manage'] == true)
+                                    DropdownMenuItem(
+                                      value: c['name'] as String,
+                                      child: Text("#${c['name']}"),
                                     ),
-                                  ),
-                                TextButton(
-                                  onPressed: () => refresh('audit'),
-                                  child: const Text('Recent changes'),
-                                ),
                               ],
+                              onChanged: (v) {
+                                if (v != null) refresh('audit', {'channel': v});
+                              },
                             ),
                             if (inspection.isNotEmpty)
                               SelectableText(inspection),
                           ],
-                        ),
-
-                      const Divider(height: 24),
-                    ],
-                    if (!toolsOpen && reviewing)
-                      TextButton(
-                        onPressed: () => refresh('list', {'channel': channel}),
-                        child: const Text('Back to chat'),
-                      ),
-                    if (!toolsOpen && (before > 0 || search != ''))
-                      TextButton(
-                        onPressed: () {
-                          before = 0;
-                          search = '';
-                          refresh();
-                        },
-                        child: const Text('Latest'),
-                      ),
-                    for (final n in (snapshot?['notices'] as List? ?? []))
-                      Card(
-                        child: ListTile(
-                          title: Text(
-                            "Private · Pakka #${n['post']} · ${n['status']}",
-                          ),
-                          subtitle: Text(
-                            "${n['category']} · ${n['count']} of 3 at issue · ${n['issued']}${n['until'] == null ? '' : ' · Original timeout end ${n['until']}'}",
-                          ),
-                          trailing: n['status'] == 'issued'
-                              ? TextButton(
-                                  onPressed: () => refresh('appeal', {
-                                    'post': n['post'] as int,
-                                  }),
-                                  child: const Text('Appeal'),
-                                )
-                              : null,
-                        ),
-                      ),
-                    for (final n in (snapshot?['appeals'] as List? ?? []))
-                      Card(
-                        child: Column(
-                          children: [
-                            Text(
-                              "Private appeal #${n['post']} · ${n['category']}",
-                            ),
+                        ],
+                        if (toolsOpen) ...[
+                          if (selected != null) ...[
                             Wrap(
+                              crossAxisAlignment: WrapCrossAlignment.center,
+                              spacing: 12,
+                              runSpacing: 8,
                               children: [
-                                for (final action in ['reverse', 'uphold'])
+                                TextButton(
+                                  onPressed: () => refresh(
+                                    selected['following'] == true
+                                        ? 'unfollow'
+                                        : 'follow',
+                                  ),
+                                  child: Text(
+                                    selected['following'] == true
+                                        ? 'Unfollow'
+                                        : 'Follow',
+                                  ),
+                                ),
+                                if (snapshot?['older'] != null)
                                   TextButton(
-                                    onPressed: () => refresh(action, {
-                                      'post': n['post'] as int,
+                                    onPressed: () {
+                                      before = snapshot!['older'] as int;
+                                      refresh();
+                                    },
+                                    child: const Text('Older messages'),
+                                  ),
+                                if (before != 0)
+                                  TextButton(
+                                    onPressed: () {
+                                      before = 0;
+
+                                      refresh();
+                                    },
+                                    child: const Text('Latest'),
+                                  ),
+                                if (selected['manage'] == true)
+                                  PopupMenuButton<int>(
+                                    onSelected: (n) =>
+                                        refresh('slow', {'seconds': n}),
+                                    itemBuilder: (_) => [
+                                      for (final n in [0, 5, 15, 30, 60, 300])
+                                        PopupMenuItem(
+                                          value: n,
+                                          child: Text(
+                                            n == 0 ? 'Off' : '$n seconds',
+                                          ),
+                                        ),
+                                    ],
+                                    child: Text(
+                                      "Slow mode · ${selected['slow'] ?? 0}s",
+                                    ),
+                                  ),
+                                if (selected['manage'] == true)
+                                  Text(
+                                    "${selected['pending'] ?? 0} awaiting Pakka",
+                                  ),
+                                if (selected['manage'] == true)
+                                  TextButton(
+                                    onPressed: () => refresh(
+                                      reviewing ? 'list' : 'queue',
+                                      {'channel': channel},
+                                    ),
+                                    child: Text(
+                                      reviewing
+                                          ? 'Back to chat'
+                                          : "Review reports (${selected['reports'] ?? 0})",
+                                    ),
+                                  ),
+                                if (!reviewing &&
+                                    posts.isNotEmpty &&
+                                    selected['unread'] == true)
+                                  TextButton(
+                                    onPressed: () => refresh('read', {
+                                      'post': posts
+                                          .map((p) => p['id'] as int)
+                                          .reduce(max),
                                     }),
-                                    child: Text(action),
+                                    child: const Text('Mark read'),
                                   ),
                               ],
                             ),
                           ],
-                        ),
-                      ),
-                    if (channel == 'updates') ...[
-                      for (final game in snapshot?['offline'] as List? ?? [])
-                        Text('$game · schedule unavailable'),
-                      Wrap(
-                        spacing: 8,
-                        children: [
-                          for (final site in openSites)
-                            ActionChip(
-                              label: Text(site.name),
-                              onPressed: () => openExternalUrl(
-                                Uri.parse(
-                                  site.key == 'openkart'
-                                      ? '${site.url}/cups'
-                                      : site.url,
-                                ),
-                              ),
-                            ),
-                        ],
-                      ),
-
-                      const SizedBox(height: 14),
-                    ],
-                    if (!reviewing && before == 0 && search.isEmpty) ...[
-                      for (final ev in events)
-                        if (!DateTime.parse(ev['start']).isAfter(now))
-                          eventCard(ev, write),
-                      if (!desktop && upcoming.isNotEmpty)
-                        ExpansionTile(
-                          tilePadding: const EdgeInsets.symmetric(
-                            horizontal: 8,
-                          ),
-                          leading: const Icon(Icons.calendar_month_outlined),
-                          title: Text('Upcoming events (${upcoming.length})'),
-                          children: [
-                            for (final ev in upcoming) eventCard(ev, write),
-                          ],
-                        ),
-                      if (channel == 'updates')
-                        for (final item
-                            in snapshot?['announcements'] as List? ?? [])
-                          Card(
-                            child: ListTile(
-                              leading: const PakkaAvatar(size: 36),
-                              title: Text("Pakka · ${item['title']}"),
-                              subtitle: SelectableText(
-                                "${item['body']}\n${item['key']} · revision ${item['revision']}",
-                              ),
-                            ),
-                          ),
-                      if (channel == 'updates') ...[
-                        if (!desktop)
-                          FutureBuilder<List<CatalogItem>>(
-                            future: catalogue,
-                            builder: (_, state) {
-                              final games = {
-                                for (final g in state.data ?? <CatalogItem>[])
-                                  if (g.isTitle &&
-                                      g.verseUrl.startsWith(
-                                        'https://verse.openpak.org/communities/',
-                                      ))
-                                    g.name: g.verseUrl,
-                              };
-                              if (games.isEmpty) return const SizedBox.shrink();
-                              return ExpansionTile(
-                                title: const Text('OpenVerse game communities'),
-                                children: [
-                                  for (final g in games.entries)
-                                    ListTile(
-                                      title: Text(g.key),
-                                      onTap: () =>
-                                          openExternalUrl(Uri.parse(g.value)),
-                                    ),
-                                ],
-                              );
-                            },
-                          ),
-                        FutureBuilder<List<NewsArticle>>(
-                          future: articles,
-                          builder: (_, state) => Column(
-                            children: [
-                              for (final a in state.data ?? <NewsArticle>[])
-                                Card(
-                                  child: ListTile(
-                                    title: Text(a.title),
-                                    subtitle: Text(a.summary),
+                          if (roles.contains('admin'))
+                            ExpansionTile(
+                              title: const Text('Roles & private channels'),
+                              children: [
+                                TextField(
+                                  controller: target,
+                                  decoration: const InputDecoration(
+                                    labelText: 'Member ID or channel slug',
                                   ),
                                 ),
-                            ],
-                          ),
-                        ),
-                      ],
-                    ],
-                    if (posts.isEmpty &&
-                        selected != null &&
-                        (channel != 'updates' || events.isEmpty))
-                      Padding(
-                        padding: const EdgeInsets.symmetric(
-                          vertical: 32,
-                          horizontal: 10,
-                        ),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Icon(
-                              selected['private'] == true
-                                  ? Icons.lock_outline
-                                  : Icons.chat_bubble_outline,
-                              size: 32,
-                              color: const Color(0xff70e5d3),
-                            ),
-                            const SizedBox(height: 12),
-                            Text(
-                              reviewing
-                                  ? 'No reports to review'
-                                  : search.isNotEmpty
-                                  ? 'No matching messages'
-                                  : 'Welcome to #$channel',
-                              style: const TextStyle(
-                                fontWeight: FontWeight.w800,
-                                fontSize: 21,
-                              ),
-                            ),
-                            if (!reviewing && search.isEmpty)
-                              Text(
-                                switch (channel) {
-                                  'bugs' =>
-                                    'Describe what happened and include your device and game version.',
-                                  'help' => 'Ask a question in English.',
-                                  'ayuda' => 'Pregúntanos en español.',
-                                  'ajuda' =>
-                                    'Faça a sua pergunta em português.',
-                                  _ =>
-                                    write
-                                        ? 'Start the conversation.'
-                                        : 'This channel is read-only.',
-                                },
-                                style: const TextStyle(
-                                  fontSize: 15,
-                                  color: Color(0xffadbed0),
+                                TextField(
+                                  controller: role,
+                                  decoration: const InputDecoration(
+                                    labelText: 'Role',
+                                  ),
                                 ),
+                                Wrap(
+                                  children: [
+                                    for (final entry in const {
+                                      'grant': 'Grant',
+                                      'revoke': 'Revoke',
+                                      'create_private': 'Create private',
+                                      'allow_role': 'Allow role',
+                                      'deny_role': 'Remove role',
+                                    }.entries)
+                                      TextButton(
+                                        onPressed: () {
+                                          final isMember = [
+                                            'grant',
+                                            'revoke',
+                                          ].contains(entry.key);
+                                          refresh(entry.key, {
+                                            (isMember ? 'target' : 'channel'):
+                                                target.text.trim(),
+                                            'role': role.text.trim(),
+                                          });
+                                        },
+                                        child: Text(entry.value),
+                                      ),
+                                  ],
+                                ),
+                              ],
+                            ),
+                          if (roles.contains('admin') && selected != null)
+                            ExpansionTile(
+                              title: Text('Permissions · $channel'),
+                              children: [
+                                TextField(
+                                  controller: category,
+                                  decoration: InputDecoration(
+                                    labelText:
+                                        "Category · ${selected['category'] ?? ''}",
+                                  ),
+                                ),
+                                TextButton(
+                                  onPressed: () => refresh('category', {
+                                    'category': category.text.trim(),
+                                  }),
+                                  child: const Text('Move channel'),
+                                ),
+                                choice('Applies to', kind, [
+                                  'role',
+                                  'member',
+                                ], (v) => kind = v),
+                                TextField(
+                                  controller: kind == 'role' ? role : target,
+                                  decoration: InputDecoration(
+                                    labelText: kind == 'role'
+                                        ? 'Role slug'
+                                        : 'Member ID',
+                                  ),
+                                ),
+                                choice('Scope', scope, [
+                                  'channel',
+                                  'category',
+                                ], (v) => scope = v),
+                                choice('Permission', capability, [
+                                  'view',
+                                  'history',
+                                  'send',
+                                  'react',
+                                  'manage',
+                                ], (v) => capability = v),
+                                choice('Decision', effect, [
+                                  'inherit',
+                                  'deny',
+                                  'allow',
+                                ], (v) => effect = v),
+                                Wrap(
+                                  children: [
+                                    for (final action in [
+                                      'preview',
+                                      'override',
+                                    ])
+                                      TextButton(
+                                        onPressed: () => refresh(action, {
+                                          if (kind == 'role')
+                                            'role': role.text.trim()
+                                          else
+                                            'target': target.text.trim(),
+                                          'scope': scope,
+                                          'capability': capability,
+                                          'effect': effect,
+                                        }),
+                                        child: Text(
+                                          action == 'preview'
+                                              ? 'Check current access'
+                                              : 'Save rule',
+                                        ),
+                                      ),
+                                    TextButton(
+                                      onPressed: () => refresh('audit'),
+                                      child: const Text('Recent changes'),
+                                    ),
+                                  ],
+                                ),
+                                if (inspection.isNotEmpty)
+                                  SelectableText(inspection),
+                              ],
+                            ),
+
+                          const Divider(height: 24),
+                        ],
+                        if (!toolsOpen && reviewing)
+                          TextButton(
+                            onPressed: () =>
+                                refresh('list', {'channel': channel}),
+                            child: const Text('Back to chat'),
+                          ),
+                        if (!toolsOpen && (before > 0))
+                          TextButton(
+                            onPressed: () {
+                              before = 0;
+
+                              refresh();
+                            },
+                            child: const Text('Latest'),
+                          ),
+                        for (final n in (snapshot?['notices'] as List? ?? []))
+                          Card(
+                            child: ListTile(
+                              title: Text(
+                                "Private · Pakka #${n['post']} · ${n['status']}",
+                              ),
+                              subtitle: Text(
+                                "${n['category']} · ${n['count']} of 3 at issue · ${n['issued']}${n['until'] == null ? '' : ' · Original timeout end ${n['until']}'}",
+                              ),
+                              trailing: n['status'] == 'issued'
+                                  ? TextButton(
+                                      onPressed: () => refresh('appeal', {
+                                        'post': n['post'] as int,
+                                      }),
+                                      child: const Text('Appeal'),
+                                    )
+                                  : null,
+                            ),
+                          ),
+                        for (final n in (snapshot?['appeals'] as List? ?? []))
+                          Card(
+                            child: Column(
+                              children: [
+                                Text(
+                                  "Private appeal #${n['post']} · ${n['category']}",
+                                ),
+                                Wrap(
+                                  children: [
+                                    for (final action in ['reverse', 'uphold'])
+                                      TextButton(
+                                        onPressed: () => refresh(action, {
+                                          'post': n['post'] as int,
+                                        }),
+                                        child: Text(action),
+                                      ),
+                                  ],
+                                ),
+                              ],
+                            ),
+                          ),
+                        if (!reviewing && before == 0) ...[
+                          if (status) NetworkDashboard(api: widget.api),
+                          if (!status &&
+                              channel != 'rules' &&
+                              (!desktop || channel != 'updates'))
+                            for (final ev in events)
+                              if (!DateTime.parse(ev['start']).isAfter(now))
+                                eventCard(ev, write),
+                          if (!desktop &&
+                              !status &&
+                              channel != 'rules' &&
+                              upcoming.isNotEmpty)
+                            ExpansionTile(
+                              tilePadding: const EdgeInsets.symmetric(
+                                horizontal: 8,
+                              ),
+                              leading: const Icon(
+                                Icons.calendar_month_outlined,
+                              ),
+                              title: Text(
+                                'Upcoming events (${upcoming.length})',
+                              ),
+                              children: [
+                                for (final ev in upcoming) eventCard(ev, write),
+                              ],
+                            ),
+                          for (final item in news)
+                            NewsPost(api: widget.api, item: item),
+                          if ((channel == 'updates' || channel == 'rules') &&
+                              newsFailed)
+                            TextButton(
+                              onPressed: readArchive,
+                              child: const Text('Retry Pakka news'),
+                            ),
+                          if (channel == 'updates') ...[
+                            if (!desktop)
+                              FutureBuilder<List<CatalogItem>>(
+                                future: catalogue,
+                                builder: (_, state) {
+                                  final games = {
+                                    for (final g
+                                        in state.data ?? <CatalogItem>[])
+                                      if (g.isTitle &&
+                                          g.verseUrl.startsWith(
+                                            'https://verse.openpak.org/communities/',
+                                          ))
+                                        g.name: g.verseUrl,
+                                  };
+                                  if (games.isEmpty) {
+                                    return const SizedBox.shrink();
+                                  }
+                                  return ExpansionTile(
+                                    title: const Text(
+                                      'OpenVerse game communities',
+                                    ),
+                                    children: [
+                                      for (final g in games.entries)
+                                        ListTile(
+                                          title: Text(g.key),
+                                          onTap: () => openExternalUrl(
+                                            Uri.parse(g.value),
+                                          ),
+                                        ),
+                                    ],
+                                  );
+                                },
                               ),
                           ],
-                        ),
+                        ],
+                        if (posts.isEmpty &&
+                            selected != null &&
+                            !status &&
+                            channel != 'rules' &&
+                            channel != 'updates')
+                          Padding(
+                            padding: const EdgeInsets.symmetric(
+                              vertical: 32,
+                              horizontal: 10,
+                            ),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Icon(
+                                  selected['private'] == true
+                                      ? Icons.lock_outline
+                                      : Icons.chat_bubble_outline,
+                                  size: 32,
+                                  color: const Color(0xff70e5d3),
+                                ),
+                                const SizedBox(height: 12),
+                                Text(
+                                  reviewing
+                                      ? 'No reports to review'
+                                      : 'Welcome to #$channel',
+                                  style: const TextStyle(
+                                    fontWeight: FontWeight.w800,
+                                    fontSize: 21,
+                                  ),
+                                ),
+                                if (!reviewing)
+                                  Text(
+                                    switch (channel) {
+                                      'bugs' =>
+                                        'Describe what happened and include your device and game version.',
+                                      'help' => 'Ask a question in English.',
+                                      'ayuda' => 'Pregúntanos en español.',
+                                      'ajuda' =>
+                                        'Faça a sua pergunta em português.',
+                                      _ =>
+                                        write
+                                            ? 'Start the conversation.'
+                                            : 'This channel is read-only.',
+                                    },
+                                    style: const TextStyle(
+                                      fontSize: 15,
+                                      color: Color(0xffadbed0),
+                                    ),
+                                  ),
+                              ],
+                            ),
+                          ),
+                        if (unavailable && retrySend)
+                          TextButton(
+                            onPressed: () => refresh(),
+                            child: const Text('Check delivery access'),
+                          ),
+                        if (unavailable)
+                          const Text(
+                            'Community pilot unavailable. Pull down to retry.',
+                          ),
+                        for (final p in posts)
+                          post(
+                            p,
+                            selected?['manage'] == true,
+                            write,
+                            selected?['react'] == true,
+                          ),
+                      ],
+                    ),
+                  ),
+                  Align(
+                    alignment: Alignment.topCenter,
+                    child: AnimatedSwitcher(
+                      duration: const Duration(milliseconds: 170),
+                      transitionBuilder: (child, anim) => SlideTransition(
+                        position: Tween<Offset>(
+                          begin: const Offset(0, -1),
+                          end: Offset.zero,
+                        ).animate(anim),
+                        child: child,
                       ),
-                    if (unavailable && retrySend)
-                      TextButton(
-                        onPressed: () => refresh(),
-                        child: const Text('Check delivery access'),
-                      ),
-                    if (unavailable)
-                      const Text(
-                        'Community pilot unavailable. Pull down to retry.',
-                      ),
-                    for (final p in posts)
-                      post(
-                        p,
-                        selected?['manage'] == true,
-                        write,
-                        selected?['react'] == true,
-                      ),
-                  ],
-                ),
+                      child:
+                          searching &&
+                              selected != null &&
+                              selected['history'] != false
+                          ? ChannelSearch(
+                              key: ValueKey(channel),
+                              api: widget.api,
+                              channel: channel,
+                              news: news,
+                              close: () => setState(() => searching = false),
+                            )
+                          : const SizedBox.shrink(),
+                    ),
+                  ),
+                ],
               ),
             ),
             if (write) ...[
@@ -2522,21 +2565,18 @@ class _EventCalendarState extends State<EventCalendar> {
           overflow: TextOverflow.ellipsis,
         ),
         actions: [
-          Padding(
-            padding: const EdgeInsets.only(right: 14),
-            child: OutlinedButton(
-              style: OutlinedButton.styleFrom(
-                minimumSize: const Size(0, 32),
-                padding: const EdgeInsets.symmetric(horizontal: 14),
-                side: const BorderSide(color: Color(0xff32796e)),
-                backgroundColor: const Color(0xff143338),
-              ),
-              onPressed: () => setState(() {
-                day = DateUtils.dateOnly(DateTime.now());
-                eventId = null;
-              }),
-              child: const Text('Today'),
+          OutlinedButton(
+            style: OutlinedButton.styleFrom(
+              minimumSize: const Size(0, 32),
+              padding: const EdgeInsets.symmetric(horizontal: 14),
+              side: const BorderSide(color: Color(0xff32796e)),
+              backgroundColor: const Color(0xff143338),
             ),
+            onPressed: () => setState(() {
+              day = DateUtils.dateOnly(DateTime.now());
+              eventId = null;
+            }),
+            child: const Text('Today'),
           ),
         ],
       ),

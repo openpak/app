@@ -5,6 +5,8 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:tray_manager/tray_manager.dart';
 import 'package:window_manager/window_manager.dart';
 import 'shared/api.dart';
+import 'profile.dart';
+import 'shared/widgets.dart' show AccountAvatar;
 import 'shared/chat_page.dart';
 import 'shared/community_page.dart';
 import 'shared/l10n.dart';
@@ -67,6 +69,144 @@ class _DesktopState extends State<Desktop> with TrayListener, WindowListener {
   final nav = GlobalKey<NavigatorState>();
   final pane = GlobalKey<NavigatorState>();
   String? section;
+  Account? user;
+  final muted = ValueNotifier(false);
+  Future<void> loadUser() async {
+    final token = api.token;
+    try {
+      final account = await api.me();
+      if (mounted && signed && api.token == token) {
+        setState(() => user = account);
+      }
+    } catch (_) {
+      /* The profile control retries without blocking chat. */
+    }
+  }
+
+  Future<void> editProfile() async {
+    if (user == null) await loadUser();
+    if (!mounted || !signed) return;
+    if (user != null) {
+      open('profile');
+    } else {
+      final ctx = pane.currentContext;
+      if (ctx != null && ctx.mounted) {
+        ScaffoldMessenger.of(ctx).showSnackBar(
+          const SnackBar(content: Text('Profile unavailable. Try again.')),
+        );
+      }
+    }
+  }
+
+  Widget profileBar() {
+    final me = user;
+    return Material(
+      color: const Color(0xff14212c),
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(9, 8, 6, 8),
+        child: Row(
+          children: [
+            Expanded(
+              child: Tooltip(
+                message: 'Edit profile',
+                child: InkWell(
+                  onTap: editProfile,
+                  borderRadius: BorderRadius.circular(8),
+                  child: Row(
+                    children: [
+                      if (me == null)
+                        const Icon(Icons.account_circle_outlined, size: 32)
+                      else
+                        AccountAvatar(api: api, account: me, size: 34),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Text(
+                              me?.displayName ?? 'My profile',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(
+                                fontWeight: FontWeight.w700,
+                                fontSize: 14,
+                              ),
+                            ),
+                            Text(
+                              me == null ? 'OpenPak' : handleFor(me),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(
+                                color: Color(0xffa4bacd),
+                                fontSize: 12,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+            ValueListenableBuilder<bool>(
+              valueListenable: muted,
+              builder: (_, off, _) => IconButton(
+                tooltip: off ? 'Unmute microphone' : 'Mute microphone',
+                icon: Icon(
+                  off ? Icons.mic_off_outlined : Icons.mic_none_outlined,
+                  color: off ? const Color(0xffff9494) : null,
+                  size: 19,
+                ),
+                onPressed: () => muted.value = !off,
+              ),
+            ),
+            IconButton(
+              tooltip: 'Voice rooms',
+              icon: const Icon(Icons.headset_outlined, size: 18),
+              onPressed: () => open('voice'),
+            ),
+            PopupMenuButton<String>(
+              tooltip: 'User settings',
+              icon: const Icon(Icons.settings_outlined, size: 19),
+              onSelected: (value) async {
+                switch (value) {
+                  case 'profile':
+                    await editProfile();
+                  case 'quiet':
+                    setState(() => quiet = !quiet);
+                    await widget.prefs.setBool('quiet', quiet);
+                    await drawTray();
+                  case 'help':
+                    open('help');
+                  case 'logout':
+                    await endSession(true);
+                }
+              },
+              itemBuilder: (_) => [
+                const PopupMenuItem(
+                  value: 'profile',
+                  child: Text('Edit profile'),
+                ),
+                CheckedPopupMenuItem(
+                  value: 'quiet',
+                  checked: quiet,
+                  child: const Text('Do not disturb'),
+                ),
+                const PopupMenuItem(
+                  value: 'help',
+                  child: Text('Help & tickets'),
+                ),
+                const PopupMenuItem(value: 'logout', child: Text('Sign out')),
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
   Future<List<CatalogItem>>? titles;
   CatalogItem? game;
   String verseFilter = '';
@@ -95,6 +235,7 @@ class _DesktopState extends State<Desktop> with TrayListener, WindowListener {
       ready = true;
       signed = token != null;
     });
+    if (signed) loadUser();
   }
 
   Future<void> loggedIn(String token) async {
@@ -103,7 +244,10 @@ class _DesktopState extends State<Desktop> with TrayListener, WindowListener {
     } catch (_) {
       await widget.session.clear();
     }
-    if (mounted) setState(() => signed = true);
+    if (mounted) {
+      setState(() => signed = true);
+      loadUser();
+    }
   }
 
   Future<void> endSession(bool revoke) async {
@@ -111,6 +255,7 @@ class _DesktopState extends State<Desktop> with TrayListener, WindowListener {
     nav.currentState?.popUntil((route) => route.isFirst);
     setState(() {
       signed = false;
+      user = null;
       section = null;
       collapsed.clear();
       titles = null;
@@ -316,7 +461,12 @@ class _DesktopState extends State<Desktop> with TrayListener, WindowListener {
     final key = section;
     final page = switch (key) {
       'friends' => FriendsDirectory(api: api),
-      'voice' => VoicePage(api: api, desktop: true),
+      'profile' when user != null => ProfileEditor(
+        api: api,
+        user: user!,
+        saved: (a) => setState(() => user = a),
+      ),
+      'voice' => VoicePage(api: api, desktop: true, microphoneMuted: muted),
       'messages' => ConversationsPage(api: api),
       'help' => SupportPage(api: api),
       'calendar' => calendar,
@@ -352,6 +502,7 @@ class _DesktopState extends State<Desktop> with TrayListener, WindowListener {
     api.onUnauthorized = null;
     timer?.cancel();
     commands.close();
+    muted.dispose();
     if (widget.useTray) {
       trayManager.removeListener(this);
       windowManager.removeListener(this);
@@ -717,6 +868,8 @@ class _DesktopState extends State<Desktop> with TrayListener, WindowListener {
                               link(
                                 c['private'] == true
                                     ? Icons.lock_outline
+                                    : c['name'] == 'status'
+                                    ? Icons.monitor_heart_outlined
                                     : c['name'] == 'rules'
                                     ? Icons.rule
                                     : Icons.tag,
@@ -743,23 +896,7 @@ class _DesktopState extends State<Desktop> with TrayListener, WindowListener {
                 ),
               ),
               const Divider(height: 1),
-              Row(
-                children: [
-                  Expanded(
-                    child: link(
-                      Icons.support_agent,
-                      'Help & tickets',
-                      () => open('help'),
-                      active: section == 'help',
-                    ),
-                  ),
-                  IconButton(
-                    tooltip: 'Sign out',
-                    icon: const Icon(Icons.logout, size: 19),
-                    onPressed: () => endSession(true),
-                  ),
-                ],
-              ),
+              profileBar(),
             ],
           ),
         ),

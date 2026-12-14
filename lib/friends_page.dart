@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 
 import 'api.dart';
+import 'player_avatar.dart';
 import 'chat_page.dart';
 import 'community_page.dart';
 import 'l10n.dart';
@@ -264,7 +265,8 @@ class FriendsPageState extends State<FriendsPage> {
       name: f.displayName,
       pill: friendPresenceText(l, f, catalogName: gameName),
       state: f.online ? RowState.ok : RowState.idle,
-      leading: Avatar(
+      leading: PlayerAvatar(
+        api: widget.api, peer: f.accountId,
         name: f.displayName,
         online: f.online,
         avatarUrl: f.avatarUrl != null
