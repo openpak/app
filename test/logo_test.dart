@@ -3,6 +3,18 @@ import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
+  for (final mode in ['light', 'dark']) {
+    test('the $mode wordmark matches the website header', () {
+      final name = 'openpak-$mode.svg';
+      final bundled = File('assets/$name');
+      expect(bundled.existsSync(), isTrue);
+      final upstream = File('../../platforms/core/infra/website/web/static/press/$name');
+      if (upstream.existsSync()) {
+        expect(bundled.readAsBytesSync(), equals(upstream.readAsBytesSync()));
+      }
+    });
+  }
+
   // The app ships a copy of the website's icon.svg so the two cannot look
   // different. A copy is only as good as the thing that notices it went stale,
   // so when the website is checked out next door, compare them.

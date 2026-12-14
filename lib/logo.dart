@@ -22,3 +22,15 @@ class OpenPakLogo extends StatelessWidget {
     semanticsLabel: 'OpenPak',
   );
 }
+
+/// The horizontal brand used by the website header.
+class OpenPakWordmark extends StatelessWidget {
+  const OpenPakWordmark({super.key});
+
+  @override
+  Widget build(BuildContext context) => SvgPicture.asset(
+    Theme.of(context).brightness == Brightness.dark ? 'assets/openpak-dark.svg' : 'assets/openpak-light.svg',
+    width: MediaQuery.sizeOf(context).width <= 512 ? 112 : 137,
+    semanticsLabel: 'OpenPak',
+  );
+}

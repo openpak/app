@@ -1116,6 +1116,8 @@
       }
     }
   },
+  "cloudDriveTitle": "Cloud storage",
+  "cloudDriveIntro": "Open Saves to see your storage allowance and connect a cloud drive.",
   "savesCloudHint": "Choose a cloud drive for your saves.",
   "savesNextcloudConnect": "Connect Nextcloud",
   "savesNextcloudServer": "Nextcloud server URL",
@@ -2167,9 +2169,9 @@
     "description": "Play activity: time a title was played with no user selected."
   },
   "commonHandle": "Handle",
-  "handleRules": "Choose a permanent handle: 6–15 letters and digits, starting with a letter. It is your OpenPak and console account ID and cannot be changed. Your display name is separate and can be changed.",
+  "handleRules": "Choose a permanent handle: 6–15 letters (A–Z, a–z) and digits (0–9), starting with a letter. It is your OpenPak and console account ID and cannot be changed. Your display name is separate and can be changed.",
   "errorHandleTaken": "That handle is unavailable. Choose another.",
-  "errorHandleInvalid": "Use 6–15 letters and digits, starting with a letter.",
+  "errorHandleInvalid": "Use 6–15 letters (A–Z, a–z) and digits (0–9), starting with a letter.",
   "errorHandleReserved": "That handle is reserved. Choose another.",
   "errorHandleProfane": "That handle is not allowed. Choose another.",
   "signInBirthday": "Date of birth",

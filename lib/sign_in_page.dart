@@ -210,24 +210,17 @@ class _SignInPageState extends State<SignInPage> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
+      appBar: AppBar(title: const OpenPakWordmark(), centerTitle: false),
       body: SafeArea(
         child: Center(
           child: SingleChildScrollView(
             padding: const EdgeInsets.all(24),
             child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 420),
+              constraints: const BoxConstraints(maxWidth: 384),
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  const Center(child: OpenPakLogo(size: 88)),
-                  const SizedBox(height: 20),
-                  Text(
-                    'OpenPak',
-                    style: Theme.of(context).textTheme.headlineMedium,
-                    textAlign: TextAlign.center,
-                  ),
-                  const SizedBox(height: 32),
                   if (_challenge != null)
                     ..._codeStep(context)
                   else if (_deletionPending)
@@ -312,6 +305,11 @@ class _SignInPageState extends State<SignInPage> {
   ];
 
   List<Widget> _passwordStep(BuildContext context) => [
+    Semantics(
+      header: true,
+      child: Text(context.l10n.signInButton, style: Theme.of(context).textTheme.headlineMedium),
+    ),
+    const SizedBox(height: 24),
     TextField(
       controller: _email,
       autofillHints: const [AutofillHints.email],
@@ -444,7 +442,7 @@ class _RegisterDialogState extends State<_RegisterDialog> {
             Text(l.handleRules, style: TextStyle(color: Theme.of(context).extension<Tokens>()?.muted, fontSize: 13)),
             const SizedBox(height: 10),
             Text(
-              'Cloud saves include 25 MB on OpenPak. After verifying and signing in, connect your own cloud drive (Google Drive, Dropbox, Nextcloud, and more) in Saves.',
+              l.cloudDriveIntro,
               style: TextStyle(color: Theme.of(context).extension<Tokens>()?.muted, fontSize: 13),
             ),
           ],

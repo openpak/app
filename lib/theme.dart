@@ -1,8 +1,4 @@
-/// The website's design tokens, so the app and the site are visibly one
-/// product. Values hand-copied from `website/web/src/input.css` (the 2026-10
-/// "console HOME menu" redesign: a cool shell-grey page, white tiles, slate
-/// ink, and a cyan selection cursor that only ever means "where you are") —
-/// when that file moves, this one moves with it.
+/// Shared light and dark colors and controls from the website's input.css.
 library;
 
 import 'package:flutter/material.dart';
@@ -79,7 +75,7 @@ class Tokens extends ThemeExtension<Tokens> {
     onAccent: Color(0xFFFFFFFF),
     accentWeak: Color(0xFFE0F5F1),
     accentLine: Color(0xFFA6DCD5),
-    ok: Color(0xFF0D8A4B),
+    ok: Color(0xFF08733D),
     okWeak: Color(0xFFE3F7EC),
     okLine: Color(0xFFA7E3C3),
     warn: Color(0xFFB45309),
@@ -224,7 +220,8 @@ ThemeData _base(Brightness b, Color accent, Color paper, Color ink, Tokens t) {
     ),
     // The site's glass header: the page tint, a hairline under it.
     appBarTheme: AppBarTheme(
-      backgroundColor: paper.withValues(alpha: 0.9),
+      backgroundColor: t.raised.withValues(alpha: 0.94),
+      toolbarHeight: 62,
       foregroundColor: ink,
       elevation: 0,
       scrolledUnderElevation: 0,
@@ -235,13 +232,15 @@ ThemeData _base(Brightness b, Color accent, Color paper, Color ink, Tokens t) {
     // A well sunk into the tile, and the cursor when it has focus.
     inputDecorationTheme: InputDecorationTheme(
       filled: true,
-      fillColor: t.paper2,
+      fillColor: WidgetStateColor.resolveWith(
+        (states) => states.contains(WidgetState.focused) ? t.raised : t.paper2,
+      ),
       contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
       border: field(t.line2),
       enabledBorder: field(t.line2),
       focusedBorder: field(t.cursor, 2),
       prefixIconColor: t.muted,
-      hintStyle: TextStyle(color: t.faint),
+      hintStyle: TextStyle(color: t.muted),
     ),
     // Every button is a pill. Primary is flat accent (the site dropped the
     // gradient), lighter on hover, with the cursor on its edge when selected.
@@ -336,12 +335,17 @@ ThemeData _base(Brightness b, Color accent, Color paper, Color ink, Tokens t) {
       trackOutlineColor: WidgetStateProperty.resolveWith((s) => s.contains(WidgetState.selected) ? Colors.transparent : t.line2),
     ),
     listTileTheme: ListTileThemeData(iconColor: t.ink2),
-    // The phone menu is HOME's row of round system buttons: every destination
-    // sits in a round well ([NavWell]), and the current one wears the cursor.
-    // The indicator pill is gone; the ring says where you are.
+    // The website's mobile tab bar uses a raised surface and a soft jade pill.
     navigationBarTheme: NavigationBarThemeData(
-      backgroundColor: paper.withValues(alpha: 0.94),
-      indicatorColor: Colors.transparent,
+      backgroundColor: t.raised,
+      indicatorColor: t.accentWeak,
+      indicatorShape: const StadiumBorder(),
+      iconTheme: WidgetStateProperty.resolveWith(
+        (states) => IconThemeData(
+          size: 20,
+          color: states.contains(WidgetState.selected) ? accent : t.muted,
+        ),
+      ),
       elevation: 0,
       height: 76,
       surfaceTintColor: Colors.transparent,

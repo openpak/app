@@ -6,10 +6,33 @@ import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:openpak/api.dart';
 import 'package:openpak/sign_in_page.dart';
+import 'package:openpak/theme.dart';
+import 'package:openpak/logo.dart';
 
 import 'localized.dart';
 
 void main() {
+  for (final theme in [openPakLight(), openPakDark()]) {
+    testWidgets('compact ${theme.brightness.name} login uses the website header and focus colors', (tester) async {
+      tester.view.devicePixelRatio = 1;
+      tester.view.physicalSize = const Size(320, 568);
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(localizedApp(
+        theme: theme,
+        home: SignInPage(api: OpenPakApi(baseUrl: 'https://openpak.test'), onSignedIn: (_) async {}),
+      ));
+      await tester.pumpAndSettle();
+      expect(tester.getSize(find.byType(OpenPakWordmark)).width, 112);
+      final tokens = theme.extension<Tokens>()!;
+      expect(theme.navigationBarTheme.backgroundColor, tokens.raised);
+      expect(theme.navigationBarTheme.indicatorColor, tokens.accentWeak);
+      final fill = theme.inputDecorationTheme.fillColor! as WidgetStateColor;
+      expect(fill.resolve({}), tokens.paper2);
+      expect(fill.resolve({WidgetState.focused}), tokens.raised);
+      expect(tester.takeException(), isNull);
+    });
+  }
+
   Future<void> pumpSignIn(WidgetTester tester, MockClient client) async {
     await tester.pumpWidget(
       localizedApp(
@@ -24,7 +47,7 @@ void main() {
   Future<void> submit(WidgetTester tester) async {
     await tester.enterText(find.byType(TextField).first, 'a@x.test');
     await tester.enterText(find.byType(TextField).last, 'password-1');
-    await tester.tap(find.text('Sign in'));
+    await tester.tap(find.widgetWithText(FilledButton, 'Sign in'));
     await tester.pumpAndSettle();
   }
 
@@ -93,7 +116,7 @@ void main() {
     expect(find.text('Enter your code'), findsOneWidget);
     expect(token, isNull);
     await tester.enterText(find.byType(TextField), '123456');
-    await tester.tap(find.text('Sign in'));
+    await tester.tap(find.widgetWithText(FilledButton, 'Sign in'));
     await tester.pumpAndSettle();
     expect(token, 'opk_2fa');
     expect(sent.last, '/api/v1/token/2fa {"challenge":"ch-1","code":"123456"}');
@@ -109,7 +132,7 @@ void main() {
     );
     await submit(tester);
     await tester.enterText(find.byType(TextField), '000000');
-    await tester.tap(find.text('Sign in'));
+    await tester.tap(find.widgetWithText(FilledButton, 'Sign in'));
     await tester.pumpAndSettle();
     expect(find.text('Enter your code'), findsNothing);
     expect(find.textContaining('Sign in again'), findsOneWidget);
@@ -124,7 +147,7 @@ void main() {
     );
     await submit(tester);
     await tester.enterText(find.byType(TextField), 'abcde-fghij');
-    await tester.tap(find.text('Sign in'));
+    await tester.tap(find.widgetWithText(FilledButton, 'Sign in'));
     await tester.pumpAndSettle();
     expect(find.textContaining('15 minutes'), findsOneWidget);
     expect(find.text('Enter your code'), findsOneWidget);

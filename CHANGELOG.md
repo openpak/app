@@ -11,6 +11,12 @@
 Generated from git history on 2026-09-15. `git log` stays the source
 of truth; this file is the readable summary.
 
+## v0.35.3 — 2026-12-14
+
+- Match the website’s sign-in header, selected tab, navigation surfaces and focused fields in light and dark mode.
+- Explain which letters and digits work in handles and translate storage guidance on Account and signup.
+- Retry pending Nextcloud approval without restarting login, and show setup prompts in your language.
+
 ## v0.35.2 — 2026-12-14
 
 - Check pending Nextcloud approval again without starting a new login.

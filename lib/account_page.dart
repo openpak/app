@@ -114,19 +114,19 @@ class _AccountPageState extends State<AccountPage> {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          const Text(
-                            'Connect your cloud drive for saves',
-                            style: TextStyle(fontWeight: FontWeight.w700, fontSize: 15),
+                          Text(
+                            l.cloudDriveTitle,
+                            style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 15),
                           ),
                           const SizedBox(height: 4),
                           Text(
-                            'Without a connected drive, your account is limited to 25 MB of cloud saves on OpenPak. Connect Google Drive, Dropbox, Nextcloud, and more for your own space.',
+                            l.cloudDriveIntro,
                             style: TextStyle(color: t.muted, fontSize: 13, height: 1.4),
                           ),
                           const SizedBox(height: 12),
                           FilledButton.icon(
                             icon: const Icon(Icons.cloud_upload_outlined),
-                            label: const Text('Connect a drive'),
+                            label: Text(l.navSaves),
                             onPressed: () {
                               if (widget.onOpenSaves != null) {
                                 widget.onOpenSaves!();

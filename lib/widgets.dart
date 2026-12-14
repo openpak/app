@@ -178,36 +178,6 @@ class _CursorRingState extends State<CursorRing> with SingleTickerProviderStateM
   }
 }
 
-/// One destination of the phone menu: HOME's round system button. Every one
-/// sits in a raised round well; the current one wears the cursor (a 2px gap,
-/// then a 2px ring, as the site's tab bar does).
-class NavWell extends StatelessWidget {
-  const NavWell(this.icon, {super.key, this.selected = false});
-  final IconData icon;
-  final bool selected;
-
-  @override
-  Widget build(BuildContext context) {
-    final t = tokensOf(context);
-    final ink = Theme.of(context).colorScheme.onSurface;
-    return Container(
-      width: 34,
-      height: 34,
-      decoration: BoxDecoration(
-        color: t.raised,
-        shape: BoxShape.circle,
-        boxShadow: selected
-            ? [
-                BoxShadow(color: t.cursor, spreadRadius: 4),
-                BoxShadow(color: Theme.of(context).scaffoldBackgroundColor, spreadRadius: 2),
-              ]
-            : t.shadow,
-      ),
-      child: Icon(icon, size: 20, color: selected ? ink : t.muted),
-    );
-  }
-}
-
 /// An initial in a disc, with a presence ring. When [avatarUrl] is
 /// provided the image is shown instead of the initial, falling back
 /// to the initial on any error.

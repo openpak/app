@@ -141,7 +141,7 @@ void main() {
       );
       await tester.enterText(find.byType(TextField).first, 'a@x.test');
       await tester.enterText(find.byType(TextField).last, 'password-1');
-      await tester.tap(find.text(en.signInButton));
+      await tester.tap(find.widgetWithText(FilledButton, en.signInButton));
       await tester.pumpAndSettle();
     }
 
@@ -179,7 +179,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text(en.signInCodeTitle), findsOneWidget);
       await tester.enterText(find.byType(TextField), '123456');
-      await tester.tap(find.text(en.signInButton));
+      await tester.tap(find.widgetWithText(FilledButton, en.signInButton));
       await tester.pumpAndSettle();
       expect(sent.last, '/api/v1/token/2fa');
       expect(token, 'opk_2fa');

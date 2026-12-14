@@ -1,7 +1,7 @@
 name: openpak
 description: OpenPak companion app — your account, friends and invitations.
 publish_to: none
-version: 0.35.2+58
+version: 0.35.3+59
 
 environment:
   sdk: ^3.9.0
@@ -56,6 +56,8 @@ flutter:
     # launcher icons (see README); a test fails if the two ever differ.
     - assets/icon.svg
     - assets/icon-dark.svg
+    - assets/openpak-light.svg
+    - assets/openpak-dark.svg
     - assets/consoles/
     # The official Pakka mark (website brand site-marks/pakka-512.png), the assistant's avatar.
     - assets/pakka.png

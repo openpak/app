@@ -1,6 +1,8 @@
 # Companion App
 
-OpenPak's Companion App.
+OpenPak's companion app follows the website’s light and dark themes. The bottom
+bar highlights the active tab with a rounded jade background. The sign-in
+header uses the website’s matching light or dark wordmark.
 
 | | |
 | --- | --- |

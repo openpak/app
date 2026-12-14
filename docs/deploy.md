@@ -41,9 +41,12 @@ redrawn — a hand-made copy of a logo diverges the moment the real one changes,
 and nothing notices. A test compares the two whenever the website repo is
 checked out next door, and fails when they differ.
 
-After the logo changes upstream:
+The sign-in header also uses the website’s two horizontal wordmarks.
+After the logo changes upstream, refresh the bundled files and run
+`flutter test test/logo_test.dart`.
 
 ```sh
+cp ../../platforms/core/infra/website/web/static/press/openpak-{light,dark}.svg assets/
 cp ../../platforms/core/infra/website/web/static/icon.svg assets/icon.svg
 for d in mdpi:48 hdpi:72 xhdpi:96 xxhdpi:144 xxxhdpi:192; do
   rsvg-convert -w ${d##*:} -h ${d##*:} assets/icon.svg \
