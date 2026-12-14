@@ -1,0 +1,92 @@
+import 'dart:convert';
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
+import 'package:community/main.dart';
+import 'package:community/shared/api.dart';
+import 'package:community/shared/verse_feed.dart';
+
+void main() {
+  for (final size in [const Size(941, 510), const Size(360, 640)]) {
+    testWidgets('Public draft, spoiler preview and discard at $size', (
+      tester,
+    ) async {
+      tester.view.physicalSize = size;
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      final calls = <Map>[];
+      final api = OpenPakApi(
+        baseUrl: 'https://test.invalid',
+        client: MockClient((req) async {
+          calls.add(jsonDecode(req.body));
+          return http.Response(
+            '{"writable":true,"rules":true,"posts":[]}',
+            200,
+          );
+        }),
+      );
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: desktopTheme(),
+          home: Scaffold(
+            body: VerseFeed(
+              api: api,
+              game: CatalogItem(
+                id: '11',
+                kind: 'title',
+                name: 'Splatoon 3',
+                console: 'Switch',
+              ),
+              votes: const SizedBox.shrink(),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('New post'));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('Splatoon 3'), findsWidgets);
+      expect(
+        tester.widget<FilledButton>(find.byType(FilledButton)).onPressed,
+        isNull,
+      );
+      await tester.enterText(
+        find.byType(TextField),
+        'Anyone up for a few rounds of Turf War tonight?',
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.byType(FilterChip));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Preview'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Reveal spoiler'));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('Anyone up'), findsOneWidget);
+      await tester.tap(find.text('Edit'));
+      await tester.pumpAndSettle();
+      if (size.width < 400) {
+        tester.view.viewInsets = const FakeViewPadding(bottom: 300);
+        await tester.pumpAndSettle();
+        expect(tester.takeException(), isNull);
+        tester.view.resetViewInsets();
+        await tester.pumpAndSettle();
+      }
+      await tester.tap(find.byTooltip('Close composer'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Keep editing'));
+      await tester.pumpAndSettle();
+      expect(
+        tester.widget<TextField>(find.byType(TextField)).controller!.text,
+        contains('Turf War'),
+      );
+      await tester.tap(find.byTooltip('Close composer'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Discard'));
+      await tester.pumpAndSettle();
+      expect(find.byType(TextField), findsNothing);
+      expect(calls.map((m) => m['action']), ['fresh']);
+      expect(tester.takeException(), isNull);
+    });
+  }
+}

@@ -158,7 +158,7 @@ a separate availability indicator.
 
 Desktop game channels use the signed-in OpenVerse feed. The public composer
 requires an explicit action and observes account restrictions and the
-280-character limit. Calendar opens a daily schedule and individual details.
+280-character limit. Check the game and console, mark spoilers and preview the message before publishing. Closing a nonempty draft prompts before discarding it. Calendar opens a daily schedule and individual details.
 
 Tap a player avatar to check their card. Eligible players see a handle and can request friendship. Confirmed friends can start a DM. When both qualify for Community, the card includes
 up to five recent games and playtime. No real names appear on the card.

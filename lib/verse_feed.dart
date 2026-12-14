@@ -323,7 +323,9 @@ class _ComposerState extends State<_Composer> {
   }
 
   Future<void> publish() async {
-    if (sending || draft.text.trim().isEmpty) return;
+    if (sending || draft.text.trim().isEmpty || draft.text.runes.length > 280) {
+      return;
+    }
     setState(() {
       sending = true;
       problem = null;
@@ -349,53 +351,292 @@ class _ComposerState extends State<_Composer> {
     }
   }
 
-  @override
-  Widget build(BuildContext context) => AlertDialog(
-    title: Text(
-      widget.parent == null ? 'New OpenVerse post' : 'Reply on OpenVerse',
-    ),
-    content: SingleChildScrollView(
-      child: SizedBox(
-        width: 400,
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text('Public · ${widget.game.name} (${widget.game.console})'),
-            const SizedBox(height: 12),
-            TextField(
-              autofocus: true,
-              controller: draft,
-              readOnly: sending,
-              maxLength: 280,
-              minLines: 3,
-              maxLines: 6,
-              decoration: const InputDecoration(
-                hintText: 'Write a public message',
-              ),
-              onChanged: (_) => setState(() {}),
+  bool preview = false, revealed = false;
+  Future<void> close() async {
+    if (sending) return;
+    if (draft.text.trim().isNotEmpty) {
+      final discard = await showDialog<bool>(
+        context: context,
+        useRootNavigator: false,
+        builder: (ctx) => AlertDialog(
+          title: const Text('Discard draft?'),
+          content: const Text('Your message hasn’t been posted.'),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(ctx, false),
+              child: const Text('Keep editing'),
             ),
-            CheckboxListTile(
-              value: spoiler,
-              onChanged: sending
-                  ? null
-                  : (v) => setState(() => spoiler = v == true),
-              title: const Text('Contains spoilers'),
+            FilledButton(
+              onPressed: () => Navigator.pop(ctx, true),
+              child: const Text('Discard'),
             ),
-            if (problem != null) Text(problem!),
           ],
         ),
+      );
+      if (!mounted || discard != true) return;
+    }
+    Navigator.pop(context);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final game = widget.game;
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+    final count = draft.text.runes.length;
+    final valid = draft.text.trim().isNotEmpty && count <= 280;
+    final reply = widget.parent != null;
+    final muted = colors.onSurfaceVariant;
+    final fallback = ColoredBox(
+      color: colors.primaryContainer,
+      child: Icon(
+        reply ? Icons.reply : Icons.sports_esports_outlined,
+        color: colors.onPrimaryContainer,
       ),
-    ),
-    actions: [
-      TextButton(
-        onPressed: sending ? null : () => Navigator.pop(context),
-        child: const Text('Cancel'),
+    );
+    final compact = MediaQuery.sizeOf(context).width < 450;
+    final pad = compact ? 12.0 : 20.0;
+    return PopScope(
+      canPop: !sending && draft.text.trim().isEmpty,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) close();
+      },
+      child: Dialog(
+        insetPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 12),
+        clipBehavior: Clip.antiAlias,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 540),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Flexible(
+                child: SingleChildScrollView(
+                  padding: EdgeInsets.fromLTRB(pad, pad, pad, 12),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Row(
+                        children: [
+                          ClipRRect(
+                            borderRadius: BorderRadius.circular(11),
+                            child: SizedBox.square(
+                              dimension: 46,
+                              child:
+                                  game.artUrl.startsWith('/') &&
+                                      !game.artUrl.startsWith('//')
+                                  ? Image.network(
+                                      widget.api.absolute(game.artUrl),
+                                      fit: BoxFit.cover,
+                                      errorBuilder: (_, _, _) => fallback,
+                                    )
+                                  : fallback,
+                            ),
+                          ),
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  preview
+                                      ? 'Post preview'
+                                      : reply
+                                      ? 'Reply on OpenVerse'
+                                      : 'New OpenVerse post',
+                                  style: const TextStyle(
+                                    fontSize: 17,
+                                    fontWeight: FontWeight.w700,
+                                  ),
+                                ),
+                                const SizedBox(height: 3),
+                                Text(
+                                  [
+                                    game.name,
+                                    game.console,
+                                  ].where((s) => s.isNotEmpty).join('  ·  '),
+                                  style: TextStyle(color: muted, fontSize: 13),
+                                ),
+                              ],
+                            ),
+                          ),
+                          IconButton(
+                            tooltip: 'Close composer',
+                            onPressed: sending ? null : close,
+                            icon: const Icon(Icons.close, size: 20),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 16),
+                      Container(
+                        decoration: BoxDecoration(
+                          color: theme.scaffoldBackgroundColor,
+                          borderRadius: BorderRadius.circular(14),
+                          border: Border.all(color: colors.outlineVariant),
+                        ),
+                        padding: const EdgeInsets.fromLTRB(14, 12, 14, 8),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            if (preview)
+                              ConstrainedBox(
+                                constraints: const BoxConstraints(
+                                  minHeight: 120,
+                                ),
+                                child: spoiler && !revealed
+                                    ? Center(
+                                        child: TextButton.icon(
+                                          onPressed: () =>
+                                              setState(() => revealed = true),
+                                          icon: const Icon(
+                                            Icons.visibility_outlined,
+                                          ),
+                                          label: const Text('Reveal spoiler'),
+                                        ),
+                                      )
+                                    : SelectableText(
+                                        draft.text.trim(),
+                                        style: const TextStyle(
+                                          fontSize: 15,
+                                          height: 1.5,
+                                        ),
+                                      ),
+                              )
+                            else
+                              TextField(
+                                autofocus: true,
+                                controller: draft,
+                                readOnly: sending,
+                                maxLength: 280,
+                                minLines: 5,
+                                maxLines: 8,
+                                style: const TextStyle(
+                                  fontSize: 15,
+                                  height: 1.5,
+                                ),
+                                decoration:
+                                    const InputDecoration.collapsed(
+                                      hintText: 'Write a public message',
+                                    ).copyWith(
+                                      counterText: '',
+                                      filled: false,
+                                      focusedBorder: InputBorder.none,
+                                      enabledBorder: InputBorder.none,
+                                    ),
+                                onChanged: (_) => setState(() {}),
+                              ),
+                            const Divider(height: 16),
+                            Row(
+                              children: [
+                                Flexible(
+                                  child: FilterChip(
+                                    avatar: Icon(
+                                      spoiler
+                                          ? Icons.visibility_off
+                                          : Icons.visibility_outlined,
+                                      size: 16,
+                                    ),
+                                    showCheckmark: false,
+                                    selected: spoiler,
+                                    label: const Text('Spoiler'),
+                                    onSelected: sending || preview
+                                        ? null
+                                        : (v) => setState(() => spoiler = v),
+                                  ),
+                                ),
+                                const Spacer(),
+                                Text(
+                                  '$count / 280',
+                                  style: TextStyle(
+                                    fontSize: 12,
+                                    color: count > 280 ? colors.error : muted,
+                                  ),
+                                ),
+                                const SizedBox(width: 9),
+                                SizedBox.square(
+                                  dimension: 16,
+                                  child: CircularProgressIndicator(
+                                    strokeWidth: 2,
+                                    value: (count / 280).clamp(0, 1),
+                                    backgroundColor: colors.outlineVariant,
+                                    color: count > 280
+                                        ? colors.error
+                                        : colors.primary,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(height: 10),
+                      Row(
+                        children: [
+                          Icon(Icons.public, size: 16, color: muted),
+                          const SizedBox(width: 7),
+                          Expanded(
+                            child: Text(
+                              spoiler
+                                  ? 'Public · Message hidden until revealed'
+                                  : 'Public · Anyone on OpenVerse can read this',
+                              style: TextStyle(color: muted, fontSize: 12),
+                            ),
+                          ),
+                        ],
+                      ),
+                      if (count > 280)
+                        Text(
+                          'Some emoji count as multiple characters. Shorten your message.',
+                          style: TextStyle(color: colors.error),
+                        ),
+                      if (problem != null)
+                        Text(problem!, style: TextStyle(color: colors.error)),
+                    ],
+                  ),
+                ),
+              ),
+              const Divider(height: 1),
+              Padding(
+                padding: EdgeInsets.symmetric(horizontal: pad, vertical: 12),
+                child: OverflowBar(
+                  alignment: MainAxisAlignment.spaceBetween,
+                  overflowAlignment: OverflowBarAlignment.end,
+                  spacing: 4,
+                  children: [
+                    TextButton.icon(
+                      onPressed: sending || !valid
+                          ? null
+                          : () => setState(() {
+                              preview = !preview;
+                              revealed = false;
+                            }),
+                      icon: Icon(
+                        preview
+                            ? Icons.edit_outlined
+                            : Icons.visibility_outlined,
+                        size: 17,
+                      ),
+                      label: Text(preview ? 'Edit' : 'Preview'),
+                    ),
+                    FilledButton.icon(
+                      onPressed: sending || !valid ? null : publish,
+                      icon: const Icon(Icons.send_rounded, size: 17),
+                      label: Text(
+                        sending
+                            ? 'Posting…'
+                            : reply
+                            ? 'Post reply'
+                            : compact
+                            ? 'Post'
+                            : 'Post to OpenVerse',
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
       ),
-      TextButton(
-        onPressed: sending || draft.text.trim().isEmpty ? null : publish,
-        child: Text(sending ? 'Posting…' : 'Post to OpenVerse'),
-      ),
-    ],
-  );
+    );
+  }
 }
