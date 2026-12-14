@@ -11,6 +11,7 @@ import 'open_sites.dart';
 import 'open_url.dart';
 import 'pakka_page.dart';
 import 'support_page.dart';
+import 'verse_feed.dart';
 
 /// Uses the same baseline and bottom border as the right-pane app bars.
 class CommunityHeader extends StatelessWidget {
@@ -102,7 +103,9 @@ class _CommunityPageState extends State<CommunityPage> {
         widget.titles ??
         widget.api.requests().catchError((Object _) => <CatalogItem>[]);
     commands = widget.commands?.listen((cmd) {
-      if (cmd == 'updates') {
+      if (cmd.startsWith('room/')) {
+        refresh('list', {'channel': cmd.substring(5)});
+      } else if (cmd == 'updates') {
         refresh('list', {'channel': 'updates'});
       } else if (cmd == 'read_all') {
         refresh('read_all');
@@ -1370,6 +1373,8 @@ class _CommunityPageState extends State<CommunityPage> {
               widget.contentPane?.call(
                 page,
                 EventCalendar(
+                  api: widget.api,
+                  titles: catalogue,
                   events: (snapshot?['events'] as List? ?? [])
                       .cast<Map>()
                       .where((e) => DateTime.parse(e['end']).isAfter(now))
@@ -1394,10 +1399,18 @@ class GameResults extends StatefulWidget {
     this.catalogue,
     this.desktop = false,
     this.game,
+    this.room,
+    this.openChat,
+    this.editions = const [],
+    this.chooseEdition,
   });
   final Future<List<CatalogItem>>? catalogue;
   final bool desktop;
   final CatalogItem? game;
+  final String? room;
+  final VoidCallback? openChat;
+  final List<CatalogItem> editions;
+  final ValueChanged<CatalogItem>? chooseEdition;
   final OpenPakApi api;
   @override
   State<GameResults> createState() => _GameResultsState();
@@ -1483,10 +1496,60 @@ class _GameResultsState extends State<GameResults> {
     }
   }
 
+  Widget vote(Map<String, dynamic> row, bool value) {
+    final name = row['name'] as String;
+    final selected = choices[choiceKey(row)];
+    final label = value ? 'Worked' : 'Didn’t work';
+    final color = value ? const Color(0xff62e1ca) : const Color(0xffff9d9d);
+    final active = selected == value;
+    return Expanded(
+      child: Tooltip(
+        message: label,
+        child: Semantics(
+          button: true,
+          selected: active,
+          label: "$label · $name · ${setup(row)}",
+          child: Material(
+            color: active ? color : color.withValues(alpha: .09),
+            borderRadius: BorderRadius.circular(8),
+            child: InkWell(
+              borderRadius: BorderRadius.circular(8),
+              onTap: busy ? null : () => load(row, value),
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Icon(
+                    value
+                        ? Icons.thumb_up_alt_outlined
+                        : Icons.thumb_down_alt_outlined,
+                    size: 16,
+                    color: active ? const Color(0xff101c26) : color,
+                  ),
+                  const SizedBox(width: 5),
+                  Flexible(
+                    child: Text(
+                      "${row[value ? 'works' : 'broken']}",
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w700,
+                        color: active ? const Color(0xff101c26) : color,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
   Widget tile(Map<String, dynamic> row) {
     final name = row['name'] as String;
     final url = art[row['game'].toString()];
-    final selected = choices[choiceKey(row)];
+
     final fallback = ColoredBox(
       color: const Color(0xff20374a),
       child: Center(
@@ -1497,54 +1560,6 @@ class _GameResultsState extends State<GameResults> {
         ),
       ),
     );
-    Widget vote(bool value) {
-      final label = value ? 'Worked' : 'Didn’t work';
-      final color = value ? const Color(0xff62e1ca) : const Color(0xffff9d9d);
-      final active = selected == value;
-      return Expanded(
-        child: Tooltip(
-          message: label,
-          child: Semantics(
-            button: true,
-            selected: active,
-            label: "$label · $name · ${setup(row)}",
-            child: Material(
-              color: active ? color : color.withValues(alpha: .09),
-              borderRadius: BorderRadius.circular(8),
-              child: InkWell(
-                borderRadius: BorderRadius.circular(8),
-                onTap: busy ? null : () => load(row, value),
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    Icon(
-                      value
-                          ? Icons.thumb_up_alt_outlined
-                          : Icons.thumb_down_alt_outlined,
-                      size: 16,
-                      color: active ? const Color(0xff101c26) : color,
-                    ),
-                    const SizedBox(width: 5),
-                    Flexible(
-                      child: Text(
-                        "${row[value ? 'works' : 'broken']}",
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          fontSize: 13,
-                          fontWeight: FontWeight.w700,
-                          color: active ? const Color(0xff101c26) : color,
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-          ),
-        ),
-      );
-    }
-
     return Card(
       key: ValueKey(choiceKey(row)),
       clipBehavior: Clip.antiAlias,
@@ -1620,7 +1635,11 @@ class _GameResultsState extends State<GameResults> {
             SizedBox(
               height: widget.desktop ? 32 : 44,
               child: Row(
-                children: [vote(true), const SizedBox(width: 6), vote(false)],
+                children: [
+                  vote(row, true),
+                  const SizedBox(width: 6),
+                  vote(row, false),
+                ],
               ),
             ),
           ],
@@ -1671,11 +1690,41 @@ class _GameResultsState extends State<GameResults> {
     );
     return Scaffold(
       appBar: AppBar(
-        title: Text(
-          widget.game?.name ?? 'Game reports',
-          overflow: TextOverflow.ellipsis,
-        ),
+        title: widget.editions.length > 1
+            ? DropdownButtonHideUnderline(
+                child: DropdownButton<CatalogItem>(
+                  isExpanded: true,
+                  value: widget.game,
+                  items: [
+                    for (final g in widget.editions)
+                      DropdownMenuItem(
+                        value: g,
+                        child: Text(
+                          '${g.name} · ${g.console}',
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            fontWeight: FontWeight.w700,
+                            fontSize: 15,
+                          ),
+                        ),
+                      ),
+                  ],
+                  onChanged: (g) {
+                    if (g != null) widget.chooseEdition?.call(g);
+                  },
+                ),
+              )
+            : Text(
+                widget.game?.name ?? 'Game reports',
+                overflow: TextOverflow.ellipsis,
+              ),
         actions: [
+          if (widget.openChat != null)
+            IconButton(
+              tooltip: 'Open #${widget.room} chat',
+              onPressed: widget.openChat,
+              icon: const Icon(Icons.chat_outlined, size: 19),
+            ),
           IconButton(
             tooltip: 'How voting works',
             icon: const Icon(Icons.info_outline, size: 20),
@@ -1705,44 +1754,64 @@ class _GameResultsState extends State<GameResults> {
               final count = max(1, (box.maxWidth / 148).round());
               final width = (box.maxWidth - (count - 1) * 12) / count;
               final scale = MediaQuery.textScalerOf(context).scale(13) / 13;
+              if (widget.game != null) {
+                final r = visible.firstOrNull;
+                return VerseFeed(
+                  key: ValueKey(widget.game!.id),
+                  api: widget.api,
+                  game: widget.game!,
+                  votes: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      if (busy) const LinearProgressIndicator(),
+                      if (failed)
+                        TextButton(
+                          onPressed: () => load(),
+                          child: const Text('Retry game reports'),
+                        ),
+                      if (r != null)
+                        Wrap(
+                          crossAxisAlignment: WrapCrossAlignment.center,
+                          spacing: 10,
+                          runSpacing: 8,
+                          children: [
+                            if (widget.game!.artUrl.startsWith('/'))
+                              ClipRRect(
+                                borderRadius: BorderRadius.circular(9),
+                                child: Image.network(
+                                  widget.api.absolute(widget.game!.artUrl),
+                                  width: 54,
+                                  height: 54,
+                                  fit: BoxFit.cover,
+                                  errorBuilder: (_, _, _) =>
+                                      const Icon(Icons.sports_esports_outlined),
+                                ),
+                              ),
+                            SizedBox(
+                              width: min(box.maxWidth - 30, 211),
+                              child: picker,
+                            ),
+                            SizedBox(
+                              width: 135,
+                              height: 34,
+                              child: Row(
+                                children: [
+                                  vote(r, true),
+                                  const SizedBox(width: 6),
+                                  vote(r, false),
+                                ],
+                              ),
+                            ),
+                          ],
+                        ),
+                      const Divider(height: 18),
+                    ],
+                  ),
+                );
+              }
               return Column(
                 children: [
-                  if (widget.game != null) ...[
-                    Align(
-                      alignment: Alignment.centerLeft,
-                      child: Wrap(
-                        crossAxisAlignment: WrapCrossAlignment.center,
-                        spacing: 12,
-                        runSpacing: 8,
-                        children: [
-                          TextButton.icon(
-                            icon: const Icon(Icons.open_in_new, size: 16),
-                            label: const Text('Open discussion on OpenVerse'),
-                            onPressed: () => openExternalUrl(
-                              Uri.parse(widget.game!.verseUrl),
-                            ),
-                          ),
-                          SizedBox(
-                            width: min(box.maxWidth, 215),
-                            child: picker,
-                          ),
-                        ],
-                      ),
-                    ),
-                    const Align(
-                      alignment: Alignment.centerLeft,
-                      child: Padding(
-                        padding: EdgeInsets.only(top: 12),
-                        child: Text(
-                          'Did online play work?',
-                          style: TextStyle(
-                            fontWeight: FontWeight.w700,
-                            fontSize: 15,
-                          ),
-                        ),
-                      ),
-                    ),
-                  ] else if (box.maxWidth >= 460)
+                  if (box.maxWidth >= 460)
                     Row(
                       children: [
                         Expanded(child: search),
@@ -1799,7 +1868,11 @@ class _GameResultsState extends State<GameResults> {
 }
 
 class EventCalendar extends StatefulWidget {
+  final Future<List<CatalogItem>> titles;
+  final OpenPakApi api;
   const EventCalendar({
+    required this.titles,
+    required this.api,
     super.key,
     required this.events,
     required this.card,
@@ -1813,6 +1886,8 @@ class EventCalendar extends StatefulWidget {
 }
 
 class _EventCalendarState extends State<EventCalendar> {
+  String? eventId;
+  bool dayView = false;
   DateTime day = DateUtils.dateOnly(DateTime.now());
   bool includes(Map e, DateTime date) =>
       DateTime.parse(
@@ -1842,7 +1917,11 @@ class _EventCalendarState extends State<EventCalendar> {
           ),
           child: InkWell(
             borderRadius: BorderRadius.circular(9),
-            onTap: () => setState(() => day = d),
+            key: ValueKey('day-${d.day}'),
+            onTap: () => setState(() {
+              day = d;
+              dayView = true;
+            }),
             child: Column(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
@@ -1942,46 +2021,195 @@ class _EventCalendarState extends State<EventCalendar> {
         ),
       ),
     );
+    final detail = agenda.where((e) => e['id'] == eventId).firstOrNull;
+    final locTime = MaterialLocalizations.of(context);
+    String clock(String value) => locTime.formatTimeOfDay(
+      TimeOfDay.fromDateTime(DateTime.parse(value).toLocal()),
+      alwaysUse24HourFormat: true,
+    );
+    Widget art(Map e, double size) {
+      final name = e['game'].toString().split(' · ').first;
+      final placeholder = ColoredBox(
+        color: const Color(0xff183043),
+        child: Center(
+          child: Icon(
+            e['channel'] == 'mario-kart'
+                ? Icons.emoji_events_outlined
+                : Icons.sports_esports_outlined,
+            color: teal,
+            size: size * .4,
+          ),
+        ),
+      );
+      return SizedBox.square(
+        dimension: size,
+        child: ClipRRect(
+          borderRadius: BorderRadius.circular(12),
+          child: FutureBuilder<List<CatalogItem>>(
+            future: widget.titles,
+            builder: (_, state) {
+              final game = state.data
+                  ?.where(
+                    (g) =>
+                        g.isTitle && g.name == name && g.artUrl.startsWith('/'),
+                  )
+                  .firstOrNull;
+              if (game == null) return placeholder;
+              return Image.network(
+                widget.api.absolute(game.artUrl),
+                semanticLabel: '$name cover',
+                fit: BoxFit.cover,
+                cacheWidth: 520,
+                errorBuilder: (_, _, _) => placeholder,
+              );
+            },
+          ),
+        ),
+      );
+    }
+
+    void back() {
+      if (eventId != null) {
+        setState(() => eventId = null);
+      } else {
+        setState(() => dayView = false);
+      }
+    }
+
     final list = Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Padding(
-          padding: const EdgeInsets.only(bottom: 12),
-          child: Text(
-            loc.formatFullDate(day),
-            style: const TextStyle(fontSize: 15, fontWeight: FontWeight.bold),
-          ),
+        Row(
+          children: [
+            IconButton(
+              tooltip: 'Previous day',
+              icon: const Icon(Icons.chevron_left),
+              onPressed: () => setState(
+                () => day = DateTime(day.year, day.month, day.day - 1),
+              ),
+            ),
+            Expanded(
+              child: Text(
+                loc.formatFullDate(day),
+                textAlign: TextAlign.center,
+                style: const TextStyle(
+                  fontSize: 15,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+            ),
+            IconButton(
+              tooltip: 'Next day',
+              icon: const Icon(Icons.chevron_right),
+              onPressed: () => setState(
+                () => day = DateTime(day.year, day.month, day.day + 1),
+              ),
+            ),
+          ],
         ),
         if (widget.unavailable) const Text('Some schedules are unavailable.'),
-        if (agenda.isEmpty) const Text('No events scheduled for this day.'),
-        for (final event in agenda) widget.card(event),
+        if (agenda.isEmpty)
+          const Padding(
+            padding: EdgeInsets.all(24),
+            child: Center(child: Text('No events scheduled for this day.')),
+          ),
+        for (final e in agenda)
+          Card(
+            margin: const EdgeInsets.only(top: 10),
+            child: ListTile(
+              key: ValueKey("event-${e['id']}"),
+              contentPadding: const EdgeInsets.symmetric(
+                horizontal: 12,
+                vertical: 6,
+              ),
+              leading: art(e, 46),
+              title: Text(
+                e['title'],
+                style: const TextStyle(
+                  fontSize: 15,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+              subtitle: Text(
+                "${e['game']}\n${DateTime.parse(e['start']).toLocal().isBefore(day) ? 'Continues' : clock(e['start'])} – ${DateUtils.isSameDay(day, DateTime.parse(e['end']).toLocal()) ? clock(e['end']) : loc.formatShortDate(DateTime.parse(e['end']).toLocal())}",
+              ),
+              trailing: const Icon(Icons.chevron_right),
+              onTap: () => setState(() => eventId = e['id']),
+            ),
+          ),
       ],
     );
+    final body = eventId != null
+        ? detail == null
+              ? const Center(child: Text('This event is no longer scheduled.'))
+              : LayoutBuilder(
+                  builder: (_, box) {
+                    final cover = art(detail, min(216, box.maxWidth));
+                    final info = widget.card(detail);
+                    return box.maxWidth >= 570
+                        ? Row(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              cover,
+                              const SizedBox(width: 16),
+                              Expanded(child: info),
+                            ],
+                          )
+                        : Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              Center(child: cover),
+                              const SizedBox(height: 12),
+                              info,
+                            ],
+                          );
+                  },
+                )
+        : dayView
+        ? list
+        : Column(
+            children: [
+              calendar,
+              const SizedBox(height: 14),
+              Text(
+                widget.unavailable
+                    ? 'Some schedules are unavailable.'
+                    : 'Select a day to see events. Dots mark scheduled events.',
+                style: const TextStyle(color: Color(0xffa4b7c8)),
+              ),
+            ],
+          );
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Calendar'),
+        leading: dayView
+            ? IconButton(
+                tooltip: eventId == null ? 'Back to month' : 'Back to day',
+                onPressed: back,
+                icon: const Icon(Icons.arrow_back),
+              )
+            : null,
+        title: Text(
+          eventId != null
+              ? 'Event details'
+              : dayView
+              ? 'Day schedule'
+              : 'Calendar',
+          overflow: TextOverflow.ellipsis,
+        ),
         actions: [
           TextButton(
-            onPressed: () =>
-                setState(() => day = DateUtils.dateOnly(DateTime.now())),
+            onPressed: () => setState(() {
+              day = DateUtils.dateOnly(DateTime.now());
+              eventId = null;
+            }),
             child: const Text('Today'),
           ),
         ],
       ),
-      body: LayoutBuilder(
-        builder: (_, box) => SingleChildScrollView(
-          padding: const EdgeInsets.all(14),
-          child: box.maxWidth >= 650
-              ? Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    SizedBox(width: 302, child: calendar),
-                    const SizedBox(width: 16),
-                    Expanded(child: list),
-                  ],
-                )
-              : Column(children: [calendar, const SizedBox(height: 18), list]),
-        ),
+      body: SingleChildScrollView(
+        key: ValueKey((dayView, eventId, day)),
+        padding: const EdgeInsets.all(14),
+        child: body,
       ),
     );
   }

@@ -1469,6 +1469,9 @@ class OpenPakApi {
     return (body['options'] as List? ?? const []).cast<Map<String, dynamic>>();
   }
 
+  Future<Map<String, dynamic>> verse(Map<String, Object> input) async =>
+      _decode(await _http.post(_uri("/me/community/verse"), headers: _headers(json: true), body: jsonEncode(input)));
+
   Future<Map<String, dynamic>> community(Map<String, Object> command) async =>
       _decode(await _http.post(_uri("/me/community"), headers: _headers(json: true), body: jsonEncode(command)));
 

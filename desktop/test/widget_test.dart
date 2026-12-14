@@ -63,6 +63,18 @@ void main() {
           200,
         );
       }
+      if (path == '/api/v1/me/community/verse') {
+        final data = jsonDecode(request.body);
+        if (data['action'] == 'post' &&
+            data['body'] == 'Hello Verse' &&
+            data['game'] == 17) {
+          calls.add('posted');
+        }
+        return http.Response(
+          '{"community":"17","writable":true,"rules":true,"posts":[{"id":"sample","author":"Taylor","body":"Sample feed"}]}',
+          200,
+        );
+      }
       if (path == '/api/v1/me/community/results') {
         final data = jsonDecode(request.body);
         if (data['works'] == true && data['game'] == 17) calls.add('voted');
@@ -78,6 +90,20 @@ void main() {
           jsonEncode({
             'channel': channel,
             'roles': [],
+            'events': [
+              {
+                'id': 'demo',
+                'game': 'Race',
+                'channel': 'english',
+                'title': 'Example event',
+                'start': DateTime.now()
+                    .subtract(const Duration(minutes: 10))
+                    .toIso8601String(),
+                'end': DateTime.now()
+                    .add(const Duration(hours: 2))
+                    .toIso8601String(),
+              },
+            ],
             'channels': [
               {'name': 'updates', 'category': 'start'},
               {
@@ -155,11 +181,30 @@ void main() {
     await tester.tap(find.text('Calendar'));
     await tester.pumpAndSettle();
     expect(find.text('Today'), findsOneWidget);
+    await tester.tap(find.byKey(ValueKey('day-${DateTime.now().day}')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('event-demo')));
+    await tester.pumpAndSettle();
+    expect(find.text('Event details'), findsOneWidget);
+    await tester.tap(find.byTooltip('Back to day'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Back to month'));
+    await tester.pumpAndSettle();
     await tester.tap(find.byTooltip('Next month'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Race'));
     await tester.pumpAndSettle();
-    expect(find.text('Open discussion on OpenVerse'), findsOneWidget);
+    expect(find.text('Sample feed'), findsOneWidget);
+    await tester.tap(find.text('New post'));
+    await tester.pumpAndSettle();
+    await tester.enterText(
+      find.widgetWithText(TextField, 'Write a public message'),
+      'Hello Verse',
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Post to OpenVerse'));
+    await tester.pumpAndSettle();
+    expect(calls, contains('posted'));
     await tester.tap(find.byTooltip('Worked'));
     await tester.pumpAndSettle();
     expect(calls, contains('voted'));

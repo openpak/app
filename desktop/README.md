@@ -50,6 +50,6 @@ message. Channel settings under the three dots include staff controls.
 
 Calendar shows events on local dates. Game reports uses catalogue artwork
 and one device selector. OpenVerse in the channel list lets you search for
-a game and vote on the same setup. Discussion links open in your browser.
+a game and vote on the same setup. OpenVerse posts and replies use a native public composer. The chat icon opens the separate local game channel. Use the month grid to choose a day and then an event to see the details and matching cover.
 Staff rooms expose review counts, the ticket queue link and admin audit
 history where authorised. The original staff channel appears as staff-chat.

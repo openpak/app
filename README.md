@@ -153,3 +153,7 @@ Pakka moderates in the background. Channel settings hold the role controls.
 Game reports shows one tile per game for the selected setup. Use the thumb
 icons to replace your vote. Friends shows profile images or initials and
 a separate availability indicator.
+
+Desktop game channels use the signed-in OpenVerse feed. The public composer
+requires an explicit action and observes account restrictions and the
+280-character limit. Calendar opens a daily schedule and individual details.

@@ -10,6 +10,7 @@ void main() {
     'api_play',
     'api_rewards',
     'community_page',
+    'verse_feed',
     'chat_page',
     'voice',
     'voice_page',
