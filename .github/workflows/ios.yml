@@ -1,8 +1,7 @@
 name: iOS build
 on:
   workflow_dispatch:
-  push:
-    tags: ['v*.*.*']
+  workflow_call:
 permissions:
   contents: read
 jobs:
@@ -17,3 +16,13 @@ jobs:
           channel: stable
       - run: flutter pub get
       - run: flutter build ios --release --no-codesign
+      - name: Verify iPhone binary and preserve the app bundle
+        run: |
+          app=build/ios/iphoneos/Runner.app
+          lipo -verify_arch arm64 "$app/Runner"
+          ditto -c -k --keepParent "$app" OpenPak-ios-arm64-unsigned.zip
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        with:
+          name: OpenPak-ios-arm64-unsigned
+          path: OpenPak-ios-arm64-unsigned.zip
+          if-no-files-found: error

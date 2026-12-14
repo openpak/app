@@ -29,7 +29,14 @@ class _CommunityPageState extends State<CommunityPage> {
   bool busy = false, assistant = false, unavailable = false;
   String channel = 'updates';
   String? nonce;
-  int capacity = 0, reply = 0;
+  int capacity = 0, reply = 0, before = 0;
+  String search = '',
+      scope = 'channel',
+      capability = 'view',
+      effect = 'inherit',
+      kind = 'role',
+      inspection = '';
+  final category = TextEditingController();
 
   @override
   void initState() {
@@ -57,6 +64,7 @@ class _CommunityPageState extends State<CommunityPage> {
     draft.dispose();
     target.dispose();
     role.dispose();
+    category.dispose();
     super.dispose();
   }
 
@@ -67,16 +75,55 @@ class _CommunityPageState extends State<CommunityPage> {
     if (busy) return;
     busy = true;
     if (reviewing && action == 'list' && args.isEmpty) action = 'queue';
+    if ((args['channel'] != null && args['channel'] != channel) ||
+        action == 'send' ||
+        action == 'queue') {
+      search = '';
+      before = 0;
+    }
     final text = draft.text;
     try {
       final result = await widget.api.community({
         'action': action,
+        if (before > 0) 'before': before,
+        if (search.isNotEmpty) 'search': search,
         'channel': channel,
         ...args,
       });
       if (!mounted) return;
       setState(() {
+        if (action == 'preview' || action == 'audit') {
+          final v = result['preview'] as Map?;
+          inspection = v != null
+              ? (v['name'] == ''
+                    ? 'Hidden'
+                    : [
+                        'Can view',
+                        for (final k in ['history', 'write', 'react', 'manage'])
+                          if (v[k] == true) k,
+                      ].join(' · '))
+              : (result['audit'] as List? ?? [])
+                    .map(
+                      (a) =>
+                          "${a['at']} · ${a['actor']} · ${a['action']} ${a['subject'] ?? ''}",
+                    )
+                    .join('\n');
+          if (inspection.isEmpty) inspection = 'No changes';
+          return;
+        }
         if (channel != result['channel'] ||
+            action == 'override' ||
+            action == 'category' ||
+            !(result['roles'] as List).contains('admin')) {
+          inspection = '';
+          target.clear();
+          role.clear();
+          category.clear();
+        }
+        if (channel != result['channel'] ||
+            !(result['channels'] as List).any(
+              (c) => c['name'] == result['channel'] && c['write'] == true,
+            ) ||
             (action == 'send' && draft.text == text)) {
           draft.clear();
           nonce = null;
@@ -98,7 +145,13 @@ class _CommunityPageState extends State<CommunityPage> {
         reviewing = false;
         snapshot = null;
         unavailable = true;
-        if (channel != 'updates') draft.clear();
+        draft.clear();
+        target.clear();
+        role.clear();
+        category.clear();
+        inspection = '';
+        search = '';
+        before = 0;
         channel = 'updates';
         nonce = null;
         capacity = reply = 0;
@@ -107,6 +160,51 @@ class _CommunityPageState extends State<CommunityPage> {
       busy = false;
     }
   }
+
+  Future<void> findPosts() async {
+    var query = search;
+    final term = await showDialog<String>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text('Search #$channel'),
+        content: TextFormField(
+          initialValue: search,
+          autofocus: true,
+          maxLength: 120,
+          onChanged: (v) => query = v,
+          onFieldSubmitted: (v) => Navigator.pop(ctx, v),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, query),
+            child: const Text('Search'),
+          ),
+        ],
+      ),
+    );
+    if (mounted && term != null) {
+      before = 0;
+      search = term.trim();
+      await refresh();
+    }
+  }
+
+  Widget choice(
+    String label,
+    String current,
+    List<String> options,
+    ValueChanged<String> change,
+  ) => DropdownButtonFormField<String>(
+    decoration: InputDecoration(labelText: label),
+    initialValue: current,
+    items: [
+      for (final option in options)
+        DropdownMenuItem(value: option, child: Text(option)),
+    ],
+    onChanged: (v) {
+      if (v != null) setState(() => change(v));
+    },
+  );
 
   void send() {
     if (draft.text.trim().isEmpty) return;
@@ -123,7 +221,7 @@ class _CommunityPageState extends State<CommunityPage> {
     });
   }
 
-  Widget post(Map p, bool mod, bool writable) {
+  Widget post(Map p, bool mod, bool writable, bool react) {
     final id = p['id'] as int;
     final author = p['author'] as String;
     final size = p['capacity'] as int? ?? 0;
@@ -160,7 +258,7 @@ class _CommunityPageState extends State<CommunityPage> {
                     }),
                     child: const Text('Reply'),
                   ),
-                if (writable)
+                if (react)
                   act(
                     "${p['liked'] == true ? '♥' : '♡'} ${p['likes'] ?? 0}",
                     p['liked'] == true ? 'unlike' : 'like',
@@ -284,6 +382,79 @@ class _CommunityPageState extends State<CommunityPage> {
                           ),
                         ],
                       ),
+                    if (roles.contains('admin') && selected != null)
+                      ExpansionTile(
+                        title: Text('Permissions · $channel'),
+                        children: [
+                          TextField(
+                            controller: category,
+                            decoration: InputDecoration(
+                              labelText:
+                                  "Category · ${selected['category'] ?? ''}",
+                            ),
+                          ),
+                          TextButton(
+                            onPressed: () => refresh('category', {
+                              'category': category.text.trim(),
+                            }),
+                            child: const Text('Move channel'),
+                          ),
+                          choice('Applies to', kind, [
+                            'role',
+                            'member',
+                          ], (v) => kind = v),
+                          TextField(
+                            controller: kind == 'role' ? role : target,
+                            decoration: InputDecoration(
+                              labelText: kind == 'role'
+                                  ? 'Role slug'
+                                  : 'Member ID',
+                            ),
+                          ),
+                          choice('Scope', scope, [
+                            'channel',
+                            'category',
+                          ], (v) => scope = v),
+                          choice('Permission', capability, [
+                            'view',
+                            'history',
+                            'send',
+                            'react',
+                            'manage',
+                          ], (v) => capability = v),
+                          choice('Decision', effect, [
+                            'inherit',
+                            'deny',
+                            'allow',
+                          ], (v) => effect = v),
+                          Wrap(
+                            children: [
+                              for (final action in ['preview', 'override'])
+                                TextButton(
+                                  onPressed: () => refresh(action, {
+                                    if (kind == 'role')
+                                      'role': role.text.trim()
+                                    else
+                                      'target': target.text.trim(),
+                                    'scope': scope,
+                                    'capability': capability,
+                                    'effect': effect,
+                                  }),
+                                  child: Text(
+                                    action == 'preview'
+                                        ? 'Check current access'
+                                        : 'Save rule',
+                                  ),
+                                ),
+                              TextButton(
+                                onPressed: () => refresh('audit'),
+                                child: const Text('Recent changes'),
+                              ),
+                            ],
+                          ),
+                          if (inspection.isNotEmpty) SelectableText(inspection),
+                        ],
+                      ),
                     if (channels.isNotEmpty)
                       DropdownButton<String>(
                         isExpanded: true,
@@ -293,7 +464,7 @@ class _CommunityPageState extends State<CommunityPage> {
                             DropdownMenuItem(
                               value: c['name'] as String,
                               child: Text(
-                                "${c['private'] == true ? 'Private · ' : '# '}${c['name']}${c['unread'] == true && c['muted'] != true ? ' •' : ''}",
+                                "${c['following'] == true ? '★ ' : ''}${c['private'] == true ? 'Private · ' : '# '}${c['name']}${c['unread'] == true && c['muted'] != true ? ' •' : ''}",
                               ),
                             ),
                         ],
@@ -416,8 +587,58 @@ class _CommunityPageState extends State<CommunityPage> {
                               selected['muted'] == true ? 'Unmute' : 'Mute',
                             ),
                           ),
-                          if (roles.contains('admin') ||
-                              roles.contains('moderator'))
+                          TextButton(
+                            onPressed: () => refresh(
+                              selected['following'] == true
+                                  ? 'unfollow'
+                                  : 'follow',
+                            ),
+                            child: Text(
+                              selected['following'] == true
+                                  ? 'Unfollow'
+                                  : 'Follow',
+                            ),
+                          ),
+                          if (!reviewing && selected['history'] != false)
+                            TextButton(
+                              onPressed: findPosts,
+                              child: const Text('Search'),
+                            ),
+                          if (snapshot?['older'] != null)
+                            TextButton(
+                              onPressed: () {
+                                before = snapshot!['older'] as int;
+                                refresh();
+                              },
+                              child: const Text('Older messages'),
+                            ),
+                          if (before != 0 || search != '')
+                            TextButton(
+                              onPressed: () {
+                                before = 0;
+                                search = '';
+                                refresh();
+                              },
+                              child: const Text('Latest'),
+                            ),
+                          if (selected['manage'] == true)
+                            PopupMenuButton<int>(
+                              onSelected: (n) =>
+                                  refresh('slow', {'seconds': n}),
+                              itemBuilder: (_) => [
+                                for (final n in [0, 5, 15, 30, 60, 300])
+                                  PopupMenuItem(
+                                    value: n,
+                                    child: Text(n == 0 ? 'Off' : '$n seconds'),
+                                  ),
+                              ],
+                              child: Text(
+                                "Slow mode · ${selected['slow'] ?? 0}s",
+                              ),
+                            ),
+                          if (selected['manage'] == true)
+                            Text("${selected['pending'] ?? 0} awaiting Pakka"),
+                          if (selected['manage'] == true)
                             TextButton(
                               onPressed: () => refresh(
                                 reviewing ? 'list' : 'queue',
@@ -446,8 +667,9 @@ class _CommunityPageState extends State<CommunityPage> {
                     for (final p in posts)
                       post(
                         p,
-                        roles.contains('admin') || roles.contains('moderator'),
+                        selected?['manage'] == true,
                         write,
+                        selected?['react'] == true,
                       ),
                   ],
                 ),

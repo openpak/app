@@ -119,3 +119,16 @@ In pilot builds, Community → Did online play work? searches live and beta
 games by name, console or device. Choose the exact setup and record the
 online result. Voting again replaces your previous answer for that setup.
 The website aggregates the same reports across devices.
+
+## Community builds
+
+The Community builds workflow runs on the pilot branch, main, pull requests,
+version tags and manual dispatch. The Android test job runs analysis and
+Flutter tests and checks all three APK ABIs. The reusable iOS job uploads
+an unsigned ARM64 device bundle. See [desktop builds](desktop/README.md)
+for Windows, macOS and Linux packages. The existing release job retains
+exclusive use of the Android release keystore. Test artifacts are separate
+from signed releases. The web client is served by the account website.
+
+Channel tools include follows, history search, pagination and staff controls
+for slow mode, categories, per-role or member permissions and audit history.
