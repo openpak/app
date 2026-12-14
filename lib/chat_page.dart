@@ -298,10 +298,32 @@ class _FriendsDirectoryState extends State<FriendsDirectory> {
             if (matches.isEmpty) const ListTile(title: Text('No matching friends')),
             for (final f in matches)
               ListTile(
-                leading: Icon(Icons.circle, color: f.online ? const Color(0xff70e5d3) : Colors.grey, size: 12),
+                leading: Stack(
+                  clipBehavior: Clip.none,
+                  children: [
+                    Avatar(
+                      name: f.displayName,
+                      online: f.online,
+                      avatarUrl: f.avatarUrl == null || f.avatarUrl!.isEmpty ? null : widget.api.absolute(f.avatarUrl!),
+                    ),
+                    Positioned(
+                      bottom: 0,
+                      right: 0,
+                      child: Container(
+                        width: 12,
+                        height: 12,
+                        decoration: BoxDecoration(
+                          shape: BoxShape.circle,
+                          color: f.online ? const Color(0xff70e5d3) : const Color(0xff929ead),
+                          border: Border.all(width: 2, color: Theme.of(context).scaffoldBackgroundColor),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
                 title: Text(f.displayName),
                 subtitle: Text(f.online ? f.titleName ?? 'Online' : 'Offline'),
-                trailing: const Icon(Icons.chat_bubble_outline),
+                trailing: const Icon(Icons.chat_bubble_outline, size: 18),
                 onTap: () {
                   final route = MaterialPageRoute<void>(
                     builder: (_) => ChatPage(api: widget.api, peer: f.accountId, name: f.displayName),

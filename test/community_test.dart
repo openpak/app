@@ -15,6 +15,8 @@ void main() {
         baseUrl: 'https://example.test',
         token: 'session',
         client: MockClient((req) async {
+          if (req.url.path.endsWith('/requests'))
+            return http.Response('{"items":[]}', 200);
           expect(req.url.path, endsWith('/me/community/results'));
           expect(req.headers['Authorization'], 'Bearer session');
           final data = jsonDecode(req.body) as Map;
@@ -46,9 +48,11 @@ void main() {
       );
       await tester.pumpWidget(localizedApp(home: GameResults(api: api)));
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Didn’t work'));
+      expect(find.byType(GridView), findsOneWidget);
+      await tester.tap(find.byTooltip('Didn’t work'));
       await tester.pumpAndSettle();
-      expect(find.text('2 worked · 1 didn’t work'), findsOneWidget);
+      expect(find.text('1'), findsOneWidget);
+      expect(find.text('2'), findsOneWidget);
     },
   );
 

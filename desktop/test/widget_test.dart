@@ -5,6 +5,7 @@ import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:community/main.dart';
+import 'package:community/shared/widgets.dart' show Avatar;
 import 'package:community/shared/api.dart';
 import 'package:community/shared/session.dart';
 
@@ -24,134 +25,159 @@ class MemorySession extends Session {
 }
 
 void main() {
-  testWidgets(
-    'Native challenge, channel selection and sign-out without a toolbar',
-    (tester) async {
-      tester.view.physicalSize = const Size(1100, 760);
-      tester.view.devicePixelRatio = 1;
-      addTearDown(tester.view.reset);
-      SharedPreferences.setMockInitialValues({});
-      final session = MemorySession();
-      final calls = <String>[];
-      final client = MockClient((request) async {
-        final path = request.url.path;
-        calls.add(path);
-        if (path == '/api/v1/token' && request.method == 'POST') {
-          return http.Response(
-            '{"two_factor_required":true,"challenge":"test"}',
-            202,
-          );
-        }
-        if (path == '/api/v1/token/2fa') {
-          expect(jsonDecode(request.body)['challenge'], 'test');
-          return http.Response('{"token":"test-bearer"}', 200);
-        }
-        if (path == '/api/v1/me/friends') {
-          return http.Response(
-            '{"friends":[{"account_id":"test-friend","display_name":"Taylor"},{"account_id":"second","display_name":"Alex"}]}',
-            200,
-          );
-        }
-        if (path == '/api/v1/me/chat/test-friend' && request.method == 'POST') {
-          expect(jsonDecode(request.body)['body'], 'Hello');
-          calls.add('sent-first-dm');
-        }
-        if (path == '/api/v1/me/community') {
-          expect(request.headers['Authorization'], 'Bearer test-bearer');
-          final channel = jsonDecode(request.body)['channel'];
-          return http.Response(
-            jsonEncode({
-              'channel': channel,
-              'roles': [],
-              'channels': [
-                {'name': 'updates', 'category': 'start'},
-                {
-                  'name': 'english',
-                  'category': 'chat',
-                  'write': true,
-                  'history': true,
-                },
-              ],
-              'posts': [],
-            }),
-            200,
-          );
-        }
-        return http.Response('{}', 200);
-      });
-      await tester.pumpWidget(
-        Desktop(
-          api: OpenPakApi(baseUrl: 'https://test.invalid', client: client),
-          session: session,
-          prefs: await SharedPreferences.getInstance(),
-          useTray: false,
-        ),
-      );
-      await tester.pumpAndSettle();
-      await tester.enterText(
-        find.byType(TextField).first,
-        'player@example.org',
-      );
-      await tester.enterText(find.byType(TextField).last, 'example');
-      await tester.tap(find.text('Sign in'));
-      await tester.pumpAndSettle();
-      expect(find.text('Two-factor sign-in'), findsOneWidget);
-      expect(session.saved, isNull);
-      expect(calls, ['/api/v1/token']);
-      await tester.enterText(find.byType(TextField), '123456');
-      await tester.tap(find.text('Verify'));
-      await tester.pumpAndSettle();
-      expect(session.saved, 'test-bearer');
-      expect(find.byType(AppBar), findsNothing);
-      expect(find.text('Updates'), findsWidgets);
-      expect(find.text('Ask Pakka'), findsNothing);
-      expect(
-        tester.getBottomLeft(find.byKey(const ValueKey('brand-header'))).dy,
-        tester.getBottomLeft(find.byKey(const ValueKey('room-header'))).dy,
-      );
-      expect(find.text('Friends'), findsOneWidget);
-      expect(find.text('DMs'), findsOneWidget);
-      await tester.tap(find.text('DMs'));
-      await tester.pumpAndSettle();
-      expect(find.text('english'), findsOneWidget);
-      await tester.tap(find.text('New message'));
-      await tester.pumpAndSettle();
-      await tester.enterText(find.byType(TextField), 'tay');
-      await tester.pumpAndSettle();
-      expect(find.text('Alex'), findsNothing);
-      await tester.tap(find.text('Taylor'));
-      await tester.pumpAndSettle();
-      await tester.enterText(find.byType(TextField), 'Hello');
-      await tester.tap(find.byIcon(Icons.send));
-      await tester.pumpAndSettle();
-      expect(calls, contains('sent-first-dm'));
-      expect(find.text('english'), findsOneWidget);
-      await tester.tap(find.text('Friends'));
-      await tester.pumpAndSettle();
-      expect(find.text('Taylor'), findsOneWidget);
-      expect(find.text('DMs'), findsOneWidget);
-      await tester.tap(find.text('Taylor'));
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('english'));
-      await tester.pumpAndSettle();
-      expect(find.text('Message #english'), findsOneWidget);
-      expect(find.text('Taylor'), findsNothing);
-      await tester.tap(find.text('Game reports'));
-      await tester.pumpAndSettle();
-      expect(find.text('DMs'), findsOneWidget);
-      await tester.tap(find.text('Updates'));
-      await tester.pumpAndSettle();
-      expect(find.text('Updates'), findsNWidgets(2));
-      tester.view.physicalSize = const Size(466, 510);
-      await tester.pumpAndSettle();
-      expect(find.byTooltip('Channels'), findsOneWidget);
-      expect(tester.takeException(), isNull);
-      await tester.tap(find.byTooltip('Sign out'));
-      await tester.pumpAndSettle();
-      expect(session.saved, isNull);
-      expect(find.text('Sign in'), findsOneWidget);
-    },
-  );
+  testWidgets('Native challenge, channel selection and sign-out without a toolbar', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(1100, 760);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    SharedPreferences.setMockInitialValues({});
+    final session = MemorySession();
+    final calls = <String>[];
+    final client = MockClient((request) async {
+      final path = request.url.path;
+      calls.add(path);
+      if (path == '/api/v1/token' && request.method == 'POST') {
+        return http.Response(
+          '{"two_factor_required":true,"challenge":"test"}',
+          202,
+        );
+      }
+      if (path == '/api/v1/token/2fa') {
+        expect(jsonDecode(request.body)['challenge'], 'test');
+        return http.Response('{"token":"test-bearer"}', 200);
+      }
+      if (path == '/api/v1/me/friends') {
+        return http.Response(
+          '{"friends":[{"account_id":"test-friend","display_name":"Taylor"},{"account_id":"second","display_name":"Alex"}]}',
+          200,
+        );
+      }
+      if (path == '/api/v1/me/chat/test-friend' && request.method == 'POST') {
+        expect(jsonDecode(request.body)['body'], 'Hello');
+        calls.add('sent-first-dm');
+      }
+      if (path == '/api/v1/requests') {
+        return http.Response(
+          '{"items":[{"name":"Race","console":"Switch","id":17,"verse_url":"https://verse.openpak.org/communities/17"}]}',
+          200,
+        );
+      }
+      if (path == '/api/v1/me/community/results') {
+        final data = jsonDecode(request.body);
+        if (data['works'] == true && data['game'] == 17) calls.add('voted');
+        return http.Response(
+          '{"options":[{"game":17,"name":"Race","console":"Switch","client":"Switch","os":"hardware","works":2,"broken":0}]}',
+          200,
+        );
+      }
+      if (path == '/api/v1/me/community') {
+        expect(request.headers['Authorization'], 'Bearer test-bearer');
+        final channel = jsonDecode(request.body)['channel'];
+        return http.Response(
+          jsonEncode({
+            'channel': channel,
+            'roles': [],
+            'channels': [
+              {'name': 'updates', 'category': 'start'},
+              {
+                'name': 'english',
+                'category': 'chat',
+                'write': true,
+                'history': true,
+              },
+            ],
+            'posts': [],
+          }),
+          200,
+        );
+      }
+      return http.Response('{}', 200);
+    });
+    await tester.pumpWidget(
+      Desktop(
+        api: OpenPakApi(baseUrl: 'https://test.invalid', client: client),
+        session: session,
+        prefs: await SharedPreferences.getInstance(),
+        useTray: false,
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField).first, 'player@example.org');
+    await tester.enterText(find.byType(TextField).last, 'example');
+    await tester.tap(find.text('Sign in'));
+    await tester.pumpAndSettle();
+    expect(find.text('Two-factor sign-in'), findsOneWidget);
+    expect(session.saved, isNull);
+    expect(calls, ['/api/v1/token']);
+    await tester.enterText(find.byType(TextField), '123456');
+    await tester.tap(find.text('Verify'));
+    await tester.pumpAndSettle();
+    expect(session.saved, 'test-bearer');
+    expect(find.byType(AppBar), findsNothing);
+    expect(find.text('Updates'), findsWidgets);
+    expect(find.text('Ask Pakka'), findsNothing);
+    expect(
+      tester.getBottomLeft(find.byKey(const ValueKey('brand-header'))).dy,
+      tester.getBottomLeft(find.byKey(const ValueKey('room-header'))).dy,
+    );
+    expect(find.text('Friends'), findsOneWidget);
+    expect(find.text('DMs'), findsOneWidget);
+    await tester.tap(find.text('DMs'));
+    await tester.pumpAndSettle();
+    expect(find.text('english'), findsOneWidget);
+    await tester.tap(find.text('New message'));
+    await tester.pumpAndSettle();
+    await tester.enterText(
+      find.widgetWithText(TextField, 'Search friends'),
+      'tay',
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Alex'), findsNothing);
+    expect(find.byType(Avatar), findsOneWidget);
+    await tester.tap(find.text('Taylor'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.widgetWithText(TextField, 'Message'), 'Hello');
+    await tester.tap(find.byIcon(Icons.send));
+    await tester.pumpAndSettle();
+    expect(calls, contains('sent-first-dm'));
+    expect(find.text('english'), findsOneWidget);
+    await tester.tap(find.text('Friends'));
+    await tester.pumpAndSettle();
+    expect(find.text('Taylor'), findsOneWidget);
+    expect(find.text('DMs'), findsOneWidget);
+    await tester.tap(find.text('Taylor'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('english'));
+    await tester.pumpAndSettle();
+    expect(find.text('Message #english'), findsOneWidget);
+    expect(find.text('Taylor'), findsNothing);
+    await tester.tap(find.text('Calendar'));
+    await tester.pumpAndSettle();
+    expect(find.text('Today'), findsOneWidget);
+    await tester.tap(find.byTooltip('Next month'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Race'));
+    await tester.pumpAndSettle();
+    expect(find.text('Open discussion on OpenVerse'), findsOneWidget);
+    await tester.tap(find.byTooltip('Worked'));
+    await tester.pumpAndSettle();
+    expect(calls, contains('voted'));
+    await tester.tap(find.text('Game reports'));
+    await tester.pumpAndSettle();
+    expect(find.text('DMs'), findsOneWidget);
+    await tester.tap(find.text('Updates'));
+    await tester.pumpAndSettle();
+    expect(find.text('Updates'), findsNWidgets(2));
+    tester.view.physicalSize = const Size(466, 510);
+    await tester.pumpAndSettle();
+    expect(find.byTooltip('Channels'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+    await tester.tap(find.byTooltip('Sign out'));
+    await tester.pumpAndSettle();
+    expect(session.saved, isNull);
+    expect(find.text('Sign in'), findsOneWidget);
+  });
   testWidgets(
     'A revoked session clears the keyring and returns to a compact login',
     (tester) async {

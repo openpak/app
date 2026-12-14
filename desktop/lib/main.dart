@@ -13,6 +13,25 @@ import 'shared/session.dart';
 import 'shared/support_page.dart';
 import 'shared/theme.dart';
 
+ThemeData desktopTheme() {
+  final base = openPakDark();
+  return base.copyWith(
+    textTheme: base.textTheme.copyWith(
+      titleMedium: base.textTheme.titleMedium?.copyWith(fontSize: 14),
+      bodyLarge: base.textTheme.bodyLarge?.copyWith(fontSize: 14),
+      bodyMedium: base.textTheme.bodyMedium?.copyWith(fontSize: 13),
+    ),
+    appBarTheme: base.appBarTheme.copyWith(
+      toolbarHeight: 54,
+      titleTextStyle: base.appBarTheme.titleTextStyle?.copyWith(fontSize: 17),
+    ),
+    inputDecorationTheme: base.inputDecorationTheme.copyWith(
+      isDense: true,
+      contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+    ),
+  );
+}
+
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   await windowManager.ensureInitialized();
@@ -48,6 +67,12 @@ class _DesktopState extends State<Desktop> with TrayListener, WindowListener {
   final nav = GlobalKey<NavigatorState>();
   final pane = GlobalKey<NavigatorState>();
   String? section;
+  Future<List<CatalogItem>>? titles;
+  CatalogItem? game;
+  String verseFilter = '';
+  int shown = 6;
+  Future<List<CatalogItem>> get catalogue =>
+      titles ??= api.requests().catchError((Object _) => <CatalogItem>[]);
   final commands = StreamController<String>.broadcast();
   Timer? timer;
   bool ready = false, signed = false, quiet = false, hidden = false;
@@ -88,6 +113,10 @@ class _DesktopState extends State<Desktop> with TrayListener, WindowListener {
       signed = false;
       section = null;
       collapsed.clear();
+      titles = null;
+      game = null;
+      verseFilter = '';
+      shown = 6;
       ready = false;
     });
     updateBadge(0);
@@ -234,15 +263,24 @@ class _DesktopState extends State<Desktop> with TrayListener, WindowListener {
     if (key == 'updates') commands.add('updates');
   }
 
-  Widget contentPane(Widget channel) {
+  Widget contentPane(Widget channel, Widget calendar) {
     final key = section;
     final page = switch (key) {
       'friends' => FriendsDirectory(api: api),
       'voice' => VoicePage(api: api, desktop: true),
       'messages' => ConversationsPage(api: api),
       'help' => SupportPage(api: api),
-      'votes' => GameResults(api: api),
-      _ => null,
+      'calendar' => calendar,
+      'votes' => GameResults(api: api, desktop: true, catalogue: catalogue),
+      _ =>
+        key != null && key.startsWith('verse/')
+            ? GameResults(
+                api: api,
+                desktop: true,
+                catalogue: catalogue,
+                game: game,
+              )
+            : null,
     };
     return Navigator(
       key: pane,
@@ -274,6 +312,7 @@ class _DesktopState extends State<Desktop> with TrayListener, WindowListener {
   final collapsed = <String>{};
   String groupFor(Map c) {
     final category = c['category'] as String? ?? 'community';
+    if (category == 'staff') return 'Staff';
     if (category == 'start') return 'Start here';
     if (category == 'platforms') return 'Platforms';
     if (category != 'community' && category != 'support') return category;
@@ -331,6 +370,7 @@ class _DesktopState extends State<Desktop> with TrayListener, WindowListener {
                 'friends': Icons.people_outline,
                 'messages': Icons.forum_outlined,
                 'voice': Icons.headset_mic_outlined,
+                'calendar': Icons.calendar_month_outlined,
                 'votes': Icons.how_to_vote_outlined,
                 'help': Icons.help_outline,
               }.entries)
@@ -339,6 +379,7 @@ class _DesktopState extends State<Desktop> with TrayListener, WindowListener {
                     'friends': 'Friends',
                     'messages': 'DMs',
                     'voice': 'Voice channels',
+                    'calendar': 'Calendar',
                     'votes': 'Game reports',
                     'help': 'Help & tickets',
                   }[e.key],
@@ -387,7 +428,7 @@ class _DesktopState extends State<Desktop> with TrayListener, WindowListener {
                     name,
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(
-                      fontSize: 15,
+                      fontSize: 13.5,
                       fontWeight: active || unread
                           ? FontWeight.w700
                           : FontWeight.w500,
@@ -416,12 +457,19 @@ class _DesktopState extends State<Desktop> with TrayListener, WindowListener {
         'Development',
         'Platforms',
         'Staff',
+        'OpenVerse',
       ])
         g: <Map>[],
     };
     for (final c in channels) {
       if (c['name'] != 'updates') (groups[groupFor(c)] ??= []).add(c);
     }
+    const staffOrder = ['staff', 'tickets', 'alerts', 'logs', 'moderation'];
+    groups['Staff']!.sort(
+      (a, b) => staffOrder
+          .indexOf(a['name'])
+          .compareTo(staffOrder.indexOf(b['name'])),
+    );
     groups['Help']!.sort(
       (a, b) => ['help', 'ayuda', 'ajuda']
           .indexOf(a['name'])
@@ -446,7 +494,7 @@ class _DesktopState extends State<Desktop> with TrayListener, WindowListener {
                         'OpenPak',
                         style: TextStyle(
                           fontWeight: FontWeight.w800,
-                          fontSize: 19,
+                          fontSize: 16,
                         ),
                       ),
                     ],
@@ -482,6 +530,12 @@ class _DesktopState extends State<Desktop> with TrayListener, WindowListener {
                       active: section == 'messages',
                     ),
                     link(
+                      Icons.calendar_month_outlined,
+                      'Calendar',
+                      () => open('calendar'),
+                      active: section == 'calendar',
+                    ),
+                    link(
                       Icons.how_to_vote_outlined,
                       'Game reports',
                       () => open('votes'),
@@ -497,7 +551,8 @@ class _DesktopState extends State<Desktop> with TrayListener, WindowListener {
                     padding: const EdgeInsets.fromLTRB(10, 0, 10, 10),
                     children: [
                       for (final g in groups.entries)
-                        if (g.value.isNotEmpty ||
+                        if (g.key == 'OpenVerse' ||
+                            g.value.isNotEmpty ||
                             g.key == 'Voice channels') ...[
                           InkWell(
                             onTap: () => update(() {
@@ -540,6 +595,71 @@ class _DesktopState extends State<Desktop> with TrayListener, WindowListener {
                               () => open('voice'),
                               active: section == 'voice',
                             ),
+                          if (g.key == 'OpenVerse' &&
+                              !collapsed.contains(g.key))
+                            FutureBuilder<List<CatalogItem>>(
+                              future: catalogue,
+                              builder: (_, state) {
+                                final games = (state.data ?? [])
+                                    .where(
+                                      (item) =>
+                                          item.isTitle &&
+                                          item.verseUrl.startsWith(
+                                            'https://verse.openpak.org/communities/',
+                                          ) &&
+                                          '${item.name} ${item.console}'
+                                              .toLowerCase()
+                                              .contains(verseFilter),
+                                    )
+                                    .toList();
+                                return Column(
+                                  children: [
+                                    TextFormField(
+                                      initialValue: verseFilter,
+                                      style: const TextStyle(fontSize: 13),
+                                      decoration: const InputDecoration(
+                                        hintText: 'Find a community',
+                                        prefixIcon: Icon(
+                                          Icons.search,
+                                          size: 16,
+                                        ),
+                                      ),
+                                      onChanged: (v) => update(() {
+                                        verseFilter = v.trim().toLowerCase();
+                                        shown = 6;
+                                      }),
+                                    ),
+                                    if (!state.hasData)
+                                      const LinearProgressIndicator()
+                                    else if (games.isEmpty)
+                                      const Text('No communities found'),
+                                    for (final title in games.take(shown))
+                                      Tooltip(
+                                        message:
+                                            '${title.name} · ${title.console}',
+                                        child: link(
+                                          Icons.tag,
+                                          title.name,
+                                          () {
+                                            game = title;
+                                            open('verse/${title.id}');
+                                          },
+                                          active:
+                                              section == 'verse/${title.id}',
+                                        ),
+                                      ),
+                                    if (games.length > shown)
+                                      TextButton(
+                                        onPressed: () =>
+                                            update(() => shown += 20),
+                                        child: Text(
+                                          'Show more (${games.length - shown})',
+                                        ),
+                                      ),
+                                  ],
+                                );
+                              },
+                            ),
                           for (final c in g.value)
                             if (!collapsed.contains(g.key) ||
                                 current == c['name'] ||
@@ -550,7 +670,7 @@ class _DesktopState extends State<Desktop> with TrayListener, WindowListener {
                                     : c['name'] == 'rules'
                                     ? Icons.rule
                                     : Icons.tag,
-                                c['name'],
+                                c['name'] == 'staff' ? 'staff-chat' : c['name'],
                                 () => select(c['name']),
                                 active: current == c['name'],
                                 unread:
@@ -593,7 +713,7 @@ class _DesktopState extends State<Desktop> with TrayListener, WindowListener {
     debugShowCheckedModeBanner: false,
     title: 'OpenPak Community',
     theme: openPakLight(),
-    darkTheme: openPakDark(),
+    darkTheme: desktopTheme(),
     themeMode: ThemeMode.dark,
     localizationsDelegates: AppLocalizations.localizationsDelegates,
     supportedLocales: AppLocalizations.supportedLocales,
@@ -613,6 +733,8 @@ class _DesktopState extends State<Desktop> with TrayListener, WindowListener {
                 },
               ),
             ),
+            titles: catalogue,
+            onShowChannel: () => setState(() => section = null),
             contentPane: contentPane,
             commands: commands.stream,
             onUnread: updateBadge,

@@ -47,3 +47,9 @@ Voice channels opens game and invite-code rooms. Joining starts audio. Leave
 before hiding the app to end the call. Linux builds require libpulse-dev.
 The paperclip adds one PNG, JPEG, TXT or LOG up to 1 MiB to a regular channel
 message. Channel settings under the three dots include staff controls.
+
+Calendar shows events on local dates. Game reports uses catalogue artwork
+and one device selector. OpenVerse in the channel list lets you search for
+a game and vote on the same setup. Discussion links open in your browser.
+Staff rooms expose review counts, the ticket queue link and admin audit
+history where authorised. The original staff channel appears as staff-chat.

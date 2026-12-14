@@ -39,6 +39,8 @@ class CommunityPage extends StatefulWidget {
     required this.api,
     this.sidebar,
     this.contentPane,
+    this.onShowChannel,
+    this.titles,
     this.commands,
     this.onUnread,
   });
@@ -48,7 +50,9 @@ class CommunityPage extends StatefulWidget {
     ValueChanged<String> select,
   )?
   sidebar;
-  final Widget Function(Widget channel)? contentPane;
+  final Widget Function(Widget channel, Widget calendar)? contentPane;
+  final VoidCallback? onShowChannel;
+  final Future<List<CatalogItem>>? titles;
   final Stream<String>? commands;
   final ValueChanged<int>? onUnread;
   final OpenPakApi api;
@@ -94,7 +98,9 @@ class _CommunityPageState extends State<CommunityPage> {
   void initState() {
     super.initState();
     articles = widget.api.news().catchError((Object _) => <NewsArticle>[]);
-    catalogue = widget.api.requests().catchError((Object _) => <CatalogItem>[]);
+    catalogue =
+        widget.titles ??
+        widget.api.requests().catchError((Object _) => <CatalogItem>[]);
     commands = widget.commands?.listen((cmd) {
       if (cmd == 'updates') {
         refresh('list', {'channel': 'updates'});
@@ -418,7 +424,7 @@ class _CommunityPageState extends State<CommunityPage> {
     });
   }
 
-  Widget eventCard(Map e, bool writable) {
+  Widget eventCard(Map e, bool writable, {bool calendar = false}) {
     final now = DateTime.now(),
         start = DateTime.parse(e['start']).toLocal(),
         end = DateTime.parse(e['end']).toLocal();
@@ -427,7 +433,7 @@ class _CommunityPageState extends State<CommunityPage> {
       (c) => c['name'] == e['channel'] && c['muted'] == true,
     );
     final due = e['remind'] == true && live && !muted;
-    if (channel != 'updates' && channel != e['channel'] && !due) {
+    if (!calendar && channel != 'updates' && channel != e['channel'] && !due) {
       return const SizedBox.shrink();
     }
     final local = MaterialLocalizations.of(context);
@@ -510,10 +516,12 @@ class _CommunityPageState extends State<CommunityPage> {
                       e['remind'] == true ? 'Remove reminder' : 'Remind me',
                     ),
                   ),
-                if (channel != e['channel'])
+                if (calendar || channel != e['channel'])
                   TextButton(
-                    onPressed: () =>
-                        refresh('list', {'channel': e['channel'] as String}),
+                    onPressed: () {
+                      if (calendar) widget.onShowChannel?.call();
+                      refresh('list', {'channel': e['channel'] as String});
+                    },
                     child: const Text('Find players'),
                   ),
                 if (channel == e['channel'] && writable && live)
@@ -680,11 +688,13 @@ class _CommunityPageState extends State<CommunityPage> {
                               ? 'Report queue'
                               : channel == 'updates'
                               ? 'Updates'
+                              : channel == 'staff'
+                              ? 'staff-chat'
                               : channel,
                           overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(
+                          style: TextStyle(
                             fontWeight: FontWeight.w800,
-                            fontSize: 19,
+                            fontSize: desktop ? 16 : 19,
                           ),
                         ),
                       ),
@@ -742,7 +752,10 @@ class _CommunityPageState extends State<CommunityPage> {
                         onTap: () => Navigator.push(
                           context,
                           MaterialPageRoute(
-                            builder: (_) => GameResults(api: widget.api),
+                            builder: (_) => GameResults(
+                              api: widget.api,
+                              catalogue: catalogue,
+                            ),
                           ),
                         ),
                       ),
@@ -764,6 +777,65 @@ class _CommunityPageState extends State<CommunityPage> {
                         },
                       ),
 
+                    if (selected?['manage'] == true &&
+                        selected?['private'] == true &&
+                        !reviewing) ...[
+                      if (channel == 'tickets')
+                        Align(
+                          alignment: Alignment.centerLeft,
+                          child: TextButton.icon(
+                            icon: const Icon(Icons.open_in_new, size: 16),
+                            label: const Text('Open staff ticket queue'),
+                            onPressed: () => openExternalUrl(
+                              Uri.parse(widget.api.absolute('/admin/tickets')),
+                            ),
+                          ),
+                        ),
+                      if (channel == 'alerts' || channel == 'moderation')
+                        Wrap(
+                          spacing: 8,
+                          runSpacing: 6,
+                          children: [
+                            for (final c in channels)
+                              if (c['manage'] == true &&
+                                  ((c['reports'] ?? 0) > 0 ||
+                                      (c['pending'] ?? 0) > 0))
+                                ActionChip(
+                                  label: Text(
+                                    "#${c['name']}  ·  ${c['reports'] ?? 0} reports  ·  ${c['pending'] ?? 0} pending",
+                                  ),
+                                  onPressed: () => refresh('queue', {
+                                    'channel': c['name'] as String,
+                                  }),
+                                ),
+                            if (!channels.any(
+                              (c) =>
+                                  c['manage'] == true &&
+                                  ((c['reports'] ?? 0) > 0 ||
+                                      (c['pending'] ?? 0) > 0),
+                            ))
+                              const Text('No pending checks or reports.'),
+                          ],
+                        ),
+                      if (channel == 'logs' && roles.contains('admin')) ...[
+                        DropdownButton<String>(
+                          isExpanded: true,
+                          hint: const Text('View channel audit log'),
+                          items: [
+                            for (final c in channels)
+                              if (c['manage'] == true)
+                                DropdownMenuItem(
+                                  value: c['name'] as String,
+                                  child: Text("#${c['name']}"),
+                                ),
+                          ],
+                          onChanged: (v) {
+                            if (v != null) refresh('audit', {'channel': v});
+                          },
+                        ),
+                        if (inspection.isNotEmpty) SelectableText(inspection),
+                      ],
+                    ],
                     if (toolsOpen) ...[
                       if (selected != null) ...[
                         Wrap(
@@ -1047,7 +1119,7 @@ class _CommunityPageState extends State<CommunityPage> {
                       for (final ev in events)
                         if (!DateTime.parse(ev['start']).isAfter(now))
                           eventCard(ev, write),
-                      if (upcoming.isNotEmpty)
+                      if (!desktop && upcoming.isNotEmpty)
                         ExpansionTile(
                           tilePadding: const EdgeInsets.symmetric(
                             horizontal: 8,
@@ -1071,31 +1143,32 @@ class _CommunityPageState extends State<CommunityPage> {
                             ),
                           ),
                       if (channel == 'updates') ...[
-                        FutureBuilder<List<CatalogItem>>(
-                          future: catalogue,
-                          builder: (_, state) {
-                            final games = {
-                              for (final g in state.data ?? <CatalogItem>[])
-                                if (g.isTitle &&
-                                    g.verseUrl.startsWith(
-                                      'https://verse.openpak.org/communities/',
-                                    ))
-                                  g.name: g.verseUrl,
-                            };
-                            if (games.isEmpty) return const SizedBox.shrink();
-                            return ExpansionTile(
-                              title: const Text('OpenVerse game communities'),
-                              children: [
-                                for (final g in games.entries)
-                                  ListTile(
-                                    title: Text(g.key),
-                                    onTap: () =>
-                                        openExternalUrl(Uri.parse(g.value)),
-                                  ),
-                              ],
-                            );
-                          },
-                        ),
+                        if (!desktop)
+                          FutureBuilder<List<CatalogItem>>(
+                            future: catalogue,
+                            builder: (_, state) {
+                              final games = {
+                                for (final g in state.data ?? <CatalogItem>[])
+                                  if (g.isTitle &&
+                                      g.verseUrl.startsWith(
+                                        'https://verse.openpak.org/communities/',
+                                      ))
+                                    g.name: g.verseUrl,
+                              };
+                              if (games.isEmpty) return const SizedBox.shrink();
+                              return ExpansionTile(
+                                title: const Text('OpenVerse game communities'),
+                                children: [
+                                  for (final g in games.entries)
+                                    ListTile(
+                                      title: Text(g.key),
+                                      onTap: () =>
+                                          openExternalUrl(Uri.parse(g.value)),
+                                    ),
+                                ],
+                              );
+                            },
+                          ),
                         FutureBuilder<List<NewsArticle>>(
                           future: articles,
                           builder: (_, state) => Column(
@@ -1292,14 +1365,39 @@ class _CommunityPageState extends State<CommunityPage> {
           (next) => refresh('list', {'channel': next}),
         ),
         const VerticalDivider(width: 1),
-        Expanded(child: widget.contentPane?.call(page) ?? page),
+        Expanded(
+          child:
+              widget.contentPane?.call(
+                page,
+                EventCalendar(
+                  events: (snapshot?['events'] as List? ?? [])
+                      .cast<Map>()
+                      .where((e) => DateTime.parse(e['end']).isAfter(now))
+                      .toList(),
+                  unavailable:
+                      unavailable ||
+                      (snapshot?['offline'] as List? ?? []).isNotEmpty,
+                  card: (e) => eventCard(e, false, calendar: true),
+                ),
+              ) ??
+              page,
+        ),
       ],
     );
   }
 }
 
 class GameResults extends StatefulWidget {
-  const GameResults({super.key, required this.api});
+  const GameResults({
+    super.key,
+    required this.api,
+    this.catalogue,
+    this.desktop = false,
+    this.game,
+  });
+  final Future<List<CatalogItem>>? catalogue;
+  final bool desktop;
+  final CatalogItem? game;
   final OpenPakApi api;
   @override
   State<GameResults> createState() => _GameResultsState();
@@ -1313,6 +1411,7 @@ class _GameResultsState extends State<GameResults> {
   void initState() {
     super.initState();
     load();
+    loadCovers();
   }
 
   Future<void> load([Map<String, dynamic>? row, bool? works]) async {
@@ -1331,7 +1430,12 @@ class _GameResultsState extends State<GameResults> {
       });
       if (!mounted) return;
       setState(() {
-        rows = next;
+        rows = widget.game == null
+            ? next
+            : next
+                  .where((r) => r['game'].toString() == widget.game!.id)
+                  .toList();
+        if (row != null) choices[choiceKey(row)] = works!;
         busy = false;
       });
       if (row != null) {
@@ -1354,80 +1458,529 @@ class _GameResultsState extends State<GameResults> {
     }
   }
 
-  @override
-  Widget build(BuildContext context) {
-    final visible = rows
-        .where(
-          (r) => "${r['name']} ${r['console']} ${r['client']} ${r['os']}"
-              .toLowerCase()
-              .contains(filter),
-        )
-        .toList();
-    return Scaffold(
-      appBar: AppBar(title: const Text('Online play results')),
-      body: SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.all(16),
-          child: Column(
-            children: [
-              const Text(
-                'Report your latest test. Voting again replaces your result for that setup. Player reports are separate from verification.',
-              ),
-              TextField(
-                decoration: const InputDecoration(
-                  labelText: 'Find game or device',
-                ),
-                onChanged: (v) =>
-                    setState(() => filter = v.trim().toLowerCase()),
-              ),
-              if (busy) const LinearProgressIndicator(),
-              if (failed)
-                TextButton(
-                  onPressed: () => load(),
-                  child: const Text('Results unavailable · Retry'),
-                ),
-              if (!failed && !busy && visible.isEmpty)
-                const Text('No matching games'),
-              Expanded(
-                child: ListView.builder(
-                  itemCount: visible.length,
-                  itemBuilder: (_, i) {
-                    final r = visible[i];
-                    return Card(
-                      child: Padding(
-                        padding: const EdgeInsets.all(12),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              "${r['name']} (${r['console']})",
-                              style: Theme.of(context).textTheme.titleMedium,
-                            ),
-                            Text("${r['client']} / ${r['os']}"),
-                            Text(
-                              "${r['works']} worked · ${r['broken']} didn’t work",
-                            ),
-                            Wrap(
-                              children: [
-                                TextButton(
-                                  onPressed: busy ? null : () => load(r, true),
-                                  child: const Text('Worked'),
-                                ),
-                                TextButton(
-                                  onPressed: busy ? null : () => load(r, false),
-                                  child: const Text('Didn’t work'),
-                                ),
-                              ],
-                            ),
-                          ],
+  String setup(Map r) => r['os'] == 'hardware'
+      ? 'Console hardware'
+      : "${r['client']} · ${r['os']}";
+  String? device;
+  final choices = <(int, String, String), bool>{};
+  (int, String, String) choiceKey(Map r) =>
+      (r['game'] as int, r['client'] as String, r['os'] as String);
+  final Map<String, String> art = {};
+  Future<void> loadCovers() async {
+    try {
+      final titles = await (widget.catalogue ?? widget.api.requests());
+      if (mounted) {
+        setState(() {
+          for (final t in titles) {
+            if (t.isTitle && t.artUrl.startsWith('/')) {
+              art[t.id] = widget.api.absolute(t.artUrl);
+            }
+          }
+        });
+      }
+    } catch (_) {
+      /* Results remain usable without catalogue art. */
+    }
+  }
+
+  Widget tile(Map<String, dynamic> row) {
+    final name = row['name'] as String;
+    final url = art[row['game'].toString()];
+    final selected = choices[choiceKey(row)];
+    final fallback = ColoredBox(
+      color: const Color(0xff20374a),
+      child: Center(
+        child: Icon(
+          Icons.sports_esports_outlined,
+          color: Theme.of(context).colorScheme.primary,
+          size: 32,
+        ),
+      ),
+    );
+    Widget vote(bool value) {
+      final label = value ? 'Worked' : 'Didn’t work';
+      final color = value ? const Color(0xff62e1ca) : const Color(0xffff9d9d);
+      final active = selected == value;
+      return Expanded(
+        child: Tooltip(
+          message: label,
+          child: Semantics(
+            button: true,
+            selected: active,
+            label: "$label · $name · ${setup(row)}",
+            child: Material(
+              color: active ? color : color.withValues(alpha: .09),
+              borderRadius: BorderRadius.circular(8),
+              child: InkWell(
+                borderRadius: BorderRadius.circular(8),
+                onTap: busy ? null : () => load(row, value),
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    Icon(
+                      value
+                          ? Icons.thumb_up_alt_outlined
+                          : Icons.thumb_down_alt_outlined,
+                      size: 16,
+                      color: active ? const Color(0xff101c26) : color,
+                    ),
+                    const SizedBox(width: 5),
+                    Flexible(
+                      child: Text(
+                        "${row[value ? 'works' : 'broken']}",
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontSize: 13,
+                          fontWeight: FontWeight.w700,
+                          color: active ? const Color(0xff101c26) : color,
                         ),
                       ),
-                    );
-                  },
+                    ),
+                  ],
                 ),
               ),
-            ],
+            ),
           ),
+        ),
+      );
+    }
+
+    return Card(
+      key: ValueKey(choiceKey(row)),
+      clipBehavior: Clip.antiAlias,
+      child: Padding(
+        padding: const EdgeInsets.all(8),
+        child: Column(
+          children: [
+            Expanded(
+              child: Stack(
+                fit: StackFit.expand,
+                children: [
+                  ClipRRect(
+                    borderRadius: BorderRadius.circular(9),
+                    child: url == null
+                        ? fallback
+                        : Image.network(
+                            url,
+                            fit: BoxFit.cover,
+                            cacheWidth: 320,
+                            excludeFromSemantics: true,
+                            errorBuilder: (_, _, _) => fallback,
+                          ),
+                  ),
+                  Positioned(
+                    left: 5,
+                    bottom: 5,
+                    child: DecoratedBox(
+                      decoration: BoxDecoration(
+                        color: const Color(0xd9111b26),
+                        borderRadius: BorderRadius.circular(5),
+                      ),
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 6,
+                          vertical: 2,
+                        ),
+                        child: Text(
+                          row['console'],
+                          style: const TextStyle(
+                            color: Colors.white,
+                            fontSize: 11,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            SizedBox(
+              height: max(
+                42.0,
+                MediaQuery.textScalerOf(context).scale(13) * 2.65,
+              ),
+              child: Align(
+                alignment: Alignment.centerLeft,
+                child: Tooltip(
+                  message: name,
+                  child: Text(
+                    name,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      fontWeight: FontWeight.w700,
+                      fontSize: 13,
+                      height: 1.2,
+                    ),
+                  ),
+                ),
+              ),
+            ),
+            SizedBox(
+              height: widget.desktop ? 32 : 44,
+              child: Row(
+                children: [vote(true), const SizedBox(width: 6), vote(false)],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final devices = rows.map(setup).toSet().toList();
+    final selected = devices.contains(device) ? device : devices.firstOrNull;
+    final visible = rows
+        .where(
+          (r) =>
+              setup(r) == selected &&
+              "${r['name']} ${r['console']}".toLowerCase().contains(filter),
+        )
+        .toList();
+    final search = TextField(
+      decoration: const InputDecoration(
+        isDense: true,
+        prefixIcon: Icon(Icons.search, size: 19),
+        hintText: 'Search games',
+      ),
+      onChanged: (v) => setState(() => filter = v.trim().toLowerCase()),
+    );
+    final picker = DropdownButtonFormField<String>(
+      key: ValueKey(selected),
+      initialValue: selected,
+      isExpanded: true,
+      decoration: const InputDecoration(
+        isDense: true,
+        prefixIcon: Icon(Icons.devices, size: 18),
+      ),
+      items: [
+        for (final d in devices)
+          DropdownMenuItem(
+            value: d,
+            child: Text(
+              d,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(fontSize: 14),
+            ),
+          ),
+      ],
+      onChanged: (value) => setState(() => device = value),
+    );
+    return Scaffold(
+      appBar: AppBar(
+        title: Text(
+          widget.game?.name ?? 'Game reports',
+          overflow: TextOverflow.ellipsis,
+        ),
+        actions: [
+          IconButton(
+            tooltip: 'How voting works',
+            icon: const Icon(Icons.info_outline, size: 20),
+            onPressed: () => showDialog<void>(
+              context: context,
+              builder: (ctx) => AlertDialog(
+                title: const Text('Online play results'),
+                content: const Text(
+                  'Choose the device you tested. Thumbs up means online play worked. Thumbs down means it failed. A new vote replaces your result for that setup. These counts are player reports, separate from verification.',
+                ),
+                actions: [
+                  TextButton(
+                    onPressed: () => Navigator.pop(ctx),
+                    child: const Text('Close'),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ],
+      ),
+      body: SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(14, 12, 14, 0),
+          child: LayoutBuilder(
+            builder: (context, box) {
+              final count = max(1, (box.maxWidth / 148).round());
+              final width = (box.maxWidth - (count - 1) * 12) / count;
+              final scale = MediaQuery.textScalerOf(context).scale(13) / 13;
+              return Column(
+                children: [
+                  if (widget.game != null) ...[
+                    Align(
+                      alignment: Alignment.centerLeft,
+                      child: Wrap(
+                        crossAxisAlignment: WrapCrossAlignment.center,
+                        spacing: 12,
+                        runSpacing: 8,
+                        children: [
+                          TextButton.icon(
+                            icon: const Icon(Icons.open_in_new, size: 16),
+                            label: const Text('Open discussion on OpenVerse'),
+                            onPressed: () => openExternalUrl(
+                              Uri.parse(widget.game!.verseUrl),
+                            ),
+                          ),
+                          SizedBox(
+                            width: min(box.maxWidth, 215),
+                            child: picker,
+                          ),
+                        ],
+                      ),
+                    ),
+                    const Align(
+                      alignment: Alignment.centerLeft,
+                      child: Padding(
+                        padding: EdgeInsets.only(top: 12),
+                        child: Text(
+                          'Did online play work?',
+                          style: TextStyle(
+                            fontWeight: FontWeight.w700,
+                            fontSize: 15,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ] else if (box.maxWidth >= 460)
+                    Row(
+                      children: [
+                        Expanded(child: search),
+                        const SizedBox(width: 10),
+                        SizedBox(width: 220, child: picker),
+                      ],
+                    )
+                  else ...[
+                    search,
+                    const SizedBox(height: 6),
+                    picker,
+                  ],
+                  const SizedBox(height: 10),
+                  SizedBox(
+                    height: 2,
+                    child: busy ? const LinearProgressIndicator() : null,
+                  ),
+                  if (failed)
+                    TextButton(
+                      onPressed: () => load(),
+                      child: const Text('Results unavailable · Retry'),
+                    ),
+                  if (!failed && !busy && visible.isEmpty)
+                    Text(
+                      widget.game == null
+                          ? 'No matching games'
+                          : 'No voting options for this game.',
+                    ),
+                  Expanded(
+                    child: GridView.builder(
+                      key: ValueKey((selected, filter)),
+                      gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                        crossAxisCount: count,
+                        crossAxisSpacing: 12,
+                        mainAxisSpacing: 12,
+                        mainAxisExtent:
+                            width * .76 +
+                            90 +
+                            (widget.desktop ? 0 : 12) +
+                            max(0, scale - 1) * 30,
+                      ),
+                      itemCount: visible.length,
+                      itemBuilder: (_, i) => tile(visible[i]),
+                    ),
+                  ),
+                ],
+              );
+            },
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class EventCalendar extends StatefulWidget {
+  const EventCalendar({
+    super.key,
+    required this.events,
+    required this.card,
+    required this.unavailable,
+  });
+  final List<Map> events;
+  final Widget Function(Map event) card;
+  final bool unavailable;
+  @override
+  State<EventCalendar> createState() => _EventCalendarState();
+}
+
+class _EventCalendarState extends State<EventCalendar> {
+  DateTime day = DateUtils.dateOnly(DateTime.now());
+  bool includes(Map e, DateTime date) =>
+      DateTime.parse(
+        e['start'],
+      ).isBefore(DateTime(date.year, date.month, date.day + 1)) &&
+      DateTime.parse(e['end']).isAfter(date);
+  @override
+  Widget build(BuildContext context) {
+    final loc = MaterialLocalizations.of(context);
+    final first = DateTime(day.year, day.month);
+    final offset = DateUtils.firstDayOffset(day.year, day.month, loc);
+    final days = DateUtils.getDaysInMonth(day.year, day.month);
+    final agenda = widget.events.where((e) => includes(e, day)).toList()
+      ..sort((a, b) => a['start'].compareTo(b['start']));
+    const teal = Color(0xff70e5d3);
+    Widget cell(DateTime d) {
+      final picked = DateUtils.isSameDay(d, day);
+      final today = DateUtils.isSameDay(d, DateTime.now());
+      final n = widget.events.where((e) => includes(e, d)).length;
+      return Tooltip(
+        message: "${loc.formatMediumDate(d)} · $n events",
+        child: Material(
+          color: picked ? const Color(0xff23564f) : Colors.transparent,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(9),
+            side: today ? const BorderSide(color: teal) : BorderSide.none,
+          ),
+          child: InkWell(
+            borderRadius: BorderRadius.circular(9),
+            onTap: () => setState(() => day = d),
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Text(
+                  '${d.day}',
+                  style: TextStyle(
+                    fontSize: 14,
+                    color: picked || n > 0
+                        ? Colors.white
+                        : const Color(0xff90a3b6),
+                    fontWeight: n > 0 ? FontWeight.bold : FontWeight.normal,
+                  ),
+                ),
+                SizedBox(
+                  height: 6,
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      for (var i = 0; i < min(n, 3); i++)
+                        const Padding(
+                          padding: EdgeInsets.symmetric(horizontal: 1),
+                          child: Icon(Icons.circle, size: 4, color: teal),
+                        ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      );
+    }
+
+    final calendar = Card(
+      child: Padding(
+        padding: const EdgeInsets.all(8),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Row(
+              children: [
+                IconButton(
+                  tooltip: 'Previous month',
+                  onPressed: () =>
+                      setState(() => day = DateTime(day.year, day.month - 1)),
+                  icon: const Icon(Icons.chevron_left),
+                ),
+                Expanded(
+                  child: Text(
+                    loc.formatMonthYear(first),
+                    textAlign: TextAlign.center,
+                    style: const TextStyle(
+                      fontWeight: FontWeight.w700,
+                      fontSize: 15,
+                    ),
+                  ),
+                ),
+                IconButton(
+                  tooltip: 'Next month',
+                  onPressed: () =>
+                      setState(() => day = DateTime(day.year, day.month + 1)),
+                  icon: const Icon(Icons.chevron_right),
+                ),
+              ],
+            ),
+            Row(
+              children: [
+                for (int j = 0; j < 7; j++)
+                  Expanded(
+                    child: Center(
+                      child: Text(
+                        loc.narrowWeekdays[(j + loc.firstDayOfWeekIndex) % 7],
+                        style: const TextStyle(color: teal),
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+            const SizedBox(height: 6),
+            for (int i = 0; i < days + offset; i += 7)
+              SizedBox(
+                height: 40,
+                child: Row(
+                  children: [
+                    for (int j = i; j < i + 7; j++)
+                      Expanded(
+                        child: j < offset || j >= days + offset
+                            ? const SizedBox()
+                            : cell(
+                                DateTime(day.year, day.month, j - offset + 1),
+                              ),
+                      ),
+                  ],
+                ),
+              ),
+          ],
+        ),
+      ),
+    );
+    final list = Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Padding(
+          padding: const EdgeInsets.only(bottom: 12),
+          child: Text(
+            loc.formatFullDate(day),
+            style: const TextStyle(fontSize: 15, fontWeight: FontWeight.bold),
+          ),
+        ),
+        if (widget.unavailable) const Text('Some schedules are unavailable.'),
+        if (agenda.isEmpty) const Text('No events scheduled for this day.'),
+        for (final event in agenda) widget.card(event),
+      ],
+    );
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text('Calendar'),
+        actions: [
+          TextButton(
+            onPressed: () =>
+                setState(() => day = DateUtils.dateOnly(DateTime.now())),
+            child: const Text('Today'),
+          ),
+        ],
+      ),
+      body: LayoutBuilder(
+        builder: (_, box) => SingleChildScrollView(
+          padding: const EdgeInsets.all(14),
+          child: box.maxWidth >= 650
+              ? Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    SizedBox(width: 302, child: calendar),
+                    const SizedBox(width: 16),
+                    Expanded(child: list),
+                  ],
+                )
+              : Column(children: [calendar, const SizedBox(height: 18), list]),
         ),
       ),
     );
