@@ -46,6 +46,8 @@ class Desktop extends StatefulWidget {
 
 class _DesktopState extends State<Desktop> with TrayListener, WindowListener {
   final nav = GlobalKey<NavigatorState>();
+  final pane = GlobalKey<NavigatorState>();
+  String? section;
   final commands = StreamController<String>.broadcast();
   Timer? timer;
   bool ready = false, signed = false, quiet = false, hidden = false;
@@ -84,6 +86,8 @@ class _DesktopState extends State<Desktop> with TrayListener, WindowListener {
     nav.currentState?.popUntil((route) => route.isFirst);
     setState(() {
       signed = false;
+      section = null;
+      collapsed.clear();
       ready = false;
     });
     updateBadge(0);
@@ -221,12 +225,17 @@ class _DesktopState extends State<Desktop> with TrayListener, WindowListener {
   }
 
   void open(String key) {
-    final n = nav.currentState!;
-    n.popUntil((r) => r.isFirst);
-    if (key == 'updates') {
-      commands.add('updates');
+    nav.currentState?.popUntil((r) => r.isFirst);
+    if (section == key) {
+      pane.currentState?.popUntil((r) => r.settings.name == key || r.isFirst);
       return;
     }
+    setState(() => section = key == 'updates' ? null : key);
+    if (key == 'updates') commands.add('updates');
+  }
+
+  Widget contentPane(Widget channel) {
+    final key = section;
     final page = switch (key) {
       'friends' => FriendsDirectory(api: api),
       'voice' => VoicePage(api: api, desktop: true),
@@ -235,7 +244,19 @@ class _DesktopState extends State<Desktop> with TrayListener, WindowListener {
       'votes' => GameResults(api: api),
       _ => null,
     };
-    if (page != null) n.push(MaterialPageRoute(builder: (_) => page));
+    return Navigator(
+      key: pane,
+      pages: [
+        MaterialPage<void>(key: const ValueKey('channel'), child: channel),
+        if (page != null)
+          MaterialPage<void>(key: ValueKey(key), name: key, child: page),
+      ],
+      onDidRemovePage: (removed) {
+        if (mounted && signed && section != null && removed.name == section) {
+          setState(() => section = null);
+        }
+      },
+    );
   }
 
   @override
@@ -278,17 +299,19 @@ class _DesktopState extends State<Desktop> with TrayListener, WindowListener {
       width: 34,
       height: 34,
     );
-    if (!drawer && MediaQuery.sizeOf(context).width < 700) {
+    if (!drawer && MediaQuery.sizeOf(context).width < 560) {
       return Material(
         color: const Color(0xff10161e),
         child: SizedBox(
           width: 54,
           child: ListView(
             children: [
-              IconButton(
-                tooltip: 'Updates',
-                icon: logo,
-                onPressed: () => select('updates'),
+              CommunityHeader(
+                child: IconButton(
+                  tooltip: 'Updates',
+                  icon: logo,
+                  onPressed: () => select('updates'),
+                ),
               ),
               IconButton(
                 tooltip: 'Channels',
@@ -319,6 +342,8 @@ class _DesktopState extends State<Desktop> with TrayListener, WindowListener {
                     'votes': 'Game reports',
                     'help': 'Help & tickets',
                   }[e.key],
+                  isSelected: section == e.key,
+                  selectedIcon: Icon(e.value, color: accent),
                   onPressed: () => open(e.key),
                   icon: Icon(e.value),
                 ),
@@ -403,58 +428,74 @@ class _DesktopState extends State<Desktop> with TrayListener, WindowListener {
           .compareTo(['help', 'ayuda', 'ajuda'].indexOf(b['name'])),
     );
     return SizedBox(
-      width: 234,
+      width: MediaQuery.sizeOf(context).width < 700 && !drawer ? 190 : 234,
       child: Material(
         color: const Color(0xff10161e),
         child: SafeArea(
           child: Column(
             children: [
-              const Padding(
-                padding: EdgeInsets.fromLTRB(19, 15, 12, 15),
-                child: Row(
+              const CommunityHeader(
+                key: ValueKey("brand-header"),
+                child: Padding(
+                  padding: EdgeInsets.fromLTRB(19, 0, 12, 0),
+                  child: Row(
+                    children: [
+                      logo,
+                      SizedBox(width: 12),
+                      Text(
+                        'OpenPak',
+                        style: TextStyle(
+                          fontWeight: FontWeight.w800,
+                          fontSize: 19,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(10, 10, 10, 0),
+                child: Column(
                   children: [
-                    logo,
-                    SizedBox(width: 12),
-                    Text(
-                      'OpenPak',
-                      style: TextStyle(
-                        fontWeight: FontWeight.w800,
-                        fontSize: 19,
+                    link(
+                      Icons.people_outline,
+                      'Friends',
+                      () => open('friends'),
+                      active: section == 'friends',
+                    ),
+                    link(
+                      Icons.campaign_outlined,
+                      'Updates',
+                      () => select('updates'),
+                      active: current == 'updates',
+                      unread: channels.any(
+                        (c) =>
+                            c['name'] == 'updates' &&
+                            c['unread'] == true &&
+                            c['muted'] != true,
                       ),
                     ),
+                    link(
+                      Icons.forum_outlined,
+                      'DMs',
+                      () => open('messages'),
+                      active: section == 'messages',
+                    ),
+                    link(
+                      Icons.how_to_vote_outlined,
+                      'Game reports',
+                      () => open('votes'),
+                      active: section == 'votes',
+                    ),
+                    const Divider(height: 20),
                   ],
                 ),
               ),
-              const Divider(height: 1),
               Expanded(
                 child: StatefulBuilder(
                   builder: (ctx, update) => ListView(
-                    padding: const EdgeInsets.all(10),
+                    padding: const EdgeInsets.fromLTRB(10, 0, 10, 10),
                     children: [
-                      link(
-                        Icons.people_outline,
-                        'Friends',
-                        () => open('friends'),
-                      ),
-                      link(
-                        Icons.campaign_outlined,
-                        'Updates',
-                        () => select('updates'),
-                        active: current == 'updates',
-                        unread: channels.any(
-                          (c) =>
-                              c['name'] == 'updates' &&
-                              c['unread'] == true &&
-                              c['muted'] != true,
-                        ),
-                      ),
-                      link(Icons.forum_outlined, 'DMs', () => open('messages')),
-                      link(
-                        Icons.how_to_vote_outlined,
-                        'Game reports',
-                        () => open('votes'),
-                      ),
-                      const Divider(height: 20),
                       for (final g in groups.entries)
                         if (g.value.isNotEmpty ||
                             g.key == 'Voice channels') ...[
@@ -497,6 +538,7 @@ class _DesktopState extends State<Desktop> with TrayListener, WindowListener {
                               Icons.volume_up_outlined,
                               'Game & code rooms',
                               () => open('voice'),
+                              active: section == 'voice',
                             ),
                           for (final c in g.value)
                             if (!collapsed.contains(g.key) ||
@@ -528,6 +570,7 @@ class _DesktopState extends State<Desktop> with TrayListener, WindowListener {
                       Icons.support_agent,
                       'Help & tickets',
                       () => open('help'),
+                      active: section == 'help',
                     ),
                   ),
                   IconButton(
@@ -560,8 +603,17 @@ class _DesktopState extends State<Desktop> with TrayListener, WindowListener {
         ? CommunityPage(
             api: api,
             sidebar: (channels, current, select) => Builder(
-              builder: (context) => sidebar(context, channels, current, select),
+              builder: (context) => sidebar(
+                context,
+                channels,
+                section == null ? current : '',
+                (room) {
+                  if (section != null) setState(() => section = null);
+                  select(room);
+                },
+              ),
             ),
+            contentPane: contentPane,
             commands: commands.stream,
             onUnread: updateBadge,
           )

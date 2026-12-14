@@ -31,14 +31,14 @@ assets/icon.svg as ~/.local/share/icons/hicolor/scalable/apps/org.openpak.commun
 
 ## Controls
 
-Use the sidebar for channels, messages, game reports, tickets and sign-out.
+The sidebar stays visible while you browse. Friends, DMs, conversations, voice rooms, game reports and tickets open in the right pane. Select any channel to return directly to chat.
 Narrow windows show the channel picker under Channels. The tray menu can restore the
 window, open Updates, DMs or Help, mark all read, silence the badge or
 quit. Linux needs gdbus and a StatusNotifier watcher for background operation.
 When a tray is available, closing hides the window. Without a tray, closing
 exits. Linux notifications use notify-send and contain no message text.
 
-The window can narrow to 380 × 420 logical pixels. Below 700 pixels wide,
+The window can narrow to 380 × 420 logical pixels. Below 560 pixels wide,
 use the menu icon on the left to switch channels. Reopening the Linux launcher
 brings the existing window forward.
 

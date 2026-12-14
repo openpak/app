@@ -105,10 +105,15 @@ void main() {
       expect(find.byType(AppBar), findsNothing);
       expect(find.text('Updates'), findsWidgets);
       expect(find.text('Ask Pakka'), findsNothing);
+      expect(
+        tester.getBottomLeft(find.byKey(const ValueKey('brand-header'))).dy,
+        tester.getBottomLeft(find.byKey(const ValueKey('room-header'))).dy,
+      );
       expect(find.text('Friends'), findsOneWidget);
       expect(find.text('DMs'), findsOneWidget);
       await tester.tap(find.text('DMs'));
       await tester.pumpAndSettle();
+      expect(find.text('english'), findsOneWidget);
       await tester.tap(find.text('New message'));
       await tester.pumpAndSettle();
       await tester.enterText(find.byType(TextField), 'tay');
@@ -120,13 +125,23 @@ void main() {
       await tester.tap(find.byIcon(Icons.send));
       await tester.pumpAndSettle();
       expect(calls, contains('sent-first-dm'));
-      await tester.pageBack();
+      expect(find.text('english'), findsOneWidget);
+      await tester.tap(find.text('Friends'));
       await tester.pumpAndSettle();
-      await tester.pageBack();
+      expect(find.text('Taylor'), findsOneWidget);
+      expect(find.text('DMs'), findsOneWidget);
+      await tester.tap(find.text('Taylor'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('english'));
       await tester.pumpAndSettle();
       expect(find.text('Message #english'), findsOneWidget);
+      expect(find.text('Taylor'), findsNothing);
+      await tester.tap(find.text('Game reports'));
+      await tester.pumpAndSettle();
+      expect(find.text('DMs'), findsOneWidget);
+      await tester.tap(find.text('Updates'));
+      await tester.pumpAndSettle();
+      expect(find.text('Updates'), findsNWidgets(2));
       tester.view.physicalSize = const Size(466, 510);
       await tester.pumpAndSettle();
       expect(find.byTooltip('Channels'), findsOneWidget);

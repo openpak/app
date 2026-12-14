@@ -12,11 +12,33 @@ import 'open_url.dart';
 import 'pakka_page.dart';
 import 'support_page.dart';
 
+/// Uses the same baseline and bottom border as the right-pane app bars.
+class CommunityHeader extends StatelessWidget {
+  const CommunityHeader({super.key, required this.child});
+  final Widget child;
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Container(
+      height: theme.appBarTheme.toolbarHeight ?? kToolbarHeight,
+      decoration: BoxDecoration(
+        border: Border(
+          bottom: BorderSide(
+            color: theme.dividerTheme.color ?? theme.dividerColor,
+          ),
+        ),
+      ),
+      child: child,
+    );
+  }
+}
+
 class CommunityPage extends StatefulWidget {
   const CommunityPage({
     super.key,
     required this.api,
     this.sidebar,
+    this.contentPane,
     this.commands,
     this.onUnread,
   });
@@ -26,6 +48,7 @@ class CommunityPage extends StatefulWidget {
     ValueChanged<String> select,
   )?
   sidebar;
+  final Widget Function(Widget channel)? contentPane;
   final Stream<String>? commands;
   final ValueChanged<int>? onUnread;
   final OpenPakApi api;
@@ -635,70 +658,74 @@ class _CommunityPageState extends State<CommunityPage> {
           children: [
             Material(
               color: const Color(0xff111e2a),
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(16, 8, 6, 8),
-                child: Row(
-                  children: [
-                    Icon(
-                      channel == 'updates'
-                          ? Icons.campaign_outlined
-                          : selected?['private'] == true
-                          ? Icons.lock_outline
-                          : Icons.tag,
-                      color: const Color(0xff70e5d3),
-                      size: 23,
-                    ),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: Text(
-                        reviewing
-                            ? 'Report queue'
-                            : channel == 'updates'
-                            ? 'Updates'
-                            : channel,
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
-                          fontWeight: FontWeight.w800,
-                          fontSize: 19,
+              child: CommunityHeader(
+                key: const ValueKey("room-header"),
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 0, 6, 0),
+                  child: Row(
+                    children: [
+                      Icon(
+                        channel == 'updates'
+                            ? Icons.campaign_outlined
+                            : selected?['private'] == true
+                            ? Icons.lock_outline
+                            : Icons.tag,
+                        color: const Color(0xff70e5d3),
+                        size: 23,
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: Text(
+                          reviewing
+                              ? 'Report queue'
+                              : channel == 'updates'
+                              ? 'Updates'
+                              : channel,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            fontWeight: FontWeight.w800,
+                            fontSize: 19,
+                          ),
                         ),
                       ),
-                    ),
-                    if (selected != null) ...[
-                      if (!reviewing && selected['history'] != false)
+                      if (selected != null) ...[
+                        if (!reviewing && selected['history'] != false)
+                          IconButton(
+                            tooltip: 'Search',
+                            onPressed: findPosts,
+                            icon: const Icon(Icons.search, size: 21),
+                          ),
                         IconButton(
-                          tooltip: 'Search',
-                          onPressed: findPosts,
-                          icon: const Icon(Icons.search, size: 21),
+                          tooltip: selected['muted'] == true
+                              ? 'Unmute'
+                              : 'Mute',
+                          onPressed: () => refresh(
+                            selected['muted'] == true ? 'unmute' : 'mute',
+                          ),
+                          icon: Icon(
+                            selected['muted'] == true
+                                ? Icons.notifications_off_outlined
+                                : Icons.notifications_outlined,
+                            size: 21,
+                          ),
                         ),
-                      IconButton(
-                        tooltip: selected['muted'] == true ? 'Unmute' : 'Mute',
-                        onPressed: () => refresh(
-                          selected['muted'] == true ? 'unmute' : 'mute',
+                        IconButton(
+                          tooltip: 'Channel settings',
+                          isSelected: toolsOpen,
+                          onPressed: () {
+                            setState(() => toolsOpen = !toolsOpen);
+                            if (toolsOpen && timeline.hasClients) {
+                              timeline.jumpTo(0);
+                            }
+                          },
+                          icon: const Icon(Icons.more_horiz),
                         ),
-                        icon: Icon(
-                          selected['muted'] == true
-                              ? Icons.notifications_off_outlined
-                              : Icons.notifications_outlined,
-                          size: 21,
-                        ),
-                      ),
-                      IconButton(
-                        tooltip: 'Channel settings',
-                        isSelected: toolsOpen,
-                        onPressed: () {
-                          setState(() => toolsOpen = !toolsOpen);
-                          if (toolsOpen && timeline.hasClients) {
-                            timeline.jumpTo(0);
-                          }
-                        },
-                        icon: const Icon(Icons.more_horiz),
-                      ),
+                      ],
                     ],
-                  ],
+                  ),
                 ),
               ),
             ),
-            const Divider(height: 1),
             Expanded(
               child: RefreshIndicator(
                 onRefresh: () => refresh(),
@@ -1265,7 +1292,7 @@ class _CommunityPageState extends State<CommunityPage> {
           (next) => refresh('list', {'channel': next}),
         ),
         const VerticalDivider(width: 1),
-        Expanded(child: page),
+        Expanded(child: widget.contentPane?.call(page) ?? page),
       ],
     );
   }
