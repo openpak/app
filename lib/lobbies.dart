@@ -482,121 +482,143 @@ class _LobbiesState extends State<Lobbies> {
     );
   }
 
+  Widget gameArt(String title) => ClipRRect(
+    borderRadius: BorderRadius.circular(10),
+    child: SizedBox.square(
+      dimension: 54,
+      child: FutureBuilder<List<CatalogItem>>(
+        future: widget.catalogue,
+        builder: (_, state) {
+          final cover = lobbyCover(title, state.data ?? const []);
+          const fallback = ColoredBox(
+            color: Color(0x171bcbb9),
+            child: Icon(Icons.sports_esports_outlined, size: 28),
+          );
+          return cover == null
+              ? fallback
+              : Image.network(
+                  widget.api.absolute(cover),
+                  fit: BoxFit.cover,
+                  errorBuilder: (_, _, _) => fallback,
+                );
+        },
+      ),
+    ),
+  );
+
   Widget serverGroup(Map game) {
     final rooms = (game['rooms'] as List).cast<Map>();
     final title = game['title'] as String;
-    final peers = rooms
-        .where((r) => r['private'] != true)
-        .expand((r) => r['players'] as List)
-        .where((p) => p != 'self' && p != '')
-        .toSet();
     final colors = Theme.of(context).colorScheme;
-    final subtle = colors.onSurfaceVariant;
-    final line = colors.outlineVariant.withValues(alpha: .5);
+    final single = rooms.length == 1;
+    final line = colors.outlineVariant.withValues(alpha: .55);
     return Container(
       key: ValueKey(title),
-      margin: const EdgeInsets.only(bottom: 16),
+      margin: const EdgeInsets.only(bottom: 12),
       clipBehavior: Clip.antiAlias,
       decoration: BoxDecoration(
-        color: colors.surface,
+        gradient: sectionGradient(context),
         border: Border.all(color: line),
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: BorderRadius.circular(14),
       ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Container(
-            padding: const EdgeInsets.all(16),
-            decoration: BoxDecoration(gradient: sectionGradient(context)),
-            child: Row(
-              children: [
-                ClipRRect(
-                  borderRadius: BorderRadius.circular(11),
-                  child: SizedBox.square(
-                    dimension: 56,
-                    child: FutureBuilder<List<CatalogItem>>(
-                      future: widget.catalogue,
-                      builder: (_, state) {
-                        final cover = lobbyCover(title, state.data ?? const []);
-                        const fallback = Icon(
-                          Icons.sports_esports_outlined,
-                          size: 33,
-                        );
-                        return cover == null
-                            ? fallback
-                            : Image.network(
-                                widget.api.absolute(cover),
-                                fit: BoxFit.cover,
-                                errorBuilder: (_, _, _) => fallback,
-                              );
-                      },
-                    ),
-                  ),
-                ),
-                const SizedBox(width: 14),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        title,
-                        style: const TextStyle(
-                          fontSize: 17,
-                          fontWeight: FontWeight.w700,
-                        ),
-                      ),
-                      const SizedBox(height: 4),
-                      Wrap(
-                        spacing: 14,
-                        runSpacing: 3,
-                        crossAxisAlignment: WrapCrossAlignment.center,
+      child: Material(
+        color: Colors.transparent,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            if (!single)
+              Padding(
+                padding: const EdgeInsets.all(14),
+                child: Row(
+                  children: [
+                    gameArt(title),
+                    const SizedBox(width: 14),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              const Icon(
-                                Icons.circle,
-                                size: 8,
-                                color: Color(0xff56d99d),
-                              ),
-                              const SizedBox(width: 6),
-                              Text(
-                                "${rooms.length} ${rooms.length == 1 ? 'lobby' : 'lobbies'}",
-                                style: TextStyle(color: subtle, fontSize: 12),
-                              ),
-                            ],
-                          ),
-                          if (peers.isNotEmpty)
-                            Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                const Icon(
-                                  Icons.people_outline,
-                                  size: 16,
-                                  color: Colors.lightBlueAccent,
-                                ),
-                                const SizedBox(width: 5),
-                                Text(
-                                  "${peers.length} ${peers.length == 1 ? 'friend' : 'friends'}",
-                                  style: const TextStyle(
-                                    color: Colors.lightBlueAccent,
-                                    fontSize: 12,
-                                  ),
-                                ),
-                              ],
+                          Text(
+                            title,
+                            style: const TextStyle(
+                              fontWeight: FontWeight.w700,
+                              fontSize: 16,
                             ),
+                          ),
+                          const SizedBox(height: 4),
+                          Text(
+                            '${rooms.length} lobbies',
+                            style: TextStyle(
+                              color: colors.onSurfaceVariant,
+                              fontSize: 13,
+                            ),
+                          ),
                         ],
                       ),
-                    ],
-                  ),
+                    ),
+                  ],
                 ),
-              ],
-            ),
-          ),
-          for (final (i, room) in rooms.indexed) ...[
-            Divider(height: 1, color: line),
-            lobbyTile(title, i, room, rooms.length == 1),
+              ),
+            for (final (i, room) in rooms.indexed) ...[
+              if (!single)
+                Divider(height: 1, color: line, indent: 14, endIndent: 14),
+              lobbyTile(title, i, room, single),
+            ],
           ],
+        ),
+      ),
+    );
+  }
+
+  Widget occupancy(int count, int capacity) {
+    final scheme = Theme.of(context).colorScheme;
+    final accent = scheme.primary;
+    final track = scheme.onSurface.withValues(alpha: .15);
+    return Semantics(
+      label: '$count of $capacity players',
+      excludeSemantics: true,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.end,
+        children: [
+          Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(Icons.people_alt_outlined, color: accent, size: 18),
+              const SizedBox(width: 6),
+              Text(
+                '$count / $capacity',
+                style: const TextStyle(
+                  fontSize: 15,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 7),
+          if (capacity > 0 && capacity <= 16)
+            Row(
+              children: [
+                for (var i = 0; i < capacity; i++) ...[
+                  if (i > 0) const SizedBox(width: 3),
+                  Expanded(
+                    child: Container(
+                      height: 5,
+                      decoration: BoxDecoration(
+                        color: i < count ? accent : track,
+                        borderRadius: BorderRadius.circular(2),
+                      ),
+                    ),
+                  ),
+                ],
+              ],
+            )
+          else if (capacity > 0)
+            LinearProgressIndicator(
+              value: count / capacity,
+              minHeight: 5,
+              backgroundColor: track,
+              color: accent,
+            ),
         ],
       ),
     );
@@ -605,109 +627,134 @@ class _LobbiesState extends State<Lobbies> {
   Widget lobbyTile(String title, int index, Map room, bool single) {
     final members = (room['players'] as List).cast<String>();
     final capacity = room['capacity'] as int;
-    final free = capacity - members.length;
     final private = room['private'] == true;
+    final friendsHere = private
+        ? 0
+        : members.where((id) => id.isNotEmpty && id != 'self').toSet().length;
     final scheme = Theme.of(context).colorScheme;
-    final accent = private
-        ? const Color(0xffe6ad63)
-        : free > 0
-        ? scheme.primary
-        : scheme.onSurfaceVariant;
-    final label = private
-        ? 'Private'
-        : free == 0
-        ? 'Full'
-        : "$free open ${free == 1 ? 'seat' : 'seats'}";
-    return ExpansionTile(
-      key: PageStorageKey((title, index, private)),
-      initiallyExpanded: single && !private,
-      shape: const Border(),
-      collapsedShape: const Border(),
-      tilePadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 5),
-      childrenPadding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
-      expandedCrossAxisAlignment: CrossAxisAlignment.stretch,
-      title: Row(
-        children: [
-          Expanded(
-            child: Text(
-              'Lobby ${index + 1}',
-              style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w700),
-            ),
-          ),
-          const Icon(Icons.group_outlined, size: 17),
-          const SizedBox(width: 6),
-          Text(
-            '${members.length}/$capacity',
-            style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
-          ),
-        ],
+    final tint = private ? const Color(0xffffc477) : scheme.primary;
+    final badge = DecoratedBox(
+      decoration: BoxDecoration(
+        color: tint.withValues(alpha: .1),
+        borderRadius: BorderRadius.circular(6),
       ),
-      subtitle: Padding(
-        padding: const EdgeInsets.only(top: 5),
-        child: Wrap(
-          crossAxisAlignment: WrapCrossAlignment.center,
-          spacing: 9,
-          runSpacing: 4,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
           children: [
-            Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Icon(
-                  private ? Icons.lock_outline : Icons.public,
-                  size: 14,
-                  color: scheme.onSurfaceVariant,
-                ),
-                const SizedBox(width: 5),
-                Text(
-                  private ? 'Invite only' : 'Public matchmaking',
-                  style: TextStyle(
-                    fontSize: 12,
-                    color: scheme.onSurfaceVariant,
-                  ),
-                ),
-              ],
+            Icon(
+              private ? Icons.lock_outline_rounded : Icons.public_rounded,
+              size: 14,
+              color: tint,
             ),
+            const SizedBox(width: 5),
             Text(
-              label,
+              private ? 'Restricted' : 'Public',
               style: TextStyle(
-                color: accent,
-                fontWeight: FontWeight.w600,
+                color: tint,
                 fontSize: 12,
+                fontWeight: FontWeight.w600,
               ),
             ),
           ],
         ),
       ),
-      children: [
-        if (private)
-          const Text('Player identities and join codes are hidden.')
-        else
-          LayoutBuilder(
-            builder: (_, box) {
-              final columns = box.maxWidth >= 460 ? 2 : 1;
-              return Wrap(
-                spacing: 10,
-                runSpacing: 8,
+    );
+    final summary = LayoutBuilder(
+      builder: (_, box) {
+        final compact =
+            box.maxWidth < 380 ||
+            MediaQuery.textScalerOf(context).scale(14) > 19;
+        final meter = occupancy(members.length, capacity);
+        return Row(
+          children: [
+            if (single) ...[gameArt(title), const SizedBox(width: 14)],
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  for (final (i, peer) in members.indexed)
-                    Container(
-                      width: (box.maxWidth - 10 * (columns - 1)) / columns,
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 10,
-                        vertical: 8,
-                      ),
-                      decoration: BoxDecoration(
-                        color: Theme.of(
-                          context,
-                        ).scaffoldBackgroundColor.withValues(alpha: .6),
-                        borderRadius: BorderRadius.circular(10),
-                      ),
-                      child: player(peer, i),
+                  Text(
+                    single ? title : 'Lobby ${index + 1}',
+                    style: TextStyle(
+                      fontSize: single ? 16 : 14,
+                      fontWeight: FontWeight.w700,
                     ),
+                  ),
+                  const SizedBox(height: 6),
+                  Wrap(
+                    spacing: 10,
+                    runSpacing: 6,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    children: [
+                      if (private)
+                        Tooltip(
+                          message:
+                              'Player identities and join codes are hidden.',
+                          child: badge,
+                        )
+                      else
+                        badge,
+                      if (!private && capacity == members.length)
+                        const Text('Full'),
+                      if (friendsHere > 0)
+                        Text(
+                          "$friendsHere ${friendsHere == 1 ? 'friend' : 'friends'}",
+                          style: const TextStyle(color: Colors.lightBlueAccent),
+                        ),
+                    ],
+                  ),
+                  if (compact) ...[const SizedBox(height: 8), meter],
                 ],
-              );
-            },
-          ),
+              ),
+            ),
+            if (!compact) ...[
+              const SizedBox(width: 14),
+              SizedBox(width: 124, child: meter),
+            ],
+          ],
+        );
+      },
+    );
+    if (private) {
+      return Padding(padding: const EdgeInsets.all(14), child: summary);
+    }
+    return ExpansionTile(
+      key: PageStorageKey((title, index, single)),
+      initiallyExpanded: single,
+      shape: const Border(),
+      collapsedShape: const Border(),
+      backgroundColor: Colors.transparent,
+      collapsedBackgroundColor: Colors.transparent,
+      tilePadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+      childrenPadding: const EdgeInsets.fromLTRB(14, 0, 14, 14),
+      expandedCrossAxisAlignment: CrossAxisAlignment.stretch,
+      title: summary,
+      children: [
+        LayoutBuilder(
+          builder: (_, box) {
+            final columns = box.maxWidth >= 460 ? 2 : 1;
+            return Wrap(
+              spacing: 10,
+              runSpacing: 8,
+              children: [
+                for (final (i, peer) in members.indexed)
+                  Container(
+                    width: (box.maxWidth - 10 * (columns - 1)) / columns,
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 10,
+                      vertical: 8,
+                    ),
+                    decoration: BoxDecoration(
+                      color: scheme.surface.withValues(alpha: .6),
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                    child: player(peer, i),
+                  ),
+              ],
+            );
+          },
+        ),
       ],
     );
   }

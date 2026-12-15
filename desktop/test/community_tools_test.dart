@@ -450,15 +450,17 @@ void main() {
     expect(find.text('Splatoon 2'), findsNothing);
     expect(find.text('Empty'), findsNothing);
     expect(find.text('ARMS'), findsOneWidget);
-    expect(find.text('Private'), findsOneWidget);
-    await tester.tap(find.text('Lobby 2'));
-    await tester.pumpAndSettle();
+    expect(find.text('Restricted'), findsOneWidget);
+    expect(find.text('Invite only'), findsNothing);
+    expect(find.text('2 / 4'), findsOneWidget);
+    expect(find.text('2 / 2'), findsOneWidget);
     expect(
-      find.text('Player identities and join codes are hidden.'),
-      findsOneWidget,
+      find.ancestor(
+        of: find.text('Lobby 2'),
+        matching: find.byType(ExpansionTile),
+      ),
+      findsNothing,
     );
-    await tester.tap(find.text('Lobby 2'));
-    await tester.pumpAndSettle();
     await tester.tap(find.text('Lobby 1'));
     await tester.pumpAndSettle();
     expect(find.text('Player 2'), findsOneWidget);
@@ -482,4 +484,68 @@ void main() {
     expect(find.text('Player bbbb'), findsOneWidget);
     expect(find.text('Join lobby'), findsOneWidget);
   });
+  for (final width in [714.0, 360.0]) {
+    testWidgets(
+      'Single restricted lobby at $width hides roster and duplicate heading',
+      (tester) async {
+        tester.view.physicalSize = Size(width, 600);
+        tester.view.devicePixelRatio = 1;
+        addTearDown(tester.view.reset);
+        final api = OpenPakApi(
+          baseUrl: 'https://test.invalid',
+          client: MockClient((req) async {
+            if (req.url.path.endsWith('/community/lobbies')) {
+              return http.Response(
+                jsonEncode({
+                  'games': [
+                    {
+                      'title': 'Mario Kart 8 Deluxe',
+                      'available': true,
+                      'rooms': [
+                        {
+                          'private': true,
+                          'capacity': 12,
+                          'players': ['hidden-peer'],
+                        },
+                      ],
+                    },
+                    {
+                      'title': 'Super Smash Bros. Ultimate',
+                      'available': true,
+                      'rooms': [
+                        {
+                          'capacity': 4,
+                          'players': ['', ''],
+                        },
+                      ],
+                    },
+                  ],
+                }),
+                200,
+              );
+            }
+            return http.Response(
+              '{"channels":[],"lobbies":[],"friends":[]}',
+              200,
+            );
+          }),
+        );
+        await tester.pumpWidget(
+          MaterialApp(
+            theme: desktopTheme(),
+            home: Lobbies(api: api, catalogue: Future.value([])),
+          ),
+        );
+        await tester.pumpAndSettle();
+        expect(find.text('Mario Kart 8 Deluxe'), findsOneWidget);
+        expect(find.text('Lobby 1'), findsNothing);
+        expect(find.text('1 / 12'), findsOneWidget);
+        expect(find.text('Restricted'), findsOneWidget);
+        expect(find.text('hidden-peer'), findsNothing);
+        expect(find.text('Invite only'), findsNothing);
+        expect(find.text('Player 2'), findsOneWidget);
+        expect(tester.takeException(), isNull);
+      },
+    );
+  }
 }

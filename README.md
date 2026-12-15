@@ -170,7 +170,7 @@ the public status dashboard and refreshes once per minute while active.
 
 Use Share to send a reference and optional note to another writable channel. Previews require access to the original post. New messages appear at the bottom. Scroll up to load earlier history. Public Community groups and player limits are in Lobbies. The message composer has no room-size menu.
 
-Choose Game servers in Lobbies to search supported public matchmaking rooms. Only games with visible occupied rooms appear. The game server list refreshes every five seconds while open. Very brief rooms can disappear between checks. Only the viewer and visible friends have identifiable slots. Community groups are listed separately. OpenVerse shows verified handles and withholds unresolved posts.
+Choose Game servers in Lobbies to search supported public matchmaking rooms. Only games with visible occupied rooms appear. The bar shows occupied slots. Public rooms expand to show players. Restricted rooms show counts only. The game server list refreshes every five seconds while open. Very brief rooms can disappear between checks. Only the viewer and visible friends have identifiable slots. Community groups are listed separately. OpenVerse shows verified handles and withholds unresolved posts.
 
 On desktop, the sidebar avatar opens the presence dropdown and the gear opens searchable preferences. Online switches to Away after five idle minutes in the app. Manual Away, Do not disturb and Invisible persist. Toggle the shortcut section beside the logo to hide or show Rules, Status and the other shortcuts for this account.
 

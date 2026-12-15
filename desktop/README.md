@@ -74,7 +74,7 @@ Rules is a snapshot of the Discord post. Status reads the public network-wide
 dashboard without sending account credentials.
 
 Select your avatar for the presence dropdown. Online switches to Away after five idle minutes in the app. The gear opens searchable preferences. The arrow beside OpenPak toggles the shortcuts, including Rules and Status, and remembers your choice. Channel descriptions stay in the header.
-Share sends a post link with an optional note. Lobbies shows public matchmaking from supported game servers. Search by game and expand a room to see occupancy and visible friends. Community groups have a separate tab. Private sessions stay hidden in public discovery. The single-account pilot can show anonymous private occupancy on supported servers.
+Share sends a post link with an optional note. Lobbies shows public matchmaking from supported game servers. Search by game, check the occupancy bar and expand a public room to see visible friends. Restricted rooms show counts without an expandable roster. Community groups have a separate tab. Private sessions stay hidden in public discovery. The single-account pilot can show anonymous private occupancy on supported servers.
 Staff tools include incident and report queues, audit logs, and a ticket desk restricted to authorized site administrators. Pakka drafts require review. Opening a T3 Code thread requires confirmation.
 
 Use the plus buttons beside Games and Platforms to manage local shortcuts per account. The Games picker searches the OpenVerse catalogue. Removing a shortcut preserves the community and its posts. Staff Logs is one filterable timeline. The server decides which events are visible. Ticket attachments open through the site's administrator route in the system browser.
