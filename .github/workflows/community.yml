@@ -1,5 +1,10 @@
 name: Community builds
 on:
+  workflow_call:
+    inputs:
+      desktop_only:
+        type: boolean
+        default: false
   workflow_dispatch:
     inputs:
       apple_silicon:
@@ -9,13 +14,13 @@ on:
   pull_request:
   push:
     branches: [community-pilot-468, main]
-    tags: ['v*.*.*']
 
 permissions:
   contents: read
 
 jobs:
   android:
+    if: ${{ !inputs.desktop_only }}
     runs-on: ubuntu-24.04
     timeout-minutes: 50
     steps:
@@ -64,6 +69,7 @@ jobs:
           path: build/app/outputs/flutter-apk/app-*-release.apk
           if-no-files-found: error
   ios:
+    if: ${{ !inputs.desktop_only }}
     uses: ./.github/workflows/ios.yml
     with:
       apple_silicon: ${{ inputs.apple_silicon || false }}
@@ -181,4 +187,19 @@ jobs:
         with:
           name: OpenPak-${{ matrix.os }}-${{ matrix.arch }}
           path: desktop/package/
+          if-no-files-found: error
+
+      - uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff
+        with:
+          go-version: '1.27.x'
+          cache: false
+      - name: Test release launcher
+        working-directory: desktop/tool/release
+        run: go test ./...
+      - name: Bundle standalone release updater
+        run: python tool/release/package.py ${{ matrix.os }} ${{ matrix.arch }}
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        with:
+          name: Community-release-${{ matrix.os }}-${{ matrix.arch }}
+          path: desktop/release-assets/*.zip
           if-no-files-found: error

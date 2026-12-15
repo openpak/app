@@ -6,6 +6,8 @@ import 'theme.dart';
 import 'package:intl/intl.dart';
 import 'api.dart';
 import 'network_status.dart';
+import 'pakka_page.dart' show PakkaAvatar;
+import 'widgets.dart' show Avatar;
 
 const staffTools = {'tickets', 'alerts', 'moderation', 'logs'};
 
@@ -436,7 +438,7 @@ class _StaffPanelState extends State<StaffPanel> {
                 Flexible(
                   child: SectionTab(
                     icon: internal ? Icons.lock_outline : Icons.reply,
-                    label: internal ? 'Internal note' : 'Reply to player',
+                    label: internal ? 'Internal note' : 'Reply as Pakka',
                     selected: internal == note,
                     onTap: busy || draft.text.isNotEmpty
                         ? null
@@ -549,6 +551,9 @@ class _StaffPanelState extends State<StaffPanel> {
         ? colors.primary
         : colors.onSurfaceVariant;
     final file = m['attachment'];
+    final creator = data?['ticket']?['creator'] as Map?;
+    final handle = creator?['handle'] as String? ?? '';
+    final url = creator?['avatar_url'] as String? ?? '';
     return Card(
       margin: const EdgeInsets.only(bottom: 12),
       color: internal ? colors.tertiaryContainer : null,
@@ -559,23 +564,36 @@ class _StaffPanelState extends State<StaffPanel> {
           children: [
             Row(
               children: [
-                Icon(
-                  internal
-                      ? Icons.lock_outline
-                      : staff
-                      ? Icons.support_agent
-                      : Icons.person_outline,
-                  color: accent,
-                  size: 19,
-                ),
+                if (internal)
+                  Icon(Icons.lock_outline, color: accent, size: 19)
+                else if (staff)
+                  const PakkaAvatar(size: 30)
+                else if (handle.isNotEmpty)
+                  SizedBox.square(
+                    dimension: 30,
+                    child: FittedBox(
+                      child: Avatar(
+                        name: handle,
+                        avatarUrl: url.startsWith('/media/avatars/')
+                            ? widget.api.absolute(url)
+                            : null,
+                      ),
+                    ),
+                  )
+                else
+                  Icon(Icons.person_outline, color: accent, size: 22),
                 const SizedBox(width: 7),
                 Expanded(
                   child: Text(
                     internal
                         ? 'Internal note'
                         : staff
-                        ? 'Staff'
-                        : 'Player',
+                        ? 'Pakka'
+                        : handle.isEmpty
+                        ? 'Player'
+                        : '@$handle',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
                     style: TextStyle(
                       fontWeight: FontWeight.bold,
                       fontSize: 14,

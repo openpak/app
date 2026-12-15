@@ -12,6 +12,7 @@ import 'switcher.dart';
 import 'profile.dart';
 import 'preferences.dart';
 import 'app_updates.dart';
+import 'release_updates.dart';
 import 'package:flutter/services.dart';
 import 'shared/widgets.dart' show AccountAvatar;
 import 'shared/chat_page.dart';
@@ -432,15 +433,16 @@ class _DesktopState extends State<Desktop> with TrayListener, WindowListener {
     syncPresence(next);
   }
 
-  final updater = const PilotUpdater();
+  final PilotUpdater updater =
+      ReleaseUpdater.fromEnvironment() ?? const PilotUpdater();
   final pendingUpdate = ValueNotifier<int?>(null);
   Timer? updatePoll;
   bool managed = false;
   Future<void> readBuild() async {
     try {
-      if (!await File(updater.launcher).exists()) return;
+      if (!updater.stable && !await File(updater.launcher).exists()) return;
       final data = await updater.builds();
-      if (!mounted || !updater.installed(data)) return;
+      if (!mounted || (!updater.stable && !updater.installed(data))) return;
       managed = true;
       pendingUpdate.value = data.pending;
     } catch (_) {
@@ -468,7 +470,9 @@ class _DesktopState extends State<Desktop> with TrayListener, WindowListener {
 
   Future<void> preferences([int start = 0]) async {
     if (profileMenu.isOpen) profileMenu.close();
-    if (Platform.isLinux && widget.useTray && !managed) await readBuild();
+    if ((Platform.isLinux || updater.stable) && widget.useTray && !managed) {
+      await readBuild();
+    }
     if (!mounted) return;
     if (user == null) await loadUser();
     if (!mounted || !signed) return;
@@ -1020,8 +1024,19 @@ class _DesktopState extends State<Desktop> with TrayListener, WindowListener {
     HardwareKeyboard.instance.addHandler(keyActivity);
     restore();
     if (widget.useTray) initTray();
-    if (Platform.isLinux && widget.useTray) {
-      readBuild();
+    if ((Platform.isLinux || updater.stable) && widget.useTray) {
+      if (updater case final ReleaseUpdater release) {
+        WidgetsBinding.instance.addPostFrameCallback((_) async {
+          try {
+            await release.request('ready');
+            await readBuild();
+          } catch (_) {
+            // A standalone client remains usable when its launcher exits.
+          }
+        });
+      } else {
+        readBuild();
+      }
       updatePoll = Timer.periodic(
         const Duration(minutes: 1),
         (_) => readBuild(),

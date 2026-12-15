@@ -20,7 +20,14 @@ env:
   DRY_RUN: ${{ github.event_name == 'workflow_dispatch' && inputs.dry_run }}
 
 jobs:
+  desktop:
+    uses: ./.github/workflows/community.yml
+    permissions:
+      contents: read
+    with:
+      desktop_only: true
   apk:
+    needs: desktop
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
@@ -113,10 +120,23 @@ jobs:
             exit 1
           fi
 
+      - name: Gather verified desktop packages
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          pattern: Community-release-*
+          merge-multiple: true
+          path: desktop-assets
+      - name: Require all five desktop packages before publication
+        run: |
+          for target in linux-x64 linux-arm64 windows-x64 windows-arm64 macos-universal; do
+            unzip -tq "desktop-assets/OpenPak-Community-$target.zip"
+          done
       - name: GitHub Release
         if: env.DRY_RUN != 'true'
         uses: softprops/action-gh-release@3bb12739c298aeb8a4eeaf626c5b8d85266b0e65 # v2
         with:
-          files: build/app/outputs/flutter-apk/app-*-release.apk
+          files: |
+            build/app/outputs/flutter-apk/app-*-release.apk
+            desktop-assets/OpenPak-Community-*.zip
           fail_on_unmatched_files: true
           body_path: ${{ runner.temp }}/notes.md

@@ -328,6 +328,7 @@ void main() {
               {'id': 1, 'subject': 'Help', 'category': 'Setup'},
             ],
             'ticket': {
+              'creator': {'handle': 'player1'},
               'subject': 'Help',
               'status': 'open',
               'category': 'Setup',
@@ -367,6 +368,9 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('#1  Help'));
     await tester.pumpAndSettle();
+    expect(find.text('@player1'), findsOneWidget);
+    expect(find.text('Pakka'), findsOneWidget);
+    expect(find.text('Reply as Pakka'), findsOneWidget);
     expect(tester.getBottomLeft(find.text('Send reply')).dy, greaterThan(830));
     for (final size in [const Size(320, 640), const Size(675, 920)]) {
       tester.view.physicalSize = size;

@@ -1,3 +1,4 @@
+import 'pakka_page.dart' show PakkaAvatar;
 import 'dart:typed_data';
 
 import 'package:file_picker/file_picker.dart';
@@ -527,8 +528,12 @@ class _MessageCard extends StatelessWidget {
           children: [
             Row(
               children: [
+                if (message.fromStaff) ...[
+                  const PakkaAvatar(size: 28),
+                  const SizedBox(width: 8),
+                ],
                 Text(
-                  message.fromStaff ? l.supportStaff : l.supportYou,
+                  message.fromStaff ? 'Pakka' : l.supportYou,
                   style: TextStyle(
                     fontFamily: uiFont,
                     fontWeight: FontWeight.w800,

@@ -387,3 +387,9 @@ While Updates is open, the app refreshes the published Pakka archive about once 
 ### Private welcome in Updates
 
 The first channel list that creates a new membership enables a private Pakka welcome with setup guides, rules and help. Existing memberships remain unchanged. Choosing **Got it** saves dismissal on the account across web and native clients. Visiting a guide leaves the card available. No greeting is posted to public channels or sent as a DM.
+
+### Desktop release launcher and support identity
+
+Stable release ZIPs include a launcher for Linux and Windows on x64 and ARM64, and a universal macOS launcher. Extract the complete package. Use the top-level launcher to check GitHub Releases automatically on startup and hourly, or use Preferences → App updates. Automatic downloads can be disabled. Staged updates activate at next launch or confirmed restart. The previous version is retried if the new client fails to acknowledge startup. Pilot downloads require a one-time switch to a release package. Android retains its signed APK update prompt. Desktop ZIPs use GitHub's same-origin SHA-256 metadata, without independent publisher signing or notarization.
+
+Public-facing ticket replies show Pakka. Internal notes remain staff-only. Staff see the verified handle and avatar on linked ticket details. Unlinked tickets retain the generic Player label.

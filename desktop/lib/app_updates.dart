@@ -14,6 +14,8 @@ typedef UpdateState = ({
 
 class PilotUpdater {
   const PilotUpdater();
+  bool get stable => false;
+  String version(int value) => 'Build $value';
   static const service = 'openpak-community-update.service';
   static const timer = 'openpak-community-update.timer';
   String get home => Platform.environment['HOME']!;
@@ -170,8 +172,9 @@ class _UpdatePanelState extends State<UpdatePanel> {
       widget.onBuild(next.build);
       timer = Timer(Duration(seconds: next.checking ? 2 : 30), () => run());
     } catch (_) {
-      error =
-          'Could not reach the Linux updater. Check your user services and retry.';
+      error = widget.updater.stable
+          ? 'Could not reach the release launcher. Reopen Community from the original application.'
+          : 'Could not reach the Linux updater. Check your user services and retry.';
     } finally {
       if (mounted) {
         setState(() {
@@ -253,7 +256,7 @@ class _UpdatePanelState extends State<UpdatePanel> {
                       Expanded(
                         child: Text(
                           pending != null
-                              ? 'Build $pending ready'
+                              ? '${widget.updater.version(pending)} ready'
                               : checking
                               ? 'Checking for updates…'
                               : s.failed
@@ -268,7 +271,9 @@ class _UpdatePanelState extends State<UpdatePanel> {
                   ),
                   const SizedBox(height: 10),
                   Text(
-                    'Linux pilot · ${s.build.active == 0 ? "Original installation" : "Installed build ${s.build.active}"}',
+                    widget.updater.stable
+                        ? 'GitHub Releases · ${widget.updater.version(s.build.active)}'
+                        : 'Linux pilot · ${s.build.active == 0 ? "Original installation" : "Installed build ${s.build.active}"}',
                   ),
                   if (s.lastCheck.isNotEmpty)
                     Text(
@@ -290,10 +295,12 @@ class _UpdatePanelState extends State<UpdatePanel> {
                       ),
                     ),
                   if (s.failed && !checking)
-                    const Padding(
-                      padding: EdgeInsets.only(top: 12),
+                    Padding(
+                      padding: const EdgeInsets.only(top: 12),
                       child: Text(
-                        'Check your connection and GitHub CLI sign-in. Your installed build is unchanged.',
+                        widget.updater.stable
+                            ? 'The update could not be verified or started. Your installed release is still available.'
+                            : 'Check your connection and GitHub CLI sign-in. Your installed build is unchanged.',
                       ),
                     ),
                   const SizedBox(height: 14),
@@ -326,8 +333,10 @@ class _UpdatePanelState extends State<UpdatePanel> {
           SwitchListTile(
             contentPadding: EdgeInsets.zero,
             title: const Text('Automatic updates'),
-            subtitle: const Text(
-              'Check GitHub hourly and download new pilot builds. Turning this off keeps any downloaded update.',
+            subtitle: Text(
+              widget.updater.stable
+                  ? 'Check for stable releases on launch and hourly while running. Verified downloads apply when you reopen Community.'
+                  : 'Check GitHub hourly and download new pilot builds. Turning this off keeps any downloaded update.',
             ),
             value: s.automatic,
             onChanged: busy

@@ -49,3 +49,4 @@ app.*.map.json
 /lib/shared/
 /assets/pakka.png
 /assets/fonts/
+/release-assets/

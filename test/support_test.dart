@@ -204,7 +204,8 @@ void main() {
     expect(find.text('I cannot sign in'), findsOneWidget);
     expect(find.text('Try the reset link'), findsOneWidget);
     expect(tester.getTopLeft(find.text('I cannot sign in')).dy, lessThan(tester.getTopLeft(find.text('Try the reset link')).dy));
-    expect(find.text('OpenPak team'), findsOneWidget);
+    expect(find.text('Pakka'), findsOneWidget);
+    expect(find.text('OpenPak team'), findsNothing);
     await tester.enterText(find.byType(TextField).first, 'More');
     await tester.ensureVisible(find.widgetWithText(FilledButton, 'Reply'));
     await tester.tap(find.widgetWithText(FilledButton, 'Reply'));
