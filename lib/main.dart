@@ -4,6 +4,9 @@ import 'package:app_links/app_links.dart';
 import 'package:flutter/material.dart';
 
 import 'api.dart';
+import 'voice_host.dart';
+import 'voice_page.dart';
+import 'live.dart';
 import 'dashboard.dart';
 import 'push.dart';
 import 'crash_reports.dart';
@@ -64,10 +67,13 @@ class _OpenPakAppState extends State<OpenPakApp> {
   @override
   void dispose() {
     _links?.cancel();
+    _calls.dispose();
     super.dispose();
   }
 
   final _session = Session();
+  final _calls = VoiceController();
+  bool _openingVoice = false;
   final _api = OpenPakApi(baseUrl: baseUrl);
   final _navigator = GlobalKey<NavigatorState>();
   final _updates = UpdateChecker();
@@ -83,6 +89,8 @@ class _OpenPakAppState extends State<OpenPakApp> {
     // sign-in form instead of every tab failing to load forever.
     _links = AppLinks().uriLinkStream.listen(_open, onError: (Object _) {});
     _api.onUnauthorized = () {
+      LiveChanges.of(_api).stop();
+      unawaited(_calls.leave());
       unawaited(OverviewCache.clear());
       unawaited(Push.stop(_api));
       _navigator.currentState?.popUntil((route) => route.isFirst);
@@ -146,6 +154,8 @@ class _OpenPakAppState extends State<OpenPakApp> {
   }
 
   Future<void> _onSignedOut() async {
+    LiveChanges.of(_api).stop();
+    await _calls.leave();
     await Push.stop(_api);
     await OverviewCache.clear();
     try {
@@ -179,7 +189,25 @@ class _OpenPakAppState extends State<OpenPakApp> {
             _api.language = Localizations.localeOf(context).toLanguageTag();
             crashReporter.locale = _api.language;
             // The preview bar lives here so it is on every page, pushed ones too.
-            return ThemePreviewHost(controller: _themes, child: child!);
+            return ThemePreviewHost(
+              controller: _themes,
+              child: VoiceStrip(
+                controller: _calls,
+                open: () async {
+                  final nav = _navigator.currentState;
+                  if (nav == null || _openingVoice) return;
+                  _openingVoice = true;
+                  try {
+                    await nav.push(
+                      MaterialPageRoute(builder: (_) => VoicePage(api: _api)),
+                    );
+                  } finally {
+                    _openingVoice = false;
+                  }
+                },
+                child: child!,
+              ),
+            );
           },
           home: _restoring
               ? const Scaffold(body: Center(child: CircularProgressIndicator()))

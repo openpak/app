@@ -15,6 +15,8 @@ import 'shared/community_page.dart';
 import 'shared/lobbies.dart';
 import 'shared/l10n.dart';
 import 'shared/voice_page.dart';
+import 'shared/voice_host.dart';
+import 'shared/live.dart';
 import 'shared/session.dart';
 import 'shared/support_page.dart';
 import 'shared/theme.dart';
@@ -99,6 +101,7 @@ class _DesktopState extends State<Desktop> with TrayListener, WindowListener {
   String? section;
   Account? user;
   final muted = ValueNotifier(false);
+  late final calls = VoiceController(muted: muted);
   Future<void> loadUser() async {
     final token = api.token;
     try {
@@ -819,6 +822,8 @@ class _DesktopState extends State<Desktop> with TrayListener, WindowListener {
     if (!mounted || !signed) return;
     heartbeat?.cancel();
     idleTimer?.cancel();
+    LiveChanges.of(api).stop();
+    unawaited(calls.leave());
     idle = false;
     mode = 'online';
     nav.currentState?.popUntil((route) => route.isFirst);
@@ -868,12 +873,25 @@ class _DesktopState extends State<Desktop> with TrayListener, WindowListener {
   Future<void> initTray() async {
     if (!await trayAvailable() || !mounted) return;
     trayManager.addListener(this);
+    calls.addListener(_trayVoice);
     windowManager.addListener(this);
     await drawTray();
     await windowManager.setPreventClose(true);
     timer = Timer.periodic(const Duration(seconds: 15), (_) {
       if (hidden && signed) commands.add('refresh');
     });
+  }
+
+  (bool, bool)? _lastVoice;
+  void _trayVoice() {
+    final session = calls.session;
+    final next = (
+      session != null && session.failure == null,
+      session?.muted ?? false,
+    );
+    if (_lastVoice == next) return;
+    _lastVoice = next;
+    unawaited(drawTray());
   }
 
   Future<void> drawTray() async {
@@ -892,6 +910,15 @@ class _DesktopState extends State<Desktop> with TrayListener, WindowListener {
           MenuItem(key: 'updates', label: 'Updates'),
           MenuItem(key: 'messages', label: 'DMs'),
           MenuItem(key: 'help', label: 'Help'),
+          if (calls.session != null && calls.session!.failure == null) ...[
+            MenuItem.separator(),
+            MenuItem(key: 'voice', label: 'Return to voice'),
+            MenuItem(
+              key: 'voice-mute',
+              label: muted.value ? 'Unmute microphone' : 'Mute microphone',
+            ),
+            MenuItem(key: 'voice-leave', label: 'Leave voice'),
+          ],
           MenuItem.separator(),
           MenuItem(key: 'read_all', label: 'Mark all as read ($count)'),
           MenuItem(
@@ -923,6 +950,7 @@ class _DesktopState extends State<Desktop> with TrayListener, WindowListener {
       await windowManager.destroy();
       return;
     }
+    if (calls.session != null) muted.value = true;
     hidden = true;
     await windowManager.hide();
   }
@@ -949,7 +977,16 @@ class _DesktopState extends State<Desktop> with TrayListener, WindowListener {
   @override
   void onTrayMenuItemClick(MenuItem item) async {
     final key = item.key;
+    if (key == 'voice-leave') {
+      await calls.leave();
+      return;
+    }
+    if (key == 'voice-mute') {
+      if (calls.session != null) muted.value = !muted.value;
+      return;
+    }
     if (key == 'quit') {
+      await calls.leave();
       await trayManager.destroy();
       await windowManager.destroy();
       return;
@@ -1051,6 +1088,7 @@ class _DesktopState extends State<Desktop> with TrayListener, WindowListener {
     api.onUnauthorized = null;
     timer?.cancel();
     commands.close();
+    calls.dispose();
     muted.dispose();
     audience.dispose();
     if (widget.useTray) {
@@ -1581,7 +1619,13 @@ class _DesktopState extends State<Desktop> with TrayListener, WindowListener {
       onPointerHover: (_) => activity(),
       onPointerMove: (_) => activity(),
       onPointerSignal: (_) => activity(),
-      child: DesktopChrome(child: child!),
+      child: DesktopChrome(
+        child: VoiceStrip(
+          controller: calls,
+          open: () => open('voice'),
+          child: child!,
+        ),
+      ),
     ),
     debugShowCheckedModeBanner: false,
     title: 'OpenPak Community',

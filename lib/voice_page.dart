@@ -6,6 +6,7 @@ import 'player_avatar.dart';
 import 'l10n.dart';
 import 'theme.dart';
 import 'voice.dart';
+import 'voice_host.dart';
 import 'widgets.dart';
 
 /// "splatoon-2" -> "Splatoon 2": the title server's name for a game, readable.
@@ -13,8 +14,7 @@ String gameName(String title) =>
     title.split('-').where((w) => w.isNotEmpty).map((w) => '${w[0].toUpperCase()}${w.substring(1)}').join(' ');
 
 /// Voice chat: the room of the game you are in, found by itself, or a room
-/// joined by its code. Once joined, the page is the call: who is there, who
-/// is talking, mute and leave.
+/// joined by its code. VoiceHost keeps an active call alive between pages.
 class VoicePage extends StatefulWidget {
   const VoicePage({super.key, required this.api, this.desktop = false, this.microphoneMuted, this.sessionFactory = VoiceSession.new});
   final OpenPakApi api;
@@ -36,14 +36,35 @@ class _VoicePageState extends State<VoicePage> {
   late Future<List<Map>> _rooms;
   late Timer _timer;
   final _code = TextEditingController();
-  VoiceSession? _session;
+  VoiceController? _controller;
+  bool _owns = false;
+  VoiceSession? get _session => _controller?.session;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_controller != null) return;
+    final host = VoiceHost.of(context);
+    _owns = host == null;
+    _controller = host ?? VoiceController(muted: widget.microphoneMuted);
+    _controller!.addListener(_changed);
+    if (_session == null) _reload();
+  }
+
+  void _changed() {
+    if (!mounted) return;
+    if (_session == null) {
+      _reload();
+    } else {
+      setState(() {});
+    }
+  }
+
   bool _busy = false;
 
   @override
   void initState() {
     super.initState();
-    widget.microphoneMuted?.addListener(_syncMic);
-    _reload();
     _timer=Timer.periodic(const Duration(seconds:20),(_){
       if(_session==null&&!_busy&&ModalRoute.of(context)?.isCurrent==true&&WidgetsBinding.instance.lifecycleState==AppLifecycleState.resumed)_reload();
     });
@@ -56,40 +77,16 @@ class _VoicePageState extends State<VoicePage> {
 
   @override
   void dispose() {
-    widget.microphoneMuted?.removeListener(_syncMic);
-    _session?.dispose();
+    _controller?.removeListener(_changed);
+    if (_owns) _controller?.dispose();
     _timer.cancel();
     _code.dispose();
     super.dispose();
   }
 
-  Future<void> _join(String code) async {
-    final s = widget.sessionFactory(widget.api, code);
-    s.addListener(_changed);
-    setState(() => _session = s);
-    _syncMic();
-    await s.start();
-  }
-
-  void _syncMic() {
-    final s = _session;
-    final muted = widget.microphoneMuted?.value;
-    if (s != null && muted != null && muted != s.muted) s.toggleMute();
-  }
-
-  void _changed() {
-    if (_session != null) widget.microphoneMuted?.value = _session!.muted;
-    if (mounted) setState(() {});
-  }
-
-  Future<void> _leave() async {
-    final s = _session;
-    setState(() => _session = null);
-    s?.removeListener(_changed);
-    await s?.leave();
-    s?.dispose();
-    _reload();
-  }
+  Future<void> _join(String code) =>
+      _controller!.join(widget.sessionFactory(widget.api, code));
+  Future<void> _leave() => _controller!.leave();
 
   /// A typed code is checked first, so a typo is told as such rather than as
   /// a dropped connection.
@@ -128,17 +125,11 @@ class _VoicePageState extends State<VoicePage> {
   Widget build(BuildContext context) {
     final l = context.l10n;
     final s = _session;
-    return PopScope(
-      // Leaving the page leaves the room: nothing keeps talking unseen.
-      onPopInvokedWithResult: (didPop, _) {
-        if (didPop) _session?.leave();
-      },
-      child: Scaffold(
+    return Scaffold(
         extendBodyBehindAppBar: true,
         appBar: glassAppBar(title: Text(l.voiceTitle)),
         // A Builder, so the body's context sees the header it scrolls under.
         body: Builder(builder: (context) => s == null ? _lobby(context) : _call(context, s)),
-      ),
     );
   }
 

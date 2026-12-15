@@ -131,10 +131,12 @@ class VoiceSession extends ChangeNotifier {
       _fail('microphone');
       return;
     }
+    if(_closed){_teardown();return;}
     for (final track in _local!.getAudioTracks()) {
       track.enabled = !muted;
     }
     await _route();
+    if(_closed)return;
     try {
       _ws = await WebSocket.connect(
         api.voiceSocketUri(code).toString(),
@@ -155,6 +157,7 @@ class VoiceSession extends ChangeNotifier {
       _fail('disconnected');
       return;
     }
+    if(_closed){_teardown();return;}
     _ws!.listen(
       (raw) {
         if (raw is! String) return;
@@ -181,7 +184,7 @@ class VoiceSession extends ChangeNotifier {
   Future<void> toggleSpeaker() async {
     speaker = !speaker;
     await _route();
-    notifyListeners();
+    if(!_closed)notifyListeners();
   }
 
   void toggleMute() {
@@ -214,6 +217,7 @@ class VoiceSession extends ChangeNotifier {
         await _onSignal(m['from'] as String? ?? '', m['data'] as Map<String, dynamic>? ?? const {});
         return;
     }
+    if (_closed) return;
     final offerTo = roster.apply(m);
     if (m['type'] == 'welcome') {
       connected = true;
@@ -236,6 +240,7 @@ class VoiceSession extends ChangeNotifier {
     final existing = _pcs[id];
     if (existing != null) return existing;
     final pc = await createPeerConnection({'iceServers': roster.iceServers, 'sdpSemantics': 'unified-plan'});
+    if (_closed) {await pc.close();throw StateError("Voice session closed");}
     _pcs[id] = pc;
     final local = _local!;
     for (final t in local.getAudioTracks()) {
@@ -252,7 +257,7 @@ class VoiceSession extends ChangeNotifier {
     };
     pc.onConnectionState = (s) {
       final p = roster.peers[id];
-      if (p == null) return;
+      if (_closed || p == null) return;
       p.linked = s == RTCPeerConnectionState.RTCPeerConnectionStateConnected;
       notifyListeners();
     };
@@ -302,6 +307,7 @@ class VoiceSession extends ChangeNotifier {
     if (muted || _pcs.isEmpty) return;
     try {
       final stats = await _pcs.values.first.getStats();
+      if (_closed) return;
       for (final r in stats) {
         if (r.type == 'media-source' && r.values['kind'] == 'audio') {
           final level = (r.values['audioLevel'] as num?)?.toDouble() ?? 0;

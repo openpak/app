@@ -8,6 +8,8 @@ import 'package:openpak/api.dart';
 import 'package:openpak/theme.dart';
 import 'package:openpak/voice.dart';
 import 'package:openpak/voice_page.dart';
+import 'package:openpak/voice_host.dart';
+import 'package:openpak/l10n.dart';
 
 import 'localized.dart';
 
@@ -48,6 +50,34 @@ class _FakeSession extends VoiceSession {
 }
 
 void main() {
+  testWidgets('A call survives route disposal and stays controllable while browsing', (tester) async {
+    final api=OpenPakApi(baseUrl:'https://openpak.test',token:'t',client:MockClient((req) async =>
+        req.url.path.endsWith('/rooms')?_json({'rooms':[{'code':'PQRS22','count':2,'capacity':8}]}):_json({})));
+    final mic=ValueNotifier(false);
+    final calls=VoiceController(muted:mic);
+    final nav=GlobalKey<NavigatorState>();
+    void open()=>nav.currentState!.push(MaterialPageRoute(builder:(_)=>VoicePage(api:api,sessionFactory:_FakeSession.new)));
+    await tester.pumpWidget(MaterialApp(navigatorKey:nav,theme:openPakDark(),
+      localizationsDelegates:AppLocalizations.localizationsDelegates,supportedLocales:AppLocalizations.supportedLocales,
+      builder:(_,child)=>VoiceStrip(controller:calls,open:open,child:child!),home:const Scaffold(body:Text('Browsing'))));
+    open();await tester.pumpAndSettle();
+    await tester.tap(find.text('Join room'));await tester.pumpAndSettle();
+    final session=calls.session;
+    expect(session?.connected,isTrue);
+    nav.currentState!.pop();await tester.pumpAndSettle();
+    expect(find.text('Browsing'),findsOneWidget);
+    expect(find.text('Voice connected · Mic on'),findsOneWidget);
+    await tester.tap(find.byIcon(Icons.mic));await tester.pumpAndSettle();
+    expect(mic.value,isTrue);
+    await tester.tap(find.text('Voice connected · Muted'));await tester.pumpAndSettle();
+    expect(calls.session,same(session));
+    nav.currentState!.pop();await tester.pumpAndSettle();
+    await tester.tap(find.byIcon(Icons.call_end));await tester.pumpAndSettle();
+    expect(calls.session,isNull);
+    await tester.pumpWidget(const SizedBox());
+    calls.dispose();mic.dispose();
+  });
+
   testWidgets('Only a deliberate tap joins a listed room', (tester) async {
     _FakeSession.started.clear();
     final api=OpenPakApi(baseUrl:'https://openpak.test',token:'t',client:MockClient((req) async =>

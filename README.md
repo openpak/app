@@ -189,3 +189,9 @@ The same picker accepts animated GIFs, JPEGs and PNGs up to 8 MiB. A preview car
 OpenVerse hearts are shared between the app and website. Eligible readers can add or remove a heart independently of posting permission. Read-only feeds in the app only offer a discussion link when replies already exist.
 
 Desktop Community has a continuous header and two independent sidebar controls. Collapse navigation to an icon rail and toggle the member list with the people icon. The right sidebar groups active members by role. Choose Friends only, Community members or Nobody under Preferences → Privacy for the current game. Away, idle and Do not disturb suppress game titles. Invisible hides the member.
+
+### Live conversations and voice
+
+Native clients share a bearer-authenticated WebSocket for message and Community refresh hints. They fetch authorized history again after reconnect and retain periodic checks for changes outside the pilot gateway. DMs show friend typing hints, search loaded text, copy and quote excerpts. Retrying an unchanged unconfirmed message reuses its nonce while that conversation stays open. Quotes are text copies, up to 120 characters. They do not update if the original changes.
+
+Voice stays connected across navigation in the signed-in app. Use the call strip to return, mute or leave. Leaving a screen no longer turns off the microphone. Signing out ends the call. Mobile background calling and automatic audio reconnection are outside this pilot.

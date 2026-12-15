@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:typed_data';
 import 'package:file_picker/file_picker.dart';
 import 'package:media_kit/media_kit.dart' show MediaKit, Player, Media;
@@ -5,6 +6,7 @@ import 'package:media_kit_video/media_kit_video.dart';
 import 'package:flutter/material.dart';
 import 'theme.dart';
 import 'api.dart';
+import 'live.dart';
 import 'player_avatar.dart';
 import 'open_url.dart';
 
@@ -33,9 +35,40 @@ class _VerseFeedState extends State<VerseFeed> {
   int page = 1;
   String? thread;
   final revealed = <String>{};
+  late StreamSubscription<String> live;
+  Timer? fallback, debounce;
+  bool pending = false;
+  void changed() {
+    debounce?.cancel();
+    debounce = Timer(const Duration(milliseconds: 200), () {
+      if (loading) {
+        pending = true;
+      } else {
+        load();
+      }
+    });
+  }
+
+  @override
+  void dispose() {
+    live.cancel();
+    fallback?.cancel();
+    debounce?.cancel();
+    super.dispose();
+  }
+
   @override
   void initState() {
     super.initState();
+    live = LiveChanges.of(widget.api).events.listen((event) {
+      if (event == 'verse' || event == 'ready') changed();
+    });
+    fallback = Timer.periodic(const Duration(seconds: 30), (_) {
+      if (WidgetsBinding.instance.lifecycleState == AppLifecycleState.resumed &&
+          ModalRoute.of(context)?.isCurrent == true) {
+        changed();
+      }
+    });
     load();
   }
 
@@ -64,7 +97,13 @@ class _VerseFeedState extends State<VerseFeed> {
         });
       }
     } finally {
-      if (mounted) setState(() => loading = false);
+      if (mounted) {
+        setState(() => loading = false);
+        if (pending) {
+          pending = false;
+          changed();
+        }
+      }
     }
   }
 

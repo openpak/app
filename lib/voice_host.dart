@@ -1,0 +1,146 @@
+import 'package:flutter/material.dart';
+import 'voice.dart';
+import 'l10n.dart';
+
+/// The call belongs to the signed-in client, independently of navigation.
+class VoiceController extends ChangeNotifier {
+  VoiceController({this.muted}) {
+    muted?.addListener(_syncMic);
+  }
+  final ValueNotifier<bool>? muted;
+  VoiceSession? session;
+  void _syncMic() {
+    final s = session;
+    if (s != null && muted != null && s.muted != muted!.value) s.toggleMute();
+  }
+
+  void _update() {
+    if (muted != null && session != null) muted!.value = session!.muted;
+    notifyListeners();
+  }
+
+  Future<void> join(VoiceSession next) async {
+    if (session != null) {
+      next.dispose();
+      return;
+    }
+    session = next;
+    next.addListener(_update);
+    _syncMic();
+    notifyListeners();
+    await next.start();
+  }
+
+  Future<void> leave() async {
+    final old = session;
+    if (old == null) return;
+    session = null;
+    old.removeListener(_update);
+    notifyListeners();
+    try {
+      await old.leave();
+    } finally {
+      old.dispose();
+    }
+  }
+
+  @override
+  void dispose() {
+    muted?.removeListener(_syncMic);
+    session?.removeListener(_update);
+    session?.dispose();
+    session = null;
+    super.dispose();
+  }
+}
+
+class VoiceHost extends InheritedWidget {
+  const VoiceHost({super.key, required this.controller, required super.child});
+  final VoiceController controller;
+  static VoiceController? of(BuildContext context) =>
+      context.dependOnInheritedWidgetOfExactType<VoiceHost>()?.controller;
+  @override
+  bool updateShouldNotify(VoiceHost oldWidget) =>
+      oldWidget.controller != controller;
+}
+
+/// Always visible while a microphone could be live, including during setup.
+class VoiceStrip extends StatelessWidget {
+  const VoiceStrip({
+    super.key,
+    required this.controller,
+    required this.open,
+    required this.child,
+  });
+  final VoiceController controller;
+  final VoidCallback open;
+  final Widget child;
+  @override
+  Widget build(BuildContext context) => VoiceHost(
+    controller: controller,
+    child: Column(
+      children: [
+        Expanded(child: child),
+        ListenableBuilder(
+          listenable: controller,
+          builder: (context, _) {
+            final s = controller.session;
+            if (s == null) return const SizedBox.shrink();
+            final l = context.l10n;
+            final failed = s.failure != null;
+            final label = failed
+                ? l.voiceFailedDisconnected
+                : !s.connected
+                ? 'Connecting to voice…'
+                : s.muted
+                ? 'Voice connected · Muted'
+                : 'Voice connected · Mic on';
+            return Material(
+              color: Theme.of(context).colorScheme.surfaceContainer,
+              child: SafeArea(
+                top: false,
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: TextButton.icon(
+                        onPressed: open,
+                        icon: Icon(
+                          failed
+                              ? Icons.headset_off_outlined
+                              : Icons.headset_mic_outlined,
+                          size: 17,
+                        ),
+                        label: Text(
+                          label,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
+                    ),
+                    if (!failed)
+                      IconButton(
+                        onPressed: s.toggleMute,
+                        icon: Icon(
+                          s.muted ? Icons.mic_off : Icons.mic,
+                          semanticLabel: s.muted ? l.voiceUnmute : l.voiceMute,
+                        ),
+                      ),
+                    IconButton(
+                      onPressed: controller.leave,
+                      icon: Icon(
+                        Icons.call_end,
+                        semanticLabel: l.voiceLeave,
+                        color: Theme.of(context).colorScheme.error,
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                  ],
+                ),
+              ),
+            );
+          },
+        ),
+      ],
+    ),
+  );
+}

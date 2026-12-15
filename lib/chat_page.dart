@@ -1,8 +1,11 @@
 import 'dart:async';
+import 'dart:math';
 
 import 'package:flutter/material.dart';
 
 import 'api.dart';
+import 'live.dart';
+import 'package:flutter/services.dart';
 import 'player_avatar.dart';
 import 'l10n.dart';
 import 'theme.dart';
@@ -31,6 +34,24 @@ class _ConversationsPageState extends State<ConversationsPage> {
   void initState() {
     super.initState();
     _reload();
+    _fallback = Timer.periodic(const Duration(seconds: 30), (_) {
+      if (ModalRoute.of(context)?.isCurrent == true &&
+          WidgetsBinding.instance.lifecycleState == AppLifecycleState.resumed) {
+        _reload();
+      }
+    });
+    _updates = LiveChanges.of(widget.api).events.listen((event) {
+      if (event == 'dm' || event == 'ready') _reload();
+    });
+  }
+
+  late final StreamSubscription<String> _updates;
+  late final Timer _fallback;
+  @override
+  void dispose() {
+    _updates.cancel();
+    _fallback.cancel();
+    super.dispose();
   }
 
   void _reload() => setState(() {
@@ -135,8 +156,7 @@ class _ConversationsPageState extends State<ConversationsPage> {
   }
 }
 
-/// One conversation. While it is open it asks for anything newer every few
-/// seconds; the recipient's consoles are told by the server, not by this.
+/// Refresh from the last stored ID on a live hint or a fallback check.
 class ChatPage extends StatefulWidget {
   const ChatPage({
     super.key,
@@ -155,7 +175,25 @@ class ChatPage extends StatefulWidget {
 class _ChatPageState extends State<ChatPage> {
   final _messages = <ChatMessage>[];
   final _input = TextEditingController();
-  Timer? _poll;
+  Timer? _poll, _typing, _throttle;
+  late final StreamSubscription<String> _live;
+  final _focus = FocusNode();
+  bool _fetching = false, _again = false, _failed = false;
+  String? _quote;
+  String? _attemptBody, _nonce;
+  String? _search;
+
+  void _editing(String text) {
+    if (_failed) setState(() => _failed = false);
+    if (text.trim().isEmpty ||
+        _throttle != null ||
+        !LiveChanges.of(widget.api).connected) {
+      return;
+    }
+    _throttle = Timer(const Duration(seconds: 3), () => _throttle = null);
+    widget.api.typing(widget.peer).catchError((Object _) {});
+  }
+
   Object? _error;
   bool _loaded = false;
   bool _sending = false;
@@ -164,45 +202,103 @@ class _ChatPageState extends State<ChatPage> {
   void initState() {
     super.initState();
     _fetch();
-    // ponytail: polling while open; a push or socket when chat outgrows it.
-    _poll = Timer.periodic(const Duration(seconds: 5), (_) => _fetch());
+    final live = LiveChanges.of(widget.api);
+    _live = live.events.listen((event) {
+      if (event == 'dm' || event == 'ready') _fetch();
+      if (event == 'typing:${widget.peer}') {
+        _typing?.cancel();
+        setState(
+          () => _typing = Timer(const Duration(seconds: 5), () {
+            if (mounted) setState(() => _typing = null);
+          }),
+        );
+      }
+    });
+    _poll = Timer.periodic(const Duration(seconds: 5), (timer) {
+      if (!live.connected || timer.tick % 6 == 0) _fetch();
+    });
   }
 
   @override
   void dispose() {
     _poll?.cancel();
+    _focus.dispose();
+    _live.cancel();
+    _typing?.cancel();
+    _throttle?.cancel();
     _input.dispose();
     super.dispose();
   }
 
   Future<void> _fetch() async {
+    if (_fetching) {
+      _again = true;
+      return;
+    }
+    _fetching = true;
     try {
       final after = _messages.isEmpty ? 0 : _messages.last.id;
       final more = await widget.api.chatHistory(widget.peer, after: after);
       if (!mounted) return;
       setState(() {
-        // A poll and a send can overlap; only what is newer than the list now is added.
-        final last = _messages.isEmpty ? 0 : _messages.last.id;
-        _messages.addAll(more.where((m) => m.id > last));
+        for (final message in more) {
+          if (_messages.isNotEmpty && message.id <= _messages.last.id) continue;
+          _messages.add(message);
+          if (message.from == widget.peer) {
+            _typing?.cancel();
+            _typing = null;
+          }
+        }
+        if (more.length >= 200 &&
+            _messages.isNotEmpty &&
+            _messages.last.id > after) {
+          _again = true;
+        }
         _loaded = true;
         _error = null;
       });
     } catch (e) {
       if (mounted && !_loaded) setState(() => _error = e);
+    } finally {
+      _fetching = false;
+      if (_again && mounted) {
+        _again = false;
+        unawaited(_fetch());
+      }
     }
   }
 
   Future<void> _send() async {
     final text = _input.text.trim();
     if (text.isEmpty || _sending) return;
-    setState(() => _sending = true);
+    final quote = _quote;
+    final body = quote == null ? text : '> $quote\n$text';
+    if (body != _attemptBody) {
+      _attemptBody = body;
+      final random = Random.secure();
+      _nonce = List.generate(
+        16,
+        (_) => random.nextInt(256).toRadixString(16).padLeft(2, '0'),
+      ).join();
+    }
+    setState(() {
+      _sending = true;
+      _failed = false;
+    });
     try {
-      await widget.api.sendChat(widget.peer, text);
+      await widget.api
+          .sendChat(widget.peer, body, nonce: _nonce)
+          .timeout(const Duration(seconds: 20));
+      _attemptBody = null;
       if (!mounted) return;
       if (_input.text.trim() == text) _input.clear();
+      if (_quote == quote) _quote = null;
       await _fetch();
-    } on ApiException catch (e) {
-      if (mounted) showToast(context, apiErrorText(context.l10n, e));
+    } catch (e) {
+      if (mounted && _input.text.trim() == text) setState(() => _failed = true);
+      if (mounted && e is ApiException) {
+        showToast(context, apiErrorText(context.l10n, e));
+      }
     } finally {
       if (mounted) setState(() => _sending = false);
     }
@@ -212,10 +308,34 @@ class _ChatPageState extends State<ChatPage> {
   Widget build(BuildContext context) {
     final t = tokensOf(context);
     final l = context.l10n;
+    final rows = _search == null
+        ? _messages
+        : _messages
+              .where(
+                (m) => chatLine(
+                  l,
+                  m,
+                ).toLowerCase().contains(_search!.toLowerCase()),
+              )
+              .toList();
     return Scaffold(
       appBar: AppBar(
         flexibleSpace: const SectionSurface(),
-        title: Text(widget.name),
+        title: _search == null
+            ? Text(widget.name)
+            : TextField(
+                autofocus: true,
+                decoration: const InputDecoration(hintText: 'Search messages'),
+                onChanged: (v) => setState(() => _search = v),
+              ),
+        actions: [
+          IconButton(
+            tooltip: _search == null ? 'Search conversation' : 'Close search',
+            onPressed: () =>
+                setState(() => _search = _search == null ? '' : null),
+            icon: Icon(_search == null ? Icons.search : Icons.close),
+          ),
+        ],
       ),
       body: Column(
         children: [
@@ -224,19 +344,21 @@ class _ChatPageState extends State<ChatPage> {
                 ? LoadFailure(_error)
                 : !_loaded
                 ? const Center(child: CircularProgressIndicator())
-                : _messages.isEmpty
+                : rows.isEmpty
                 ? Center(
                     child: Text(
-                      l.chatNoMessages,
+                      _search == null
+                          ? l.chatNoMessages
+                          : 'No matching messages',
                       style: TextStyle(color: t.muted),
                     ),
                   )
                 : ListView.builder(
                     reverse: true,
                     padding: const EdgeInsets.all(16),
-                    itemCount: _messages.length,
+                    itemCount: rows.length,
                     itemBuilder: (context, i) {
-                      final m = _messages[_messages.length - 1 - i];
+                      final m = rows[rows.length - 1 - i];
                       final mine = m.from != widget.peer;
                       return Align(
                         alignment: mine
@@ -255,12 +377,104 @@ class _ChatPageState extends State<ChatPage> {
                             color: mine ? t.accentWeak : t.paper2,
                             borderRadius: BorderRadius.circular(14),
                           ),
-                          child: Text(chatLine(l, m)),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              SelectableText(chatLine(l, m)),
+                              Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Text(
+                                    MaterialLocalizations.of(
+                                      context,
+                                    ).formatTimeOfDay(
+                                      TimeOfDay.fromDateTime(
+                                        m.sentAt.toLocal(),
+                                      ),
+                                    ),
+                                    style: TextStyle(
+                                      color: t.muted,
+                                      fontSize: 11,
+                                    ),
+                                  ),
+                                  PopupMenuButton<String>(
+                                    tooltip: 'Message actions',
+                                    padding: EdgeInsets.zero,
+                                    constraints: const BoxConstraints(
+                                      minWidth: 140,
+                                    ),
+                                    onSelected: (action) {
+                                      if (action == 'copy') {
+                                        Clipboard.setData(
+                                          ClipboardData(text: chatLine(l, m)),
+                                        );
+                                        return;
+                                      }
+                                      final excerpt = chatLine(
+                                        l,
+                                        m,
+                                      ).replaceAll(RegExp(r'\s+'), ' ').trim();
+                                      setState(
+                                        () => _quote = excerpt.characters
+                                            .take(120)
+                                            .toString(),
+                                      );
+                                      _focus.requestFocus();
+                                    },
+                                    itemBuilder: (_) => const [
+                                      PopupMenuItem(
+                                        value: 'quote',
+                                        child: Text('Quote reply'),
+                                      ),
+                                      PopupMenuItem(
+                                        value: 'copy',
+                                        child: Text('Copy text'),
+                                      ),
+                                    ],
+                                    child: const Padding(
+                                      padding: EdgeInsets.symmetric(
+                                        horizontal: 10,
+                                        vertical: 5,
+                                      ),
+                                      child: Icon(Icons.more_horiz, size: 16),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ],
+                          ),
                         ),
                       );
                     },
                   ),
           ),
+          if (_typing != null)
+            Text(
+              '${widget.name} is typing…',
+              style: TextStyle(color: t.muted, fontSize: 12),
+            ),
+          if (_quote != null)
+            ListTile(
+              dense: true,
+              leading: const Icon(Icons.reply),
+              title: Text(
+                _quote!,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
+              trailing: IconButton(
+                tooltip: 'Cancel quote',
+                icon: const Icon(Icons.close),
+                onPressed: () => setState(() => _quote = null),
+              ),
+            ),
+          if (_failed)
+            TextButton.icon(
+              onPressed: _send,
+              icon: const Icon(Icons.refresh),
+              label: const Text('Send unconfirmed · Retry'),
+            ),
           SafeArea(
             top: false,
             child: Padding(
@@ -270,6 +484,8 @@ class _ChatPageState extends State<ChatPage> {
                   Expanded(
                     child: TextField(
                       controller: _input,
+                      focusNode: _focus,
+                      onChanged: _editing,
                       autofocus: true,
                       textInputAction: TextInputAction.send,
                       onEditingComplete: () {},
@@ -283,7 +499,12 @@ class _ChatPageState extends State<ChatPage> {
                   IconButton(
                     tooltip: l.chatSend,
                     onPressed: _sending ? null : _send,
-                    icon: const Icon(Icons.send),
+                    icon: _sending
+                        ? const SizedBox.square(
+                            dimension: 16,
+                            child: CircularProgressIndicator(strokeWidth: 2),
+                          )
+                        : const Icon(Icons.send),
                   ),
                 ],
               ),

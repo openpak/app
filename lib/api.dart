@@ -960,9 +960,10 @@ PakkaEvent? _pakkaEvent(String block) {
 
 class OpenPakApi {
   OpenPakApi({required this.baseUrl, http.Client? client, this.token})
-    : _http = client ?? http.Client();
+    : nativeLive = client == null, _http = client ?? http.Client();
 
   final String baseUrl;
+  final bool nativeLive;
   final http.Client _http;
 
   /// The bearer. Held in memory only; persistence is the caller's job, so that
@@ -1548,12 +1549,16 @@ class OpenPakApi {
         .toList(growable: false);
   }
 
+  Future<void> typing(String peer) async {
+    await _decode(await _http.post(_uri('/me/chat/${Uri.encodeComponent(peer)}/typing'), headers:_headers()));
+  }
+
   /// POST /me/chat/{peer}
-  Future<ChatMessage> sendChat(String peer, String text) async {
+  Future<ChatMessage> sendChat(String peer, String text, {String? nonce}) async {
     final body = await _decode(await _http.post(
       _uri('/me/chat/${Uri.encodeComponent(peer)}'),
       headers: _headers(json: true),
-      body: jsonEncode({'body': text}),
+      body: jsonEncode({'body': text, if(nonce!=null) 'nonce':nonce}),
     ));
     return ChatMessage.fromJson(body['message'] as Map<String, dynamic>? ?? const {});
   }

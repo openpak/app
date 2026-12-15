@@ -9,6 +9,7 @@ import 'theme.dart';
 import 'package:intl/intl.dart';
 
 import 'api.dart';
+import 'live.dart';
 import 'player_avatar.dart';
 import 'community_news.dart';
 import 'staff_panel.dart';
@@ -112,7 +113,7 @@ class _CommunityPageState extends State<CommunityPage> {
 
   final draft = TextEditingController();
   late final Timer timer;
-  StreamSubscription<String>? commands;
+  StreamSubscription<String>? commands, live;
   late final Future<List<CatalogItem>> catalogue;
   final target = TextEditingController();
   final role = TextEditingController();
@@ -170,6 +171,12 @@ class _CommunityPageState extends State<CommunityPage> {
       }
     });
     refresh();
+    live = LiveChanges.of(widget.api).events.listen((event) async {
+      if (event != 'ready' && event != 'channel') return;
+      final request = activeRequest;
+      if (request != null) await request.future;
+      if (mounted) await refresh();
+    });
     timer = Timer.periodic(const Duration(seconds: 8), (_) {
       if (WidgetsBinding.instance.lifecycleState == AppLifecycleState.resumed &&
           ModalRoute.of(context)?.isCurrent == true) {
@@ -181,6 +188,7 @@ class _CommunityPageState extends State<CommunityPage> {
   @override
   void dispose() {
     commands?.cancel();
+    live?.cancel();
     timer.cancel();
     timeline.dispose();
     composer.dispose();

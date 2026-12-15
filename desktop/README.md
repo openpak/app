@@ -88,3 +88,9 @@ The same picker accepts animated GIFs, JPEGs and PNGs up to 8 MiB. A preview car
 OpenVerse hearts are shared between the app and website. Eligible readers can add or remove a heart independently of posting permission. Read-only feeds in the app only offer a discussion link when replies already exist.
 
 The people icon toggles the member list independently of navigation. The app remembers both sidebar choices per account. Windows at least 920 logical pixels wide remember the docked list per account. Smaller windows open an overlay. Select an avatar for a player card. Preferences → Privacy controls live game sharing independently of the list. Friends only is the default.
+
+### Calls and conversations
+
+Use the call strip to return to a voice room, mute or leave while browsing another channel. Closing the window to the tray mutes your microphone and keeps you connected. The tray menu can return to voice, change mute or leave. Quit or sign out to end the call. Minimizing is different from closing to tray and keeps the current microphone setting.
+
+In DMs use the search icon to filter loaded messages. The menu beside a timestamp copies text or quotes an excerpt in the composer. If a send is unconfirmed, use Retry in that conversation. Edits create a new send. Typing hints expire automatically and are suppressed for Invisible senders.
