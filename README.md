@@ -210,6 +210,8 @@ Open DMs → New group and invite two to nine friends. Only accepted participant
 
 Owners can open Manage group to rename the conversation, invite friends, revoke pending invitations and remove members. The ten places include pending invitations. Removing someone deletes their messages. Transfer ownership to a joined member after resolving outstanding invitations. You can then leave without closing the group.
 
+Group message actions support linked replies, shared pins, six independent emoji reactions and confirmed deletion or editing of your own text. Search and pins request filtered history from the server. They preserve unread counts until you return to the conversation. Drafts retain the reply target and an unchanged retry keeps its nonce.
+
 ### Return to an unfinished message
 
 Open **DMs** and select **Drafts** to find unfinished messages, including

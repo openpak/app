@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:math';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'api.dart';
 import 'live.dart';
 import 'theme.dart';
@@ -397,6 +398,12 @@ class _GroupConversationState extends State<GroupConversation> {
       retry = false,
       reading = false;
   String? self, attempt, nonce;
+  int? reply, attemptedReply;
+  bool pins = false, searching = false;
+  String query = '';
+  Timer? debounce;
+  final composeFocus = FocusNode();
+  final filter = TextEditingController();
   late final ConversationDrafts drafts;
   String get draftKey => "group:${widget.id}";
 
@@ -407,9 +414,14 @@ class _GroupConversationState extends State<GroupConversation> {
     final draft = drafts.take(draftKey);
     if (draft != null) {
       input.text = draft.text;
+      reply = draft.reply;
+      attemptedReply = draft.attemptReply;
       attempt = draft.attempt;
       nonce = draft.nonce;
-      retry = attempt != null && attempt == input.text.trim();
+      retry =
+          attempt != null &&
+          attempt == input.text.trim() &&
+          attemptedReply == reply;
     }
 
     live = LiveChanges.of(widget.api).events.listen((e) {
@@ -427,10 +439,19 @@ class _GroupConversationState extends State<GroupConversation> {
   void dispose() {
     drafts.save(
       draftKey,
-      ConversationDraft(input.text, attempt: attempt, nonce: nonce),
+      ConversationDraft(
+        input.text,
+        attempt: attempt,
+        nonce: nonce,
+        reply: reply,
+        attemptReply: attemptedReply,
+      ),
     );
     timer?.cancel();
     live.cancel();
+    debounce?.cancel();
+    composeFocus.dispose();
+    filter.dispose();
     input.dispose();
     scroll.dispose();
     super.dispose();
@@ -445,7 +466,11 @@ class _GroupConversationState extends State<GroupConversation> {
     try {
       final me = self ?? (await widget.api.me()).id;
       if (!mounted || current != version) return;
-      final data = await command('history', {'before': page ?? before});
+      final data = await command('history', {
+        'before': page ?? before,
+        if (pins) 'pins': true,
+        if (query.isNotEmpty) 'query': query,
+      });
       if (!mounted || current != version) return;
       setState(() {
         self = me;
@@ -483,6 +508,8 @@ class _GroupConversationState extends State<GroupConversation> {
 
   void mark() {
     if (!mounted ||
+        pins ||
+        searching ||
         managing ||
         before != 0 ||
         reading ||
@@ -513,7 +540,9 @@ class _GroupConversationState extends State<GroupConversation> {
   Future<void> send() async {
     final body = input.text.trim();
     if (sending || body.isEmpty || failed) return;
-    if (attempt != body) {
+    final parent = reply;
+    if (attempt != body || parent != attemptedReply) {
+      attemptedReply = parent;
       final rng = Random.secure();
       nonce = List.generate(
         16,
@@ -526,15 +555,27 @@ class _GroupConversationState extends State<GroupConversation> {
       retry = false;
     });
     try {
-      await command('send', {'body': body, 'nonce': nonce!});
+      await command('send', {
+        'body': body,
+        'nonce': nonce!,
+        if (parent != null) 'reply_to': parent,
+      });
       drafts.delivered(draftKey, nonce, body);
       if (!mounted) return;
       attempt = null;
+      if (reply == parent) reply = null;
       if (input.text.trim() == body) input.clear();
+      clearFilters();
       await load(page: 0);
     } catch (_) {
       if (mounted) {
-        setState(() => retry = input.text.trim() == body);
+        setState(() => retry = input.text.trim() == body && parent == reply);
+        if (parent != null) {
+          showToast(
+            context,
+            'Reply unconfirmed. Check the original or cancel the reply.',
+          );
+        }
         await load();
       }
     } finally {
@@ -730,6 +771,180 @@ class _GroupConversationState extends State<GroupConversation> {
     );
   }
 
+  void clearFilters() {
+    debounce?.cancel();
+    pins = false;
+    searching = false;
+    query = '';
+    filter.clear();
+    before = 0;
+  }
+
+  void updateFilter({bool? showPins, bool? showSearch}) {
+    debounce?.cancel();
+    setState(() {
+      if (showPins != null) pins = showPins;
+      if (showSearch != null) searching = showSearch;
+      if (!searching) filter.clear();
+      query = filter.text.trim();
+      before = 0;
+    });
+    unawaited(load(page: 0));
+  }
+
+  Future<void> lineAction(Map row, String action, {String? emoji}) async {
+    if (failed) return;
+    final id = row['id'] as int;
+    final body = row['body'] as String;
+    if (action == 'copy') {
+      await Clipboard.setData(ClipboardData(text: body));
+      return;
+    }
+    if (action == 'reply') {
+      setState(() {
+        reply = id;
+        retry = false;
+      });
+      composeFocus.requestFocus();
+      return;
+    }
+    String? edited;
+    if (action == 'edit' || action == 'delete') {
+      final editing = action == 'edit';
+      String value = body;
+      final ok = await showDialog<bool>(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          title: Text(editing ? 'Edit message' : 'Delete message?'),
+          content: editing
+              ? TextFormField(
+                  initialValue: body,
+                  autofocus: true,
+                  minLines: 1,
+                  maxLines: 5,
+                  onChanged: (v) => value = v,
+                )
+              : const Text('This removes the text and reactions for everyone.'),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(ctx, false),
+              child: const Text('Cancel'),
+            ),
+            FilledButton(
+              onPressed: () {
+                if (!editing || value.trim().isNotEmpty) {
+                  Navigator.pop(ctx, true);
+                }
+              },
+              child: Text(editing ? 'Save changes' : 'Delete for everyone'),
+            ),
+          ],
+        ),
+      );
+      if (ok != true || !mounted || failed) return;
+      if (editing) edited = value.trim();
+    }
+    try {
+      await command(action, {
+        'message': id,
+        if (edited != null) 'body': edited,
+        if (emoji != null) 'emoji': emoji,
+      });
+    } catch (_) {
+      if (mounted) {
+        showToast(
+          context,
+          'Message change unavailable. Refresh and try again.',
+        );
+      }
+    }
+    if (mounted) await load();
+  }
+
+  Widget lineMenu(Map row) {
+    final selected = (row['mine'] as List? ?? const []);
+    final pinned = row['pinned'] == true;
+    return PopupMenuButton<String>(
+      tooltip: 'Message actions',
+      icon: const Icon(Icons.more_horiz, size: 18),
+      padding: EdgeInsets.zero,
+      constraints: const BoxConstraints(maxWidth: 310),
+      onSelected: (action) {
+        if (action.startsWith('emoji:')) {
+          final emoji = action.substring(6);
+          lineAction(
+            row,
+            selected.contains(emoji) ? 'unreact' : 'react',
+            emoji: emoji,
+          );
+        } else {
+          lineAction(row, action);
+        }
+      },
+      itemBuilder: (_) => [
+        for (final (action, label, icon) in [
+          if (members.length > 1) ('reply', 'Reply', Icons.reply),
+          ('copy', 'Copy text', Icons.copy_outlined),
+          pinned
+              ? ('unpin', 'Unpin', Icons.push_pin)
+              : ('pin', 'Pin', Icons.push_pin_outlined),
+          if (row['author'] == self) ...[
+            ('edit', 'Edit message', Icons.edit_outlined),
+            ('delete', 'Delete message', Icons.delete_outline),
+          ],
+        ])
+          PopupMenuItem(
+            value: action,
+            child: Row(
+              children: [
+                Icon(icon, size: 17),
+                const SizedBox(width: 10),
+                Text(label),
+              ],
+            ),
+          ),
+        const PopupMenuDivider(),
+        PopupMenuItem(
+          padding: const EdgeInsets.symmetric(horizontal: 6),
+          child: Builder(
+            builder: (menu) => Wrap(
+              children: [
+                for (final emoji in const ['👍', '❤️', '😂', '🎉', '😢', '👀'])
+                  Tooltip(
+                    message: selected.contains(emoji)
+                        ? 'Remove $emoji'
+                        : 'React $emoji',
+                    child: TextButton(
+                      style: TextButton.styleFrom(
+                        padding: EdgeInsets.zero,
+                        backgroundColor: selected.contains(emoji)
+                            ? Theme.of(context).colorScheme.primaryContainer
+                            : null,
+                        minimumSize: const Size(40, 40),
+                        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                      ),
+                      onPressed: () => Navigator.pop(menu, 'emoji:$emoji'),
+                      child: Text(emoji, style: const TextStyle(fontSize: 18)),
+                    ),
+                  ),
+              ],
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+
+  String replyLabel() {
+    for (final row in lines) {
+      if (row['id'] == reply) {
+        if (row['deleted'] == true) return 'Message deleted · cancel reply';
+        return 'Replying to ${name(row["author"])} · ${row["body"]}';
+      }
+    }
+    return 'Replying to an earlier message';
+  }
+
   String? editedName;
   String name(String id) => id == self ? 'You' : widget.names[id] ?? 'Member';
   @override
@@ -742,10 +957,24 @@ class _GroupConversationState extends State<GroupConversation> {
               ? 'Group unavailable'
               : managing
               ? 'Manage group'
+              : pins
+              ? 'Pinned messages'
               : title ?? widget.title,
           overflow: TextOverflow.ellipsis,
         ),
         actions: [
+          if (loaded && !failed && !managing) ...[
+            IconButton(
+              tooltip: searching ? 'Close search' : 'Search group',
+              icon: Icon(searching ? Icons.close : Icons.search),
+              onPressed: () => updateFilter(showSearch: !searching),
+            ),
+            IconButton(
+              tooltip: pins ? 'All messages' : 'Pinned messages',
+              icon: Icon(pins ? Icons.push_pin : Icons.push_pin_outlined),
+              onPressed: () => updateFilter(showPins: !pins),
+            ),
+          ],
           if (mine)
             IconButton(
               tooltip: managing ? 'Back to group' : 'Manage group',
@@ -789,6 +1018,28 @@ class _GroupConversationState extends State<GroupConversation> {
           ? management()
           : Column(
               children: [
+                if (searching)
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(12, 6, 12, 0),
+                    child: TextField(
+                      controller: filter,
+                      autofocus: true,
+                      maxLength: 120,
+                      decoration: const InputDecoration(
+                        prefixIcon: Icon(Icons.search),
+                        hintText: 'Search messages',
+                        counterText: '',
+                      ),
+                      onSubmitted: (_) => updateFilter(),
+                      onChanged: (_) {
+                        debounce?.cancel();
+                        debounce = Timer(
+                          const Duration(milliseconds: 300),
+                          () => updateFilter(),
+                        );
+                      },
+                    ),
+                  ),
                 Padding(
                   padding: const EdgeInsets.symmetric(
                     horizontal: 14,
@@ -817,7 +1068,11 @@ class _GroupConversationState extends State<GroupConversation> {
                   child: lines.isEmpty
                       ? Center(
                           child: Text(
-                            members.length < 2
+                            query.isNotEmpty
+                                ? 'No matching messages'
+                                : pins
+                                ? 'No pinned messages'
+                                : members.length < 2
                                 ? 'Waiting for a friend to accept.'
                                 : before == 0
                                 ? 'Start the conversation.'
@@ -840,6 +1095,21 @@ class _GroupConversationState extends State<GroupConversation> {
                             }
                             final row = lines[index];
                             final mine = row['author'] == self;
+                            if (row['deleted'] == true) {
+                              return Padding(
+                                padding: const EdgeInsets.all(8),
+                                child: Text(
+                                  'Message deleted',
+                                  style: TextStyle(
+                                    color: t.muted,
+                                    fontStyle: FontStyle.italic,
+                                  ),
+                                ),
+                              );
+                            }
+                            final reactions =
+                                (row['reactions'] as Map? ?? const {});
+                            final selected = (row['mine'] as List? ?? const []);
                             final date = DateTime.parse(row['at']).toLocal();
                             final local = MaterialLocalizations.of(context);
                             return Align(
@@ -864,15 +1134,68 @@ class _GroupConversationState extends State<GroupConversation> {
                                   crossAxisAlignment: CrossAxisAlignment.start,
                                   mainAxisSize: MainAxisSize.min,
                                   children: [
-                                    Text(
-                                      name(row['author']),
-                                      style: TextStyle(
-                                        fontSize: 12,
-                                        fontWeight: FontWeight.w600,
-                                        color: t.accent2,
-                                      ),
+                                    Row(
+                                      mainAxisSize: MainAxisSize.min,
+                                      children: [
+                                        if (row['pinned'] == true)
+                                          const Icon(Icons.push_pin, size: 14),
+                                        Flexible(
+                                          child: Text(
+                                            name(row['author']),
+                                            maxLines: 1,
+                                            overflow: TextOverflow.ellipsis,
+                                            style: TextStyle(
+                                              fontSize: 12,
+                                              fontWeight: FontWeight.w600,
+                                              color: t.accent2,
+                                            ),
+                                          ),
+                                        ),
+                                        if (row['edited'] == true)
+                                          Text(
+                                            ' · edited',
+                                            style: TextStyle(
+                                              color: t.muted,
+                                              fontSize: 11,
+                                            ),
+                                          ),
+                                        lineMenu(row),
+                                      ],
                                     ),
+                                    if (row['reply_to'] != null)
+                                      Text(
+                                        '↳ ${row["preview"] ?? "Message deleted"}',
+                                        maxLines: 2,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: TextStyle(
+                                          color: t.muted,
+                                          fontSize: 12,
+                                        ),
+                                      ),
                                     SelectableText(row['body']),
+                                    if (reactions.isNotEmpty)
+                                      Wrap(
+                                        spacing: 4,
+                                        children: [
+                                          for (final entry in reactions.entries)
+                                            FilterChip(
+                                              showCheckmark: false,
+                                              visualDensity:
+                                                  VisualDensity.compact,
+                                              label: Text(
+                                                '${entry.key} ${entry.value}',
+                                              ),
+                                              selected: selected.contains(
+                                                entry.key,
+                                              ),
+                                              onSelected: (add) => lineAction(
+                                                row,
+                                                add ? 'react' : 'unreact',
+                                                emoji: entry.key,
+                                              ),
+                                            ),
+                                        ],
+                                      ),
                                     Text(
                                       '${local.formatShortDate(date)} · ${local.formatTimeOfDay(TimeOfDay.fromDateTime(date))}',
                                       style: TextStyle(
@@ -887,6 +1210,24 @@ class _GroupConversationState extends State<GroupConversation> {
                           },
                         ),
                 ),
+                if (reply != null)
+                  ListTile(
+                    dense: true,
+                    leading: const Icon(Icons.reply),
+                    title: Text(
+                      replyLabel(),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                    trailing: IconButton(
+                      tooltip: 'Cancel reply',
+                      icon: const Icon(Icons.close),
+                      onPressed: () => setState(() {
+                        reply = null;
+                        retry = false;
+                      }),
+                    ),
+                  ),
                 if (retry)
                   TextButton.icon(
                     onPressed: send,
@@ -903,6 +1244,7 @@ class _GroupConversationState extends State<GroupConversation> {
                           Expanded(
                             child: TextField(
                               controller: input,
+                              focusNode: composeFocus,
                               onSubmitted: (_) => send(),
                               textInputAction: TextInputAction.send,
                               onChanged: (_) {
