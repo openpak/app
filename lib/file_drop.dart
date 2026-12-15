@@ -5,8 +5,11 @@ import 'package:flutter/widgets.dart';
 extension FileDrop on Widget {
   Widget withFileDrop({
     required Object destination,
+    required FocusNode editor,
     required bool enabled,
     required Future<void> Function(PlatformFile) attach,
     bool media = false,
   }) => this;
 }
+
+VoidCallback? pasteImageAction(EditableTextState state) => null;

@@ -1786,6 +1786,7 @@ class _CommunityPageState extends State<CommunityPage> {
       ),
     );
     final page = channelPane.withFileDrop(
+      editor: composer,
       destination: (widget.api.token, channel),
       enabled: write && capacity == 0 && file == null,
       attach: attach,

@@ -1031,7 +1031,7 @@ class _ComposerState extends State<_Composer> {
       if (mime == null ||
           file.size < 1 ||
           file.size > (image ? 8 : 16) * 1024 * 1024 ||
-          file.path == null) {
+          (file.path == null && (!image || file.bytes == null))) {
         setState(
           () => problem =
               'Choose a GIF, PNG or JPEG up to 8 MiB or MP4 up to 16 MiB.',
@@ -1072,11 +1072,11 @@ class _ComposerState extends State<_Composer> {
       if (clip == null) {
         await widget.api.verse(command);
       } else {
-        final file = clip!.xFile;
-        if (imageBytes == null && await file.length() > 16 * 1024 * 1024) {
+        if (imageBytes == null &&
+            await clip!.xFile.length() > 16 * 1024 * 1024) {
           throw const FormatException();
         }
-        final bytes = imageBytes ?? await file.readAsBytes();
+        final bytes = imageBytes ?? await clip!.xFile.readAsBytes();
         if (savedVideo != null && !listEquals(savedVideo, bytes)) {
           if (mounted) {
             setState(() {
@@ -1536,6 +1536,7 @@ class _ComposerState extends State<_Composer> {
         ),
       ),
     ).withFileDrop(
+      editor: mentionFocus,
       destination: (widget.api.token, widget.game, widget.parent),
       enabled: !sending && !preview && clip == null,
       media: true,

@@ -1,3 +1,4 @@
+import 'file_drop.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
@@ -144,6 +145,8 @@ Widget messageSelectionMenu(BuildContext context, EditableTextState state) {
     anchors: state.contextMenuAnchors,
     buttonItems: [
       ...state.contextMenuButtonItems,
+      if (pasteImageAction(state) case final paste?)
+        ContextMenuButtonItem(label: 'Paste image', onPressed: paste),
       if (s.isValid && !s.isCollapsed && !state.widget.readOnly)
         for (final (label, mark) in const [
           ('Bold', '**'),

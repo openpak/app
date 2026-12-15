@@ -1384,6 +1384,7 @@ class _GroupConversationState extends State<GroupConversation> {
               ],
             ),
     ).withFileDrop(
+      editor: composeFocus,
       destination: (widget.api.token, widget.id),
       enabled:
           !sending &&

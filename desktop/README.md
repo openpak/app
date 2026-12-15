@@ -279,3 +279,9 @@ When changing plugin dependencies, also run `dart tool/windows_arm64.dart` from 
 ## Picture viewer
 
 Select the thumbnail of a PNG or JPEG to review it in a draft or open a received image. Use pinch or the zoom controls, drag to pan and choose **Fit image** to reset. Select the filename to save a copy. Chat attachments use the existing authenticated download action for previews, opening and saving. OpenVerse images and drawings also support zoom after spoiler reveal.
+
+## Paste a screenshot
+
+Focus the desktop message field and press Ctrl+V (Command+V on macOS) or choose **Paste image**. The Linux, Windows and macOS runners return an in-memory PNG for review before sending. OpenVerse posts and replies can retain that PNG in a session draft. Use the original file for animation or transparency, since Windows reads an opaque bitmap. Text-only clipboard content still pastes with the keyboard shortcut.
+
+Run `flutter test test/paste_image_test.dart` from the desktop package. Rebuild the native runner after clipboard changes.

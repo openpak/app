@@ -1293,6 +1293,7 @@ class _ChatPageState extends State<ChatPage> with WidgetsBindingObserver {
         ],
       ),
     ).withFileDrop(
+      editor: _focus,
       destination: (widget.api.token, widget.peer),
       enabled: !_sending && file == null,
       attach: chooseFile,

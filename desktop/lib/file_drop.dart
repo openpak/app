@@ -1,3 +1,4 @@
+import 'package:flutter/services.dart';
 import 'package:flutter/gestures.dart' show HitTestResult;
 import 'dart:io';
 import 'package:desktop_drop/desktop_drop.dart';
@@ -7,11 +8,13 @@ import 'package:flutter/material.dart';
 extension FileDrop on Widget {
   Widget withFileDrop({
     required Object destination,
+    required FocusNode editor,
     required bool enabled,
     required Future<void> Function(PlatformFile) attach,
     bool media = false,
   }) => _FileDrop(
     destination: destination,
+    editor: editor,
     enabled: enabled,
     attach: attach,
     media: media,
@@ -22,12 +25,14 @@ extension FileDrop on Widget {
 class _FileDrop extends StatefulWidget {
   const _FileDrop({
     required this.destination,
+    required this.editor,
     required this.enabled,
     required this.attach,
     required this.media,
     required this.child,
   });
   final Object destination;
+  final FocusNode editor;
   final bool enabled, media;
   final Future<void> Function(PlatformFile) attach;
   final Widget child;
@@ -109,12 +114,120 @@ class _FileDropState extends State<_FileDrop> {
     }
   }
 
+  static const clipboard = MethodChannel('org.openpak.community/clipboard');
+
+  bool accepts(EditableTextState field) =>
+      mounted &&
+      field.mounted &&
+      widget.enabled &&
+      widget.editor == field.widget.focusNode &&
+      widget.editor.hasPrimaryFocus &&
+      !field.widget.readOnly &&
+      ModalRoute.isCurrentOf(context) != false;
+
+  Future<void> paste(EditableTextState field, {bool imageOnly = false}) async {
+    if (reading || !accepts(field)) return;
+    final stamp = revision;
+    final editor = widget.editor;
+    var left = false;
+    void trackFocus() {
+      if (!editor.hasPrimaryFocus) left = true;
+    }
+
+    editor.addListener(trackFocus);
+    bool current() => mounted && !left && stamp == revision && accepts(field);
+    void reject(String text) {
+      if (current()) {
+        ScaffoldMessenger.maybeOf(
+          field.context,
+        )?.showSnackBar(SnackBar(content: Text(text)));
+      }
+    }
+
+    reading = true;
+    try {
+      Uint8List? bytes;
+      try {
+        bytes = await clipboard
+            .invokeMethod<Uint8List>('readPng')
+            .timeout(const Duration(seconds: 5));
+      } on PlatformException catch (e) {
+        if (e.code == 'size') {
+          reject('Choose a smaller screenshot, at most 4096 pixels per side.');
+          return;
+        }
+        if (imageOnly) {
+          reject('Unable to read the clipboard image.');
+          return;
+        }
+      } catch (_) {
+        if (imageOnly) {
+          reject('Unable to read the clipboard image.');
+          return;
+        }
+      }
+      if (!current()) return;
+      if (bytes == null) {
+        if (imageOnly) {
+          reject('Copy an image before pasting.');
+          return;
+        }
+        await field.pasteText(SelectionChangedCause.keyboard);
+        return;
+      }
+      final data = ByteData.sublistView(bytes);
+      if (bytes.length < 24 ||
+          data.getUint32(0) != 0x89504e47 ||
+          data.getUint32(4) != 0x0d0a1a0a ||
+          data.getUint32(12) != 0x49484452) {
+        reject('Invalid clipboard image.');
+        return;
+      }
+      final width = data.getUint32(16), height = data.getUint32(20);
+      final limit = widget.media ? 8 : 1;
+      if (width == 0 ||
+          height == 0 ||
+          width > 4096 ||
+          height > 4096 ||
+          width * height > (widget.media ? 12000000 : 8000000) ||
+          bytes.length > limit * 1024 * 1024) {
+        reject(
+          'Screenshot too large. Crop it and try again (up to $limit MiB).',
+        );
+        return;
+      }
+      await widget.attach(
+        PlatformFile(name: 'Screenshot.png', size: bytes.length, bytes: bytes),
+      );
+    } finally {
+      editor.removeListener(trackFocus);
+      reading = false;
+    }
+  }
+
+  KeyEventResult handlePaste(FocusNode _, KeyEvent event) {
+    final keys = HardwareKeyboard.instance;
+    if (event is! KeyDownEvent ||
+        event.logicalKey != LogicalKeyboardKey.keyV ||
+        keys.isShiftPressed ||
+        keys.isAltPressed ||
+        !(Platform.isMacOS ? keys.isMetaPressed : keys.isControlPressed) ||
+        !widget.editor.hasPrimaryFocus) {
+      return KeyEventResult.ignored;
+    }
+    final field = widget.editor.context
+        ?.findAncestorStateOfType<EditableTextState>();
+    if (field == null || !accepts(field)) return KeyEventResult.ignored;
+    paste(field);
+    return KeyEventResult.handled;
+  }
+
   @override
   Widget build(BuildContext context) {
     final active = widget.enabled && ModalRoute.isCurrentOf(context) != false;
     void move(DropEventDetails d) =>
         highlight(!reading && visible(d.globalPosition));
-    return DropTarget(
+    final target = DropTarget(
       enable: active,
       onDragEntered: move,
       onDragUpdated: move,
@@ -182,5 +295,20 @@ class _FileDropState extends State<_FileDrop> {
         ),
       ),
     );
+    return Focus(
+      canRequestFocus: false,
+      skipTraversal: true,
+      onKeyEvent: handlePaste,
+      child: target,
+    );
   }
+}
+
+VoidCallback? pasteImageAction(EditableTextState state) {
+  final drop = state.context.findAncestorStateOfType<_FileDropState>();
+  if (drop == null || !drop.accepts(state)) return null;
+  return () {
+    state.hideToolbar();
+    drop.paste(state, imageOnly: true);
+  };
 }
