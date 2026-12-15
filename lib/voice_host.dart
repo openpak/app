@@ -51,8 +51,11 @@ class VoiceController extends ChangeNotifier with WidgetsBindingObserver {
     }
     final key = talkKey;
     final call = session;
-    if (key == null || call == null || !call.connected ||
-        call.failure != null || shortcutFactory == null) {
+    if (key == null ||
+        call == null ||
+        !call.connected ||
+        call.failure != null ||
+        shortcutFactory == null) {
       return;
     }
     call.holdToTalk(false);
@@ -72,18 +75,24 @@ class VoiceController extends ChangeNotifier with WidgetsBindingObserver {
       shortcutFailed = true;
       notifyListeners();
     }
+
     bool pressed = false;
     try {
-      final label = await shortcut.bind(key, (down) {
-        if (_shortcut != shortcut || !globalTalk || pressed == down) return;
-        pressed = down;
-        _guard?.cancel();
-        // Fail closed if a compositor disappears without sending release.
-        if (down) {
-          _guard = Timer(const Duration(seconds: 60), () => call.holdToTalk(false));
-        }
-        call.holdToTalk(down);
-      }, lost).timeout(const Duration(minutes: 2));
+      final label = await shortcut
+          .bind(key, (down) {
+            if (_shortcut != shortcut || !globalTalk || pressed == down) return;
+            pressed = down;
+            _guard?.cancel();
+            // Fail closed if a compositor disappears without sending release.
+            if (down) {
+              _guard = Timer(
+                const Duration(seconds: 60),
+                () => call.holdToTalk(false),
+              );
+            }
+            call.holdToTalk(down);
+          }, lost)
+          .timeout(const Duration(minutes: 2));
       if (_shortcut != shortcut) return;
       call.holdToTalk(false);
       _trigger = label;
@@ -261,6 +270,13 @@ class VoiceStrip extends StatelessWidget {
             if (s == null) return const SizedBox.shrink();
             final l = context.l10n;
             final failed = s.failure != null;
+            final speakers = s.audibleSpeakers;
+            final talking = speakers.isNotEmpty;
+            final detail = talking
+                ? speakers.length > 2
+                      ? '${speakers.take(2).join(', ')} +${speakers.length - 2}'
+                      : speakers.join(', ')
+                : '${s.roster.peers.length + 1} in voice';
             final label = s.failure == 'call_declined'
                 ? 'Call declined'
                 : s.answeringInvitation && s.failure == 'voice_room_unknown'
@@ -290,13 +306,40 @@ class VoiceStrip extends StatelessWidget {
                         icon: Icon(
                           failed
                               ? Icons.headset_off_outlined
+                              : talking
+                              ? Icons.graphic_eq
                               : Icons.headset_mic_outlined,
                           size: 17,
                         ),
-                        label: Text(
-                          label,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
+                        label: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              label,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                            if (s.connected && !failed)
+                              Text(
+                                detail,
+                                semanticsLabel: talking
+                                    ? '${l.voiceSpeaking} · ${speakers.join(', ')}'
+                                    : detail,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: Theme.of(context).textTheme.labelSmall
+                                    ?.copyWith(
+                                      color: talking
+                                          ? Theme.of(
+                                              context,
+                                            ).colorScheme.primary
+                                          : Theme.of(
+                                              context,
+                                            ).colorScheme.onSurfaceVariant,
+                                    ),
+                              ),
+                          ],
                         ),
                       ),
                     ),

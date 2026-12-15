@@ -17,6 +17,8 @@ import 'api.dart';
 import 'call_video.dart';
 import 'voice_devices.dart';
 
+part 'voice_quality.dart';
+
 /// Receive controls stay local to this call. Late tracks and replacements
 /// inherit both the room-wide and individual listening settings.
 class VoicePlayback {
@@ -235,6 +237,26 @@ class VoiceSession extends ChangeNotifier {
   // The serialized signaling queue knows exactly when it was applied.
   final _remoteReady = <String>{};
   Future<void> _queue = Future.value();
+  List<String> get audibleSpeakers => [
+    if (connected && !deafened && failure == null)
+      for (final p in roster.peers.values)
+        if (p.linked && p.speaking && !p.muted && !playback.silenced(p.id) &&
+            playback.volume(p.id) > 0 && p.name.trim().isNotEmpty)
+          p.name,
+  ];
+
+  Future<VoiceQuality?> audioQuality(String id) async {
+    final pc = _pcs[id];
+    if (_closed || pc == null || roster.peers[id]?.linked != true) return null;
+    try {
+      final reports = await pc.getStats().timeout(const Duration(seconds: 3));
+      if (_closed || pc != _pcs[id] || roster.peers[id]?.linked != true) return null;
+      return VoiceQuality.fromReports(reports);
+    } catch (_) {
+      return null;
+    }
+  }
+
   Timer? _meter;
   bool _closed = false;
 

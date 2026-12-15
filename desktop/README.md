@@ -190,6 +190,12 @@ Use the paperclip in a DM or group to attach a PNG, JPEG, TXT or LOG up to 1 MiB
 
 ### Listening controls
 
+The call bar shows who is speaking while you browse. It skips disconnected participants and people you silenced or turned down to zero. When nobody is speaking or you deafen, the bar shows the participant count.
+
+Expand a participant’s listening controls to check audio quality. **Ping** shows the round-trip delay and **Jitter** shows variation in audio packet arrival times, both in milliseconds. **Loss** estimates the percentage of incoming audio packets lost since that stream started. Available readings refresh about every two seconds while the controls are open. Some platforms omit readings. The app does not upload these measurements.
+
+See the [WebRTC statistics definitions](https://www.w3.org/TR/webrtc-stats/) for the underlying measurements.
+
 Deafen on the voice strip silences incoming tracks and mutes the microphone. Undeafen restores the previous mute state. Closing to tray cancels microphone restoration. Explicitly unmuting while deafened enables both directions. Use the sliders beside a participant for local mute, volume or reset. These adjustments end when the participant leaves. Actual gain depends on the audio backend.
 
 Use **Voice devices** in the desktop Voice rooms header to select a microphone or speakers. The running app remembers explicit choices across calls. Refresh the list after connecting a device. A missing selection at join time stops connection until you choose another device. Live changes apply immediately through WebRTC.

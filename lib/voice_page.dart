@@ -495,7 +495,7 @@ class _PeerTileState extends State<_PeerTile> {
     final silent = session.playback.silenced(peer.id);
     final t = tokensOf(context);
     final l = context.l10n;
-    final talking = peer.speaking && !peer.muted;
+    final talking = peer.speaking && !peer.muted && (self || (peer.linked && !session.deafened && !silent && volume > 0));
     final status = self && session.deafened
         ? 'Deafened'
         : !self && (silent || volume == 0)
@@ -561,7 +561,55 @@ class _PeerTileState extends State<_PeerTile> {
           ),
         ]),
       ),
+    if (expanded && !self && peer.linked)
+      _QualityLine(key: ObjectKey(peer), session:session, peer:peer.id),
     ]);
 
+  }
+}
+
+class _QualityLine extends StatefulWidget {
+  const _QualityLine({super.key,required this.session,required this.peer});
+  final VoiceSession session;
+  final String peer;
+  @override
+  State<_QualityLine> createState()=>_QualityLineState();
+}
+
+class _QualityLineState extends State<_QualityLine>{
+  VoiceQuality? sample;
+  bool waiting=true;
+  Timer? timer;
+  @override
+  void initState(){
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) { if(mounted) refresh(); });
+  }
+  Future<void> refresh()async{
+    if(ModalRoute.of(context)?.isCurrent!=false){
+      final value=await widget.session.audioQuality(widget.peer);
+      if(!mounted)return;
+      setState((){sample=value;waiting=false;});
+    }
+    timer=Timer(const Duration(seconds:2),refresh);
+  }
+  @override
+  void dispose(){
+    timer?.cancel();
+    super.dispose();
+  }
+  @override
+  Widget build(BuildContext context){
+    final rtt=sample?.roundTripMs;
+    final jitter=sample?.jitterMs;
+    final loss=sample?.lossPercent;
+    final readings=[
+      if(rtt!=null)'Ping $rtt ms',
+      if(jitter!=null)'Jitter $jitter ms',
+      if(loss!=null)'Loss ${loss.toStringAsFixed(1)}%',
+    ];
+    return Padding(padding:const EdgeInsets.only(bottom:10,left:12,right:12),
+      child:Tooltip(message:'Round-trip delay, variation in audio arrival time and incoming packet loss since this stream started.',
+        child:Text(waiting?'Checking audio connection…':readings.isEmpty?'Audio statistics unavailable':readings.join('  ·  '),textAlign:TextAlign.center,style:Theme.of(context).textTheme.labelSmall)));
   }
 }

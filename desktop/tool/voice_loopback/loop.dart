@@ -134,7 +134,12 @@ Future<void> main() async {
       'released',
       'quit',
     ]) {
-      if (step == 'silent') b.adjustPeer('a', silence: true);
+      if (step == 'silent') {
+        final quality = await b.audioQuality('a');
+        stdout.writeln('Audio received ${quality?.received} jitter ${quality?.jitterMs} ms RTT ${quality?.roundTripMs} ms loss ${quality?.lossPercent}%');
+        if ((quality?.received ?? 0) <= 0 || quality?.jitterMs == null || quality?.lossPercent == null) exit(6);
+        b.adjustPeer('a', silence: true);
+      }
       if (step == 'restored') b.adjustPeer('a', silence: false);
       if (step == 'deafened') b.toggleDeafen();
       if (step == 'undeafened') b.toggleDeafen();

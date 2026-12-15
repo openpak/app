@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'package:flutter_webrtc/flutter_webrtc.dart' show StatsReport;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -20,6 +21,9 @@ http.Response _json(Object body, [int status = 200]) =>
 class _FakeSession extends VoiceSession {
   _FakeSession(super.api, super.code);
   static final started = <String>[];
+  @override
+  Future<VoiceQuality?> audioQuality(String id) async =>
+      const VoiceQuality(roundTripMs: 52, jitterMs: 7, received: 99, lost: 1);
 
   @override
   Future<void> start() async {
@@ -44,6 +48,25 @@ class _FakeSession extends VoiceSession {
 }
 
 void main() {
+  test('Quality uses selected audio transport and never fabricates missing readings', () {
+    StatsReport stat(String id,String kind, Map<String,dynamic> fields) => StatsReport(id,kind,0,fields);
+    final quality=VoiceQuality.fromReports([
+      stat('video','inbound-rtp',{'kind':'video','jitter':1}),
+      stat('audio','inbound-rtp',{'mediaType':'audio','transportId':'t','jitter':0.007,'packetsReceived':98,'packetsLost':2}),
+      stat('t','transport',{'selectedCandidatePairId':'right'}),
+      stat('other','candidate-pair',{'nominated':true,'state':'succeeded','currentRoundTripTime':0.2}),
+      stat('right','candidate-pair',{'state':'succeeded','currentRoundTripTime':0.038}),
+    ]);
+    expect(quality.roundTripMs,38);
+    expect(quality.jitterMs,7);
+    expect(quality.lossPercent,2);
+    final missing=VoiceQuality.fromReports([
+      stat('a','inbound-rtp',{'kind':'audio','packetsLost':-1,'packetsReceived':99,'jitter':'NaN'}),
+    ]);
+    expect(missing.lossPercent,isNull);
+    expect(missing.jitterMs,isNull);
+    expect(missing.roundTripMs,isNull);
+  });
   testWidgets('Desktop input menu applies before joining and persists the key', (tester) async {
     final api=OpenPakApi(baseUrl:'https://openpak.test',token:'t',client:MockClient((req) async =>
         req.url.path.endsWith('/rooms')?_json({'rooms':[{'code':'PQRS22','count':2,'capacity':8}]}):_json({})));
@@ -102,6 +125,12 @@ void main() {
     await tester.tap(find.text('Join room'));await tester.pumpAndSettle();
     final session=calls.session;
     expect(session?.connected,isTrue);
+    await tester.ensureVisible(find.byTooltip('Listening controls for Pearl'));
+    await tester.tap(find.byTooltip('Listening controls for Pearl'));
+    await tester.pumpAndSettle();
+    expect(find.text('Ping 52 ms  ·  Jitter 7 ms  ·  Loss 1.0%'),findsOneWidget);
+    await tester.tap(find.byTooltip('Listening controls for Pearl'));
+    await tester.pumpAndSettle();
     session!.video.receive('p2',{'op':'live','source':'a'*24});
     await tester.pumpAndSettle();
     expect(find.text('Watch camera'),findsOneWidget);
@@ -123,6 +152,13 @@ void main() {
     expect(find.text('Watch camera'),findsOneWidget);
     nav.currentState!.pop();await tester.pumpAndSettle();
     expect(find.text('Browsing'),findsOneWidget);
+    expect(find.text('Pearl'),findsOneWidget);
+    session.adjustPeer('p2',silence:true);
+    await tester.pumpAndSettle();
+    expect(find.text('Pearl'),findsNothing);
+    session.adjustPeer('p2',silence:false);
+    await tester.pumpAndSettle();
+    expect(find.text('Pearl'),findsOneWidget);
     expect(find.text('Voice connected · Mic on'),findsOneWidget);
     await tester.tap(find.bySemanticsLabel('Deafen'));await tester.pumpAndSettle();
     expect(mic.value,isTrue);
