@@ -7,7 +7,11 @@ def centralMirror = { repositories ->
     }
 }
 gradle.beforeSettings { settings ->
-    centralMirror(settings.pluginManagement.repositories)
+    // Flutter's included Gradle build relies on the implicit plugin portal.
+    // Adding even one repository there would disable that default.
+    if (new File(settings.settingsDir, "app/src/main/AndroidManifest.xml").isFile()) {
+        centralMirror(settings.pluginManagement.repositories)
+    }
 }
 gradle.beforeProject { project ->
     centralMirror(project.buildscript.repositories)

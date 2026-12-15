@@ -9,6 +9,16 @@ import 'package:openpak/theme.dart';
 import 'localized.dart';
 
 void main() {
+  test('drafts stay scoped to the destination and current bearer', () {
+    final api = OpenPakApi(baseUrl: 'https://example.test', token: 'a');
+    final previous = api.drafts;
+    previous.save('dm:1', ConversationDraft('private'));
+    expect(api.drafts.take('group:1'), isNull);
+    api.token = null;
+    api.token = 'b';
+    previous.save('dm:1', ConversationDraft('late dispose'));
+    expect(api.drafts.take('dm:1'), isNull);
+  });
   testWidgets(
     'DM search, quote, retry with one nonce and independent next message',
     (tester) async {
@@ -64,6 +74,16 @@ void main() {
       expect(bodies.single['body'], '> See you at eight\nOkay');
       await tester.pump(const Duration(seconds: 5));
       await tester.pumpAndSettle();
+      await tester.pumpWidget(const SizedBox());
+      await tester.pumpWidget(
+        localizedApp(
+          theme: openPakDark(),
+          home: ChatPage(api: api, peer: 'peer', name: 'Player'),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('Okay'), findsOneWidget);
+      expect(find.byTooltip('Cancel quote'), findsOneWidget);
       await tester.tap(find.text('Send unconfirmed · Retry'));
       await tester.pumpAndSettle();
       expect(bodies.last['nonce'], matches(RegExp('^[0-9a-f]{32}\$')));

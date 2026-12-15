@@ -106,6 +106,14 @@ Unread DMs appear beside DMs in the sidebar and contribute to the tray total. Ma
 
 Group invitations appear in DMs. Accepted groups contribute to the sidebar and tray counts unless muted. Group actions → Mute keeps those messages in the inbox. Mark all as read also clears unmuted group counts through the last known message.
 
+### Return to an unfinished message
+
+In the native app, leave a DM or private group and reopen it to resume typing.
+The app remembers up to 64 drafts in memory for the current session.
+Signing out or quitting clears them. Drafts stay on this device.
+If a send was unconfirmed, retrying the same message reuses its original identifier
+so the server can recognize duplicates.
+
 ### Windows ARM64
 
 After running `dart tool/prepare.dart` in desktop, run `dart tool/windows_arm64.dart`. Change to `build/windows_arm64`, run `flutter pub get --enforce-lockfile`, then `flutter build windows --release` on an ARM64 Windows host. The generated package uses video_player_win with Media Foundation because the default media kit bundle contains x64 native libraries. Codec availability depends on the Windows installation. The workflow verifies the machine type of the runner, Flutter, tray, WebRTC and video plugins before packaging.

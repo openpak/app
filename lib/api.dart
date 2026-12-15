@@ -986,8 +986,35 @@ PakkaEvent? _pakkaEvent(String block) {
   return PakkaEvent(name, text);
 }
 
+/// Only retained by a single signed-in client. No disk or server writes.
+class ConversationDraft {
+  ConversationDraft(this.text, {this.quote, this.reply, this.attempt, this.attemptReply, this.nonce});
+  final String text;
+  final String? quote, attempt, nonce;
+  final int? reply, attemptReply;
+}
+
+class ConversationDrafts {
+  final _items = <String, ConversationDraft>{};
+  ConversationDraft? take(String key) => _items.remove(key);
+
+  void save(String key, ConversationDraft draft) {
+    _items.remove(key);
+    if (draft.text.trim().isEmpty) return;
+    if (_items.length >= 64) _items.remove(_items.keys.first);
+    _items[key] = draft;
+  }
+
+  void delivered(String key, String? nonce, String text) {
+    final draft = _items[key];
+    if (nonce != null && draft?.nonce == nonce && draft?.text.trim() == text) {
+      _items.remove(key);
+    }
+  }
+}
+
 class OpenPakApi {
-  OpenPakApi({required this.baseUrl, http.Client? client, this.token})
+  OpenPakApi({required this.baseUrl, http.Client? client, this._token})
     : nativeLive = client == null, _http = client ?? http.Client();
 
   final String baseUrl;
@@ -996,7 +1023,14 @@ class OpenPakApi {
 
   /// The bearer. Held in memory only; persistence is the caller's job, so that
   /// this class never decides where a credential is written.
-  String? token;
+  String? _token;
+  String? get token => _token;
+  ConversationDrafts _drafts = ConversationDrafts();
+  ConversationDrafts get drafts => _drafts;
+  set token(String? value) {
+    if (_token != value || value == null) _drafts = ConversationDrafts();
+    _token = value;
+  }
 
   /// The app's language as a BCP-47 tag (pt-BR, de), sent as Accept-Language
   /// on every call: the website writes account e-mails in it.

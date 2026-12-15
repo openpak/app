@@ -335,9 +335,27 @@ class _ChatPageState extends State<ChatPage> with WidgetsBindingObserver {
   bool _loaded = false;
   bool _sending = false;
 
+  late final ConversationDrafts drafts;
+  String get draftKey => "dm:${widget.peer}";
+
   @override
   void initState() {
     super.initState();
+    drafts = widget.api.drafts;
+    final draft = drafts.take(draftKey);
+    if (draft != null) {
+      _input.text = draft.text;
+      _quote = draft.quote;
+      _replyTo = draft.reply;
+      _attemptBody = draft.attempt;
+      _attemptReply = draft.attemptReply;
+      _nonce = draft.nonce;
+      final text = draft.text.trim();
+      _failed =
+          draft.attempt == (_quote == null ? text : '> $_quote\n$text') &&
+          draft.attemptReply == (_quote == null ? _replyTo : null);
+    }
+
     WidgetsBinding.instance.addObserver(this);
     _scroll.addListener(_checkRead);
     _fetch();
@@ -360,6 +378,17 @@ class _ChatPageState extends State<ChatPage> with WidgetsBindingObserver {
 
   @override
   void dispose() {
+    drafts.save(
+      draftKey,
+      ConversationDraft(
+        _input.text,
+        quote: _quote,
+        reply: _replyTo ?? _thread,
+        attempt: _attemptBody,
+        attemptReply: _attemptReply,
+        nonce: _nonce,
+      ),
+    );
     WidgetsBinding.instance.removeObserver(this);
     _scroll.dispose();
     _poll?.cancel();
@@ -592,6 +621,7 @@ class _ChatPageState extends State<ChatPage> with WidgetsBindingObserver {
       await widget.api
           .sendChat(widget.peer, body, nonce: _nonce, replyTo: reply)
           .timeout(const Duration(seconds: 20));
+      drafts.delivered(draftKey, _nonce, text);
       _attemptBody = null;
       if (!mounted) return;
       if (_input.text.trim() == text) _input.clear();

@@ -370,9 +370,21 @@ class _GroupConversationState extends State<GroupConversation> {
       retry = false,
       reading = false;
   String? self, attempt, nonce;
+  late final ConversationDrafts drafts;
+  String get draftKey => "group:${widget.id}";
+
   @override
   void initState() {
     super.initState();
+    drafts = widget.api.drafts;
+    final draft = drafts.take(draftKey);
+    if (draft != null) {
+      input.text = draft.text;
+      attempt = draft.attempt;
+      nonce = draft.nonce;
+      retry = attempt != null && attempt == input.text.trim();
+    }
+
     live = LiveChanges.of(widget.api).events.listen((e) {
       if (e == 'ready' || e == 'groups') unawaited(load());
     });
@@ -386,6 +398,10 @@ class _GroupConversationState extends State<GroupConversation> {
 
   @override
   void dispose() {
+    drafts.save(
+      draftKey,
+      ConversationDraft(input.text, attempt: attempt, nonce: nonce),
+    );
     timer?.cancel();
     live.cancel();
     input.dispose();
@@ -474,6 +490,7 @@ class _GroupConversationState extends State<GroupConversation> {
     });
     try {
       await command('send', {'body': body, 'nonce': nonce!});
+      drafts.delivered(draftKey, nonce, body);
       if (!mounted) return;
       attempt = null;
       if (input.text.trim() == body) input.clear();

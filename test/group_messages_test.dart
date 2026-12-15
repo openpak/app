@@ -107,6 +107,10 @@ void main() {
     expect(find.text('Race?'), findsOneWidget);
     await tester.enterText(find.byType(TextField), 'Yes');
     await tap(find.byTooltip('Send to group'));
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+    await tap(find.text('Race night'));
+    expect(find.text('Yes'), findsOneWidget);
     await tap(find.text('Send unconfirmed · Retry'));
     expect(attempts.first, attempts.last);
     expect(attempts.length, 2);
