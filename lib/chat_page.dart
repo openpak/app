@@ -13,6 +13,7 @@ import 'private_file.dart';
 import 'private_calls.dart';
 import 'call_history.dart';
 import 'live.dart';
+import 'friend_updates.dart';
 import 'group_messages.dart';
 import 'package:flutter/services.dart';
 import 'player_avatar.dart';
@@ -1310,27 +1311,39 @@ class FriendsDirectory extends StatefulWidget {
 }
 
 class _FriendsDirectoryState extends State<FriendsDirectory> {
-  late final Timer presenceTimer;
+  late final FriendUpdates updates;
+  late Future<FriendRequests> requests;
+
   @override
   void initState() {
     super.initState();
-    presenceTimer = Timer.periodic(const Duration(seconds: 30), (_) {
-      if (mounted && ModalRoute.of(context)?.isCurrent == true) {
-        setState(() => friends = widget.api.friends());
-      }
+    if (!widget.compose) requests = widget.api.friendRequests();
+    updates = FriendUpdates(widget.api, () {
+      if (mounted && ModalRoute.of(context)?.isCurrent == true) reload();
     });
   }
 
   @override
   void dispose() {
-    presenceTimer.cancel();
+    updates.dispose();
     super.dispose();
   }
 
   void reload() {
-    if (mounted) {
-      setState(() => friends = widget.api.friends());
-    }
+    if (!mounted) return;
+    setState(() {
+      friends = widget.api.friends();
+      if (!widget.compose) requests = widget.api.friendRequests();
+    });
+  }
+
+  Future<void> openRequests() async {
+    await showDialog<void>(
+      context: context,
+      useRootNavigator: false,
+      builder: (_) => FriendActions(api: widget.api, refresh: reload),
+    );
+    reload();
   }
 
   bool onlineOnly = false;
@@ -1343,18 +1356,21 @@ class _FriendsDirectoryState extends State<FriendsDirectory> {
       title: Text(widget.compose ? 'New message' : 'Friends'),
       actions: [
         if (!widget.compose)
-          TextButton.icon(
-            onPressed: () => showDialog<void>(
-              context: context,
-              useRootNavigator: false,
-              builder: (_) => FriendActions(api: widget.api, refresh: reload),
-            ),
-            icon: const Icon(Icons.person_add_alt_1_outlined, size: 17),
-            label: const Text('Add friend'),
+          FutureBuilder<FriendRequests>(
+            future: requests,
+            builder: (_, state) {
+              final received = state.data?.incoming.length ?? 0;
+              final sent = state.data?.outgoing.length ?? 0;
+              return TextButton.icon(
+                onPressed: openRequests,
+                icon: Icon(received > 0 ? Icons.mark_email_unread_outlined : Icons.person_add_alt_1_outlined, size: 17),
+                label: Text(received > 0 ? 'Received ($received)' : sent > 0 ? 'Sent ($sent)' : 'Add friend'),
+              );
+            },
           ),
         IconButton(
           tooltip: 'Refresh',
-          onPressed: () => setState(() => friends = widget.api.friends()),
+          onPressed: reload,
           icon: const Icon(Icons.refresh),
         ),
       ],
@@ -1503,8 +1519,18 @@ class _FriendActionsState extends State<FriendActions> {
   final handle = TextEditingController();
   bool busy = false;
   String feedback = '';
+  late final FriendUpdates updates;
+  @override
+  void initState() {
+    super.initState();
+    updates = FriendUpdates(widget.api, () {
+      if (mounted && !busy) setState(() { pending = widget.api.friendRequests(); });
+    });
+  }
+
   @override
   void dispose() {
+    updates.dispose();
     handle.dispose();
     super.dispose();
   }
@@ -1512,7 +1538,7 @@ class _FriendActionsState extends State<FriendActions> {
   void reload() {
     if (!mounted) return;
     widget.refresh();
-    setState(() => pending = widget.api.friendRequests());
+    setState(() { pending = widget.api.friendRequests(); });
   }
 
   Future<void> run(Future<void> Function() command, String message) async {

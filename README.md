@@ -402,3 +402,7 @@ The first channel list that creates a new membership enables a private Pakka wel
 Stable release ZIPs include a launcher for Linux and Windows on x64 and ARM64, and a universal macOS launcher. Extract the complete package. Use the top-level launcher to check GitHub Releases automatically on startup and hourly, or use Preferences → App updates. Automatic downloads can be disabled. Staged updates activate at next launch or confirmed restart. The previous version is retried if the new client fails to acknowledge startup. Pilot downloads require a one-time switch to a release package. Android retains its signed APK update prompt. Desktop ZIPs use GitHub's same-origin SHA-256 metadata, without independent publisher signing or notarization.
 
 Public-facing ticket replies show Pakka. Internal notes remain staff-only. Staff see the verified handle and avatar on linked ticket details. Unlinked tickets retain the generic Player label.
+
+### Network friend requests
+
+Open Friends in Community. The Add friend button shows Received or Sent and a count when requests are pending. Open it to see both directions and add another player. The mobile Friends tab also lists pending requests. Visible lists refresh on a friends event, reconnect, resume and every 30 seconds in the foreground. An incoming request can be accepted or declined. Cancelling an outgoing request uses the pending request endpoint. Fluxer has separate relationships until its server integration is available.

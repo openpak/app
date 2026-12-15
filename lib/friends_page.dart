@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 
 import 'api.dart';
+import 'friend_updates.dart';
 import 'player_avatar.dart';
 import 'chat_page.dart';
 import 'community_page.dart';
@@ -29,9 +30,24 @@ class FriendsPageState extends State<FriendsPage> {
   void initState() {
     super.initState();
     reload();
+    updates = FriendUpdates(widget.api, () {
+      if (mounted && TickerMode.valuesOf(context).enabled && ModalRoute.of(context)?.isCurrent == true) {
+        reload(refreshCatalog: false);
+      }
+    });
   }
 
-  void reload() => setState(() {
+  late final FriendUpdates updates;
+  late Future<List<CatalogItem>> catalog;
+
+  @override
+  void dispose() {
+    updates.dispose();
+    super.dispose();
+  }
+
+  void reload({bool refreshCatalog = true}) => setState(() {
+    if (refreshCatalog) catalog = widget.api.requests().catchError((_) => <CatalogItem>[]);
     _data = Future.wait([
       widget.api.friends(),
       widget.api.friendRequests(),
@@ -41,7 +57,7 @@ class FriendsPageState extends State<FriendsPage> {
       // Same reasoning for the catalog: it only turns a title id into a name,
       // so a friend row falls back to the platform rather than losing the
       // whole page when the catalog cannot be reached.
-      widget.api.requests().catchError((_) => <CatalogItem>[]),
+      catalog,
     ]).then(
       (r) => (
         r[0] as List<Friend>,
@@ -138,7 +154,7 @@ class FriendsPageState extends State<FriendsPage> {
         child: FutureBuilder<(List<Friend>, FriendRequests, List<BlockedAccount>, List<CatalogItem>)>(
           future: _data,
           builder: (context, snap) {
-            if (snap.connectionState == ConnectionState.waiting) {
+            if (!snap.hasData && snap.connectionState == ConnectionState.waiting) {
               return const Center(child: CircularProgressIndicator());
             }
             if (snap.hasError) {
