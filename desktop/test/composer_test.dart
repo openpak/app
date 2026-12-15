@@ -84,7 +84,7 @@ void main() {
       );
       await tester.enterText(
         find.byType(TextField),
-        'Anyone up for a few rounds of Turf War tonight?',
+        'Anyone up for a few rounds of Turf War tonight? https://example.org/match-guide',
       );
       await tester.pumpAndSettle();
       expect(find.textContaining('Add video'), findsOneWidget);
@@ -92,9 +92,12 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.text('Preview'));
       await tester.pumpAndSettle();
+      expect(find.text('example.org'), findsNothing);
       await tester.tap(find.text('Reveal spoiler'));
       await tester.pumpAndSettle();
       expect(find.textContaining('Anyone up'), findsOneWidget);
+      expect(find.text('example.org'), findsOneWidget);
+      expect(find.text('match guide'), findsOneWidget);
       await tester.tap(find.text('Edit'));
       await tester.pumpAndSettle();
       if (size.width < 400) {

@@ -1,3 +1,4 @@
+import 'dart:typed_data';
 import 'package:file_picker/file_picker.dart';
 import 'package:media_kit/media_kit.dart' show MediaKit, Player, Media;
 import 'package:media_kit_video/media_kit_video.dart';
@@ -158,6 +159,12 @@ class _VerseFeedState extends State<VerseFeed> {
                 SelectableText(
                   p['body'],
                   style: const TextStyle(fontSize: 14, height: 1.45),
+                ),
+              _LinkPreview(p['body'] ?? ''),
+              if (p['attachment'] == true &&
+                  RegExp(r'^[a-zA-Z0-9_-]{1,128}$').hasMatch(id))
+                _PostImage(
+                  NetworkImage('https://verse.openpak.org/posts/$id/media'),
                 ),
               if (p['video'] == true &&
                   RegExp(r'^[a-zA-Z0-9_-]{1,128}$').hasMatch(id))
@@ -348,24 +355,45 @@ class _ComposerState extends State<_Composer> {
   }
 
   PlatformFile? clip;
+  Uint8List? imageBytes;
+  String type = 'video/mp4';
+  static const types = {
+    'mp4': 'video/mp4',
+    'gif': 'image/gif',
+    'png': 'image/png',
+    'jpeg': 'image/jpeg',
+    'jpg': 'image/jpeg',
+  };
   Future<void> pickClip() async {
     try {
       final result = await FilePicker.platform.pickFiles(
         type: FileType.custom,
-        allowedExtensions: ['mp4'],
+        allowedExtensions: types.keys.toList(),
       );
       if (!mounted || result == null || sending) return;
       final file = result.files.single;
-      if (file.size < 1 || file.size > 16 * 1024 * 1024 || file.path == null) {
-        setState(() => problem = 'Choose a local MP4 up to 16 MiB.');
+      final mime = types[file.extension?.toLowerCase()];
+      final image = mime != 'video/mp4';
+      if (mime == null ||
+          file.size < 1 ||
+          file.size > (image ? 8 : 16) * 1024 * 1024 ||
+          file.path == null) {
+        setState(
+          () => problem =
+              'Choose a GIF, PNG or JPEG up to 8 MiB or MP4 up to 16 MiB.',
+        );
         return;
       }
+      final bytes = image ? await file.xFile.readAsBytes() : null;
+      if (!mounted || sending) return;
       setState(() {
+        imageBytes = bytes;
+        type = mime;
         clip = file;
         problem = null;
       });
     } catch (_) {
-      if (mounted) setState(() => problem = 'Could not open this clip.');
+      if (mounted) setState(() => problem = 'Could not open this attachment.');
     }
   }
 
@@ -392,7 +420,11 @@ class _ComposerState extends State<_Composer> {
         if (await file.length() > 16 * 1024 * 1024) {
           throw const FormatException();
         }
-        await widget.api.verseClip(command, await file.readAsBytes());
+        await widget.api.verseClip(
+          command,
+          imageBytes ?? await file.readAsBytes(),
+          type: type,
+        );
       }
       if (mounted) Navigator.pop(context, true);
     } catch (e) {
@@ -400,7 +432,9 @@ class _ComposerState extends State<_Composer> {
         setState(() {
           sending = false;
           problem = e is ApiException && [413, 422].contains(e.statusCode)
-              ? 'Use a 60s MP4 up to 16 MiB, H.264 up to 1080p with optional AAC audio.'
+              ? imageBytes != null
+                    ? 'Use a smaller GIF, JPEG or PNG up to 8 MiB.'
+                    : 'Use a 60s MP4 up to 16 MiB, H.264 up to 1080p with optional AAC audio.'
               : e is ApiException && e.statusCode < 500
               ? 'OpenVerse declined the post. Check the rules or try again later.'
               : 'Publication unconfirmed. Check the feed before retrying.';
@@ -582,33 +616,35 @@ class _ComposerState extends State<_Composer> {
                                     ),
                                 onChanged: (_) => setState(() {}),
                               ),
+                            if (preview && (!spoiler || revealed))
+                              _LinkPreview(draft.text),
                             if (clip == null && !preview)
                               TextButton.icon(
                                 onPressed: sending ? null : pickClip,
-                                icon: const Icon(
-                                  Icons.video_file_outlined,
-                                  size: 18,
-                                ),
-                                label: const Text(
-                                  'Add video · MP4 · 60s · 16 MiB',
-                                ),
+                                icon: const Icon(Icons.attach_file, size: 18),
+                                label: const Text('Add video, GIF or photo'),
                               )
                             else if (clip != null &&
                                 (!preview || !spoiler || revealed))
                               Row(
                                 children: [
                                   Expanded(
-                                    child: _WatchClip(
-                                      source: clip!.path!,
-                                      label: clip!.name,
-                                    ),
+                                    child: imageBytes != null
+                                        ? _PostImage(MemoryImage(imageBytes!))
+                                        : _WatchClip(
+                                            source: clip!.path!,
+                                            label: clip!.name,
+                                          ),
                                   ),
                                   if (!preview)
                                     IconButton(
-                                      tooltip: 'Remove video',
+                                      tooltip: 'Remove attachment',
                                       onPressed: sending
                                           ? null
-                                          : () => setState(() => clip = null),
+                                          : () => setState(() {
+                                              clip = null;
+                                              imageBytes = null;
+                                            }),
                                       icon: const Icon(Icons.close),
                                     ),
                                 ],
@@ -813,4 +849,72 @@ class _ClipDialogState extends State<_ClipDialog> {
       ),
     ),
   );
+}
+
+class _PostImage extends StatelessWidget {
+  const _PostImage(this.image);
+  final ImageProvider image;
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.only(top: 10),
+    child: ConstrainedBox(
+      constraints: const BoxConstraints(maxHeight: 250),
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(12),
+        child: Image(
+          image: image,
+          fit: BoxFit.contain,
+          errorBuilder: (_, _, _) => const Text('Image unavailable'),
+        ),
+      ),
+    ),
+  );
+}
+
+class _LinkPreview extends StatelessWidget {
+  const _LinkPreview(this.body);
+  final String body;
+  @override
+  Widget build(BuildContext context) {
+    for (final match in RegExp(r"""https?://[^\s<>"']+""").allMatches(body)) {
+      final raw = match.group(0)!.replaceFirst(RegExp(r'[.,;:!?)]+$'), '');
+      final uri = Uri.tryParse(raw);
+      if (uri == null ||
+          uri.host.isEmpty ||
+          uri.userInfo.isNotEmpty ||
+          raw.contains('\\')) {
+        continue;
+      }
+      final label = uri.path
+          .split('/')
+          .where((p) => p.isNotEmpty)
+          .lastOrNull
+          ?.replaceAll(RegExp('[-_]'), ' ')
+          .trim();
+      return Padding(
+        padding: const EdgeInsets.only(top: 8),
+        child: Material(
+          color: Theme.of(context).colorScheme.primary.withValues(alpha: .09),
+          borderRadius: BorderRadius.circular(12),
+          child: ListTile(
+            dense: true,
+            leading: const Icon(Icons.link),
+            title: Text(
+              uri.authority,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+            ),
+            subtitle: Text(
+              label == null || label.isEmpty ? 'Open website' : label,
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+            ),
+            trailing: const Icon(Icons.open_in_new, size: 16),
+            onTap: () => openExternalUrl(uri),
+          ),
+        ),
+      );
+    }
+    return const SizedBox.shrink();
+  }
 }
