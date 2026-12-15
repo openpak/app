@@ -9,15 +9,38 @@ class Destination {
 }
 
 class QuickSwitcher extends StatefulWidget {
-  const QuickSwitcher({super.key, required this.items, required this.games});
+  const QuickSwitcher({
+    super.key,
+    required this.items,
+    required this.games,
+    required this.contacts,
+  });
   final List<Destination> items;
-  final Future<List<Destination>> games;
+  final Future<List<Destination>> games, contacts;
   @override
   State<QuickSwitcher> createState() => _QuickSwitcherState();
 }
 
 class _QuickSwitcherState extends State<QuickSwitcher> {
   final scroll = ScrollController();
+  final loaded = <Destination>[];
+  int pending = 2;
+  @override
+  void initState() {
+    super.initState();
+    // Append as sources finish so an arrow-key selection never shifts.
+    for (final source in [widget.games, widget.contacts]) {
+      source.catchError((Object _) => <Destination>[]).then((rows) {
+        if (mounted) {
+          setState(() {
+            loaded.addAll(rows);
+            pending--;
+          });
+        }
+      });
+    }
+  }
+
   String query = '';
   int selected = 0;
   @override
@@ -32,12 +55,18 @@ class _QuickSwitcherState extends State<QuickSwitcher> {
     child: SizedBox(
       width: 480,
       height: 392,
-      child: FutureBuilder<List<Destination>>(
-        future: widget.games,
-        builder: (context, snapshot) {
-          final rows = [...widget.items, ...?snapshot.data].where((d) {
+      child: Builder(
+        builder: (context) {
+          final privateOnly = query.startsWith('@');
+          final words = (privateOnly ? query.substring(1) : query).split(
+            RegExp(r'\s+'),
+          );
+          final rows = [...widget.items, ...loaded].where((d) {
+            if (privateOnly && d.group != 'DM' && d.group != 'Group') {
+              return false;
+            }
             final text = '${d.label} ${d.group}'.toLowerCase();
-            return query.split(RegExp(r'\s+')).every(text.contains);
+            return words.every(text.contains);
           }).toList();
           void move(int delta) {
             if (rows.isEmpty) return;
@@ -77,7 +106,7 @@ class _QuickSwitcherState extends State<QuickSwitcher> {
                     autofocus: true,
                     decoration: InputDecoration(
                       prefixIcon: const Icon(Icons.search),
-                      hintText: 'Jump to a channel, game or page',
+                      hintText: 'Jump to a page, channel, game or @chat',
                       suffixIcon: IconButton(
                         tooltip: 'Close switcher',
                         icon: const Icon(Icons.close),
@@ -98,11 +127,12 @@ class _QuickSwitcherState extends State<QuickSwitcher> {
                   ),
                 ),
               ),
-              if (snapshot.connectionState == ConnectionState.waiting)
-                const LinearProgressIndicator(minHeight: 2),
+              if (pending > 0) const LinearProgressIndicator(minHeight: 2),
               Expanded(
                 child: rows.isEmpty
-                    ? const Center(child: Text('No matches'))
+                    ? Center(
+                        child: Text(pending > 0 ? 'Searching…' : 'No matches'),
+                      )
                     : ListView.builder(
                         controller: scroll,
                         itemExtent: 48,

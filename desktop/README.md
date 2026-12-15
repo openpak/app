@@ -38,7 +38,8 @@ assets/icon.svg as ~/.local/share/icons/hicolor/scalable/apps/org.openpak.commun
 ### Desktop quick switcher
 
 Press **Ctrl+K** (**⌘K** on Mac) or click the OpenPak logo in the expanded sidebar.
-Type a page, channel or game name. You can include a console to narrow game results.
+Type a page, channel, game, friend or joined group name. Include a console to narrow game results.
+Type **@** to show only friends and available groups, then keep typing to filter. Selecting a friend opens a DM even if you have never messaged them. The switcher searches names and titles only.
 Use **↑** and **↓** to select a result, **Enter** to open it and **Esc** to cancel.
 Opening a game this way leaves your pinned games unchanged.
 

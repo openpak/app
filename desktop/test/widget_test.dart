@@ -134,8 +134,14 @@ void main() {
         );
       }
       if (path == '/api/v1/me/chat-groups') {
+        if (jsonDecode(request.body)['action'] == 'history') {
+          return http.Response(
+            '{"members":["me","test-friend"],"owner":"test-friend","messages":[]}',
+            200,
+          );
+        }
         return http.Response(
-          '{"groups":[{"id":"one","joined":true,"title":"Party","unread":2,"latest":4},{"id":"two","title":"Quiet","joined":true,"muted":true,"unread":5,"latest":10}]}',
+          '{"groups":[{"id":"invite","joined":false,"title":"Pending invite"},{"id":"locked","joined":true,"title":"Locked","unavailable":true},{"id":"one","joined":true,"title":"Party","unread":2,"latest":4},{"id":"two","title":"Quiet","joined":true,"muted":true,"unread":5,"latest":10}]}',
           200,
         );
       }
@@ -275,7 +281,7 @@ void main() {
     await tester.pumpAndSettle();
     final finder = find.widgetWithText(
       TextField,
-      'Jump to a channel, game or page',
+      'Jump to a page, channel, game or @chat',
     );
     expect(finder, findsOneWidget);
     await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
@@ -364,6 +370,26 @@ void main() {
     await tester.sendKeyEvent(LogicalKeyboardKey.escape);
     await tester.pumpAndSettle();
     expect(find.byTooltip('Close search'), findsNothing);
+    await tester.tap(find.byTooltip(RegExp('Quick switcher')));
+    await tester.pumpAndSettle();
+    await tester.enterText(finder, '@');
+    await tester.pumpAndSettle();
+    expect(find.text('Pending invite'), findsNothing);
+    expect(find.text('Locked'), findsNothing);
+    expect(find.text('Party'), findsOneWidget);
+    await tester.enterText(finder, '@tay');
+    await tester.pumpAndSettle();
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    await tester.pumpAndSettle();
+    expect(find.widgetWithText(TextField, 'Message'), findsOneWidget);
+    expect(find.text('english'), findsOneWidget);
+    await tester.tap(find.byTooltip(RegExp('Quick switcher')));
+    await tester.pumpAndSettle();
+    await tester.enterText(finder, '@party');
+    await tester.pumpAndSettle();
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    await tester.pumpAndSettle();
+    expect(find.widgetWithText(TextField, 'Message group'), findsOneWidget);
     await tester.tap(find.byTooltip(RegExp('Quick switcher')));
     await tester.pumpAndSettle();
     await tester.enterText(finder, 'rules');

@@ -12,6 +12,7 @@ import 'preferences.dart';
 import 'package:flutter/services.dart';
 import 'shared/widgets.dart' show AccountAvatar;
 import 'shared/chat_page.dart';
+import 'shared/group_messages.dart';
 import 'shared/community_page.dart';
 import 'shared/lobbies.dart';
 import 'shared/l10n.dart';
@@ -1123,6 +1124,64 @@ class _DesktopState extends State<Desktop> with TrayListener, WindowListener {
     if (key == 'updates') commands.add('updates');
   }
 
+  void openConversation(Widget conversation) {
+    final session = api.drafts;
+    open('messages');
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted ||
+          !signed ||
+          session != api.drafts ||
+          section != 'messages') {
+        return;
+      }
+      pane.currentState?.push(
+        MaterialPageRoute<void>(builder: (_) => conversation),
+      );
+    });
+  }
+
+  Future<List<Destination>> privateDestinations() async {
+    final people = api
+        .friends()
+        .timeout(const Duration(seconds: 6))
+        .catchError((Object _) => <Friend>[]);
+    final rooms = api
+        .groupChat('list')
+        .timeout(const Duration(seconds: 6))
+        .catchError((Object _) => <String, dynamic>{});
+    final names = {for (final f in await people) f.accountId: f.displayName};
+    final joined = ((await rooms)['groups'] as List? ?? []).cast<Map>().where(
+      (g) =>
+          g['joined'] == true &&
+          g['unavailable'] != true &&
+          g['title'] is String,
+    );
+    return [
+      for (final f in names.entries)
+        Destination(
+          f.value,
+          'DM',
+          Icons.chat_bubble_outline,
+          () =>
+              openConversation(ChatPage(api: api, peer: f.key, name: f.value)),
+        ),
+      for (final g in joined)
+        Destination(
+          g['title'],
+          'Group',
+          Icons.group_outlined,
+          () => openConversation(
+            GroupConversation(
+              api: api,
+              id: g['id'],
+              title: g['title'],
+              names: names,
+            ),
+          ),
+        ),
+    ];
+  }
+
   Widget contentPane(Widget channel, Widget calendar) {
     final key = section;
     final page = switch (key) {
@@ -1236,9 +1295,12 @@ class _DesktopState extends State<Desktop> with TrayListener, WindowListener {
         if (!context.mounted || ModalRoute.of(context)?.isCurrent != true) {
           return;
         }
+        final session = api.drafts;
+        final contacts = privateDestinations();
         final result = await showDialog<Destination>(
           context: context,
           builder: (_) => QuickSwitcher(
+            contacts: contacts,
             items: [
               for (final page in [
                 ('Friends', 'friends', Icons.people_outline),
@@ -1274,7 +1336,7 @@ class _DesktopState extends State<Desktop> with TrayListener, WindowListener {
             ),
           ),
         );
-        if (context.mounted && signed) result?.open();
+        if (context.mounted && signed && session == api.drafts) result?.open();
       };
     }
     const accent = Color(0xff70e5d3);
