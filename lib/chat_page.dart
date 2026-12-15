@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 
 import 'api.dart';
 import 'live.dart';
+import 'group_messages.dart';
 import 'package:flutter/services.dart';
 import 'player_avatar.dart';
 import 'l10n.dart';
@@ -107,31 +108,40 @@ class _ConversationsPageState extends State<ConversationsPage> {
             final convs = _unreadOnly
                 ? all.where((c) => c.unread > 0).toList()
                 : all;
-            if (all.isEmpty) {
-              return ScrollableMessage(l.chatNoConversations);
-            }
+
             return ListView(
               padding: pagePadding(context),
               children: [
-                Wrap(
-                  spacing: 8,
-                  children: [
-                    ChoiceChip(
-                      label: Text('All (${all.length})'),
-                      selected: !_unreadOnly,
-                      onSelected: (_) => setState(() => _unreadOnly = false),
-                    ),
-                    ChoiceChip(
-                      label: Text(
-                        'Unread (${all.where((c) => c.unread > 0).length})',
-                      ),
-                      selected: _unreadOnly,
-                      onSelected: (_) => setState(() => _unreadOnly = true),
-                    ),
-                  ],
+                GroupInbox(
+                  api: widget.api,
+                  names: names,
+                  unreadOnly: _unreadOnly,
                 ),
+                if (all.isEmpty)
+                  Padding(
+                    padding: const EdgeInsets.all(24),
+                    child: Text(l.chatNoConversations),
+                  ),
+                if (all.isNotEmpty)
+                  Wrap(
+                    spacing: 8,
+                    children: [
+                      ChoiceChip(
+                        label: Text('All (${all.length})'),
+                        selected: !_unreadOnly,
+                        onSelected: (_) => setState(() => _unreadOnly = false),
+                      ),
+                      ChoiceChip(
+                        label: Text(
+                          'Unread (${all.where((c) => c.unread > 0).length})',
+                        ),
+                        selected: _unreadOnly,
+                        onSelected: (_) => setState(() => _unreadOnly = true),
+                      ),
+                    ],
+                  ),
                 const SizedBox(height: 10),
-                if (convs.isEmpty)
+                if (all.isNotEmpty && convs.isEmpty)
                   const Padding(
                     padding: EdgeInsets.all(24),
                     child: Center(child: Text("You're all caught up.")),

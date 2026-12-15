@@ -150,6 +150,7 @@ class _DesktopState extends State<Desktop> with TrayListener, WindowListener {
   Timer? inboxDelay;
   int inboxVersion = 0, channelCount = 0, dmCount = 0;
   List<Conversation> unreadPeers = const [];
+  List<Map> unreadGroups = const [];
   void scheduleInbox() {
     if (!mounted || !signed) return;
     inboxDelay ??= Timer(const Duration(milliseconds: 250), () {
@@ -164,8 +165,23 @@ class _DesktopState extends State<Desktop> with TrayListener, WindowListener {
     try {
       final list = await api.conversations();
       if (!mounted || !signed || version != inboxVersion) return;
+      final data = await api
+          .groupChat('list')
+          .catchError((Object _) => <String, dynamic>{});
+      if (!mounted || !signed || version != inboxVersion) return;
       unreadPeers = list.where((c) => c.unread > 0).toList();
-      final total = unreadPeers.fold<int>(0, (n, c) => n + c.unread);
+      unreadGroups = (data['groups'] as List? ?? [])
+          .cast<Map>()
+          .where(
+            (g) =>
+                g['joined'] == true &&
+                g['muted'] != true &&
+                (g['unread'] ?? 0) > 0,
+          )
+          .toList();
+      final total =
+          unreadPeers.fold<int>(0, (n, c) => n + c.unread) +
+          unreadGroups.fold<int>(0, (n, g) => n + (g['unread'] as int));
       if (total != dmCount) {
         setState(() => dmCount = total);
         updateBadge(channelCount);
@@ -184,6 +200,7 @@ class _DesktopState extends State<Desktop> with TrayListener, WindowListener {
     api.onInboxChanged = null;
     api.canMarkRead = null;
     unreadPeers = const [];
+    unreadGroups = const [];
     dmCount = 0;
   }
 
@@ -191,7 +208,9 @@ class _DesktopState extends State<Desktop> with TrayListener, WindowListener {
     api.canMarkRead = () => signed && !hidden;
     api.onInboxChanged = scheduleInbox;
     inboxEvents ??= LiveChanges.of(api).events.listen((event) {
-      if (event == 'dm' || event == 'ready') scheduleInbox();
+      if (event == 'groups' || event == 'dm' || event == 'ready') {
+        scheduleInbox();
+      }
     });
     scheduleInbox();
     activity();
@@ -1052,10 +1071,22 @@ class _DesktopState extends State<Desktop> with TrayListener, WindowListener {
       if (signed) {
         commands.add('read_all');
         final token = api.token;
+        final groups = unreadGroups;
         for (final peer in unreadPeers) {
           if (!mounted || !signed || api.token != token) break;
           try {
             await api.readChat(peer.peer, peer.newest.id);
+          } catch (_) {
+            break;
+          }
+        }
+        for (final group in groups) {
+          if (!mounted || !signed || api.token != token) break;
+          try {
+            await api.groupChat('read', {
+              'room': group['id'],
+              'through': group['latest'],
+            });
           } catch (_) {
             break;
           }

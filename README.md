@@ -203,3 +203,9 @@ Message actions offers edits and confirmed deletion for your own text, plus a ch
 Use the Unread filter or select an unread count to clear that conversation. The foreground app marks incoming messages through the latest received ID while the newest messages are visible outside search.
 
 Reply links to an existing text in the same conversation. Select a preview or reply count to follow a branch. Pins are shared between the two participants. Replies and pinned-message views leave the general conversation unread. The separate Quote reply option copies text.
+
+### Private groups
+
+Open DMs → New group and invite two to nine friends. Only accepted participants who can message each other may chat. Each new participant starts with an empty history. Select Earlier messages for previous pages. The app clears displayed messages on access failure. A failed send keeps the draft and reuses the same nonce for an unchanged retry. Leaving removes your messages and closing a group as owner removes all of it. Groups currently support text and a fixed invitation list.
+
+The Community Android test build installs android/ci-mirror.gradle on the disposable runner to resolve plugin build dependencies from the Google-hosted Maven Central mirror before falling back to project repositories. See desktop/README.md for the dedicated Windows ARM64 build.

@@ -1586,6 +1586,16 @@ class OpenPakApi {
         .toList(growable: false);
   }
 
+  Future<Map<String, dynamic>> groupChat(String action, [Map<String, Object> input = const {}]) async {
+    final result = await _decode(await _http.post(
+      _uri('/me/chat-groups'),
+      headers: _headers(json: true),
+      body: jsonEncode({...input, 'action': action}),
+    ));
+    if (action != 'history' && action != 'list') onInboxChanged?.call();
+    return result;
+  }
+
   Future<void> readChat(String peer, int through) async {
     await _decode(
       await _http.post(

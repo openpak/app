@@ -1,0 +1,116 @@
+import 'dart:io';
+
+import 'package:flutter/material.dart';
+import 'package:video_player_win/video_player_win.dart';
+
+class ClipDialog extends StatefulWidget {
+  const ClipDialog(this.source, {super.key});
+  final String source;
+  @override
+  State<ClipDialog> createState() => _ClipDialogState();
+}
+
+class _ClipDialogState extends State<ClipDialog> {
+  WinVideoPlayerController? player;
+  bool failed = false;
+  @override
+  void initState() {
+    super.initState();
+    start();
+  }
+
+  Future<void> start() async {
+    try {
+      final uri = Uri.tryParse(widget.source);
+      final p = player = uri != null && uri.scheme == 'https'
+          ? WinVideoPlayerController.networkUrl(uri)
+          : WinVideoPlayerController.file(File(widget.source));
+      await p.initialize();
+      if (!mounted) return;
+      setState(() {});
+      await p.play();
+    } catch (_) {
+      if (mounted) setState(() => failed = true);
+    }
+  }
+
+  @override
+  void dispose() {
+    player?.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final p = player;
+    return Dialog(
+      insetPadding: const EdgeInsets.all(12),
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 900),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Align(alignment: Alignment.centerRight, child: CloseButton()),
+            Flexible(
+              child: failed || p == null
+                  ? const Center(child: Text('Video unavailable'))
+                  : ValueListenableBuilder<WinVideoPlayerValue>(
+                      valueListenable: p,
+                      builder: (context, value, _) {
+                        if (value.hasError) {
+                          return const Center(child: Text('Video unavailable'));
+                        }
+                        if (!value.isInitialized) {
+                          return const Center(
+                            child: CircularProgressIndicator(),
+                          );
+                        }
+                        return Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Flexible(
+                              child: AspectRatio(
+                                aspectRatio: value.aspectRatio,
+                                child: WinVideoPlayer(p),
+                              ),
+                            ),
+                            Row(
+                              children: [
+                                IconButton(
+                                  tooltip: value.isPlaying ? 'Pause' : 'Play',
+                                  onPressed: value.isPlaying ? p.pause : p.play,
+                                  icon: Icon(
+                                    value.isPlaying
+                                        ? Icons.pause
+                                        : Icons.play_arrow,
+                                  ),
+                                ),
+                                Expanded(
+                                  child: Slider(
+                                    value: value.position.inMilliseconds
+                                        .toDouble()
+                                        .clamp(
+                                          0.0,
+                                          value.duration.inMilliseconds
+                                              .toDouble(),
+                                        ),
+                                    max: value.duration.inMilliseconds
+                                        .toDouble(),
+                                    onChanged: (v) => p.seekTo(
+                                      Duration(milliseconds: v.round()),
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ],
+                        );
+                      },
+                    ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}

@@ -37,6 +37,10 @@ jobs:
       - run: flutter pub get
       - run: flutter analyze
       - run: flutter test
+      - name: Configure Maven Central mirror for plugin builds
+        run: |
+          mkdir -p "$HOME/.gradle/init.d"
+          cp android/ci-mirror.gradle "$HOME/.gradle/init.d/openpak-mirror.gradle"
       - name: Build test APKs without release credentials
         run: |
           flutter build apk --release --split-per-abi --target-platform android-arm,android-arm64,android-x64
@@ -97,12 +101,17 @@ jobs:
           fi
       - run: flutter --version
       - run: dart tool/prepare.dart
+      - name: Prepare native Windows ARM64 video player
+        if: matrix.os == 'windows' && matrix.arch == 'arm64'
+        run: dart tool/windows_arm64.dart
       - run: flutter pub get --enforce-lockfile
+        working-directory: ${{ matrix.os == 'windows' && matrix.arch == 'arm64' && 'desktop/build/windows_arm64' || 'desktop' }}
       - if: matrix.os == 'linux' && matrix.arch == 'x64'
         run: |
           flutter analyze
           flutter test
       - run: flutter build ${{ matrix.os }} --release
+        working-directory: ${{ matrix.os == 'windows' && matrix.arch == 'arm64' && 'desktop/build/windows_arm64' || 'desktop' }}
       - if: matrix.os == 'linux'
         run: |
           bundle=build/linux/${{ matrix.arch }}/release/bundle
@@ -119,7 +128,12 @@ jobs:
         shell: pwsh
         run: |
           $bundle = "build/windows/${{ matrix.arch }}/runner/Release"
-          foreach ($file in 'openpak-community.exe','flutter_windows.dll','tray_manager_plugin.dll') {
+          $files = @('openpak-community.exe','flutter_windows.dll','tray_manager_plugin.dll','flutter_webrtc_plugin.dll')
+          if ('${{ matrix.arch }}' -eq 'arm64') {
+            $bundle = "build/windows_arm64/$bundle"
+            $files += 'video_player_win_plugin.dll'
+          }
+          foreach ($file in $files) {
             $bytes = [IO.File]::ReadAllBytes((Resolve-Path "$bundle/$file").Path)
             $offset = [BitConverter]::ToInt32($bytes, 60)
             if ([BitConverter]::ToUInt16($bytes, $offset+4) -ne ${{ matrix.machine }}) { throw "Wrong architecture in $file" }

@@ -1,0 +1,659 @@
+import 'dart:async';
+import 'dart:math';
+import 'package:flutter/material.dart';
+import 'api.dart';
+import 'live.dart';
+import 'theme.dart';
+import 'widgets.dart';
+
+class GroupInbox extends StatefulWidget {
+  const GroupInbox({
+    super.key,
+    required this.api,
+    required this.names,
+    required this.unreadOnly,
+  });
+  final OpenPakApi api;
+  final Map<String, String> names;
+  final bool unreadOnly;
+  @override
+  State<GroupInbox> createState() => _GroupInboxState();
+}
+
+class _GroupInboxState extends State<GroupInbox> {
+  List<Map> groups = [];
+  late final StreamSubscription<String> live;
+  Timer? timer;
+  bool failed = false, busy = false;
+  int generation = 0;
+  @override
+  void initState() {
+    super.initState();
+    live = LiveChanges.of(widget.api).events.listen((e) {
+      if (e == 'ready' || e == 'groups') unawaited(load());
+    });
+    timer = Timer.periodic(const Duration(seconds: 30), (_) {
+      if (ModalRoute.of(context)?.isCurrent == true) unawaited(load());
+    });
+    unawaited(load());
+  }
+
+  @override
+  void dispose() {
+    timer?.cancel();
+    live.cancel();
+    super.dispose();
+  }
+
+  Future<void> load() async {
+    final version = ++generation;
+    try {
+      final data = await widget.api.groupChat('list');
+      if (!mounted || version != generation) return;
+      setState(() {
+        groups = (data['groups'] as List? ?? []).cast<Map>();
+        failed = false;
+      });
+    } catch (_) {
+      if (mounted && version == generation) {
+        setState(() {
+          failed = true;
+          groups = [];
+        });
+      }
+    }
+  }
+
+  Future<void> act(String action, Map<String, Object> args) async {
+    if (busy) return;
+    setState(() => busy = true);
+    try {
+      await widget.api.groupChat(action, args);
+    } catch (_) {
+      if (mounted) {
+        showToast(
+          context,
+          'Group unavailable. Everyone must be able to message each other.',
+        );
+      }
+    }
+    if (!mounted) return;
+    setState(() => busy = false);
+    await load();
+  }
+
+  Future<void> create() async {
+    final invited = <String>{};
+    String title = '', filter = '';
+    final result = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, update) {
+          final rows = widget.names.entries
+              .where((e) => e.value.toLowerCase().contains(filter))
+              .toList();
+          return AlertDialog(
+            insetPadding: const EdgeInsets.all(12),
+            title: const Text('New group'),
+            content: SizedBox(
+              width: 400,
+              child: SingleChildScrollView(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    TextField(
+                      autofocus: true,
+                      maxLength: 60,
+                      decoration: const InputDecoration(
+                        labelText: 'Group name',
+                      ),
+                      onChanged: (v) => update(() => title = v.trim()),
+                    ),
+                    Text(
+                      'Invite 2–9 friends. Everyone must be able to message each other. Only messages sent after joining are visible.',
+                      style: Theme.of(ctx).textTheme.bodySmall,
+                    ),
+                    const SizedBox(height: 10),
+                    TextField(
+                      decoration: const InputDecoration(
+                        prefixIcon: Icon(Icons.search),
+                        hintText: 'Find friends',
+                      ),
+                      onChanged: (v) => update(() => filter = v.toLowerCase()),
+                    ),
+                    if (rows.isEmpty)
+                      const Padding(
+                        padding: EdgeInsets.all(14),
+                        child: Text('No matching friends'),
+                      ),
+                    for (final f in rows)
+                      CheckboxListTile(
+                        contentPadding: EdgeInsets.zero,
+                        title: Text(f.value),
+                        value: invited.contains(f.key),
+                        onChanged:
+                            invited.length >= 9 && !invited.contains(f.key)
+                            ? null
+                            : (v) => update(() {
+                                if (v == true) {
+                                  invited.add(f.key);
+                                } else {
+                                  invited.remove(f.key);
+                                }
+                              }),
+                      ),
+                  ],
+                ),
+              ),
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(ctx),
+                child: const Text('Cancel'),
+              ),
+              FilledButton(
+                onPressed: title.isEmpty || invited.length < 2
+                    ? null
+                    : () => Navigator.pop(ctx, true),
+                child: Text('Invite (${invited.length})'),
+              ),
+            ],
+          );
+        },
+      ),
+    );
+    if (mounted && result == true) {
+      await act('create', {'title': title, 'invite': invited.toList()});
+    }
+  }
+
+  Future<void> leave(Map g) async {
+    final owner = g['mine'] == true;
+    if (g['joined'] == true) {
+      final confirm = await showDialog<bool>(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          title: Text(owner ? 'Close group?' : 'Leave group?'),
+          content: Text(
+            owner
+                ? 'This permanently removes the group and its messages for everyone.'
+                : 'Leaving removes your messages from this group. You will lose access to its history.',
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(ctx),
+              child: const Text('Cancel'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(ctx, true),
+              child: Text(owner ? 'Close group' : 'Leave group'),
+            ),
+          ],
+        ),
+      );
+      if (confirm != true || !mounted) return;
+    }
+    await act('leave', {'room': g['id']});
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final t = tokensOf(context);
+    return Column(
+      children: [
+        Row(
+          children: [
+            Icon(Icons.groups_outlined, size: 19, color: t.muted),
+            const SizedBox(width: 8),
+            const Expanded(
+              child: Text(
+                'Groups',
+                style: TextStyle(fontWeight: FontWeight.w600),
+              ),
+            ),
+            if (failed)
+              IconButton(
+                tooltip: 'Retry groups',
+                onPressed: load,
+                icon: const Icon(Icons.refresh, size: 18),
+              ),
+            TextButton.icon(
+              icon: const Icon(Icons.add, size: 17),
+              label: const Text('New group'),
+              onPressed: busy ? null : create,
+            ),
+          ],
+        ),
+        if (groups.isNotEmpty)
+          Panel(
+            child: Column(
+              children: [
+                for (final g in groups)
+                  if (!widget.unreadOnly ||
+                      g['joined'] != true ||
+                      (g['unread'] ?? 0) > 0)
+                    ListTile(
+                      contentPadding: const EdgeInsets.symmetric(
+                        horizontal: 10,
+                      ),
+                      title: Text(
+                        g['title'] ?? 'Group unavailable',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                      subtitle: Text(
+                        g['unavailable'] == true
+                            ? 'Access changed'
+                            : g['joined'] == true
+                            ? g['muted'] == true
+                                  ? 'Muted'
+                                  : g['mine'] == true
+                                  ? 'You own this group'
+                                  : 'Private group'
+                            : 'Invitation from ${widget.names[g['owner']] ?? "a friend"}',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                      leading: Badge.count(
+                        count: g['unread'] ?? 0,
+                        isLabelVisible: (g['unread'] ?? 0) > 0,
+                        child: const Icon(Icons.forum_outlined),
+                      ),
+                      onTap: g['joined'] != true || g['unavailable'] == true
+                          ? null
+                          : () async {
+                              await Navigator.push(
+                                context,
+                                MaterialPageRoute(
+                                  builder: (_) => GroupConversation(
+                                    api: widget.api,
+                                    id: g['id'],
+                                    title: g['title'],
+                                    names: widget.names,
+                                  ),
+                                ),
+                              );
+                              if (mounted) await load();
+                            },
+                      trailing: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          if (g['joined'] != true && g['unavailable'] != true)
+                            IconButton(
+                              tooltip: 'Accept invitation',
+                              onPressed: busy
+                                  ? null
+                                  : () => act('join', {'room': g['id']}),
+                              icon: Icon(
+                                Icons.check_circle_outline,
+                                color: t.ok,
+                              ),
+                            ),
+                          if (g['joined'] != true)
+                            IconButton(
+                              tooltip: 'Decline invitation',
+                              onPressed: busy ? null : () => leave(g),
+                              icon: const Icon(Icons.close),
+                            )
+                          else
+                            PopupMenuButton<String>(
+                              tooltip: 'Group actions',
+                              enabled: !busy,
+                              onSelected: (v) {
+                                if (v == 'leave') {
+                                  unawaited(leave(g));
+                                } else {
+                                  unawaited(
+                                    act('mute', {
+                                      'room': g['id'],
+                                      'muted': g['muted'] != true,
+                                    }),
+                                  );
+                                }
+                              },
+                              itemBuilder: (_) => [
+                                if (g['unavailable'] != true)
+                                  PopupMenuItem(
+                                    value: 'mute',
+                                    child: Text(
+                                      g['muted'] == true ? 'Unmute' : 'Mute',
+                                    ),
+                                  ),
+                                PopupMenuItem(
+                                  value: 'leave',
+                                  child: Text(
+                                    g['mine'] == true
+                                        ? 'Close group'
+                                        : 'Leave group',
+                                  ),
+                                ),
+                              ],
+                            ),
+                        ],
+                      ),
+                    ),
+              ],
+            ),
+          ),
+        const SizedBox(height: 8),
+      ],
+    );
+  }
+}
+
+class GroupConversation extends StatefulWidget {
+  const GroupConversation({
+    super.key,
+    required this.api,
+    required this.id,
+    required this.title,
+    required this.names,
+  });
+  final OpenPakApi api;
+  final String id, title;
+  final Map<String, String> names;
+  @override
+  State<GroupConversation> createState() => _GroupConversationState();
+}
+
+class _GroupConversationState extends State<GroupConversation> {
+  final input = TextEditingController();
+  final scroll = ScrollController();
+  late final StreamSubscription<String> live;
+  Timer? timer;
+  List<Map> lines = [];
+  List<String> members = [];
+  int before = 0, seen = 0, version = 0;
+  bool sending = false,
+      failed = false,
+      loaded = false,
+      retry = false,
+      reading = false;
+  String? self, attempt, nonce;
+  @override
+  void initState() {
+    super.initState();
+    live = LiveChanges.of(widget.api).events.listen((e) {
+      if (e == 'ready' || e == 'groups') unawaited(load());
+    });
+    timer = Timer.periodic(
+      const Duration(seconds: 12),
+      (_) => unawaited(load()),
+    );
+    scroll.addListener(mark);
+    unawaited(load());
+  }
+
+  @override
+  void dispose() {
+    timer?.cancel();
+    live.cancel();
+    input.dispose();
+    scroll.dispose();
+    super.dispose();
+  }
+
+  Future<Map<String, dynamic>> command(
+    String action, [
+    Map<String, Object> fields = const {},
+  ]) => widget.api.groupChat(action, {'room': widget.id, ...fields});
+  Future<void> load({int? page}) async {
+    final current = ++version;
+    try {
+      final me = self ?? (await widget.api.me()).id;
+      if (!mounted || current != version) return;
+      final data = await command('history', {'before': page ?? before});
+      if (!mounted || current != version) return;
+      setState(() {
+        self = me;
+        before = page ?? before;
+        members = (data['members'] as List).cast<String>();
+        lines = (data['messages'] as List? ?? []).cast<Map>();
+        loaded = true;
+        failed = false;
+      });
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        if (page != null && scroll.hasClients) scroll.jumpTo(0);
+        mark();
+      });
+    } catch (_) {
+      if (mounted && current == version) {
+        setState(() {
+          lines = [];
+          members = [];
+          loaded = true;
+          failed = true;
+        });
+      }
+    }
+  }
+
+  void mark() {
+    if (!mounted ||
+        before != 0 ||
+        reading ||
+        lines.isEmpty ||
+        !scroll.hasClients ||
+        scroll.position.pixels > 2 ||
+        widget.api.canMarkRead?.call() == false ||
+        ModalRoute.of(context)?.isCurrent != true ||
+        WidgetsBinding.instance.lifecycleState != AppLifecycleState.resumed) {
+      return;
+    }
+    final id = lines.first['id'] as int;
+    if (id > seen) unawaited(read(id));
+  }
+
+  Future<void> read(int id) async {
+    reading = true;
+    try {
+      await command('read', {'through': id});
+      seen = id;
+    } catch (_) {
+      /* Retry on refresh. */
+    } finally {
+      reading = false;
+    }
+  }
+
+  Future<void> send() async {
+    final body = input.text.trim();
+    if (sending || body.isEmpty || failed) return;
+    if (attempt != body) {
+      final rng = Random.secure();
+      nonce = List.generate(
+        16,
+        (_) => rng.nextInt(256).toRadixString(16).padLeft(2, '0'),
+      ).join();
+      attempt = body;
+    }
+    setState(() {
+      sending = true;
+      retry = false;
+    });
+    try {
+      await command('send', {'body': body, 'nonce': nonce!});
+      if (!mounted) return;
+      attempt = null;
+      if (input.text.trim() == body) input.clear();
+      await load(page: 0);
+    } catch (_) {
+      if (mounted) {
+        setState(() => retry = input.text.trim() == body);
+        await load();
+      }
+    } finally {
+      if (mounted) setState(() => sending = false);
+    }
+  }
+
+  String name(String id) => id == self ? 'You' : widget.names[id] ?? 'Member';
+  @override
+  Widget build(BuildContext context) {
+    final t = tokensOf(context);
+    return Scaffold(
+      appBar: AppBar(
+        title: Text(
+          failed ? 'Group unavailable' : widget.title,
+          overflow: TextOverflow.ellipsis,
+        ),
+        actions: [
+          IconButton(
+            tooltip: 'Refresh group',
+            icon: const Icon(Icons.refresh),
+            onPressed: () => load(),
+          ),
+          const SizedBox(width: 8),
+        ],
+      ),
+      body: !loaded
+          ? const Center(child: CircularProgressIndicator())
+          : failed
+          ? Center(
+              child: TextButton.icon(
+                onPressed: () => load(),
+                icon: const Icon(Icons.refresh),
+                label: const Text('Group unavailable · Try again'),
+              ),
+            )
+          : Column(
+              children: [
+                Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 14,
+                    vertical: 8,
+                  ),
+                  child: Row(
+                    children: [
+                      Icon(Icons.lock_outline, size: 15, color: t.muted),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Text(
+                          members.map(name).join(' · '),
+                          style: TextStyle(color: t.muted, fontSize: 12),
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
+                      if (before > 0)
+                        TextButton(
+                          onPressed: () => load(page: 0),
+                          child: const Text('Latest messages'),
+                        ),
+                    ],
+                  ),
+                ),
+                Expanded(
+                  child: lines.isEmpty
+                      ? Center(
+                          child: Text(
+                            members.length < 2
+                                ? 'Waiting for a friend to accept.'
+                                : before == 0
+                                ? 'Start the conversation.'
+                                : 'No earlier messages.',
+                            style: TextStyle(color: t.muted),
+                          ),
+                        )
+                      : ListView.builder(
+                          controller: scroll,
+                          reverse: true,
+                          padding: const EdgeInsets.all(14),
+                          itemCount:
+                              lines.length + (lines.length == 100 ? 1 : 0),
+                          itemBuilder: (context, index) {
+                            if (index == lines.length) {
+                              return TextButton(
+                                onPressed: () => load(page: lines.last['id']),
+                                child: const Text('Earlier messages'),
+                              );
+                            }
+                            final row = lines[index];
+                            final mine = row['author'] == self;
+                            final date = DateTime.parse(row['at']).toLocal();
+                            final local = MaterialLocalizations.of(context);
+                            return Align(
+                              alignment: mine
+                                  ? Alignment.centerRight
+                                  : Alignment.centerLeft,
+                              child: Container(
+                                margin: const EdgeInsets.only(top: 6),
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 12,
+                                  vertical: 8,
+                                ),
+                                constraints: BoxConstraints(
+                                  maxWidth:
+                                      MediaQuery.sizeOf(context).width * .76,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: mine ? t.accentWeak : t.paper2,
+                                  borderRadius: BorderRadius.circular(12),
+                                ),
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    Text(
+                                      name(row['author']),
+                                      style: TextStyle(
+                                        fontSize: 12,
+                                        fontWeight: FontWeight.w600,
+                                        color: t.accent2,
+                                      ),
+                                    ),
+                                    SelectableText(row['body']),
+                                    Text(
+                                      '${local.formatShortDate(date)} · ${local.formatTimeOfDay(TimeOfDay.fromDateTime(date))}',
+                                      style: TextStyle(
+                                        fontSize: 11,
+                                        color: t.muted,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            );
+                          },
+                        ),
+                ),
+                if (retry)
+                  TextButton.icon(
+                    onPressed: send,
+                    icon: const Icon(Icons.refresh),
+                    label: const Text('Send unconfirmed · Retry'),
+                  ),
+                if (members.length > 1)
+                  SafeArea(
+                    top: false,
+                    child: Padding(
+                      padding: const EdgeInsets.all(10),
+                      child: Row(
+                        children: [
+                          Expanded(
+                            child: TextField(
+                              controller: input,
+                              onSubmitted: (_) => send(),
+                              textInputAction: TextInputAction.send,
+                              onChanged: (_) {
+                                if (retry) setState(() => retry = false);
+                              },
+                              decoration: const InputDecoration(
+                                hintText: 'Message group',
+                              ),
+                            ),
+                          ),
+                          IconButton(
+                            tooltip: 'Send to group',
+                            onPressed: sending ? null : send,
+                            icon: const Icon(Icons.send),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+    );
+  }
+}

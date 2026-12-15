@@ -133,6 +133,12 @@ void main() {
           200,
         );
       }
+      if (path == '/api/v1/me/chat-groups') {
+        return http.Response(
+          '{"groups":[{"id":"one","joined":true,"title":"Party","unread":2,"latest":4},{"id":"two","title":"Quiet","joined":true,"muted":true,"unread":5,"latest":10}]}',
+          200,
+        );
+      }
       if (path == '/api/v1/me/chat') {
         return http.Response(
           '{"conversations":[{"peer":"test-friend","unread":7,"newest":{"id":7,"from_account":"test-friend","body":"Hi there"}}]}',
@@ -370,7 +376,7 @@ void main() {
     expect(find.text('DMs'), findsOneWidget);
     await tester.pump(const Duration(milliseconds: 300));
     await tester.pumpAndSettle();
-    expect(find.widgetWithText(Badge, '7'), findsOneWidget);
+    expect(find.widgetWithText(Badge, '9'), findsOneWidget);
     await tester.tap(find.text('DMs'));
     await tester.pumpAndSettle();
     expect(find.text('english'), findsOneWidget);

@@ -118,6 +118,9 @@ void main() {
       baseUrl: 'https://example.test',
       token: 'a',
       client: MockClient((req) async {
+        if (req.url.path.endsWith('/chat-groups')) {
+          return http.Response('{}', 200);
+        }
         if (req.method == 'POST') {
           expect(req.url.path, '/api/v1/me/chat/friend/read');
           expect(jsonDecode(req.body), {'through': 9});

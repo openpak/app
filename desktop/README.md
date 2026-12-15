@@ -96,3 +96,9 @@ Use the call strip to return to a voice room, mute or leave while browsing anoth
 In DMs use the search icon to filter loaded messages. The menu beside a timestamp copies text or quotes an excerpt in the composer. If a send is unconfirmed, use Retry in that conversation. Edits create a new send. Typing hints expire automatically and are suppressed for Invisible senders.
 
 Unread DMs appear beside DMs in the sidebar and contribute to the tray total. Mark all as read clears channels and the displayed DM counts through the latest known message in each conversation. Closing to tray keeps incoming messages unread. The Unread filter in DMs shows only conversations with new messages. Use the menu by a timestamp to edit your own text, confirm deletion for both people or react to either person's message.
+
+Group invitations appear in DMs. Accepted groups contribute to the sidebar and tray counts unless muted. Group actions → Mute keeps those messages in the inbox. Mark all as read also clears unmuted group counts through the last known message.
+
+### Windows ARM64
+
+After running `dart tool/prepare.dart` in desktop, run `dart tool/windows_arm64.dart`. Change to `build/windows_arm64`, run `flutter pub get --enforce-lockfile`, then `flutter build windows --release` on an ARM64 Windows host. The generated package uses video_player_win with Media Foundation because the default media kit bundle contains x64 native libraries. Codec availability depends on the Windows installation. The workflow verifies the machine type of the runner, Flutter, tray, WebRTC and video plugins before packaging.
