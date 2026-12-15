@@ -12,6 +12,8 @@ import 'live.dart';
 import 'player_avatar.dart';
 import 'open_url.dart';
 
+part 'verse_share.dart';
+
 Map<String, Object> _destination(CatalogItem item) =>
     item.kind == 'room' ? {'channel': item.id} : {'game': int.parse(item.id)};
 
@@ -25,6 +27,7 @@ class VerseFeed extends StatefulWidget {
     required this.votes,
     this.initialThread,
     this.searchSignal,
+    this.shared = false,
     this.mention,
   });
   final OpenPakApi api;
@@ -32,6 +35,7 @@ class VerseFeed extends StatefulWidget {
   final Widget votes;
   final String? initialThread, mention;
   final Listenable? searchSignal;
+  final bool shared;
   @override
   State<VerseFeed> createState() => _VerseFeedState();
 }
@@ -256,6 +260,33 @@ class _VerseFeedState extends State<VerseFeed> {
     }
   }
 
+  Future<void> share(String id) async {
+    final ref = _Reference(widget.game, thread ?? id, id);
+    final dest = await showDialog<CatalogItem>(
+      context: context,
+      useRootNavigator: false,
+      builder: (_) => _ShareVerse(widget.api, ref),
+    );
+    if (!mounted || dest == null) return;
+    final posted = await showDialog<bool>(
+      context: context,
+      useRootNavigator: false,
+      barrierDismissible: false,
+      builder: (_) => _Composer(
+        api: widget.api,
+        game: dest,
+        parent: null,
+        authors: const {},
+        initialLink: ref.uri.toString(),
+      ),
+    );
+    if (mounted && posted == true) {
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text('Shared to ${dest.name}')));
+    }
+  }
+
   Widget post(Map p) {
     final id = p['id'] as String;
     final liked = p['yeahed'] == true;
@@ -336,7 +367,7 @@ class _VerseFeedState extends State<VerseFeed> {
                   key: ValueKey(id),
                   style: const TextStyle(fontSize: 14, height: 1.45),
                 ),
-              _LinkPreview(p['body'] ?? ''),
+              _LinkPreview(p['body'] ?? '', api: widget.api, key: ObjectKey(p)),
               if (p['attachment'] == true &&
                   RegExp(r'^[a-zA-Z0-9_-]{1,128}$').hasMatch(id))
                 _PostImage(
@@ -401,6 +432,11 @@ class _VerseFeedState extends State<VerseFeed> {
                     toggle: (e) => react(p, e),
                     more: () => chooseReaction(p),
                   ),
+                IconButton(
+                  tooltip: 'Share post',
+                  icon: const Icon(Icons.shortcut_outlined, size: 18),
+                  onPressed: () => share(id),
+                ),
                 if (thread == null && (writable || (p['replies'] ?? 0) > 0))
                   TextButton.icon(
                     icon: Icon(
@@ -572,9 +608,9 @@ class _VerseFeedState extends State<VerseFeed> {
               ),
             ),
         ] else if (highlighted != null) ...[
-          const Text(
-            'Mentioned you',
-            style: TextStyle(fontWeight: FontWeight.bold),
+          Text(
+            widget.shared ? 'Shared post' : 'Mentioned you',
+            style: const TextStyle(fontWeight: FontWeight.bold),
           ),
           ColoredBox(
             color: Theme.of(context).colorScheme.primary.withValues(alpha: .08),
@@ -589,7 +625,11 @@ class _VerseFeedState extends State<VerseFeed> {
               ),
             ),
         ] else if (target != null && !loading && !error)
-          const Text('This mention is no longer available.'),
+          Text(
+            widget.shared
+                ? 'Original unavailable'
+                : 'This mention is no longer available.',
+          ),
         if (!filtering)
           for (final item in posts)
             if (item != highlighted) post(item),
@@ -733,11 +773,13 @@ class _Composer extends StatefulWidget {
     required this.game,
     required this.parent,
     required this.authors,
+    this.initialLink,
   });
   final OpenPakApi api;
   final CatalogItem game;
   final String? parent;
   final Map<String, String?> authors;
+  final String? initialLink;
   @override
   State<_Composer> createState() => _ComposerState();
 }
@@ -748,6 +790,10 @@ class _ComposerState extends State<_Composer> {
   @override
   void initState() {
     super.initState();
+    if (widget.initialLink != null) {
+      draft.text = '\n${widget.initialLink}';
+      draft.selection = const TextSelection.collapsed(offset: 0);
+    }
     draft.addListener(_refresh);
   }
 
@@ -1230,7 +1276,8 @@ class _PostImage extends StatelessWidget {
 }
 
 class _LinkPreview extends StatelessWidget {
-  const _LinkPreview(this.body);
+  const _LinkPreview(this.body, {this.api, super.key});
+  final OpenPakApi? api;
   final String body;
   @override
   Widget build(BuildContext context) {
@@ -1245,6 +1292,10 @@ class _LinkPreview extends StatelessWidget {
           uri.userInfo.isNotEmpty ||
           raw.contains('\\')) {
         continue;
+      }
+      final ref = _Reference.parse(uri);
+      if (ref != null && api != null) {
+        return _SourceCard(api!, ref, key: ValueKey(uri));
       }
       final label = uri.path
           .split('/')

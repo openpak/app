@@ -16,6 +16,7 @@ void main() {
     'post_share',
     'network_status',
     'verse_feed',
+    'verse_share',
     'mentions',
     'mention_picker',
     'message_body',
