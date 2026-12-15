@@ -1597,7 +1597,7 @@ class OpenPakApi {
       }, body: clip));
 
   Future<Map<String,dynamic>> mentions({int offset=0,bool unread=false}) async =>
-      _decode(await _http.get(_uri('/me/community/mentions?offset=$offset&unread=${unread ? 1 : 0}'),headers:_headers()));
+      _decode(await _http.get(_uri('/me/community/mentions?private=1&offset=$offset&unread=${unread ? 1 : 0}'),headers:_headers()));
 
   Future<void> readMentions(List<String> posts) async {
     await _decode(await _http.post(_uri('/me/community/mentions/read'),headers:_headers(json:true),body:jsonEncode({'posts':posts})));
@@ -1625,9 +1625,9 @@ class OpenPakApi {
   }
 
   /// GET /me/chat/{peer} — oldest first; [after] fetches only newer ones.
-  Future<List<ChatMessage>> chatHistory(String peer, {int after = 0, bool sync = false}) async {
+  Future<List<ChatMessage>> chatHistory(String peer, {int after = 0, bool sync = false, bool fromMention = false}) async {
     final query = sync
-        ? '?sync=1&after=$after'
+        ? '?sync=1&after=$after${fromMention ? '&from_mention=1' : ''}'
         : after > 0
         ? '?after=$after'
         : '';

@@ -265,7 +265,18 @@ class _DesktopState extends State<Desktop> with TrayListener, WindowListener {
     try {
       final result = await api.mentions(unread: true);
       if (mounted && signed && attempt == mentionVersion) {
-        final any = (result['mentions'] as List?)?.isNotEmpty == true;
+        final rows = (result['mentions'] as List? ?? []).cast<Map>();
+        var any = rows.any((m) => m['source'] != 'group');
+        if (!any && rows.isNotEmpty) {
+          final data = await api.groupChat('list');
+          if (!mounted || !signed || attempt != mentionVersion) return;
+          final groups = (data['groups'] as List? ?? []).cast<Map>();
+          any = groups.any((g) =>
+              g['joined'] == true &&
+              g['muted'] != true &&
+              g['unavailable'] != true &&
+              rows.any((m) => m['room'] == g['id']));
+        }
         if (any != hasMentions) setState(() => hasMentions = any);
       }
     } catch (_) {
@@ -294,7 +305,10 @@ class _DesktopState extends State<Desktop> with TrayListener, WindowListener {
     api.canMarkRead = () => signed && !hidden;
     api.onInboxChanged = scheduleInbox;
     inboxEvents ??= LiveChanges.of(api).events.listen((event) {
-      if (event == 'mentions' || event == 'ready') checkMentions();
+      if (event == 'mentions' || event == 'ready' ||
+          ((event == 'groups' || event == 'dm') && hasMentions)) {
+        checkMentions();
+      }
       if (event == 'groups' || event == 'dm' || event == 'ready') {
         scheduleInbox();
       }

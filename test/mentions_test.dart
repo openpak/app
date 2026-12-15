@@ -9,6 +9,102 @@ import 'package:openpak/theme.dart';
 import 'localized.dart';
 
 void main() {
+  for (final source in ['dm', 'group']) {
+    testWidgets(
+      'Private $source jump stops at the mention and leaves later messages unread',
+      (tester) async {
+        tester.view.physicalSize = const Size(340, 560);
+        tester.view.devicePixelRatio = 1;
+        addTearDown(tester.view.reset);
+        var opened = false, seen = false;
+        final reads = <int>[];
+        final api = OpenPakApi(
+          baseUrl: 'https://example.test',
+          token: 't',
+          client: MockClient((req) async {
+            http.Response ok(Map m) => http.Response(jsonEncode(m), 200);
+            final path = req.url.path;
+            if (path.endsWith('/mentions/read')) {
+              expect(jsonDecode(req.body)['posts'], ['$source:12']);
+              seen = true;
+              return ok({});
+            }
+            if (path.endsWith('/mentions')) {
+              expect(req.url.queryParameters['private'], '1');
+              return ok({
+                'mentions': [
+                  {
+                    'source': source,
+                    'post': '$source:12',
+                    'peer': 'friend',
+                    'room': 'race',
+                    'message': 12,
+                    'name': 'Friends',
+                    'author': '@player1',
+                    'preview': 'Hey @friend1',
+                    'created': '2026-12-15T12:00:00Z',
+                    'seen': seen,
+                  },
+                ],
+              });
+            }
+            if (path.endsWith('/me')) return ok({'account_id': 'me'});
+            final group = path.endsWith('/chat-groups');
+            final input = req.method == 'POST' ? jsonDecode(req.body) : {};
+            if (path.endsWith('/read') || input['action'] == 'read') {
+              reads.add(input['through']);
+              return ok({});
+            }
+            if (group) {
+              expect(input['room'], 'race');
+              if (!opened) expect(input['before'], 13);
+            } else {
+              expect(path, endsWith('/chat/friend'));
+              expect(req.url.queryParameters['from_mention'], '1');
+            }
+            opened = true;
+            Map line(int id) => {
+              'id': id,
+              'author': 'friend',
+              'from_account': 'friend',
+              'kind': 'text',
+              'body': id == 12 ? 'Hey @friend1' : 'Newer text',
+              'at': '2026-01-02T03:04:05Z',
+              'sent_at_unix': 100,
+              'unread': true,
+            };
+            return ok({
+              'members': ['me', 'friend'],
+              'owner': 'me',
+              'title': 'Friends',
+              'messages': group
+                  ? [if (input['before'] == 0) line(13), line(12)]
+                  : [line(12), line(13)],
+            });
+          }),
+        );
+        await tester.pumpWidget(
+          localizedApp(
+            theme: openPakDark(),
+            home: MentionsPage(api: api),
+          ),
+        );
+        await tester.pumpAndSettle();
+        await tester.tap(find.textContaining('@player1'));
+        await tester.pumpAndSettle();
+        expect(seen, isTrue);
+        expect(opened, isTrue);
+        expect(find.text('Hey @friend1'), findsOneWidget);
+        expect(find.text('Newer text'), findsNothing);
+        expect(reads, isEmpty);
+        await tester.tap(find.text('Latest messages'));
+        await tester.pumpAndSettle();
+        expect(find.text('Newer text'), findsOneWidget);
+        await tester.pumpWidget(const SizedBox());
+      },
+    );
+  }
+
   for (final channel in ['english', '']) {
     testWidgets(
       'Mentions from ${channel.isEmpty ? 'game' : 'channel'} open the original reply and mark only it read',

@@ -2,6 +2,8 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'api.dart';
 import 'live.dart';
+import 'chat_page.dart';
+import 'group_messages.dart';
 import 'verse_feed.dart';
 
 class MentionsPage extends StatefulWidget {
@@ -25,7 +27,11 @@ class _MentionsPageState extends State<MentionsPage>
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     live = LiveChanges.of(widget.api).events.listen((event) {
-      if (event == 'mentions' || event == 'ready' || event == 'verse') {
+      if (event == 'mentions' ||
+          event == 'ready' ||
+          event == 'verse' ||
+          event == 'groups' ||
+          event == 'dm') {
         refresh?.cancel();
         refresh = Timer(const Duration(milliseconds: 250), () {
           if (active) load();
@@ -93,6 +99,31 @@ class _MentionsPageState extends State<MentionsPage>
 
   Future<void> open(Map row) async {
     if (!active) return;
+    if (row['source'] == 'dm' || row['source'] == 'group') {
+      if (row['seen'] != true) unawaited(mark([row['post']]));
+      final String peer = row['peer'];
+      final String author = row['author'];
+      await Navigator.of(context).push(
+        MaterialPageRoute(
+          builder: (_) => row['source'] == 'dm'
+              ? ChatPage(
+                  api: widget.api,
+                  peer: peer,
+                  name: author,
+                  mention: row['message'],
+                )
+              : GroupConversation(
+                  api: widget.api,
+                  id: row['room'],
+                  title: row['name'],
+                  names: {peer: author},
+                  mention: row['message'],
+                ),
+        ),
+      );
+      if (active) await load();
+      return;
+    }
     final channel = row['channel'] as String;
     final game = CatalogItem(
       id: channel.isEmpty ? row['game'].toString() : channel,
@@ -131,7 +162,11 @@ class _MentionsPageState extends State<MentionsPage>
         child: Row(
           children: [
             Icon(
-              Icons.alternate_email,
+              switch (row['source']) {
+                'dm' => Icons.chat_bubble_outline,
+                'group' => Icons.groups_outlined,
+                _ => Icons.alternate_email,
+              },
               size: 20,
               color: fresh
                   ? Theme.of(context).colorScheme.primary
@@ -257,7 +292,7 @@ class _MentionsPageState extends State<MentionsPage>
                                       const Padding(
                                         padding: EdgeInsets.all(12),
                                         child: Text(
-                                          'When someone uses your @handle in a Community post or reply, it appears here for 30 days.',
+                                          'Your @mentions in Community posts, replies, DMs and groups appear here for 30 days.',
                                           textAlign: TextAlign.center,
                                         ),
                                       ),

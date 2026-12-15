@@ -368,7 +368,9 @@ class _GroupInboxState extends State<GroupInbox> {
 }
 
 class GroupConversation extends StatefulWidget {
+  final int? mention;
   const GroupConversation({
+    this.mention,
     super.key,
     required this.api,
     required this.id,
@@ -413,6 +415,7 @@ class _GroupConversationState extends State<GroupConversation> {
   @override
   void initState() {
     super.initState();
+    if (widget.mention != null) before = widget.mention! + 1;
     drafts = widget.api.drafts;
     final draft = drafts.take(draftKey);
     if (draft != null) {
@@ -1137,6 +1140,9 @@ class _GroupConversationState extends State<GroupConversation> {
                                 ),
                                 decoration: BoxDecoration(
                                   color: mine ? t.accentWeak : t.paper2,
+                                  border: widget.mention == row['id'] && before > 0
+                                      ? Border.all(color: Theme.of(context).colorScheme.primary)
+                                      : null,
                                   borderRadius: BorderRadius.circular(12),
                                 ),
                                 child: Column(

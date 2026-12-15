@@ -318,7 +318,9 @@ class _ConversationsPageState extends State<ConversationsPage> {
 
 /// Refresh from the last stored ID on a live hint or a fallback check.
 class ChatPage extends StatefulWidget {
+  final int? mention;
   const ChatPage({
+    this.mention,
     super.key,
     required this.api,
     required this.peer,
@@ -347,6 +349,7 @@ class _ChatPageState extends State<ChatPage> with WidgetsBindingObserver {
     if (!mounted ||
         widget.api.canMarkRead?.call() == false ||
         _marking ||
+        _jump != null ||
         _pendingRead <= _readThrough ||
         _search != null ||
         _thread != null ||
@@ -380,11 +383,12 @@ class _ChatPageState extends State<ChatPage> with WidgetsBindingObserver {
   final _focus = FocusNode();
   bool _fetching = false, _again = false, _failed = false;
   String? _quote;
-  int? _replyTo, _attemptReply, _thread;
+  int? _replyTo, _attemptReply, _thread, _jump;
   bool _pins = false;
   final _byId = <int, ChatMessage>{};
   void _view({int? thread, bool pins = false}) {
     setState(() {
+      _jump = null;
       _thread = thread;
       _pins = pins;
       _search = null;
@@ -431,6 +435,7 @@ class _ChatPageState extends State<ChatPage> with WidgetsBindingObserver {
   @override
   void initState() {
     super.initState();
+    _jump = widget.mention;
     drafts = widget.api.drafts;
     final draft = drafts.take(draftKey);
     if (draft != null) {
@@ -654,6 +659,7 @@ class _ChatPageState extends State<ChatPage> with WidgetsBindingObserver {
         widget.peer,
         after: after,
         sync: true,
+        fromMention: widget.mention != null,
       );
       if (!mounted) return;
       setState(() {
@@ -676,7 +682,9 @@ class _ChatPageState extends State<ChatPage> with WidgetsBindingObserver {
         _error = null;
       });
     } catch (e) {
-      if (mounted && !_loaded) setState(() => _error = e);
+      if (mounted && (!_loaded || widget.mention != null)) {
+        setState(() => _error = e);
+      }
     } finally {
       _fetching = false;
       if (_again && mounted) {
@@ -726,7 +734,7 @@ class _ChatPageState extends State<ChatPage> with WidgetsBindingObserver {
       if (_input.text.trim() == text) _input.clear();
       if (_quote == quote) _quote = null;
       if (_replyTo == reply) _replyTo = null;
-      if (_pins || (_thread != null && quote != null)) _view();
+      if (_jump != null || _pins || (_thread != null && quote != null)) _view();
       await _fetch();
     } catch (e) {
       if (mounted && _input.text.trim() == text) setState(() => _failed = true);
@@ -755,6 +763,7 @@ class _ChatPageState extends State<ChatPage> with WidgetsBindingObserver {
         }
         if (threadIds.contains(m.replyTo)) threadIds.add(m.id);
       }
+      if (_jump != null && m.id > _jump!) continue;
       if (_pins && !m.pinned) continue;
       if (_thread != null && !threadIds.contains(m.id)) continue;
       if (_search != null &&
@@ -805,6 +814,15 @@ class _ChatPageState extends State<ChatPage> with WidgetsBindingObserver {
       ),
       body: Column(
         children: [
+          if (_jump != null)
+            Align(
+              alignment: Alignment.centerRight,
+              child: TextButton.icon(
+                onPressed: () => _view(),
+                icon: const Icon(Icons.arrow_downward, size: 16),
+                label: const Text('Latest messages'),
+              ),
+            ),
           Expanded(
             child: _error != null
                 ? LoadFailure(_error)
@@ -844,6 +862,7 @@ class _ChatPageState extends State<ChatPage> with WidgetsBindingObserver {
                           ),
                           decoration: BoxDecoration(
                             color: mine ? t.accentWeak : t.paper2,
+                            border: _jump == m.id ? Border.all(color: Theme.of(context).colorScheme.primary) : null,
                             borderRadius: BorderRadius.circular(14),
                           ),
                           child: Column(
