@@ -106,6 +106,8 @@ Unread DMs appear beside DMs in the sidebar and contribute to the tray total. Ma
 
 Group invitations appear in DMs. Accepted groups contribute to the sidebar and tray counts unless muted. Group actions → Mute keeps those messages in the inbox. Mark all as read also clears unmuted group counts through the last known message.
 
+Owners can open Manage group to rename the conversation, invite friends, revoke pending invitations and remove members. The ten places include pending invitations. Removing someone deletes their messages. Transfer ownership to a joined member after resolving outstanding invitations. You can then leave without closing the group.
+
 ### Return to an unfinished message
 
 Open **DMs** and select **Drafts** to find unfinished messages, including

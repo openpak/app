@@ -206,7 +206,9 @@ Reply links to an existing text in the same conversation. Select a preview or re
 
 ### Private groups
 
-Open DMs → New group and invite two to nine friends. Only accepted participants who can message each other may chat. Each new participant starts with an empty history. Select Earlier messages for previous pages. The app clears displayed messages on access failure. A failed send keeps the draft and reuses the same nonce for an unchanged retry. Leaving removes your messages and closing a group as owner removes all of it. Groups currently support text and a fixed invitation list.
+Open DMs → New group and invite two to nine friends. Only accepted participants who can message each other may chat. Each new participant starts with an empty history. Select Earlier messages for previous pages. The app clears displayed messages on access failure. A failed send keeps the draft and reuses the same nonce for an unchanged retry. Leaving removes your messages and closing a group as owner removes all of it. Groups currently support text.
+
+Owners can open Manage group to rename the conversation, invite friends, revoke pending invitations and remove members. The ten places include pending invitations. Removing someone deletes their messages. Transfer ownership to a joined member after resolving outstanding invitations. You can then leave without closing the group.
 
 ### Return to an unfinished message
 

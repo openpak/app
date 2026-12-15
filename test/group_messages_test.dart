@@ -9,6 +9,88 @@ import 'package:openpak/theme.dart';
 import 'localized.dart';
 
 void main() {
+  testWidgets(
+    'Owner manages invitations, confirms transfer and loses controls',
+    (tester) async {
+      tester.view.physicalSize = const Size(360, 640);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      String owner = 'me', title = 'Race';
+      bool pending = false;
+      final api = OpenPakApi(
+        baseUrl: 'https://example.test',
+        token: 'a',
+        client: MockClient((req) async {
+          http.Response ok(Object o) => http.Response(jsonEncode(o), 200);
+          if (req.url.path.endsWith('/me')) return ok({'account_id': 'me'});
+          final data = jsonDecode(req.body);
+          expect(data['room'], 'g');
+          switch (data['action']) {
+            case 'history':
+              return ok({
+                'owner': owner,
+                'title': title,
+                'members': ['me', 'a'],
+                'pending': [if (pending) 'b'],
+              });
+            case 'invite':
+            case 'revoke':
+              expect(data['target'], 'b');
+              pending = data['action'] == 'invite';
+              return ok({});
+            case 'rename':
+              title = data['title'];
+              return ok({});
+            case 'transfer':
+              expect(data['target'], 'a');
+              owner = 'a';
+              return ok({});
+            default:
+              throw StateError('unexpected command');
+          }
+        }),
+      );
+      await tester.pumpWidget(
+        localizedApp(
+          theme: openPakDark(),
+          home: GroupConversation(
+            api: api,
+            id: 'g',
+            title: title,
+            names: const {'a': 'Alex', 'b': 'Robin'},
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      Future<void> tap(Finder f) async {
+        await tester.ensureVisible(f);
+        await tester.tap(f);
+        await tester.pumpAndSettle();
+      }
+
+      await tap(find.byTooltip('Manage group'));
+      await tester.enterText(find.byType(TextFormField), 'Night');
+      await tap(find.text('Rename'));
+      expect(title, 'Night');
+      await tap(find.text('Invite'));
+      expect(pending, isTrue);
+      expect(find.textContaining('Resolve invitations'), findsOneWidget);
+      await tap(find.byTooltip('Cancel invitation'));
+      expect(pending, isFalse);
+      await tap(find.byTooltip('Manage Alex'));
+      await tap(find.text('Remove member'));
+      await tap(find.text('Cancel'));
+      await tap(find.byTooltip('Manage Alex'));
+      await tap(find.text('Transfer ownership'));
+      expect(owner, 'me');
+      await tap(find.text('Confirm transfer'));
+      expect(owner, 'a');
+      expect(find.byTooltip('Manage group'), findsNothing);
+      expect(find.text('Night'), findsOneWidget);
+      await tester.pumpWidget(const SizedBox());
+    },
+  );
+
   testWidgets('Invitations, group retry and revocation on narrow screens', (
     tester,
   ) async {

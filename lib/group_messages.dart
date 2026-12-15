@@ -198,7 +198,14 @@ class _GroupInboxState extends State<GroupInbox> {
       );
       if (confirm != true || !mounted) return;
     }
-    await act('leave', {'room': g['id']});
+    await act(
+      owner
+          ? 'close'
+          : g['joined'] == true
+          ? 'leave'
+          : 'decline',
+      {'room': g['id']},
+    );
   }
 
   @override
@@ -378,7 +385,11 @@ class _GroupConversationState extends State<GroupConversation> {
   late final StreamSubscription<String> live;
   Timer? timer;
   List<Map> lines = [];
-  List<String> members = [];
+  List<String> members = [], pending = [];
+  String? owner, title;
+  bool managing = false, changing = false;
+  String search = '';
+  bool get mine => self != null && owner == self;
   int before = 0, seen = 0, version = 0;
   bool sending = false,
       failed = false,
@@ -438,6 +449,11 @@ class _GroupConversationState extends State<GroupConversation> {
       if (!mounted || current != version) return;
       setState(() {
         self = me;
+        owner = data['owner'];
+        if (title != data['title']) editedName = null;
+        title = data['title'];
+        pending = (data['pending'] as List? ?? []).cast<String>();
+        if (!mine) managing = false;
         before = page ?? before;
         members = (data['members'] as List).cast<String>();
         lines = (data['messages'] as List? ?? []).cast<Map>();
@@ -454,6 +470,10 @@ class _GroupConversationState extends State<GroupConversation> {
         setState(() {
           lines = [];
           members = [];
+          owner = null;
+          title = null;
+          pending = [];
+          managing = false;
           loaded = true;
           failed = true;
         });
@@ -463,6 +483,7 @@ class _GroupConversationState extends State<GroupConversation> {
 
   void mark() {
     if (!mounted ||
+        managing ||
         before != 0 ||
         reading ||
         lines.isEmpty ||
@@ -521,6 +542,195 @@ class _GroupConversationState extends State<GroupConversation> {
     }
   }
 
+  Future<void> change(String action, {String? target, String? newTitle}) async {
+    if (changing || !mine) return;
+    if (action == 'transfer' || action == 'remove') {
+      final transfer = action == 'transfer';
+      final confirmed = await showDialog<bool>(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          title: Text(
+            transfer
+                ? 'Transfer ownership to ${name(target!)}?'
+                : 'Remove ${name(target!)}?',
+          ),
+          content: Text(
+            transfer
+                ? 'You will remain a member. The new owner can remove members or close this group for everyone.'
+                : 'They will lose access. Their messages will be deleted for everyone.',
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(ctx, false),
+              child: const Text('Cancel'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(ctx, true),
+              child: Text(
+                transfer ? 'Confirm transfer' : 'Remove and delete messages',
+              ),
+            ),
+          ],
+        ),
+      );
+      if (confirmed != true || !mounted || !mine || changing) return;
+    }
+    setState(() => changing = true);
+    try {
+      await command(action, {
+        if (target != null) 'target': target,
+        if (newTitle != null) 'title': newTitle,
+      });
+      if (mounted) {
+        showToast(context, switch (action) {
+          'transfer' => 'Ownership transferred',
+          'remove' => 'Member removed',
+          'revoke' => 'Invitation canceled',
+          'invite' => 'Invitation sent',
+          _ => 'Group renamed',
+        });
+      }
+    } catch (_) {
+      if (mounted) {
+        showToast(
+          context,
+          'Change unavailable. Check membership and messaging permissions.',
+        );
+      }
+    } finally {
+      if (mounted) {
+        await load();
+        if (mounted) setState(() => changing = false);
+      }
+    }
+  }
+
+  Widget management() {
+    final available = widget.names.entries.where(
+      (f) =>
+          !members.contains(f.key) &&
+          !pending.contains(f.key) &&
+          f.value.toLowerCase().contains(search),
+    );
+    final places = 10 - members.length - pending.length;
+    return ListView(
+      key: const PageStorageKey('manage-group'),
+      padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
+      children: [
+        if (changing) const LinearProgressIndicator(),
+        TextFormField(
+          key: ValueKey(title),
+          initialValue: title ?? widget.title,
+          maxLength: 60,
+          enabled: !changing,
+          decoration: const InputDecoration(
+            labelText: 'Group name',
+            counterText: '',
+          ),
+          onFieldSubmitted: (v) {
+            if (v.trim().isNotEmpty) change('rename', newTitle: v.trim());
+          },
+          onChanged: (v) => editedName = v.trim(),
+        ),
+        Align(
+          alignment: Alignment.centerRight,
+          child: TextButton.icon(
+            icon: const Icon(Icons.edit_outlined, size: 16),
+            label: const Text('Rename'),
+            onPressed: changing
+                ? null
+                : () {
+                    if (editedName == null ||
+                        editedName!.isEmpty ||
+                        editedName == title) {
+                      return;
+                    }
+                    change('rename', newTitle: editedName);
+                  },
+          ),
+        ),
+        Text('Members · ${members.length} joined · ${pending.length} invited'),
+        if (pending.isNotEmpty)
+          const Padding(
+            padding: EdgeInsets.symmetric(vertical: 6),
+            child: Text('Resolve invitations before transferring ownership.'),
+          ),
+        for (final id in members)
+          ListTile(
+            contentPadding: EdgeInsets.zero,
+            leading: Icon(
+              id == owner ? Icons.star_outline : Icons.person_outline,
+            ),
+            title: Text(name(id), overflow: TextOverflow.ellipsis),
+            trailing: id == owner
+                ? const Text('Owner')
+                : PopupMenuButton<String>(
+                    enabled: !changing,
+                    tooltip: 'Manage ${name(id)}',
+                    onSelected: (action) => change(action, target: id),
+                    itemBuilder: (_) => [
+                      if (pending.isEmpty)
+                        const PopupMenuItem(
+                          value: 'transfer',
+                          child: Text('Transfer ownership'),
+                        ),
+                      const PopupMenuItem(
+                        value: 'remove',
+                        child: Text('Remove member'),
+                      ),
+                    ],
+                  ),
+          ),
+        for (final id in pending)
+          ListTile(
+            leading: const Icon(Icons.schedule),
+            contentPadding: EdgeInsets.zero,
+            title: Text(
+              widget.names[id] ?? 'Invited friend',
+              overflow: TextOverflow.ellipsis,
+            ),
+            trailing: IconButton(
+              tooltip: 'Cancel invitation',
+              icon: const Icon(Icons.close),
+              onPressed: changing ? null : () => change('revoke', target: id),
+            ),
+          ),
+        const Divider(),
+        if (places <= 0)
+          const Text('All 10 places are taken, including invitations.')
+        else ...[
+          const SizedBox(height: 8),
+          TextField(
+            decoration: const InputDecoration(
+              hintText: 'Find a friend to invite',
+              prefixIcon: Icon(Icons.search),
+            ),
+            onChanged: (text) =>
+                setState(() => search = text.trim().toLowerCase()),
+          ),
+          if (available.isEmpty)
+            const Padding(
+              padding: EdgeInsets.symmetric(vertical: 12),
+              child: Text('No matching friends'),
+            ),
+          for (final f in available)
+            ListTile(
+              contentPadding: EdgeInsets.zero,
+              title: Text(f.value, overflow: TextOverflow.ellipsis),
+              trailing: TextButton.icon(
+                icon: const Icon(Icons.person_add_alt_1_outlined, size: 16),
+                label: const Text('Invite'),
+                onPressed: changing
+                    ? null
+                    : () => change('invite', target: f.key),
+              ),
+            ),
+        ],
+      ],
+    );
+  }
+
+  String? editedName;
   String name(String id) => id == self ? 'You' : widget.names[id] ?? 'Member';
   @override
   Widget build(BuildContext context) {
@@ -528,10 +738,35 @@ class _GroupConversationState extends State<GroupConversation> {
     return Scaffold(
       appBar: AppBar(
         title: Text(
-          failed ? 'Group unavailable' : widget.title,
+          failed
+              ? 'Group unavailable'
+              : managing
+              ? 'Manage group'
+              : title ?? widget.title,
           overflow: TextOverflow.ellipsis,
         ),
         actions: [
+          if (mine)
+            IconButton(
+              tooltip: managing ? 'Back to group' : 'Manage group',
+              icon: Icon(
+                managing
+                    ? Icons.forum_outlined
+                    : Icons.manage_accounts_outlined,
+              ),
+              onPressed: () {
+                setState(() {
+                  managing = !managing;
+                  editedName = null;
+                  search = '';
+                });
+                if (!managing) {
+                  WidgetsBinding.instance.addPostFrameCallback((_) {
+                    if (mounted) mark();
+                  });
+                }
+              },
+            ),
           IconButton(
             tooltip: 'Refresh group',
             icon: const Icon(Icons.refresh),
@@ -550,6 +785,8 @@ class _GroupConversationState extends State<GroupConversation> {
                 label: const Text('Group unavailable · Try again'),
               ),
             )
+          : managing
+          ? management()
           : Column(
               children: [
                 Padding(
