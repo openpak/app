@@ -62,15 +62,22 @@ class CameraButton extends StatelessWidget {
 }
 
 class CameraTile extends StatelessWidget {
-  const CameraTile({super.key, required this.session, this.peer});
+  const CameraTile({
+    super.key,
+    required this.session,
+    this.peer,
+    this.screen = false,
+  });
+  final bool screen;
   final VoiceSession session;
   final VoicePeer? peer;
   @override
   Widget build(BuildContext context) {
-    final video = session.video;
+    final video = screen ? session.screen : session.video;
     final id = peer?.id;
     final self = id == null;
-    if (self && !video.active || !self && !video.available(id)) {
+    if (self && !(screen ? video.publishing : video.active) ||
+        !self && !video.available(id)) {
       return const SizedBox.shrink();
     }
     if (!self && !video.watching(id)) {
@@ -80,10 +87,15 @@ class CameraTile extends StatelessWidget {
           padding: const EdgeInsets.only(left: 16),
           child: TextButton.icon(
             onPressed: () => video.watch(id),
-            icon: const Icon(Icons.videocam_outlined, size: 18),
+            icon: Icon(
+              screen ? Icons.screen_share_outlined : Icons.videocam_outlined,
+              size: 18,
+            ),
             label: Text(
               video.failed.contains(id)
                   ? 'Video interrupted · Retry'
+                  : screen
+                  ? 'Watch screen'
                   : 'Watch camera',
             ),
           ),
@@ -92,7 +104,9 @@ class CameraTile extends StatelessWidget {
     }
     final stream = self ? video.local : video.remote(id);
     final viewers = video.viewers;
-    final title = self ? 'You · $viewers watching' : peer!.name;
+    final title = self
+        ? '${screen ? 'Your screen' : 'You'} · $viewers watching'
+        : '${peer!.name}${screen ? ' · Screen' : ''}';
     return Center(
       child: Container(
         constraints: const BoxConstraints(maxWidth: 620),
@@ -115,7 +129,11 @@ class CameraTile extends StatelessWidget {
                   ),
                 )
               else
-                _Picture(key: ObjectKey(stream), stream: stream, mirror: self),
+                _Picture(
+                  key: ObjectKey(stream),
+                  stream: stream,
+                  mirror: self && !screen,
+                ),
               Align(
                 alignment: Alignment.bottomCenter,
                 child: ColoredBox(
@@ -141,10 +159,16 @@ class CameraTile extends StatelessWidget {
                         ),
                       ),
                       IconButton(
-                        tooltip: self ? 'End video' : 'Stop watching',
+                        tooltip: self
+                            ? (screen ? 'Stop sharing' : 'End video')
+                            : 'Stop watching',
                         onPressed: self ? video.stop : () => video.unwatch(id),
                         icon: Icon(
-                          self ? Icons.videocam_off_outlined : Icons.close,
+                          self
+                              ? (screen
+                                    ? Icons.stop_screen_share_outlined
+                                    : Icons.videocam_off_outlined)
+                              : Icons.close,
                           color: Colors.white,
                         ),
                       ),

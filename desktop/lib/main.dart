@@ -1058,7 +1058,7 @@ class _DesktopState extends State<Desktop> with TrayListener, WindowListener {
   }
 
   @override
-  void onWindowMinimize() => calls.session?.video.suspend();
+  void onWindowMinimize() => calls.session?.suspendVideo();
 
   @override
   void onWindowClose() async {
@@ -1066,7 +1066,7 @@ class _DesktopState extends State<Desktop> with TrayListener, WindowListener {
       await windowManager.destroy();
       return;
     }
-    calls.session?.video.suspend();
+    calls.session?.suspendVideo();
     calls.session?.muteForTray();
     hidden = true;
     await windowManager.hide();

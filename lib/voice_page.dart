@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 
 import 'api.dart';
 import 'camera_tile.dart';
+import 'screen_share.dart';
 import 'player_avatar.dart';
 import 'l10n.dart';
 import 'theme.dart';
@@ -332,6 +333,7 @@ class _VoicePageState extends State<VoicePage> {
             title: Text(room.kind=='public'?'Public room ${room.code}':room.isGame ? l.voiceGameRoom(gameName(room.title), room.code) : l.voiceCodeRoom(room.code)),
             subtitle: Text(l.voiceCount(peers.length + 1, room.maxMembers)),
             trailing: Row(mainAxisSize: MainAxisSize.min, children: [
+              if (widget.desktop) ScreenShareButton(session: s),
               CameraButton(session: s),
               IconButton(
               tooltip: l.voiceCopyCode,
@@ -346,9 +348,11 @@ class _VoicePageState extends State<VoicePage> {
               padding: const EdgeInsets.symmetric(vertical: 8),
               children: [
                 _PeerTile(api: widget.api, peer: me, self: true, session: s),
+                CameraTile(session: s, screen: true),
                 CameraTile(session: s),
                 for (final p in peers) ...[
                   _PeerTile(key: ValueKey(p.id), api: widget.api, peer: p, session: s),
+                  CameraTile(key: ValueKey('screen:${p.id}'), session: s, peer: p, screen: true),
                   CameraTile(key: ValueKey('video:${p.id}'), session: s, peer: p),
                 ],
                 if (peers.isEmpty)

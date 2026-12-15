@@ -24,6 +24,7 @@ void main() {
     'player_avatar',
     'call_video',
     'camera_tile',
+    'screen_share',
     'voice',
     'voice_page',
     'voice_host',

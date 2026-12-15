@@ -68,7 +68,15 @@ void main() {
     await tester.tap(find.text('Watch camera'));
     await tester.pump();
     expect(find.text('Connecting video…'),findsOneWidget);
+    session.screen.receive('p2',{'op':'live','source':'b'*24});
+    await tester.pump();
+    await tester.ensureVisible(find.text('Watch screen'));
+    await tester.tap(find.text('Watch screen'));
+    await tester.pump();
+    expect(session.screen.watching('p2'),isTrue);
+    expect(session.video.watching('p2'),isTrue);
     calls.didChangeAppLifecycleState(AppLifecycleState.hidden);
+    expect(session.screen.watching('p2'),isFalse);
     await tester.pumpAndSettle();
     expect(session.video.watching('p2'),isFalse);
     expect(find.text('Watch camera'),findsOneWidget);

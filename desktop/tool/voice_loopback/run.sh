@@ -19,7 +19,8 @@ cp -r linux/{CMakeLists.txt,runner} "$dir/linux"
 cp linux/flutter/*{cmake,txt,cc,h} "$dir/linux/flutter"
 case "${1:-audio}" in
   audio) cp tool/voice_loopback/loop.dart "$dir/lib" ;;
-  video)
+  video|screen)
+    if [[ $1 == screen ]]; then export SHARE_PREVIEW=yes; fi
     export VIDEO_PYTHON="${VIDEO_PYTHON:-$(command -v python3)}"
     "$VIDEO_PYTHON" -c 'import aiortc'
     cp tool/voice_loopback/video.dart "$dir/lib/loop.dart"

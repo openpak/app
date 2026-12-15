@@ -41,6 +41,32 @@ void main() {
   );
   setUp(sent.clear);
   test(
+    'Preview remains private until confirmed, even for new arrivals',
+    () async {
+      final stream = _Stream();
+      final video = make(() async => throw StateError('camera'));
+      expect(await video.preview(() async => stream), isTrue);
+      video.announce('viewer');
+      video.receive('viewer', {'op': 'watch', 'key': 'a' * 24});
+      expect(video.viewers, 0);
+      expect(video.publishPreview(_Stream()), isFalse);
+      expect(sent, isEmpty);
+      video.stop();
+      expect(stream.track.stopped, isTrue);
+      expect(video.publishPreview(stream), isFalse);
+      expect(sent, isEmpty);
+      final next = _Stream();
+      expect(await video.preview(() async => next), isTrue);
+      expect(video.publishPreview(stream), isFalse);
+      expect(video.publishPreview(next), isTrue);
+      expect(sent.single['op'], 'live');
+      video.suspend();
+      expect(sent.last['op'], 'off');
+      expect(next.track.stopped, isTrue);
+      video.dispose();
+    },
+  );
+  test(
     'Late permission after suspension or logout immediately releases capture',
     () async {
       for (final close in [true, false]) {

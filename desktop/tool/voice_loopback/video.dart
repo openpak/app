@@ -63,7 +63,17 @@ Future<void> main() async {
         scheduleMicrotask(() => a.receive('b', data));
       },
     );
-    if (!await a.start()) throw StateError('start');
+    if (Platform.environment['SHARE_PREVIEW'] == 'yes') {
+      if (!await a.preview(() async => feed!)) throw StateError('preview');
+      a.announce('b');
+      await Future<void>.delayed(const Duration(milliseconds: 200));
+      if (b.available('a') || a.publishing || a.viewers != 0) {
+        throw StateError('preview leaked');
+      }
+      if (!a.publishPreview(feed!)) throw StateError('publish');
+    } else if (!await a.start()) {
+      throw StateError('start');
+    }
     await waitFor(() => b.available('a'), 'broadcast');
     if (a.viewers != 0 || b.remote('a') != null) throw StateError('autoplay');
     b.watch('a');

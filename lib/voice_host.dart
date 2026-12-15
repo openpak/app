@@ -51,7 +51,7 @@ class VoiceController extends ChangeNotifier with WidgetsBindingObserver {
     if (state == AppLifecycleState.hidden ||
         state == AppLifecycleState.paused ||
         state == AppLifecycleState.detached) {
-      session?.video.suspend();
+      session?.suspendVideo();
     }
   }
 
@@ -131,6 +131,15 @@ class VoiceStrip extends StatelessWidget {
                         ),
                       ),
                     ),
+                    if (s.screen.active)
+                      IconButton(
+                        onPressed: s.screen.stop,
+                        icon: Icon(
+                          Icons.stop_screen_share_outlined,
+                          color: Theme.of(context).colorScheme.error,
+                          semanticLabel: 'Stop screen sharing',
+                        ),
+                      ),
                     if (s.video.active)
                       IconButton(
                         onPressed: s.video.stop,

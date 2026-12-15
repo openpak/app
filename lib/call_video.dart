@@ -59,13 +59,34 @@ class CallVideo {
   int get viewers => _sending.length;
   final failed = <String>{};
 
-  Future<bool> start() async {
+  bool get publishing => _broadcast != null;
+
+  Future<bool> start() => _start(capture, previewOnly: false);
+
+  /// No signaling or incoming viewer requests while the preview is private.
+  Future<bool> preview(Future<MediaStream> Function() source) =>
+      _start(source, previewOnly: true);
+
+  bool publishPreview(MediaStream stream) {
+    if (_closed || publishing || !identical(local, stream)) return false;
+    _broadcast = _token();
+    for (final id in peers()) {
+      announce(id);
+    }
+    changed();
+    return true;
+  }
+
+  Future<bool> _start(
+    Future<MediaStream> Function() open, {
+    required bool previewOnly,
+  }) async {
     if (_closed || active) return false;
     final epoch = ++_epoch;
     starting = true;
     changed();
     try {
-      final stream = await capture();
+      final stream = await open();
       if (_closed ||
           epoch != _epoch ||
           stream.getVideoTracks().isEmpty ||
@@ -77,11 +98,7 @@ class CallVideo {
       stream.getVideoTracks().first.onEnded = () {
         if (identical(local, stream)) stop();
       };
-      _broadcast = _token();
-      for (final id in peers()) {
-        announce(id);
-      }
-      return true;
+      return previewOnly || publishPreview(stream);
     } catch (_) {
       if (epoch == _epoch && local != null) stop();
       return false;
@@ -227,6 +244,7 @@ class CallVideo {
       case 'watch':
         final stream = local;
         if (stream == null ||
+            !publishing ||
             _broadcast != source ||
             _sending.containsKey(id)) {
           return;

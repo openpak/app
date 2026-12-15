@@ -11,14 +11,21 @@ pipewire >pipewire.log 2>&1 &
 sleep .6
 wireplumber -p policy >wire.log 2>&1 &
 pipewire-pulse >pulse.log 2>&1 &
-sleep 1
+# Under load the private Pulse socket can take several seconds to accept requests.
+for attempt in {1..50}; do
+  if pactl info >/dev/null 2>&1; then break; fi
+  sleep .2
+done
 pactl load-module module-null-sink sink_name=synthetic
 pactl load-module module-null-sink sink_name=receive
-pactl set-default-sink receive
 pactl load-module module-remap-source master=synthetic.monitor source_name=mic
-sleep 1
-pactl set-default-source mic
-sleep .5
+for attempt in {1..20}; do
+  sleep .5
+  pactl set-default-sink receive
+  pactl set-default-source mic
+  sleep .5
+  if [[ $(pactl get-default-source) == mic && $(pactl get-default-sink) == receive ]]; then break; fi
+done
 pactl list sources short
 pactl get-default-source
 pactl get-default-sink

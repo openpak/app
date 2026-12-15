@@ -171,10 +171,18 @@ class VoiceSession extends ChangeNotifier {
   final String code;
 
   final roster = VoiceRoster();
-  late final video = CallVideo(
+  late final video = _videoChannel('video');
+  late final screen = _videoChannel('screen');
+
+  void suspendVideo() {
+    video.suspend();
+    screen.suspend();
+  }
+
+  CallVideo _videoChannel(String channel) => CallVideo(
     peers: () => roster.peers.keys,
     ice: () => roster.iceServers,
-    signal: (peer, data) => _send({'type':'signal','to':peer,'data':{'video':data}}),
+    signal: (peer, data) => _send({'type':'signal','to':peer,'data':{channel:data}}),
     changed: () {
       if (!_closed) notifyListeners();
     },
@@ -326,6 +334,7 @@ class VoiceSession extends ChangeNotifier {
         if (id != null) {
           playback.forget(id);
           video.forget(id);
+          screen.forget(id);
         }
         await _pcs.remove(id)?.close();
         _pending.remove(id);
@@ -336,9 +345,12 @@ class VoiceSession extends ChangeNotifier {
     }
     if (_closed) return;
     final offerTo = roster.apply(m);
-    if (m['type'] == 'join' && video.active) {
+    if (m['type'] == 'join' && (video.publishing || screen.publishing)) {
       final id = m['peer']?['id'];
-      if (id is String && roster.peers.containsKey(id)) video.announce(id);
+      if (id is String && roster.peers.containsKey(id)) {
+        video.announce(id);
+        screen.announce(id);
+      }
     }
     if (m['type'] == 'welcome') {
       connected = true;
@@ -394,6 +406,10 @@ class VoiceSession extends ChangeNotifier {
 
   Future<void> _onSignal(String from, Map<String, dynamic> data) async {
     if (!roster.peers.containsKey(from)) return;
+    if (data['screen'] is Map) {
+      screen.receive(from, data['screen']);
+      return;
+    }
     if (data['video'] is Map) {
       video.receive(from, data['video']);
       return;
@@ -476,6 +492,7 @@ class VoiceSession extends ChangeNotifier {
     connected = false;
     _meter?.cancel();
     video.dispose();
+    screen.dispose();
     for (final pc in _pcs.values) {
       pc.close();
     }

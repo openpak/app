@@ -144,6 +144,12 @@ From the prepared desktop checkout with Flutter dependencies installed, set TMPD
 
 The wrapper builds a separate release executable and starts two WebRTC peers with local signaling in a private network. The sandbox hides physical sound devices. It routes a generated tone through a virtual microphone and measures the virtual output. The check covers both directions, microphone mute, individual mute, volume reduction, deafen, restoration and hang-up. It uses no player credentials. Test physical devices and relay connections separately.
 
+### Screen sharing in calls
+
+Desktop users can select **Share screen**, choose a source and check the private preview. Only **Start sharing** advertises the stream. Any room member can select **Watch screen**, including mobile users and later arrivals. Screen and camera have separate peer links and stop controls. System audio is excluded. Stop from the call strip, minimize or leave the room to end capture.
+
+The desktop loopback script accepts `screen` to exercise private preview and publication with a synthetic video source. This checks transport and rendering independently of OS capture permissions.
+
 ### Camera sharing in calls
 
 Joining starts voice only. Confirm **Share camera** to let any current or future member choose **Watch camera**. Stop from the preview or the red camera button on the persistent call strip. Muting the microphone leaves video active. Backgrounding or minimizing stops both publishing and watching. Extra WebRTC links are created on viewer request. Older voice peers can stay connected without video. Each viewer adds upload traffic.
