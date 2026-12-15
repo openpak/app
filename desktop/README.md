@@ -143,3 +143,9 @@ In a focused desktop window use Ctrl+Shift+M for the microphone or Ctrl+Shift+D 
 From the prepared desktop checkout with Flutter dependencies installed, set TMPDIR to a short, writable scratch path and run `bash tool/voice_loopback/run.sh`. This optional test needs Wayland, a software GL driver, unprivileged user and network namespaces, bubblewrap, iproute2, D-Bus, PipeWire with PulseAudio compatibility, WirePlumber, pactl, paplay, parec, FFmpeg and Python 3.
 
 The wrapper builds a separate release executable and starts two WebRTC peers with local signaling in a private network. The sandbox hides physical sound devices. It routes a generated tone through a virtual microphone and measures the virtual output. The check covers both directions, microphone mute, individual mute, volume reduction, deafen, restoration and hang-up. It uses no player credentials. Test physical devices and relay connections separately.
+
+### Camera sharing in calls
+
+Joining starts voice only. Confirm **Share camera** to let any current or future member choose **Watch camera**. Stop from the preview or the red camera button on the persistent call strip. Muting the microphone leaves video active. Backgrounding or minimizing stops both publishing and watching. Extra WebRTC links are created on viewer request. Older voice peers can stay connected without video. Each viewer adds upload traffic.
+
+For a separate synthetic video check use the Linux loopback prerequisites above and set VIDEO_PYTHON to the absolute path of a Python interpreter with aiortc installed (tested with Python 3.12 and aiortc 1.17.2). Run `bash tool/voice_loopback/run.sh video`. A generated 640×480 source passes through a native publishing peer to a second native renderer. The check requires explicit watch and verifies teardown. It does not open a webcam.

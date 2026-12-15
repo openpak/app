@@ -3,7 +3,7 @@ import 'voice.dart';
 import 'l10n.dart';
 
 /// The call belongs to the signed-in client, independently of navigation.
-class VoiceController extends ChangeNotifier {
+class VoiceController extends ChangeNotifier with WidgetsBindingObserver {
   VoiceController({this.muted}) {
     muted?.addListener(_syncMic);
   }
@@ -24,6 +24,7 @@ class VoiceController extends ChangeNotifier {
       next.dispose();
       return;
     }
+    WidgetsBinding.instance.addObserver(this);
     session = next;
     next.addListener(_update);
     _syncMic();
@@ -34,6 +35,7 @@ class VoiceController extends ChangeNotifier {
   Future<void> leave() async {
     final old = session;
     if (old == null) return;
+    WidgetsBinding.instance.removeObserver(this);
     session = null;
     old.removeListener(_update);
     notifyListeners();
@@ -45,7 +47,17 @@ class VoiceController extends ChangeNotifier {
   }
 
   @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.hidden ||
+        state == AppLifecycleState.paused ||
+        state == AppLifecycleState.detached) {
+      session?.video.suspend();
+    }
+  }
+
+  @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     muted?.removeListener(_syncMic);
     session?.removeListener(_update);
     session?.dispose();
@@ -119,6 +131,15 @@ class VoiceStrip extends StatelessWidget {
                         ),
                       ),
                     ),
+                    if (s.video.active)
+                      IconButton(
+                        onPressed: s.video.stop,
+                        icon: Icon(
+                          Icons.videocam,
+                          color: Theme.of(context).colorScheme.error,
+                          semanticLabel: 'Stop camera',
+                        ),
+                      ),
                     if (!failed)
                       IconButton(
                         onPressed: s.toggleDeafen,

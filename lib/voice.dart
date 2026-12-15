@@ -14,6 +14,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_webrtc/flutter_webrtc.dart';
 
 import 'api.dart';
+import 'call_video.dart';
 
 /// Receive controls stay local to this call. Late tracks and replacements
 /// inherit both the room-wide and individual listening settings.
@@ -170,6 +171,14 @@ class VoiceSession extends ChangeNotifier {
   final String code;
 
   final roster = VoiceRoster();
+  late final video = CallVideo(
+    peers: () => roster.peers.keys,
+    ice: () => roster.iceServers,
+    signal: (peer, data) => _send({'type':'signal','to':peer,'data':{'video':data}}),
+    changed: () {
+      if (!_closed) notifyListeners();
+    },
+  );
   final _detector = SpeakingDetector();
   final playback = VoicePlayback();
   bool get deafened => playback.deafened;
@@ -314,7 +323,10 @@ class VoiceSession extends ChangeNotifier {
         return;
       case 'leave':
         final id = m['id'] as String?;
-        if (id != null) playback.forget(id);
+        if (id != null) {
+          playback.forget(id);
+          video.forget(id);
+        }
         await _pcs.remove(id)?.close();
         _pending.remove(id);
         _remoteReady.remove(id);
@@ -324,6 +336,10 @@ class VoiceSession extends ChangeNotifier {
     }
     if (_closed) return;
     final offerTo = roster.apply(m);
+    if (m['type'] == 'join' && video.active) {
+      final id = m['peer']?['id'];
+      if (id is String && roster.peers.containsKey(id)) video.announce(id);
+    }
     if (m['type'] == 'welcome') {
       connected = true;
       _sendState();
@@ -378,6 +394,10 @@ class VoiceSession extends ChangeNotifier {
 
   Future<void> _onSignal(String from, Map<String, dynamic> data) async {
     if (!roster.peers.containsKey(from)) return;
+    if (data['video'] is Map) {
+      video.receive(from, data['video']);
+      return;
+    }
     final sdp = data['sdp'];
     if (sdp is Map) {
       final pc = await _peerConnection(from);
@@ -455,6 +475,7 @@ class VoiceSession extends ChangeNotifier {
     _closed = true;
     connected = false;
     _meter?.cancel();
+    video.dispose();
     for (final pc in _pcs.values) {
       pc.close();
     }

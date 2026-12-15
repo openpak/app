@@ -61,6 +61,17 @@ void main() {
     await tester.tap(find.text('Join room'));await tester.pumpAndSettle();
     final session=calls.session;
     expect(session?.connected,isTrue);
+    session!.video.receive('p2',{'op':'live','source':'a'*24});
+    await tester.pumpAndSettle();
+    expect(find.text('Watch camera'),findsOneWidget);
+    expect(session.video.watching('p2'),isFalse);
+    await tester.tap(find.text('Watch camera'));
+    await tester.pump();
+    expect(find.text('Connecting video…'),findsOneWidget);
+    calls.didChangeAppLifecycleState(AppLifecycleState.hidden);
+    await tester.pumpAndSettle();
+    expect(session.video.watching('p2'),isFalse);
+    expect(find.text('Watch camera'),findsOneWidget);
     nav.currentState!.pop();await tester.pumpAndSettle();
     expect(find.text('Browsing'),findsOneWidget);
     expect(find.text('Voice connected · Mic on'),findsOneWidget);
@@ -216,6 +227,13 @@ void main() {
     expect(find.text('Marina (you)'), findsOneWidget);
     expect(find.text('Speaking'), findsOneWidget);
     expect(find.text('2 of 8 connected'), findsOneWidget);
+    await tester.tap(find.byTooltip('Turn on camera'));
+    await tester.pumpAndSettle();
+    expect(find.text('Share your camera?'),findsOneWidget);
+    await tester.tap(find.text('Cancel'));
+    await tester.pumpAndSettle();
+    expect(find.byTooltip('Turn on camera'),findsOneWidget);
+    expect(find.text('Stop camera'),findsNothing);
 
     await tester.tap(find.byTooltip('Listening controls for Pearl'));
     await tester.pumpAndSettle();

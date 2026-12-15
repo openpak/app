@@ -24,5 +24,11 @@ pactl get-default-source
 pactl get-default-sink
 test "$(pactl get-default-source)" = mic
 test "$(pactl get-default-sink)" = receive
+if test -f feed.py; then
+  timeout 90 "$VIDEO_PYTHON" -u feed.py
+  grep -F 'VIDEO RENDERED 640x480' app.log
+  grep -F 'STOPPED' app.log
+  exit 0
+fi
 ffmpeg -loglevel error -re -f lavfi -i "sine=frequency=523:sample_rate=48000:duration=65" -f s16le - | paplay --raw --rate=48000 --channels=1 -d synthetic &
 timeout 60 python3 measure.py

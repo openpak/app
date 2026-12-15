@@ -22,6 +22,8 @@ void main() {
     'private_file',
     'live',
     'player_avatar',
+    'call_video',
+    'camera_tile',
     'voice',
     'voice_page',
     'voice_host',

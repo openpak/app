@@ -17,7 +17,16 @@ cp -r .metadata .flutter-plugins-dependencies pubspec.* lib assets l10n.yaml "$d
 cp .dart_tool/{package*.json,version} "$dir/.dart_tool"
 cp -r linux/{CMakeLists.txt,runner} "$dir/linux"
 cp linux/flutter/*{cmake,txt,cc,h} "$dir/linux/flutter"
-cp tool/voice_loopback/loop.dart "$dir/lib"
+case "${1:-audio}" in
+  audio) cp tool/voice_loopback/loop.dart "$dir/lib" ;;
+  video)
+    export VIDEO_PYTHON="${VIDEO_PYTHON:-$(command -v python3)}"
+    "$VIDEO_PYTHON" -c 'import aiortc'
+    cp tool/voice_loopback/video.dart "$dir/lib/loop.dart"
+    cp tool/voice_loopback/feed.py "$VLAB/"
+    ;;
+  *) exit 2 ;;
+esac
 cp tool/voice_loopback/{measure.py,audio.sh} "$VLAB/"
 (cd "$dir"; flutter build linux --release --no-pub --target=lib/loop.dart)
 
@@ -33,6 +42,6 @@ bwrap --ro-bind / / --dev /dev --proc /proc --unshare-net --unshare-pid --die-wi
   --setenv PIPEWIRE_RUNTIME_DIR "$VLAB" --unsetenv DBUS_SESSION_BUS_ADDRESS --unsetenv DISPLAY \
   -- unshare --user --map-root-user --net bash -c 'ip link set lo up;exec "$@"' lab \
   dbus-run-session --config-file="$VLAB/dbus.conf" -- bash "$VLAB/audio.sh" || {
-    tail -30 "$VLAB/app.log" || true
+    if test -f "$VLAB/app.log"; then tail -30 "$VLAB/app.log"; fi
     exit 1
   }

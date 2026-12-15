@@ -67,7 +67,7 @@
 		<string>UIInterfaceOrientationLandscapeRight</string>
 	</array>
 	<key>NSCameraUsageDescription</key>
-	<string>Scan a Wii or DS linking code before confirming it.</string>
+	<string>Scan a Wii or DS linking code or share video when you turn on your camera in a call.</string>
 	<key>FirebaseMessagingAutoInitEnabled</key>
 	<false/>
 	<key>FlutterDeepLinkingEnabled</key>

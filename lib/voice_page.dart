@@ -2,6 +2,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 
 import 'api.dart';
+import 'camera_tile.dart';
 import 'player_avatar.dart';
 import 'l10n.dart';
 import 'theme.dart';
@@ -330,11 +331,14 @@ class _VoicePageState extends State<VoicePage> {
           ListTile(
             title: Text(room.kind=='public'?'Public room ${room.code}':room.isGame ? l.voiceGameRoom(gameName(room.title), room.code) : l.voiceCodeRoom(room.code)),
             subtitle: Text(l.voiceCount(peers.length + 1, room.maxMembers)),
-            trailing: IconButton(
+            trailing: Row(mainAxisSize: MainAxisSize.min, children: [
+              CameraButton(session: s),
+              IconButton(
               tooltip: l.voiceCopyCode,
               icon: const Icon(Icons.copy),
               onPressed: () => copyToClipboard(context, room.code, l.voiceCodeCopied),
-            ),
+              ),
+            ]),
           ),
           const Divider(height: 1),
           Expanded(
@@ -342,7 +346,11 @@ class _VoicePageState extends State<VoicePage> {
               padding: const EdgeInsets.symmetric(vertical: 8),
               children: [
                 _PeerTile(api: widget.api, peer: me, self: true, session: s),
-                for (final p in peers) _PeerTile(key: ValueKey(p.id), api: widget.api, peer: p, session: s),
+                CameraTile(session: s),
+                for (final p in peers) ...[
+                  _PeerTile(key: ValueKey(p.id), api: widget.api, peer: p, session: s),
+                  CameraTile(key: ValueKey('video:${p.id}'), session: s, peer: p),
+                ],
                 if (peers.isEmpty)
                   Padding(
                     padding: const EdgeInsets.all(24),

@@ -1,4 +1,4 @@
-"NSCameraUsageDescription" = "Escanea un código de vinculación de Wii o DS.";
+"NSCameraUsageDescription" = "Escanea un código de vinculación de Wii o DS o comparte vídeo al activar la cámara durante una llamada.";
 "NSMicrophoneUsageDescription" = "Habla con otros jugadores en el chat de voz.";
 "NSPhotoLibraryUsageDescription" = "Elige una foto para tu avatar.";
 "NSFaceIDUsageDescription" = "Abre el control parental con Face ID.";

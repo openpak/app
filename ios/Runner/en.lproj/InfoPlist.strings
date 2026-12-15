@@ -1,4 +1,4 @@
-"NSCameraUsageDescription" = "Scan a Wii or DS linking code before confirming it.";
+"NSCameraUsageDescription" = "Scan a Wii or DS linking code or share video when you turn on your camera in a call.";
 "NSMicrophoneUsageDescription" = "Talk with the other players in your game's voice chat.";
 "NSPhotoLibraryUsageDescription" = "Pick a photo for your avatar.";
 "NSFaceIDUsageDescription" = "Parental controls open only after Face ID confirms it is you.";

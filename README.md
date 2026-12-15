@@ -238,3 +238,7 @@ Use the paperclip in a DM or group to attach a PNG, JPEG, TXT or LOG up to 1 MiB
 Deafen on the voice strip silences incoming tracks and mutes the microphone. Undeafen restores the previous mute state. Closing to tray cancels microphone restoration. Explicitly unmuting while deafened enables both directions. Use the sliders beside a participant for local mute, volume or reset. These adjustments end when the participant leaves. Actual gain depends on the audio backend.
 
 In a focused desktop window use Ctrl+Shift+M for the microphone or Ctrl+Shift+D for deafen (Command on Mac). The tray also offers both actions during a call.
+
+### Camera sharing in calls
+
+Joining starts voice only. Confirm **Share camera** to let any current or future member choose **Watch camera**. Stop from the preview or the red camera button on the persistent call strip. Muting the microphone leaves video active. Backgrounding or minimizing stops both publishing and watching. Extra WebRTC links are created on viewer request. Older voice peers can stay connected without video. Each viewer adds upload traffic.
