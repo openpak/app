@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
@@ -8,6 +9,32 @@ import 'package:community/shared/api.dart';
 import 'package:community/shared/verse_feed.dart';
 
 void main() {
+  test('Clip uploads preserve binary data and Unicode captions', () async {
+    final bytes = Uint8List.fromList([0, 255, 1, 128]);
+    final command = <String, Object>{
+      'action': 'reply',
+      'post': '42',
+      'game': 11,
+      'body': '¡Hola! 🎮',
+      'spoiler': true,
+    };
+    final api = OpenPakApi(
+      baseUrl: 'https://test.invalid',
+      client: MockClient((req) async {
+        expect(req.headers['Content-Type'], 'video/mp4');
+        expect(
+          jsonDecode(
+            utf8.decode(base64Url.decode(req.headers['X-OpenVerse-Post']!)),
+          ),
+          command,
+        );
+        expect(req.bodyBytes, bytes);
+        return http.Response('{}', 200);
+      }),
+    );
+    await api.verseClip(command, bytes);
+  });
+
   for (final size in [const Size(941, 510), const Size(360, 640)]) {
     testWidgets('Public draft, spoiler preview and discard at $size', (
       tester,
@@ -60,6 +87,7 @@ void main() {
         'Anyone up for a few rounds of Turf War tonight?',
       );
       await tester.pumpAndSettle();
+      expect(find.textContaining('Add video'), findsOneWidget);
       await tester.tap(find.byType(FilterChip));
       await tester.pumpAndSettle();
       await tester.tap(find.text('Preview'));

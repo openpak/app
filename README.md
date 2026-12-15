@@ -179,3 +179,7 @@ Public channels with a server-provided OpenVerse destination use the native post
 Staff tickets render Markdown without loading inline remote images. The reply composer distinguishes player replies from staff notes. Alerts lists failing checks and reports. Logs refreshes a role-filtered activity feed every minute. Desktop game and platform shortcuts are opt-in per account and device.
 
 Use the bell to mute the current channel, its category or Community app alerts for this account. The three settings are independent. These controls affect unread badges and Community reminders. Voice microphone controls and device push permissions stay separate. Voice rooms lists occupied public rooms, your current supported game and private code entry. Choosing + and confirming starts a public room. Existing code rooms are private by default.
+
+### OpenVerse clips
+
+Use Add video in a post or reply, write a caption and preview before posting. Select Play video to watch. The pilot accepts one MP4 up to 16 MiB and 60 seconds with H.264 up to 1080p and optional AAC. Clips are public. Linux builds require libmpv-dev and playback requires the system libmpv shared library.

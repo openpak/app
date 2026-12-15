@@ -1,3 +1,6 @@
+import 'package:file_picker/file_picker.dart';
+import 'package:media_kit/media_kit.dart' show MediaKit, Player, Media;
+import 'package:media_kit_video/media_kit_video.dart';
 import 'package:flutter/material.dart';
 import 'theme.dart';
 import 'api.dart';
@@ -156,6 +159,9 @@ class _VerseFeedState extends State<VerseFeed> {
                   p['body'],
                   style: const TextStyle(fontSize: 14, height: 1.45),
                 ),
+              if (p['video'] == true &&
+                  RegExp(r'^[a-zA-Z0-9_-]{1,128}$').hasMatch(id))
+                _WatchClip(source: 'https://verse.openpak.org/posts/$id/video'),
               for (final path in [p['drawing'], p['image']])
                 if (media(path) != null)
                   Padding(
@@ -341,6 +347,28 @@ class _ComposerState extends State<_Composer> {
     super.dispose();
   }
 
+  PlatformFile? clip;
+  Future<void> pickClip() async {
+    try {
+      final result = await FilePicker.platform.pickFiles(
+        type: FileType.custom,
+        allowedExtensions: ['mp4'],
+      );
+      if (!mounted || result == null || sending) return;
+      final file = result.files.single;
+      if (file.size < 1 || file.size > 16 * 1024 * 1024 || file.path == null) {
+        setState(() => problem = 'Choose a local MP4 up to 16 MiB.');
+        return;
+      }
+      setState(() {
+        clip = file;
+        problem = null;
+      });
+    } catch (_) {
+      if (mounted) setState(() => problem = 'Could not open this clip.');
+    }
+  }
+
   Future<void> publish() async {
     if (sending || draft.text.trim().isEmpty || draft.text.runes.length > 280) {
       return;
@@ -350,19 +378,30 @@ class _ComposerState extends State<_Composer> {
       problem = null;
     });
     try {
-      await widget.api.verse({
+      final command = <String, Object>{
         ..._destination(widget.game),
         'action': widget.parent == null ? 'post' : 'reply',
         if (widget.parent != null) 'post': widget.parent!,
         'body': draft.text.trim(),
         'spoiler': spoiler,
-      });
+      };
+      if (clip == null) {
+        await widget.api.verse(command);
+      } else {
+        final file = clip!.xFile;
+        if (await file.length() > 16 * 1024 * 1024) {
+          throw const FormatException();
+        }
+        await widget.api.verseClip(command, await file.readAsBytes());
+      }
       if (mounted) Navigator.pop(context, true);
     } catch (e) {
       if (mounted) {
         setState(() {
           sending = false;
-          problem = e is ApiException && e.statusCode < 500
+          problem = e is ApiException && [413, 422].contains(e.statusCode)
+              ? 'Use a 60s MP4 up to 16 MiB, H.264 up to 1080p with optional AAC audio.'
+              : e is ApiException && e.statusCode < 500
               ? 'OpenVerse declined the post. Check the rules or try again later.'
               : 'Publication unconfirmed. Check the feed before retrying.';
         });
@@ -373,7 +412,7 @@ class _ComposerState extends State<_Composer> {
   bool preview = false, revealed = false;
   Future<void> close() async {
     if (sending) return;
-    if (draft.text.trim().isNotEmpty) {
+    if (clip != null || draft.text.trim().isNotEmpty) {
       final discard = await showDialog<bool>(
         context: context,
         useRootNavigator: false,
@@ -416,7 +455,7 @@ class _ComposerState extends State<_Composer> {
     final compact = MediaQuery.sizeOf(context).width < 450;
     final pad = compact ? 12.0 : 20.0;
     return PopScope(
-      canPop: !sending && draft.text.trim().isEmpty,
+      canPop: !sending && clip == null && draft.text.trim().isEmpty,
       onPopInvokedWithResult: (didPop, _) {
         if (!didPop) close();
       },
@@ -543,6 +582,37 @@ class _ComposerState extends State<_Composer> {
                                     ),
                                 onChanged: (_) => setState(() {}),
                               ),
+                            if (clip == null && !preview)
+                              TextButton.icon(
+                                onPressed: sending ? null : pickClip,
+                                icon: const Icon(
+                                  Icons.video_file_outlined,
+                                  size: 18,
+                                ),
+                                label: const Text(
+                                  'Add video · MP4 · 60s · 16 MiB',
+                                ),
+                              )
+                            else if (clip != null &&
+                                (!preview || !spoiler || revealed))
+                              Row(
+                                children: [
+                                  Expanded(
+                                    child: _WatchClip(
+                                      source: clip!.path!,
+                                      label: clip!.name,
+                                    ),
+                                  ),
+                                  if (!preview)
+                                    IconButton(
+                                      tooltip: 'Remove video',
+                                      onPressed: sending
+                                          ? null
+                                          : () => setState(() => clip = null),
+                                      icon: const Icon(Icons.close),
+                                    ),
+                                ],
+                              ),
                             const Divider(height: 16),
                             Row(
                               children: [
@@ -658,4 +728,89 @@ class _ComposerState extends State<_Composer> {
       ),
     );
   }
+}
+
+class _WatchClip extends StatelessWidget {
+  const _WatchClip({required this.source, this.label = 'Play video'});
+  final String source, label;
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.only(top: 6),
+    child: FilledButton.tonalIcon(
+      icon: const Icon(Icons.play_circle_outline),
+      label: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis),
+      onPressed: () => showDialog<void>(
+        context: context,
+        builder: (_) => _ClipDialog(source),
+      ),
+    ),
+  );
+}
+
+class _ClipDialog extends StatefulWidget {
+  const _ClipDialog(this.source);
+  final String source;
+  @override
+  State<_ClipDialog> createState() => _ClipDialogState();
+}
+
+class _ClipDialogState extends State<_ClipDialog> {
+  Player? player;
+  VideoController? controller;
+  bool failed = false;
+  @override
+  void initState() {
+    super.initState();
+    start();
+  }
+
+  Future<void> start() async {
+    try {
+      MediaKit.ensureInitialized();
+      final p = player = Player();
+      controller = VideoController(p);
+      p.stream.error.listen((_) {
+        if (mounted) setState(() => failed = true);
+      });
+      await p.open(Media(widget.source));
+    } catch (_) {
+      if (mounted) setState(() => failed = true);
+    }
+  }
+
+  @override
+  void dispose() {
+    player?.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => Dialog(
+    insetPadding: const EdgeInsets.all(12),
+    clipBehavior: Clip.antiAlias,
+    child: ConstrainedBox(
+      constraints: const BoxConstraints(maxWidth: 900),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Align(
+            alignment: Alignment.centerRight,
+            child: IconButton(
+              tooltip: 'Close video',
+              icon: const Icon(Icons.close),
+              onPressed: () => Navigator.pop(context),
+            ),
+          ),
+          Flexible(
+            child: AspectRatio(
+              aspectRatio: 16 / 9,
+              child: failed
+                  ? const Center(child: Text('Video unavailable'))
+                  : Video(controller: controller!),
+            ),
+          ),
+        ],
+      ),
+    ),
+  );
 }

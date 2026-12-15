@@ -1512,6 +1512,13 @@ class OpenPakApi {
     return (body['options'] as List? ?? const []).cast<Map<String, dynamic>>();
   }
 
+  Future<Map<String, dynamic>> verseClip(Map<String, Object> input, Uint8List clip) async =>
+      _decode(await _http.post(_uri('/me/community/verse'), headers: {
+        ..._headers(),
+        'Content-Type': 'video/mp4',
+        'X-OpenVerse-Post': base64Url.encode(utf8.encode(jsonEncode(input))),
+      }, body: clip));
+
   Future<Map<String, dynamic>> verse(Map<String, Object> input) async =>
       _decode(await _http.post(_uri("/me/community/verse"), headers: _headers(json: true), body: jsonEncode(input)));
 

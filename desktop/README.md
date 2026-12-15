@@ -78,3 +78,7 @@ Share sends a post link with an optional note. Lobbies shows public matchmaking 
 Staff tools include incident and report queues, audit logs, and a ticket desk restricted to authorized site administrators. Pakka drafts require review. Opening a T3 Code thread requires confirmation.
 
 Use the plus buttons beside Games and Platforms to manage local shortcuts per account. The Games picker searches the OpenVerse catalogue. Removing a shortcut preserves the community and its posts. Staff Logs is one filterable timeline. The server decides which events are visible. Ticket attachments open through the site's administrator route in the system browser.
+
+### OpenVerse clips
+
+Use Add video in a post or reply, write a caption and preview before posting. Select Play video to watch. The pilot accepts one MP4 up to 16 MiB and 60 seconds with H.264 up to 1080p and optional AAC. Clips are public. Linux builds require libmpv-dev and playback requires the system libmpv shared library.
