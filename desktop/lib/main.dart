@@ -11,6 +11,7 @@ import 'talk_shortcut.dart';
 import 'switcher.dart';
 import 'profile.dart';
 import 'preferences.dart';
+import 'app_updates.dart';
 import 'package:flutter/services.dart';
 import 'shared/widgets.dart' show AccountAvatar;
 import 'shared/chat_page.dart';
@@ -273,11 +274,13 @@ class _DesktopState extends State<Desktop> with TrayListener, WindowListener {
           final data = await api.groupChat('list');
           if (!mounted || !signed || attempt != mentionVersion) return;
           final groups = (data['groups'] as List? ?? []).cast<Map>();
-          any = groups.any((g) =>
-              g['joined'] == true &&
-              g['muted'] != true &&
-              g['unavailable'] != true &&
-              rows.any((m) => m['room'] == g['id']));
+          any = groups.any(
+            (g) =>
+                g['joined'] == true &&
+                g['muted'] != true &&
+                g['unavailable'] != true &&
+                rows.any((m) => m['room'] == g['id']),
+          );
         }
         if (any != hasMentions) setState(() => hasMentions = any);
       }
@@ -307,7 +310,8 @@ class _DesktopState extends State<Desktop> with TrayListener, WindowListener {
     api.canMarkRead = () => signed && !hidden;
     api.onInboxChanged = scheduleInbox;
     inboxEvents ??= LiveChanges.of(api).events.listen((event) {
-      if (event == 'mentions' || event == 'ready' ||
+      if (event == 'mentions' ||
+          event == 'ready' ||
           ((event == 'groups' || event == 'dm') && hasMentions)) {
         checkMentions();
       }
@@ -419,8 +423,44 @@ class _DesktopState extends State<Desktop> with TrayListener, WindowListener {
     syncPresence(next);
   }
 
+  final updater = const PilotUpdater();
+  final pendingUpdate = ValueNotifier<int?>(null);
+  Timer? updatePoll;
+  bool managed = false;
+  Future<void> readBuild() async {
+    try {
+      if (!await File(updater.launcher).exists()) return;
+      final data = await updater.builds();
+      if (!mounted || !updater.installed(data)) return;
+      managed = true;
+      pendingUpdate.value = data.pending;
+    } catch (_) {
+      // Unmanaged installations keep their original preferences.
+    }
+  }
+
+  Widget settingsIcon(double size) => ValueListenableBuilder<int?>(
+    valueListenable: pendingUpdate,
+    builder: (_, build, icon) => Badge(
+      isLabelVisible: build != null,
+      backgroundColor: const Color(0xff70e5d3),
+      child: build == null
+          ? icon!
+          : Semantics(label: 'App update ready', child: icon),
+    ),
+    child: Icon(Icons.settings_outlined, size: size),
+  );
+
+  Future<void> quitCommunity() async {
+    await calls.leave();
+    if (widget.useTray && await trayAvailable()) await trayManager.destroy();
+    await windowManager.destroy();
+  }
+
   Future<void> preferences([int start = 0]) async {
     if (profileMenu.isOpen) profileMenu.close();
+    if (Platform.isLinux && widget.useTray && !managed) await readBuild();
+    if (!mounted) return;
     if (user == null) await loadUser();
     if (!mounted || !signed) return;
     final ctx = nav.currentState!.overlay!.context;
@@ -434,6 +474,19 @@ class _DesktopState extends State<Desktop> with TrayListener, WindowListener {
     await showDialog<void>(
       context: ctx,
       builder: (_) => Preferences(
+        updates: !managed
+            ? null
+            : ListenableBuilder(
+                listenable: calls,
+                builder: (_, _) => UpdatePanel(
+                  updater: updater,
+                  inCall: () => calls.session != null,
+                  quit: quitCommunity,
+                  onBuild: (build) {
+                    if (mounted) pendingUpdate.value = build.pending;
+                  },
+                ),
+              ),
         audience: audience,
         changeAudience: (v) => syncPresence(null, v),
         api: api,
@@ -746,7 +799,7 @@ class _DesktopState extends State<Desktop> with TrayListener, WindowListener {
                   padding: const EdgeInsets.all(4),
                 ),
                 tooltip: 'Preferences',
-                icon: const Icon(Icons.settings_outlined, size: 19),
+                icon: settingsIcon(19),
                 onPressed: () => preferences(),
               ),
             ],
@@ -958,6 +1011,13 @@ class _DesktopState extends State<Desktop> with TrayListener, WindowListener {
     HardwareKeyboard.instance.addHandler(keyActivity);
     restore();
     if (widget.useTray) initTray();
+    if (Platform.isLinux && widget.useTray) {
+      readBuild();
+      updatePoll = Timer.periodic(
+        const Duration(minutes: 1),
+        (_) => readBuild(),
+      );
+    }
   }
 
   Future<void> restore() async {
@@ -1185,9 +1245,7 @@ class _DesktopState extends State<Desktop> with TrayListener, WindowListener {
       return;
     }
     if (key == 'quit') {
-      await calls.leave();
-      await trayManager.destroy();
-      await windowManager.destroy();
+      await quitCommunity();
       return;
     }
     if (key == 'quiet') {
@@ -1370,6 +1428,8 @@ class _DesktopState extends State<Desktop> with TrayListener, WindowListener {
     stopInbox();
     api.onUnauthorized = null;
     timer?.cancel();
+    updatePoll?.cancel();
+    pendingUpdate.dispose();
     commands.close();
     calls.dispose();
     muted.dispose();
@@ -1543,7 +1603,7 @@ class _DesktopState extends State<Desktop> with TrayListener, WindowListener {
                         tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                       ),
                       tooltip: 'Preferences',
-                      icon: const Icon(Icons.settings_outlined),
+                      icon: settingsIcon(19),
                       onPressed: () => preferences(),
                     ),
                     IconButton(
@@ -1981,7 +2041,9 @@ class _DesktopState extends State<Desktop> with TrayListener, WindowListener {
       onPointerSignal: (_) => activity(),
       child: DesktopChrome(
         child: VoiceStrip(
-          incoming: signed ? IncomingCall(api:api,calls:calls,quiet:quiet) : null,
+          incoming: signed
+              ? IncomingCall(api: api, calls: calls, quiet: quiet)
+              : null,
           controller: calls,
           open: () => open('voice'),
           child: child!,

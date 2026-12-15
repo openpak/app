@@ -12,6 +12,7 @@ class Preferences extends StatefulWidget {
     required this.user,
     required this.saved,
     required this.start,
+    this.updates,
     required this.silenced,
     required this.setSilenced,
     required this.dnd,
@@ -22,6 +23,7 @@ class Preferences extends StatefulWidget {
   final Account user;
   final ValueChanged<Account> saved;
   final int start;
+  final Widget? updates;
   final bool silenced, dnd;
   final ValueNotifier<String?> audience;
   final ValueChanged<String> changeAudience;
@@ -31,7 +33,7 @@ class Preferences extends StatefulWidget {
 }
 
 class _PreferencesState extends State<Preferences> {
-  static const sections = [
+  late final sections = [
     ('Account info', Icons.person_outline, 'email handle username'),
     ('Edit profile', Icons.edit_outlined, 'avatar display name'),
     (
@@ -41,6 +43,12 @@ class _PreferencesState extends State<Preferences> {
     ),
     ('Privacy', Icons.lock_outline, 'blocked users messages game activity'),
     ('Notifications', Icons.notifications_outlined, 'sounds mute quiet alerts'),
+    if (widget.updates != null)
+      (
+        'App updates',
+        Icons.system_update_alt,
+        'automatic download linux pilot version build restart',
+      ),
   ];
   late int tab = widget.start;
   late Account user = widget.user;
@@ -136,6 +144,7 @@ class _PreferencesState extends State<Preferences> {
     ),
   );
   Widget panel() {
+    if (tab == 5 && widget.updates != null) return widget.updates!;
     if (tab == 1) {
       return ProfileEditor(
         api: widget.api,
