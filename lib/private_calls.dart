@@ -126,7 +126,10 @@ class _IncomingCallState extends State<IncomingCall> {
   VoiceRoom? room;
   Timer? expiry, check;
   int epoch = 0;
+  String? pendingId;
   bool answering = false;
+  bool declining = false;
+  bool declineFailed = false;
   late final String? token = widget.api.token;
   @override
   void initState() {
@@ -135,6 +138,10 @@ class _IncomingCallState extends State<IncomingCall> {
     subscription = (widget.events ?? LiveChanges.of(widget.api).events).listen((
       e,
     ) {
+      if (e.startsWith('call-stop:')) {
+        if (pendingId == e.substring('call-stop:'.length)) dismiss();
+        return;
+      }
       if (!e.startsWith('call:') ||
           widget.quiet ||
           room != null ||
@@ -143,6 +150,7 @@ class _IncomingCallState extends State<IncomingCall> {
       }
       final id = e.substring(5);
       if (id.isEmpty) return;
+      pendingId = id;
       inspect(id, ++epoch, ring: true);
     });
   }
@@ -166,12 +174,36 @@ class _IncomingCallState extends State<IncomingCall> {
   void clear() {
     epoch++;
     room = null;
+    pendingId = null;
+    declining = false;
+    declineFailed = false;
     answering = false;
     expiry?.cancel();
     check?.cancel();
   }
 
   void dismiss() => setState(clear);
+  Future<void> decline(String id) async {
+    if (token != widget.api.token || pendingId != id) return;
+    final attempt = ++epoch;
+    check?.cancel();
+    setState(() {
+      declining = true;
+      declineFailed = false;
+    });
+    try {
+      await widget.api.declineCall(id);
+      if (mounted && epoch == attempt) dismiss();
+    } catch (_) {
+      if (!mounted || epoch != attempt) return;
+      setState(() {
+        declining = false;
+        declineFailed = true;
+      });
+      check = Timer(const Duration(seconds: 4), () => inspect(id, attempt));
+    }
+  }
+
   Future<void> inspect(
     String id,
     int attempt, {
@@ -185,9 +217,10 @@ class _IncomingCallState extends State<IncomingCall> {
         !widget.quiet &&
         widget.calls.session == null;
     try {
-      final info = await widget.api.voiceRoom(id);
+      final info = await widget.api.pendingCall(id);
       if (!valid()) return;
-      if (info.code != id ||
+      if (info == null ||
+          info.code != id ||
           info.kind != 'conversation' ||
           info.members.isEmpty) {
         dismiss();
@@ -195,7 +228,7 @@ class _IncomingCallState extends State<IncomingCall> {
       }
       if (answer) {
         dismiss();
-        await widget.calls.joinConversation(widget.api, info);
+        await widget.calls.joinConversation(widget.api, info, answer: true);
         return;
       }
       if (ring) {
@@ -238,22 +271,26 @@ class _IncomingCallState extends State<IncomingCall> {
                 child: Semantics(
                   liveRegion: true,
                   child: Text(
-                    '${incoming.title == "group" ? "Group call" : "Incoming call"} · $who',
+                    declineFailed
+                        ? 'Could not decline. Try again.'
+                        : '${incoming.title == "group" ? "Group call" : "Incoming call"} · $who',
                     maxLines: 2,
                     overflow: TextOverflow.ellipsis,
                   ),
                 ),
               ),
               IconButton(
-                onPressed: dismiss,
+                onPressed: answering || declining
+                    ? null
+                    : () => decline(incoming.code),
                 icon: const Icon(
                   Icons.call_end,
                   color: Colors.redAccent,
-                  semanticLabel: 'Dismiss call',
+                  semanticLabel: 'Decline call',
                 ),
               ),
               FilledButton(
-                onPressed: answering
+                onPressed: answering || declining
                     ? null
                     : () {
                         setState(() => answering = true);

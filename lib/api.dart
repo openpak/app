@@ -1706,6 +1706,23 @@ class OpenPakApi {
     return VoiceRoom.fromJson(body['room'] as Map<String, dynamic>? ?? const {});
   }
 
+  Future<VoiceRoom?> pendingCall(String code) async {
+    final body = await _decode(await _http.get(
+      _uri('/me/voice/rooms/${Uri.encodeComponent(code)}'),
+      headers: _headers(),
+    ));
+    final room = body['room'];
+    if(body['ringing'] != true || room is! Map<String,dynamic>)return null;
+    return VoiceRoom.fromJson(room);
+  }
+
+  Future<void> declineCall(String code) async {
+    await _decode(await _http.post(
+      _uri('/me/voice/rooms/${Uri.encodeComponent(code)}/decline'),
+      headers: _headers(),
+    ));
+  }
+
   /// GET /me/voice/rooms/{code} — checks a typed code before connecting.
   Future<VoiceRoom> voiceRoom(String code) async {
     final body = await _decode(await _http.get(
@@ -1716,11 +1733,11 @@ class OpenPakApi {
   }
 
   /// GET /me/voice/ws — the signaling socket's address; [voiceHeaders] carry the bearer.
-  Uri voiceSocketUri(String code) {
+  Uri voiceSocketUri(String code, {bool answer = false}) {
     final u = _uri('/me/voice/ws');
     return u.replace(
       scheme: u.scheme == 'https' ? 'wss' : 'ws',
-      queryParameters: {'code': code},
+      queryParameters: {'code': code, if (answer) 'answer': '1'},
     );
   }
 

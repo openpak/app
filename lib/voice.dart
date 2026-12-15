@@ -168,6 +168,7 @@ class SpeakingDetector {
 /// ends everything. Listeners are told whenever anything on screen changes.
 class VoiceSession extends ChangeNotifier {
   VoiceSession(this.api, this.code);
+  bool answeringInvitation = false;
   final OpenPakApi api;
   final String code;
 
@@ -262,7 +263,7 @@ class VoiceSession extends ChangeNotifier {
     if(_closed)return;
     try {
       _ws = await WebSocket.connect(
-        api.voiceSocketUri(code).toString(),
+        api.voiceSocketUri(code,answer:answeringInvitation).toString(),
         protocols: const ['openpak-voice'],
         headers: api.voiceHeaders,
       );
@@ -287,6 +288,10 @@ class VoiceSession extends ChangeNotifier {
         final m = jsonDecode(raw) as Map<String, dynamic>;
         // Frames are handled strictly in order: an ICE candidate must not
         // overtake the offer it belongs to while that offer is still being applied.
+        if(m['type']=='declined'){
+          _fail('call_declined');
+          return;
+        }
         _queue = _queue.then((_) => _onFrame(m)).catchError((Object e) => debugPrint('voice: $e'));
       },
       onDone: () => _fail('disconnected'),

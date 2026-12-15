@@ -150,7 +150,7 @@ The wrapper builds a separate release executable and starts two WebRTC peers wit
 
 ### Private calls
 
-Use the phone in a DM or joined group to start or join a conversation call. Invitations use the authenticated live socket while the app is connected. Answer within 30 seconds or reopen the conversation to join a running call. Unanswered calls time out after 45 seconds. There is no background push or call history. The caller and recipient need a server with the conversation call endpoint. Normal code rooms work independently.
+Use the phone in a DM or joined group to start or join a conversation call. Invitations use the authenticated live socket while the app is connected. Answer within 30 seconds or reopen the conversation to join a running call. Answering or declining clears the banner across connected devices. A direct decline ends an unanswered DM and shows **Call declined** to the caller. Declining a group invitation only stops alerts for your account. Unanswered calls time out after 45 seconds. There is no background push or call history. The caller and recipient need a server with the conversation call endpoint. Normal code rooms work independently.
 
 ### Screen sharing in calls
 

@@ -31,11 +31,15 @@ class VoiceController extends ChangeNotifier with WidgetsBindingObserver {
   final VoiceSession Function(OpenPakApi, String) sessionFactory;
   Timer? _unanswered;
   bool _answered = false;
-  Future<void> joinConversation(OpenPakApi api, VoiceRoom room) async {
+  Future<void> joinConversation(
+    OpenPakApi api,
+    VoiceRoom room, {
+    bool answer = false,
+  }) async {
     if (session != null || room.kind != 'conversation' || room.code.isEmpty) {
       return;
     }
-    await join(sessionFactory(api, room.code));
+    await join(sessionFactory(api, room.code)..answeringInvitation = answer);
   }
 
   final ValueNotifier<bool>? muted;
@@ -50,6 +54,15 @@ class VoiceController extends ChangeNotifier with WidgetsBindingObserver {
 
   void _update() {
     final call = session;
+    if (call != null &&
+        (call.failure == 'call_declined' ||
+            (call.answeringInvitation &&
+                call.failure == 'voice_room_unknown'))) {
+      _unanswered?.cancel();
+      _unanswered = Timer(const Duration(seconds: 3), () {
+        if (session == call) leave();
+      });
+    }
     if (call != null &&
         call.connected &&
         call.roster.room?.kind == 'conversation') {
@@ -164,7 +177,11 @@ class VoiceStrip extends StatelessWidget {
             if (s == null) return const SizedBox.shrink();
             final l = context.l10n;
             final failed = s.failure != null;
-            final label = failed
+            final label = s.failure == 'call_declined'
+                ? 'Call declined'
+                : s.answeringInvitation && s.failure == 'voice_room_unknown'
+                ? 'Invitation ended'
+                : failed
                 ? l.voiceFailedDisconnected
                 : !s.connected
                 ? 'Connecting to voice…'

@@ -322,6 +322,7 @@ class _VoicePageState extends State<VoicePage> {
     final l = context.l10n;
     if (s.failure != null) {
       final why = switch (s.failure) {
+        'call_declined' => 'Call declined',
         'microphone' => l.voiceFailedMicrophone,
         'audio_device' => 'Audio device unavailable. Choose a replacement in Voice devices before rejoining.',
         'voice_room_full' => l.errorVoiceRoomFull,
@@ -341,7 +342,7 @@ class _VoicePageState extends State<VoicePage> {
             child: Wrap(
               spacing: 8,
               children: [
-                FilledButton(
+                if(s.failure!='call_declined'&&!s.answeringInvitation) FilledButton(
                   style: _inline,
                   onPressed: () {
                     final code = s.code;
