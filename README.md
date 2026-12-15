@@ -355,3 +355,7 @@ Use `~/.local/bin/openpak-community-update check` or `status` to inspect updates
 ### Windows and macOS pilot updates
 
 The [optional per-user installer](desktop/tool/linux_update/PILOT.md) in the OpenPak-pilot-updater artifact switches the Pilot shortcut after verifying a successful matching build. It uses GitHub CLI, Python 3.12+ and Windows Task Scheduler or macOS launchd. It leaves the running copy alone. Linux uses its existing timer and Preferences controls. Run `python3 -B -m unittest discover -s desktop/tool/linux_update` from the repository root on Linux. Windows and macOS build jobs test their packaged files and create temporary shortcuts without registering background tasks.
+
+### Remove an OpenVerse post
+
+The trash icon on your own posts and replies in writable communities opens a confirmation. Removing a reply refreshes the discussion. Removing the original returns you to the feed and makes that discussion unavailable in Community. If the server does not confirm the requested ID, check the refreshed feed before retrying.

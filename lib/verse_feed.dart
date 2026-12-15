@@ -305,6 +305,91 @@ class _VerseFeedState extends State<VerseFeed> {
     }
   }
 
+  Future<void> removePost(String id) async {
+    final reply = thread != null && id != thread;
+    final destination = widget.game;
+    final token = widget.api.token;
+    final accepted = await showDialog<bool>(
+      context: context,
+      useRootNavigator: false,
+      builder: (ctx) => AlertDialog(
+        title: Text(reply ? 'Delete your reply?' : 'Delete your post?'),
+        content: Text(
+          reply
+              ? 'This removes your reply from OpenVerse. You can’t undo this.'
+              : 'This removes your post from OpenVerse. The discussion and links to it will no longer open in Community. You can’t undo this.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('Cancel'),
+          ),
+          FilledButton.icon(
+            style: FilledButton.styleFrom(
+              backgroundColor: Theme.of(ctx).colorScheme.error,
+              foregroundColor: Theme.of(ctx).colorScheme.onError,
+            ),
+            onPressed: () => Navigator.pop(ctx, true),
+            icon: const Icon(Icons.delete_outline),
+            label: const Text('Delete'),
+          ),
+        ],
+      ),
+    );
+    if (!mounted ||
+        accepted != true ||
+        token != widget.api.token ||
+        destination.id != widget.game.id ||
+        destination.kind != widget.game.kind) {
+      return;
+    }
+    if (loading ||
+        feed?['writable'] != true ||
+        !(feed?['posts'] as List? ?? []).any(
+          (p) =>
+              p['id'] == id && p['canDelete'] == true && p['official'] != true,
+        )) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('The discussion changed. Review it and try again.'),
+        ),
+      );
+      return;
+    }
+    setState(() => loading = true);
+    var removed = false;
+    try {
+      final result = await widget.api.verse({
+        ..._destination(destination),
+        'action': 'delete',
+        'post': id,
+      });
+      removed = result['deleted'] == id;
+    } catch (_) {
+      // A lost response can also mean the deletion succeeded. Read back once.
+    }
+    if (!mounted) return;
+    if (removed) {
+      revealed.remove(id);
+      if (thread == id) {
+        thread = null;
+        if (finding) toggleSearch();
+      }
+      if (selectedMatch == id) selectedMatch = null;
+      feed = null;
+    }
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          removed
+              ? (reply ? 'Reply deleted' : 'Post deleted')
+              : 'Deletion unconfirmed. Check the refreshed discussion.',
+        ),
+      ),
+    );
+    await load();
+  }
+
   Future<void> share(String id) async {
     final ref = _Reference(widget.game, thread ?? id, id);
     final dest = await showDialog<CatalogItem>(
@@ -483,6 +568,16 @@ class _VerseFeedState extends State<VerseFeed> {
                   icon: const Icon(Icons.shortcut_outlined, size: 18),
                   onPressed: () => share(id),
                 ),
+                if (writable && p['canDelete'] == true && p['official'] != true)
+                  IconButton(
+                    tooltip: thread != null && id != thread
+                        ? 'Delete reply'
+                        : 'Delete post',
+                    icon: const Icon(Icons.delete_outline, size: 18),
+                    onPressed: loading || reacting.contains(id)
+                        ? null
+                        : () => removePost(id),
+                  ),
                 if (thread == null && (writable || (p['replies'] ?? 0) > 0))
                   TextButton.icon(
                     icon: Icon(
