@@ -250,6 +250,8 @@ class _ChatPageState extends State<ChatPage> with WidgetsBindingObserver {
         _marking ||
         _pendingRead <= _readThrough ||
         _search != null ||
+        _thread != null ||
+        _pins ||
         !_scroll.hasClients ||
         _scroll.position.pixels > 2 ||
         ModalRoute.of(context)?.isCurrent != true ||
@@ -279,6 +281,32 @@ class _ChatPageState extends State<ChatPage> with WidgetsBindingObserver {
   final _focus = FocusNode();
   bool _fetching = false, _again = false, _failed = false;
   String? _quote;
+  int? _replyTo, _attemptReply, _thread;
+  bool _pins = false;
+  final _byId = <int, ChatMessage>{};
+  void _view({int? thread, bool pins = false}) {
+    setState(() {
+      _thread = thread;
+      _pins = pins;
+      _search = null;
+    });
+    if (_scroll.hasClients) {
+      _scroll.jumpTo(0);
+    }
+  }
+
+  String _preview(int id) {
+    final message = _byId[id];
+    if (message == null) return 'Original unavailable';
+    if (message.deleted) return 'Message deleted';
+    return message.body
+        .replaceAll(RegExp(r'\s+'), ' ')
+        .trim()
+        .characters
+        .take(120)
+        .toString();
+  }
+
   String? _attemptBody, _nonce;
   String? _search;
 
@@ -335,6 +363,9 @@ class _ChatPageState extends State<ChatPage> with WidgetsBindingObserver {
 
   int _revision = 0;
   void _merge(ChatMessage message) {
+    final prior = _byId[message.id];
+    if (prior != null && prior.revision > message.revision) return;
+    _byId[message.id] = message;
     if (_messages.isEmpty || _messages.last.id < message.id) {
       _messages.add(message);
       return;
@@ -349,10 +380,32 @@ class _ChatPageState extends State<ChatPage> with WidgetsBindingObserver {
     }
   }
 
+  PopupMenuItem<String> _action(String value, String label, IconData icon) {
+    final color = value == 'delete'
+        ? Theme.of(context).colorScheme.error
+        : null;
+    return PopupMenuItem(
+      value: value,
+      height: 42,
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(icon, size: 17, color: color),
+          const SizedBox(width: 10),
+          Text(label, style: TextStyle(color: color, fontSize: 13)),
+        ],
+      ),
+    );
+  }
+
   Future<void> _change(ChatMessage m, String action) async {
     final mine = m.from != widget.peer;
     final reaction = mine ? m.senderReaction : m.recipientReaction;
     var value = m.body;
+    if (action == 'pin' || action == 'unpin') {
+      await _apply(m, action, '');
+      return;
+    }
     final result = await showDialog<String>(
       context: context,
       builder: (ctx) {
@@ -433,6 +486,10 @@ class _ChatPageState extends State<ChatPage> with WidgetsBindingObserver {
       },
     );
     if (!mounted || result == null) return;
+    await _apply(m, action, result);
+  }
+
+  Future<void> _apply(ChatMessage m, String action, String result) async {
     try {
       final changed = await widget.api.changeChat(
         widget.peer,
@@ -503,7 +560,13 @@ class _ChatPageState extends State<ChatPage> with WidgetsBindingObserver {
     if (text.isEmpty || _sending) return;
     final quote = _quote;
     final body = quote == null ? text : '> $quote\n$text';
-    if (body != _attemptBody) {
+    final reply = quote == null ? (_replyTo ?? _thread) : null;
+    if (reply != null && _byId[reply]?.deleted != false) {
+      showToast(context, 'Choose an available message to reply to.');
+      return;
+    }
+    if (body != _attemptBody || reply != _attemptReply) {
+      _attemptReply = reply;
       _attemptBody = body;
       final random = Random.secure();
       _nonce = List.generate(
@@ -517,12 +580,14 @@ class _ChatPageState extends State<ChatPage> with WidgetsBindingObserver {
     });
     try {
       await widget.api
-          .sendChat(widget.peer, body, nonce: _nonce)
+          .sendChat(widget.peer, body, nonce: _nonce, replyTo: reply)
           .timeout(const Duration(seconds: 20));
       _attemptBody = null;
       if (!mounted) return;
       if (_input.text.trim() == text) _input.clear();
       if (_quote == quote) _quote = null;
+      if (_replyTo == reply) _replyTo = null;
+      if (_pins || (_thread != null && quote != null)) _view();
       await _fetch();
     } catch (e) {
       if (mounted && _input.text.trim() == text) setState(() => _failed = true);
@@ -541,27 +606,54 @@ class _ChatPageState extends State<ChatPage> with WidgetsBindingObserver {
     if (_pendingRead > _readThrough) {
       WidgetsBinding.instance.addPostFrameCallback((_) => _checkRead());
     }
-    final rows = _search == null
-        ? _messages
-        : _messages
-              .where(
-                (m) => chatLine(
-                  l,
-                  m,
-                ).toLowerCase().contains(_search!.toLowerCase()),
-              )
-              .toList();
+    final threadIds = <int>{if (_thread != null) _thread!};
+    final replyCounts = <int, int>{};
+    final rows = <ChatMessage>[];
+    for (final m in _messages) {
+      if (m.replyTo != 0) {
+        if (!m.deleted) {
+          replyCounts.update(m.replyTo, (n) => n + 1, ifAbsent: () => 1);
+        }
+        if (threadIds.contains(m.replyTo)) threadIds.add(m.id);
+      }
+      if (_pins && !m.pinned) continue;
+      if (_thread != null && !threadIds.contains(m.id)) continue;
+      if (_search != null &&
+          !chatLine(l, m).toLowerCase().contains(_search!.toLowerCase())) {
+        continue;
+      }
+      rows.add(m);
+    }
     return Scaffold(
       appBar: AppBar(
         flexibleSpace: const SectionSurface(),
         title: _search == null
-            ? Text(widget.name)
+            ? Text(
+                _pins
+                    ? "Pinned messages"
+                    : _thread != null
+                    ? "Replies"
+                    : widget.name,
+                overflow: TextOverflow.ellipsis,
+              )
             : TextField(
                 autofocus: true,
                 decoration: const InputDecoration(hintText: 'Search messages'),
                 onChanged: (v) => setState(() => _search = v),
               ),
         actions: [
+          if (_thread != null || _pins)
+            IconButton(
+              tooltip: 'Back to conversation',
+              onPressed: () => _view(),
+              icon: const Icon(Icons.close),
+            )
+          else if (_search == null)
+            IconButton(
+              tooltip: 'Pinned messages',
+              onPressed: () => _view(pins: true),
+              icon: const Icon(Icons.push_pin_outlined, size: 19),
+            ),
           IconButton(
             tooltip: _search == null ? 'Search conversation' : 'Close search',
             onPressed: () =>
@@ -581,7 +673,9 @@ class _ChatPageState extends State<ChatPage> with WidgetsBindingObserver {
                 ? Center(
                     child: Text(
                       _search == null
-                          ? l.chatNoMessages
+                          ? _pins
+                                ? "No pinned messages"
+                                : l.chatNoMessages
                           : 'No matching messages',
                       style: TextStyle(color: t.muted),
                     ),
@@ -615,6 +709,24 @@ class _ChatPageState extends State<ChatPage> with WidgetsBindingObserver {
                             crossAxisAlignment: CrossAxisAlignment.start,
                             mainAxisSize: MainAxisSize.min,
                             children: [
+                              if (m.replyTo != 0 && !m.deleted)
+                                InkWell(
+                                  onTap: _byId.containsKey(m.replyTo)
+                                      ? () => _view(thread: m.replyTo)
+                                      : null,
+                                  child: Padding(
+                                    padding: const EdgeInsets.only(bottom: 5),
+                                    child: Text(
+                                      '↪ ${_preview(m.replyTo)}',
+                                      style: TextStyle(
+                                        color: t.muted,
+                                        fontSize: 12,
+                                      ),
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                    ),
+                                  ),
+                                ),
                               if (m.deleted)
                                 Text(
                                   "Message deleted",
@@ -625,6 +737,27 @@ class _ChatPageState extends State<ChatPage> with WidgetsBindingObserver {
                                 )
                               else
                                 SelectableText(chatLine(l, m)),
+                              if (replyCounts.containsKey(m.id) &&
+                                  _thread != m.id)
+                                InkWell(
+                                  onTap: () => _view(thread: m.id),
+                                  child: Padding(
+                                    padding: const EdgeInsets.symmetric(
+                                      vertical: 5,
+                                    ),
+                                    child: Text(
+                                      replyCounts[m.id] == 1
+                                          ? '1 reply'
+                                          : '${replyCounts[m.id]} replies',
+                                      style: TextStyle(
+                                        color: Theme.of(
+                                          context,
+                                        ).colorScheme.primary,
+                                        fontSize: 12,
+                                      ),
+                                    ),
+                                  ),
+                                ),
                               if (!m.deleted &&
                                   (m.senderReaction.isNotEmpty ||
                                       m.recipientReaction.isNotEmpty))
@@ -656,6 +789,11 @@ class _ChatPageState extends State<ChatPage> with WidgetsBindingObserver {
                                       fontSize: 11,
                                     ),
                                   ),
+                                  if (m.pinned)
+                                    const Padding(
+                                      padding: EdgeInsets.only(left: 4),
+                                      child: Icon(Icons.push_pin, size: 13),
+                                    ),
                                   if (m.edited)
                                     Text(
                                       ' · edited',
@@ -669,10 +807,21 @@ class _ChatPageState extends State<ChatPage> with WidgetsBindingObserver {
                                       tooltip: 'Message actions',
                                       padding: EdgeInsets.zero,
                                       constraints: const BoxConstraints(
-                                        minWidth: 140,
+                                        minWidth: 190,
                                       ),
                                       onSelected: (action) {
-                                        if (action == 'react' ||
+                                        if (action == 'reply') {
+                                          setState(() {
+                                            _quote = null;
+                                            _replyTo = m.id;
+                                            _failed = false;
+                                          });
+                                          _focus.requestFocus();
+                                          return;
+                                        }
+                                        if (action == 'pin' ||
+                                            action == 'unpin' ||
+                                            action == 'react' ||
                                             action == 'edit' ||
                                             action == 'delete') {
                                           _change(m, action);
@@ -684,6 +833,7 @@ class _ChatPageState extends State<ChatPage> with WidgetsBindingObserver {
                                           );
                                           return;
                                         }
+                                        _replyTo = null;
                                         final excerpt = chatLine(l, m)
                                             .replaceAll(RegExp(r'\s+'), ' ')
                                             .trim();
@@ -695,29 +845,50 @@ class _ChatPageState extends State<ChatPage> with WidgetsBindingObserver {
                                         _focus.requestFocus();
                                       },
                                       itemBuilder: (_) => [
-                                        if (m.isText)
-                                          const PopupMenuItem(
-                                            value: 'react',
-                                            child: Text('React'),
+                                        if (m.isText) ...[
+                                          _action(
+                                            'reply',
+                                            'Reply',
+                                            Icons.reply,
                                           ),
-                                        if (mine && m.isText)
-                                          const PopupMenuItem(
-                                            value: 'edit',
-                                            child: Text('Edit message'),
+                                          _action(
+                                            'react',
+                                            'React',
+                                            Icons.add_reaction_outlined,
                                           ),
-                                        if (mine && m.isText)
-                                          const PopupMenuItem(
-                                            value: 'delete',
-                                            child: Text('Delete message'),
+                                          _action(
+                                            m.pinned ? 'unpin' : 'pin',
+                                            m.pinned
+                                                ? 'Unpin message'
+                                                : 'Pin message',
+                                            m.pinned
+                                                ? Icons.push_pin
+                                                : Icons.push_pin_outlined,
                                           ),
-                                        const PopupMenuItem(
-                                          value: 'quote',
-                                          child: Text('Quote reply'),
+                                        ],
+                                        _action(
+                                          'quote',
+                                          'Quote reply',
+                                          Icons.format_quote,
                                         ),
-                                        const PopupMenuItem(
-                                          value: 'copy',
-                                          child: Text('Copy text'),
+                                        _action(
+                                          'copy',
+                                          'Copy text',
+                                          Icons.copy_outlined,
                                         ),
+                                        if (mine && m.isText) ...[
+                                          const PopupMenuDivider(),
+                                          _action(
+                                            'edit',
+                                            'Edit message',
+                                            Icons.edit_outlined,
+                                          ),
+                                          _action(
+                                            'delete',
+                                            'Delete message',
+                                            Icons.delete_outline,
+                                          ),
+                                        ],
                                       ],
                                       child: const Padding(
                                         padding: EdgeInsets.symmetric(
@@ -740,6 +911,27 @@ class _ChatPageState extends State<ChatPage> with WidgetsBindingObserver {
             Text(
               '${widget.name} is typing…',
               style: TextStyle(color: t.muted, fontSize: 12),
+            ),
+          if (_quote == null && (_replyTo != null || _thread != null))
+            ListTile(
+              dense: true,
+              leading: const Icon(Icons.reply),
+              title: Text(
+                'Replying to ${_preview((_replyTo ?? _thread)!)}',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
+              trailing: IconButton(
+                tooltip: 'Cancel reply',
+                icon: const Icon(Icons.close),
+                onPressed: () {
+                  if (_replyTo == null) {
+                    _view();
+                  } else {
+                    setState(() => _replyTo = null);
+                  }
+                },
+              ),
             ),
           if (_quote != null)
             ListTile(

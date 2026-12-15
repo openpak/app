@@ -201,3 +201,5 @@ Voice stays connected across navigation in the signed-in app. Use the call strip
 Message actions offers edits and confirmed deletion for your own text, plus a choice of six reactions for either participant. Each person can replace or remove their reaction. The native conversation requests revision-ordered pages, merges by ID and keeps chronological order. Deleted text is replaced by a marker. A copied quote remains a separate message.
 
 Use the Unread filter or select an unread count to clear that conversation. The foreground app marks incoming messages through the latest received ID while the newest messages are visible outside search.
+
+Reply links to an existing text in the same conversation. Select a preview or reply count to follow a branch. Pins are shared between the two participants. Replies and pinned-message views leave the general conversation unread. The separate Quote reply option copies text.

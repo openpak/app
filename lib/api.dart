@@ -259,6 +259,8 @@ class FriendRequests {
 
 class ChatMessage {
   ChatMessage({
+    this.pinned = false,
+    this.replyTo = 0,
     this.unread = false,
     this.edited = false,
     this.deleted = false,
@@ -277,7 +279,8 @@ class ChatMessage {
   final String body;
   final DateTime sentAt;
 
-  final bool unread, edited, deleted;
+  final bool unread, edited, deleted, pinned;
+  final int replyTo;
   final int revision;
   final String senderReaction, recipientReaction;
 
@@ -287,6 +290,8 @@ class ChatMessage {
 
   factory ChatMessage.fromJson(Map<String, dynamic> j) => ChatMessage(
     revision: (j['revision'] as num?)?.toInt() ?? (j['id'] as num?)?.toInt() ?? 0,
+    replyTo: (j['reply_to'] as num?)?.toInt() ?? 0,
+    pinned: j['pinned'] == true,
     unread: j['unread'] == true,
     edited: j['edited'] == true,
     deleted: j['deleted'] == true,
@@ -1608,11 +1613,11 @@ class OpenPakApi {
   }
 
   /// POST /me/chat/{peer}
-  Future<ChatMessage> sendChat(String peer, String text, {String? nonce}) async {
+  Future<ChatMessage> sendChat(String peer, String text, {String? nonce, int? replyTo}) async {
     final body = await _decode(await _http.post(
       _uri('/me/chat/${Uri.encodeComponent(peer)}'),
       headers: _headers(json: true),
-      body: jsonEncode({'body': text, if(nonce!=null) 'nonce':nonce}),
+      body: jsonEncode({'body': text, if (nonce != null) 'nonce': nonce, if (replyTo != null) 'reply_to': replyTo}),
     ));
     return ChatMessage.fromJson(body['message'] as Map<String, dynamic>? ?? const {});
   }

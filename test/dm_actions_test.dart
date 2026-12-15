@@ -9,6 +9,104 @@ import 'package:openpak/theme.dart';
 import 'localized.dart';
 
 void main() {
+  testWidgets(
+    'Linked replies show current text, filter threads and remove deleted pins',
+    (tester) async {
+      tester.view.physicalSize = const Size(360, 640);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      final parent = <String, dynamic>{
+        'id': 1,
+        'from_account': 'friend',
+        'body': 'The original',
+        'revision': 1,
+      };
+      final rows = <Map>[
+        parent,
+        {
+          'id': 2,
+          'revision': 2,
+          'from_account': 'friend',
+          'body': 'Other topic',
+        },
+      ];
+      var rev = 2;
+      final api = OpenPakApi(
+        baseUrl: 'https://example.test',
+        token: 'a',
+        client: MockClient((req) async {
+          if (req.method == 'GET') {
+            final after = int.parse(req.url.queryParameters['after']!);
+            final more = rows.where((m) => m['revision'] > after).toList()
+              ..sort((a, b) => a['revision'].compareTo(b['revision']));
+            return http.Response(jsonEncode({'messages': more}), 200);
+          }
+          final args = jsonDecode(req.body);
+          if (req.url.path.endsWith('/messages/1')) {
+            expect(args['action'], 'pin');
+            parent['pinned'] = true;
+            parent['revision'] = ++rev;
+            return http.Response(jsonEncode({'message': parent}), 200);
+          }
+          expect(args['reply_to'], 1);
+          expect(args['body'], 'Yes');
+          final item = {
+            'id': 4,
+            'revision': ++rev,
+            'from_account': 'me',
+            'body': args['body'],
+            'reply_to': 1,
+          };
+          rows.add(item);
+          return http.Response(jsonEncode({'message': item}), 201);
+        }),
+      );
+      await tester.pumpWidget(
+        localizedApp(
+          theme: openPakDark(),
+          home: ChatPage(api: api, peer: 'friend', name: 'Friend'),
+        ),
+      );
+      await tester.pumpAndSettle();
+      Future<void> tap(Finder f) async {
+        await tester.tap(f);
+        await tester.pumpAndSettle();
+      }
+
+      await tap(find.byTooltip('Message actions').last);
+      await tap(find.text('Pin message'));
+      await tap(find.byTooltip('Pinned messages'));
+      expect(find.text('Other topic'), findsNothing);
+      await tap(find.byTooltip('Message actions'));
+      await tap(find.text('Reply'));
+      await tester.enterText(find.byType(TextField), 'Yes');
+      await tap(find.byIcon(Icons.send));
+      expect(find.text('↪ The original'), findsOneWidget);
+      await tap(find.text('1 reply'));
+      expect(find.text('Other topic'), findsNothing);
+      expect(find.text('Yes'), findsOneWidget);
+      parent['body'] = 'Changed';
+      parent['revision'] = ++rev;
+      await tester.pump(const Duration(seconds: 5));
+      await tester.pumpAndSettle();
+      expect(find.text('↪ Changed'), findsOneWidget);
+      parent.addAll({
+        'body': '',
+        'revision': ++rev,
+        'deleted': true,
+        'pinned': false,
+      });
+      await tester.pump(const Duration(seconds: 5));
+      await tester.pumpAndSettle();
+      expect(find.text('↪ Message deleted'), findsOneWidget);
+      expect(find.textContaining('Changed'), findsNothing);
+      await tap(find.byTooltip('Back to conversation'));
+      await tap(find.byTooltip('Pinned messages'));
+      expect(find.text('No pinned messages'), findsOneWidget);
+      await tester.pumpWidget(const SizedBox());
+    },
+  );
+
   testWidgets('Unread filter and explicit mark read only clear selected peer', (
     tester,
   ) async {
