@@ -648,6 +648,18 @@ void main() {
     await tester.tap(find.text('Race').first);
     await tester.pumpAndSettle();
     expect(find.text('Sample feed'), findsOneWidget);
+    await tester.tap(find.byTooltip('Search posts'));
+    await tester.pumpAndSettle();
+    final postFinder = find.widgetWithText(TextField, 'Search posts · page 1');
+    await tester.enterText(postFinder, 'missing phrase');
+    await tester.pumpAndSettle();
+    expect(find.text('No matches on this page'), findsOneWidget);
+    expect(find.text('Sample feed'), findsNothing);
+    await tester.enterText(postFinder, 'sample');
+    await tester.pumpAndSettle();
+    expect(find.text('Sample feed'), findsOneWidget);
+    await tester.tap(find.byTooltip('Close search'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('New post'));
     await tester.pumpAndSettle();
     await tester.enterText(

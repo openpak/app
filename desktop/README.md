@@ -131,6 +131,8 @@ Use Add video in a post or reply, write a caption and preview before posting. Se
 
 The same picker accepts animated GIFs, JPEGs and PNGs up to 8 MiB. A preview card for the first eligible HTTP or HTTPS link displays the domain and a label derived from its path. No external page is fetched until you open it.
 
+In OpenVerse, choose **Search posts** or press Ctrl+F (Command+F on Mac) while the feed has focus. Type a handle or part of a post. Searches stay on your device and skip hidden spoiler text. The counter shows matches on the current page. Move between them with the arrows, Enter or Shift+Enter. **Older** and **Newer** check up to five pages at a time and stop at the first page with matches. Open a discussion to search its loaded replies. Press Escape to close search. For archived chat, choose **Earlier messages** before searching.
+
 OpenVerse hearts are shared between the app and website. The app picker and OpenVerse website share up to 20 additional distinct emoji per post or reply. The heart still uses the console Yeah count. Eligible readers can add or remove a heart independently of posting permission. Read-only feeds in the app only offer a discussion link when replies already exist.
 
 The people icon toggles the member list independently of navigation. The app remembers both sidebar choices per account. Windows at least 920 logical pixels wide remember the docked list per account. Smaller windows open an overlay. Select an avatar for a player card. Preferences → Privacy controls live game sharing independently of the list. Friends only is the default.

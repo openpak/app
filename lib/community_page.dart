@@ -103,6 +103,7 @@ class CommunityPage extends StatefulWidget {
 }
 
 class _CommunityPageState extends State<CommunityPage> {
+  final verseSearch = ValueNotifier(0);
   final timeline = ScrollController();
   final composer = FocusNode();
   Completer<void>? activeRequest;
@@ -190,6 +191,7 @@ class _CommunityPageState extends State<CommunityPage> {
 
   @override
   void dispose() {
+    verseSearch.dispose();
     commands?.cancel();
     live?.cancel();
     timer.cancel();
@@ -963,7 +965,9 @@ class _CommunityPageState extends State<CommunityPage> {
                   icon: const Icon(Icons.alternate_email),
                   onPressed: () => Navigator.push(
                     context,
-                    MaterialPageRoute(builder: (_) => MentionsPage(api: widget.api)),
+                    MaterialPageRoute(
+                      builder: (_) => MentionsPage(api: widget.api),
+                    ),
                   ),
                 ),
                 IconButton(
@@ -1086,11 +1090,14 @@ class _CommunityPageState extends State<CommunityPage> {
                             !status &&
                             selected['history'] != false)
                           IconButton(
-                            tooltip: mapped
+                            tooltip: showRoom
+                                ? 'Search posts'
+                                : mapped
                                 ? 'Search earlier messages'
                                 : 'Search',
-                            onPressed: () =>
-                                setState(() => searching = !searching),
+                            onPressed: showRoom
+                                ? () => verseSearch.value++
+                                : () => setState(() => searching = !searching),
                             icon: const Icon(Icons.search, size: 21),
                           ),
                         PopupMenuButton<String>(
@@ -1193,6 +1200,7 @@ class _CommunityPageState extends State<CommunityPage> {
               Expanded(
                 child: VerseFeed(
                   key: ValueKey(roomUrl),
+                  searchSignal: verseSearch,
                   api: widget.api,
                   game: CatalogItem(
                     id: channel,

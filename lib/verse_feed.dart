@@ -1,9 +1,9 @@
 import 'mention_picker.dart';
 import 'dart:async';
-import 'dart:typed_data';
 import 'package:file_picker/file_picker.dart';
 import 'clip_dialog.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'theme.dart';
 import 'api.dart';
 import 'message_body.dart';
@@ -24,12 +24,14 @@ class VerseFeed extends StatefulWidget {
     required this.game,
     required this.votes,
     this.initialThread,
+    this.searchSignal,
     this.mention,
   });
   final OpenPakApi api;
   final CatalogItem game;
   final Widget votes;
   final String? initialThread, mention;
+  final Listenable? searchSignal;
   @override
   State<VerseFeed> createState() => _VerseFeedState();
 }
@@ -40,6 +42,33 @@ class _VerseFeedState extends State<VerseFeed> {
   int page = 1;
   String? thread;
   final revealed = <String>{};
+  bool finding = false;
+  String query = '';
+  String? selectedMatch;
+
+  void toggleSearch() => setState(() {
+    finding = !finding;
+    query = '';
+    selectedMatch = null;
+  });
+
+  @override
+  void didUpdateWidget(VerseFeed oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.searchSignal != oldWidget.searchSignal) {
+      oldWidget.searchSignal?.removeListener(toggleSearch);
+      widget.searchSignal?.addListener(toggleSearch);
+    }
+  }
+
+  bool matches(Map item) {
+    if ((item['author'] as String? ?? '').toLowerCase().contains(query)) {
+      return true;
+    }
+    if (item['spoiler'] == true && !revealed.contains(item['id'])) return false;
+    return (item['body'] as String? ?? '').toLowerCase().contains(query);
+  }
+
   late StreamSubscription<String> live;
   Timer? fallback, debounce;
   bool pending = false;
@@ -56,6 +85,7 @@ class _VerseFeedState extends State<VerseFeed> {
 
   @override
   void dispose() {
+    widget.searchSignal?.removeListener(toggleSearch);
     live.cancel();
     fallback?.cancel();
     debounce?.cancel();
@@ -65,6 +95,7 @@ class _VerseFeedState extends State<VerseFeed> {
   @override
   void initState() {
     super.initState();
+    widget.searchSignal?.addListener(toggleSearch);
     thread = widget.initialThread;
     live = LiveChanges.of(widget.api).events.listen((event) {
       if (event == 'verse' || event == 'ready') changed();
@@ -78,23 +109,43 @@ class _VerseFeedState extends State<VerseFeed> {
     load();
   }
 
-  Future<void> load() async {
+  Future<void> load({int searchDirection = 0}) async {
+    final needle = query;
+    var candidate = page;
     setState(() {
       loading = true;
       error = false;
     });
     try {
-      final result = await widget.api.verse({
-        ..._destination(widget.game),
-        'action': thread != null
-            ? 'thread'
-            : popular
-            ? 'popular'
-            : 'fresh',
-        if (thread != null) 'post': thread!,
-        'page': page,
-      });
-      if (mounted) setState(() => feed = result);
+      for (var attempt = 0; ; attempt++) {
+        final result = await widget.api.verse({
+          ..._destination(widget.game),
+          'action': thread != null
+              ? 'thread'
+              : popular
+              ? 'popular'
+              : 'fresh',
+          if (thread != null) 'post': thread!,
+          'page': candidate,
+        });
+        if (!mounted) return;
+        if (searchDirection != 0 &&
+            query == needle &&
+            needle.isNotEmpty &&
+            attempt < 4 &&
+            (searchDirection < 0
+                ? candidate > 1
+                : result['more'] == true && candidate < 10000) &&
+            !(result['posts'] as List? ?? []).cast<Map>().any(matches)) {
+          candidate += searchDirection;
+          continue;
+        }
+        setState(() {
+          page = candidate;
+          feed = result;
+        });
+        break;
+      }
     } catch (_) {
       if (mounted) {
         setState(() {
@@ -366,6 +417,7 @@ class _VerseFeedState extends State<VerseFeed> {
                     onPressed: loading
                         ? null
                         : () {
+                            if (finding) toggleSearch();
                             thread = id;
                             feed = null;
                             load();
@@ -388,11 +440,30 @@ class _VerseFeedState extends State<VerseFeed> {
     final highlighted = target == null
         ? null
         : posts.where((p) => p['id'] == target).firstOrNull;
-    return ListView(
-      key: ValueKey((widget.game.id, thread, page, popular)),
+    final filtering = finding && query.isNotEmpty;
+    final results = filtering ? posts.where(matches).toList() : const <Map>[];
+    final current = results.indexWhere((p) => p['id'] == selectedMatch);
+    final index = current < 0 ? 0 : current;
+    final active = results.isEmpty ? null : results[index];
+    void move(int delta) {
+      if (results.isEmpty) return;
+      setState(
+        () => selectedMatch = results[(index + delta) % results.length]['id'],
+      );
+    }
+
+    final list = ListView(
+      key: ValueKey((
+        widget.game.id,
+        thread,
+        page,
+        popular,
+        filtering,
+        active?['id'],
+      )),
       padding: const EdgeInsets.fromLTRB(14, 10, 14, 18),
       children: [
-        if (thread == null) widget.votes,
+        if (!filtering && thread == null) widget.votes,
         Wrap(
           crossAxisAlignment: WrapCrossAlignment.center,
           spacing: 8,
@@ -405,6 +476,7 @@ class _VerseFeedState extends State<VerseFeed> {
                 onPressed: loading
                     ? null
                     : () {
+                        if (finding) toggleSearch();
                         thread = null;
                         feed = null;
                         load();
@@ -433,6 +505,12 @@ class _VerseFeedState extends State<VerseFeed> {
                         },
                 ),
             ],
+            if (widget.searchSignal == null && !finding)
+              IconButton(
+                tooltip: 'Search posts',
+                onPressed: toggleSearch,
+                icon: const Icon(Icons.search, size: 19),
+              ),
             IconButton(
               tooltip: 'Refresh posts',
               onPressed: loading ? null : load,
@@ -479,7 +557,21 @@ class _VerseFeedState extends State<VerseFeed> {
             padding: EdgeInsets.symmetric(vertical: 28),
             child: Center(child: Text('No posts yet in this community.')),
           ),
-        if (highlighted != null) ...[
+        if (filtering) ...[
+          if (active != null)
+            post(active)
+          else if (!loading && !error && posts.isNotEmpty)
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 22),
+              child: Center(
+                child: Text(
+                  thread == null
+                      ? 'No matches on this page'
+                      : 'No matches in this discussion',
+                ),
+              ),
+            ),
+        ] else if (highlighted != null) ...[
           const Text(
             'Mentioned you',
             style: TextStyle(fontWeight: FontWeight.bold),
@@ -498,8 +590,9 @@ class _VerseFeedState extends State<VerseFeed> {
             ),
         ] else if (target != null && !loading && !error)
           const Text('This mention is no longer available.'),
-        for (final item in posts)
-          if (item != highlighted) post(item),
+        if (!filtering)
+          for (final item in posts)
+            if (item != highlighted) post(item),
         if (thread == null)
           Row(
             children: [
@@ -510,25 +603,126 @@ class _VerseFeedState extends State<VerseFeed> {
                       : () {
                           page--;
                           feed = null;
-                          load();
+                          load(searchDirection: filtering ? -1 : 0);
                         },
                   child: const Text('Newer'),
                 ),
               const Spacer(),
-              if (feed?['more'] == true)
+              if (feed?['more'] == true && page < 10000)
                 TextButton(
                   onPressed: loading
                       ? null
                       : () {
                           page++;
                           feed = null;
-                          load();
+                          load(searchDirection: filtering ? 1 : 0);
                         },
                   child: const Text('Older'),
                 ),
             ],
           ),
       ],
+    );
+    return CallbackShortcuts(
+      bindings: {
+        for (final shortcut in [
+          const SingleActivator(LogicalKeyboardKey.keyF, control: true),
+          const SingleActivator(LogicalKeyboardKey.keyF, meta: true),
+        ])
+          shortcut: () {
+            if (!finding) toggleSearch();
+          },
+        if (finding) ...{
+          const SingleActivator(LogicalKeyboardKey.escape): toggleSearch,
+          const SingleActivator(LogicalKeyboardKey.enter): () => move(1),
+          const SingleActivator(LogicalKeyboardKey.enter, shift: true): () =>
+              move(-1),
+          const SingleActivator(LogicalKeyboardKey.arrowDown): () => move(1),
+          const SingleActivator(LogicalKeyboardKey.arrowUp): () => move(-1),
+        },
+      },
+      child: Focus(
+        autofocus: true,
+        child: Column(
+          children: [
+            ClipRect(
+              child: AnimatedSwitcher(
+                duration: const Duration(milliseconds: 170),
+                transitionBuilder: (child, anim) => SlideTransition(
+                  position: Tween<Offset>(
+                    begin: const Offset(0, -1),
+                    end: Offset.zero,
+                  ).animate(anim),
+                  child: child,
+                ),
+                child: !finding
+                    ? const SizedBox.shrink()
+                    : Material(
+                        color: Theme.of(context).colorScheme.surfaceContainer,
+                        child: Padding(
+                          padding: const EdgeInsets.fromLTRB(12, 6, 8, 6),
+                          child: Row(
+                            children: [
+                              Expanded(
+                                child: TextField(
+                                  autofocus: true,
+                                  maxLength: 120,
+                                  decoration: InputDecoration(
+                                    isDense: true,
+                                    counterText: '',
+                                    hintText: thread == null
+                                        ? 'Search posts · page $page'
+                                        : 'Search discussion',
+                                  ),
+                                  onChanged: (text) {
+                                    if (!finding) return;
+                                    setState(() {
+                                      query = text.trim().toLowerCase();
+                                      selectedMatch = null;
+                                    });
+                                  },
+                                  onSubmitted: (_) => move(1),
+                                  onEditingComplete: () {},
+                                ),
+                              ),
+                              const SizedBox(width: 8),
+                              Text(
+                                results.isEmpty
+                                    ? '0/0'
+                                    : '${index + 1}/${results.length}',
+                                style: Theme.of(context).textTheme.labelSmall,
+                              ),
+                              for (final delta in [-1, 1])
+                                IconButton(
+                                  visualDensity: VisualDensity.compact,
+                                  tooltip: delta < 0
+                                      ? 'Previous match'
+                                      : 'Next match',
+                                  onPressed: results.length < 2
+                                      ? null
+                                      : () => move(delta),
+                                  icon: Icon(
+                                    delta < 0
+                                        ? Icons.keyboard_arrow_up
+                                        : Icons.keyboard_arrow_down,
+                                  ),
+                                ),
+                              IconButton(
+                                visualDensity: VisualDensity.compact,
+                                tooltip: 'Close search',
+                                onPressed: toggleSearch,
+                                icon: const Icon(Icons.close, size: 18),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+              ),
+            ),
+            Expanded(child: list),
+          ],
+        ),
+      ),
     );
   }
 }

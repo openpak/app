@@ -1,6 +1,6 @@
 import 'dart:convert';
-import 'dart:typed_data';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
@@ -9,6 +9,85 @@ import 'package:community/shared/api.dart';
 import 'package:community/shared/verse_feed.dart';
 
 void main() {
+  for (final width in [360.0, 941.0]) {
+    testWidgets('Find posts, hide spoilers, search older pages at $width', (
+      tester,
+    ) async {
+      await tester.binding.setSurfaceSize(Size(width, 620));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+      final signal = ValueNotifier(0);
+      final api = OpenPakApi(
+        baseUrl: 'https://test.invalid',
+        client: MockClient((req) async {
+          final page = jsonDecode(req.body)['page'];
+          final older = page == 3;
+          return http.Response(
+            jsonEncode({
+              'rules': true,
+              'more': !older,
+              'posts': [
+                if (page == 2)
+                  {'id': 'gap', 'body': 'unrelated', 'author': '@other'}
+                else if (older)
+                  {'id': 'p4', 'author': '@older', 'body': 'Game three'}
+                else ...[
+                  {'id': 'p1', 'author': '@one', 'body': 'Game one'},
+                  {'id': 'p2', 'author': '@two', 'body': 'Game two'},
+                  {
+                    'id': 'p3',
+                    'author': '@hidden',
+                    'body': 'Game secret',
+                    'spoiler': true,
+                  },
+                ],
+              ],
+            }),
+            200,
+          );
+        }),
+      );
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: desktopTheme(),
+          home: Scaffold(
+            body: VerseFeed(
+              api: api,
+              game: CatalogItem(id: 'updates', kind: 'room', name: '#updates'),
+              votes: const SizedBox.shrink(),
+              searchSignal: signal,
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      signal.value++;
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byType(TextField), 'gAme');
+      await tester.pumpAndSettle();
+      expect(find.text('1/2'), findsOneWidget);
+      expect(find.text('@one'), findsOneWidget);
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+      await tester.pumpAndSettle();
+      expect(find.text('@two'), findsOneWidget);
+      await tester.tap(find.byTooltip('Previous match'));
+      await tester.pumpAndSettle();
+      expect(find.text('@one'), findsOneWidget);
+      await tester.tap(find.text('Older'));
+      await tester.pumpAndSettle();
+      expect(find.text('1/1'), findsOneWidget);
+      expect(find.text('@older'), findsOneWidget);
+      await tester.tap(find.text('Newer'));
+      await tester.pumpAndSettle();
+      expect(find.text('1/2'), findsOneWidget);
+      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+      await tester.pumpAndSettle();
+      expect(find.text('2/2'), findsOneWidget);
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await tester.pumpAndSettle();
+      expect(find.byType(TextField), findsNothing);
+    });
+  }
+
   testWidgets('Updates allows hearts without offering replies', (tester) async {
     final calls = <String>[];
     final api = OpenPakApi(
