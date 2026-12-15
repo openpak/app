@@ -190,6 +190,8 @@ Use the paperclip in a DM or group to attach a PNG, JPEG, TXT or LOG up to 1 MiB
 
 ### Listening controls
 
+Before joining a room, open **Voice devices** on desktop or the microphone button in the mobile voice header. Select **Test microphone** and speak. The input meter runs for up to 15 seconds. Choose **Stop test** to finish early. Closing the dialog, putting the app in the background or joining a call also stops the check. If the permission prompt interrupts it, allow microphone access and start the check again. If there is no signal, check your system input and mute switch. On desktop you can select a different microphone and retry.
+
 The call bar shows who is speaking while you browse. It skips disconnected participants and people you silenced or turned down to zero. When nobody is speaking or you deafen, the bar shows the participant count.
 
 Expand a participant’s listening controls to check audio quality. **Ping** shows the round-trip delay and **Jitter** shows variation in audio packet arrival times, both in milliseconds. **Loss** estimates the percentage of incoming audio packets lost since that stream started. Available readings refresh about every two seconds while the controls are open. Some platforms omit readings. The app does not upload these measurements.

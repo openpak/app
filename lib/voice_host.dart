@@ -187,7 +187,8 @@ class VoiceController extends ChangeNotifier with WidgetsBindingObserver {
     next.addListener(_update);
     _syncMic();
     notifyListeners();
-    await next.start();
+    await devices.stopTest();
+    if (session == next) await next.start();
   }
 
   Future<void> leave() async {
@@ -227,6 +228,7 @@ class VoiceController extends ChangeNotifier with WidgetsBindingObserver {
     muted?.removeListener(_syncMic);
     session?.removeListener(_update);
     _detachShortcut();
+    unawaited(devices.stopTest());
     session?.dispose();
     session = null;
     super.dispose();

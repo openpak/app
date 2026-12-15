@@ -143,16 +143,18 @@ class _VoicePageState extends State<VoicePage> {
     return Scaffold(
         extendBodyBehindAppBar: true,
         appBar: glassAppBar(title: Text(l.voiceTitle), actions: [
-          if (widget.desktop)
+          if (widget.desktop || s==null)
             IconButton(
-              tooltip: 'Voice devices',
-              icon: const Icon(Icons.tune),
+              tooltip: widget.desktop?'Voice devices':'Test microphone',
+              icon: Icon(widget.desktop ? Icons.tune : Icons.mic_none),
               onPressed: s != null && !s.connected && s.failure == null ? null : () {
                 final controller = _controller!;
                 showDialog<void>(
                   context: context,
                   builder: (_) => VoiceDevicePicker(
                     devices: controller.devices,
+                    testOnly: !widget.desktop,
+                    canTest: () => controller.session == null,
                     live: () => controller.session?.connected == true,
                   ),
                 );

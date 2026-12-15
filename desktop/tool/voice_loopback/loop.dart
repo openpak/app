@@ -85,6 +85,17 @@ Future<void> main() async {
     )) {
       await devices.select(d, live: false);
     }
+    final check = LocalMicCheck(devices);
+    await check.start();
+    double peak = 0;
+    for (int i = 0; i < 20; i++) {
+      await Future.delayed(const Duration(milliseconds: 150));
+      final value = await check.level();
+      if (value != null && value > peak) peak = value;
+    }
+    await check.stop();
+    stdout.writeln("MIC CHECK $peak");
+    if (peak <= 0.01 || sockets.isNotEmpty) exit(7);
     a.devices = devices;
     await a.start();
     stdout.writeln('A started ${a.failure}');
@@ -136,8 +147,14 @@ Future<void> main() async {
     ]) {
       if (step == 'silent') {
         final quality = await b.audioQuality('a');
-        stdout.writeln('Audio received ${quality?.received} jitter ${quality?.jitterMs} ms RTT ${quality?.roundTripMs} ms loss ${quality?.lossPercent}%');
-        if ((quality?.received ?? 0) <= 0 || quality?.jitterMs == null || quality?.lossPercent == null) exit(6);
+        stdout.writeln(
+          'Audio received ${quality?.received} jitter ${quality?.jitterMs} ms RTT ${quality?.roundTripMs} ms loss ${quality?.lossPercent}%',
+        );
+        if ((quality?.received ?? 0) <= 0 ||
+            quality?.jitterMs == null ||
+            quality?.lossPercent == null) {
+          exit(6);
+        }
         b.adjustPeer('a', silence: true);
       }
       if (step == 'restored') b.adjustPeer('a', silence: false);

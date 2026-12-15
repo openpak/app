@@ -38,6 +38,7 @@ void main() {
     'voice',
     'voice_quality',
     'voice_devices',
+    'mic_check',
     'voice_page',
     'voice_host',
     'l10n',
