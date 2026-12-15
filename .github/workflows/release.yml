@@ -17,7 +17,7 @@ permissions:
   contents: write   # create the GitHub Release + upload the APKs
 
 env:
-  DRY_RUN: ${{ github.event_name == 'workflow_dispatch' && inputs.dry_run }}
+  DRY_RUN: ${{ github.ref_type != 'tag' || inputs.dry_run }}
 
 jobs:
   desktop:
@@ -27,7 +27,8 @@ jobs:
     with:
       desktop_only: true
   apk:
-    needs: desktop
+    permissions:
+      contents: read
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
@@ -88,6 +89,10 @@ jobs:
 
       # One APK per ABI: armeabi-v7a (ARM 32-bit), arm64-v8a (ARM 64-bit), x86_64. Named so a
       # change in Flutter's defaults can't drop one. 32-bit x86 has no release engine.
+      - name: Configure Maven Central mirror for plugin builds
+        run: |
+          mkdir -p "$HOME/.gradle/init.d"
+          cp android/ci-mirror.gradle "$HOME/.gradle/init.d/openpak-mirror.gradle"
       - name: Build Android packages
         env:
           FCM_APP_ID: ${{ vars.FCM_ANDROID_APP_ID }}
@@ -104,6 +109,27 @@ jobs:
         if: always()
         run: rm -f android/app/openpak-release.jks android/key.properties
 
+      - name: Verify APK set
+        run: |
+          for arch in arm64-v8a armeabi-v7a x86_64; do
+            "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify "build/app/outputs/flutter-apk/app-$arch-release.apk"
+          done
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        with:
+          name: release-apks
+          path: build/app/outputs/flutter-apk/app-*-release.apk
+          if-no-files-found: error
+  publish:
+    needs: [apk, desktop]
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: release-apks
+          path: android-assets
       # The release body is this version's CHANGELOG section: the in-app updater
       # shows it as the release notes. APK names (app-<abi>-release.apk) are what
       # the updater looks for; GitHub publishes each asset's SHA-256 digest, which
@@ -131,12 +157,12 @@ jobs:
           for target in linux-x64 linux-arm64 windows-x64 windows-arm64 macos-universal; do
             unzip -tq "desktop-assets/OpenPak-Community-$target.zip"
           done
-      - name: GitHub Release
+      - name: Publish only after every asset has uploaded
         if: env.DRY_RUN != 'true'
-        uses: softprops/action-gh-release@3bb12739c298aeb8a4eeaf626c5b8d85266b0e65 # v2
-        with:
-          files: |
-            build/app/outputs/flutter-apk/app-*-release.apk
-            desktop-assets/OpenPak-Community-*.zip
-          fail_on_unmatched_files: true
-          body_path: ${{ runner.temp }}/notes.md
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          files=(android-assets/app-*-release.apk desktop-assets/OpenPak-Community-*.zip)
+          test "${#files[@]}" -eq 8
+          gh release create "$GITHUB_REF_NAME" --verify-tag --draft --title "OpenPak Community Alpha · $GITHUB_REF_NAME" --notes-file "$RUNNER_TEMP/notes.md" "${files[@]}"
+          gh release edit "$GITHUB_REF_NAME" --draft=false --latest

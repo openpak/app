@@ -8,7 +8,7 @@ header uses the website’s matching light or dark wordmark.
 | --- | --- |
 | Console | Android, iOS |
 | Kind | Flutter app (Dart), one codebase for both |
-| Download | [Releases](https://github.com/openpak/app/releases) (Android APKs, `vX.Y.Z` tags) |
+| Download | [Releases](https://github.com/openpak/app/releases) (signed Android APKs and Community desktop ZIPs, `vX.Y.Z` tags) |
 | Licence | AGPL-3.0-only, see [LICENSE](LICENSE) |
 
 ## What it does

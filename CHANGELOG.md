@@ -11,6 +11,19 @@
 Generated from git history on 2026-09-15. `git log` stays the source
 of truth; this file is the readable summary.
 
+## v0.37.0 — 2026-12-15
+
+**OpenPak Community Alpha** is open for testing. Sign in with your OpenPak account. Community chat requires an active, unsupervised adult account.
+
+- Meet friends in DMs, groups and voice rooms. Share screenshots, follow OpenVerse communities and check public game lobbies.
+- Find events in Calendar, report online play results and read Pakka announcements in Updates.
+- Get help through private tickets. Public support replies appear as Pakka.
+- Windows and Linux users can choose x64 or ARM64. The macOS package is universal. Extract the complete ZIP and open the top-level application. It automatically checks GitHub Releases and applies verified updates when you restart. Earlier pilot installations need a one-time switch to the new package.
+- Android users can update with the signed APK for their device. Most phones use arm64-v8a. A test APK signed with a temporary key cannot be upgraded in place with a release key.
+- Desktop builds are unsigned by a publisher and macOS is not notarized. This alpha has no installable iOS build. Some games report activity without reporting rooms.
+
+[Setup and update guide](https://docs.openpak.org/players/friends/#desktop-release-updates)
+
 ## v0.36.2 — 2026-12-14
 
 - Reward claims respect the server cooldown. The app keeps the current balance visible and waits for you to retry.
