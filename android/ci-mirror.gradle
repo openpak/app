@@ -1,5 +1,5 @@
 // Settings plugins, buildscript classpaths and app dependencies resolve
-// separately. Keep the standard repositories as fallbacks in every scope.
+// separately. Leave the implicit plugin portal and Flutter artifact host intact.
 def centralMirror = { repositories ->
     repositories.maven {
         name = "OpenPakCentralMirror"
@@ -16,9 +16,26 @@ gradle.beforeSettings { settings ->
         centralMirror(settings.pluginManagement.repositories)
     }
 }
-gradle.beforeProject { project ->
-    centralMirror(project.buildscript.repositories)
-    if (project.rootProject.file("app/src/main/AndroidManifest.xml").isFile()) {
-        centralMirror(project.repositories)
+gradle.projectsLoaded {
+    // The root build assigns repositories to its children before their own
+    // beforeProject callbacks. Register these for every project up front.
+    gradle.rootProject.allprojects { project ->
+        centralMirror(project.buildscript.repositories)
+        if (project.rootProject.file("app/src/main/AndroidManifest.xml").isFile()) {
+            project.repositories.exclusiveContent {
+                forRepository {
+                    project.repositories.maven {
+                        name = "FlutterEngine"
+                        url = new URI("https://storage.googleapis.com/download.flutter.io")
+                    }
+                }
+                filter { includeGroup("io.flutter") }
+            }
+            project.repositories.withType(org.gradle.api.artifacts.repositories.MavenArtifactRepository).all { repo ->
+                if (repo.url?.host == "repo.maven.apache.org") {
+                    repo.url = new URI("https://maven-central.storage-download.googleapis.com/maven2/")
+                }
+            }
+        }
     }
 }

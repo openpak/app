@@ -223,4 +223,4 @@ so the server can recognize duplicates.
 
 ### Android test builds
 
-The Community Android test build installs android/ci-mirror.gradle on the disposable runner to resolve settings plugins, Flutter compiler dependencies, buildscript dependencies and Android libraries from the Google-hosted Maven Central mirror before falling back to project repositories. See desktop/README.md for the dedicated Windows ARM64 build.
+The Community Android test build installs android/ci-mirror.gradle on the disposable runner to resolve settings plugins, Flutter compiler dependencies, buildscript dependencies and Android libraries from the Google-hosted Maven Central mirror. Flutter engine artifacts use the Flutter storage repository exclusively. See desktop/README.md for the dedicated Windows ARM64 build.
