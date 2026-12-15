@@ -13,7 +13,9 @@ import 'widgets.dart';
 
 /// What a message shows: its text, or what kind of message it was, as the
 /// website words it.
-String chatLine(AppLocalizations l, ChatMessage m) => m.isText
+String chatLine(AppLocalizations l, ChatMessage m) => m.deleted
+    ? "Message deleted"
+    : m.isText
     ? m.body
     : l.chatSpecialMessage('${m.kind[0].toUpperCase()}${m.kind.substring(1)}');
 
@@ -28,6 +30,7 @@ class ConversationsPage extends StatefulWidget {
 }
 
 class _ConversationsPageState extends State<ConversationsPage> {
+  bool _unreadOnly = false;
   late Future<(List<Conversation>, Map<String, String>)> _data;
 
   @override
@@ -95,58 +98,116 @@ class _ConversationsPageState extends State<ConversationsPage> {
         child: FutureBuilder(
           future: _data,
           builder: (context, snap) {
-            if (snap.connectionState == ConnectionState.waiting) {
+            if (snap.connectionState == ConnectionState.waiting &&
+                !snap.hasData) {
               return const Center(child: CircularProgressIndicator());
             }
             if (snap.hasError) return LoadFailure(snap.error);
-            final (convs, names) = snap.data!;
-            if (convs.isEmpty) {
+            final (all, names) = snap.data!;
+            final convs = _unreadOnly
+                ? all.where((c) => c.unread > 0).toList()
+                : all;
+            if (all.isEmpty) {
               return ScrollableMessage(l.chatNoConversations);
             }
             return ListView(
               padding: pagePadding(context),
               children: [
-                // One card of rows, as the Account sections are.
-                Panel(
-                  child: Column(
-                    children: [
-                      for (final (i, c) in convs.indexed) ...[
-                        if (i > 0) const Divider(height: 1),
-                        ListTile(
-                          leading: PlayerAvatar(
-                            api: widget.api,
-                            peer: c.peer,
-                            name: names[c.peer] ?? c.peer,
-                            avatarUrl: c.avatarUrl != null
-                                ? widget.api.absolute(c.avatarUrl!)
-                                : null,
-                          ),
-                          title: Text(names[c.peer] ?? c.peer),
-                          subtitle: Text(
-                            c.newest.from == c.peer
-                                ? chatLine(l, c.newest)
-                                : l.chatFromYou(chatLine(l, c.newest)),
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: TextStyle(color: t.muted),
-                          ),
-                          onTap: () async {
-                            await Navigator.of(context).push(
-                              MaterialPageRoute(
-                                builder: (_) => ChatPage(
-                                  api: widget.api,
-                                  peer: c.peer,
-                                  name: names[c.peer] ?? c.peer,
-                                ),
-                              ),
-                            );
-                            _reload();
-                          },
-                        ),
-                      ],
-                    ],
-                  ),
+                Wrap(
+                  spacing: 8,
+                  children: [
+                    ChoiceChip(
+                      label: Text('All (${all.length})'),
+                      selected: !_unreadOnly,
+                      onSelected: (_) => setState(() => _unreadOnly = false),
+                    ),
+                    ChoiceChip(
+                      label: Text(
+                        'Unread (${all.where((c) => c.unread > 0).length})',
+                      ),
+                      selected: _unreadOnly,
+                      onSelected: (_) => setState(() => _unreadOnly = true),
+                    ),
+                  ],
                 ),
+                const SizedBox(height: 10),
+                if (convs.isEmpty)
+                  const Padding(
+                    padding: EdgeInsets.all(24),
+                    child: Center(child: Text("You're all caught up.")),
+                  ),
+                if (convs.isNotEmpty)
+                  Panel(
+                    child: Column(
+                      children: [
+                        for (final (i, c) in convs.indexed) ...[
+                          if (i > 0) const Divider(height: 1),
+                          ListTile(
+                            leading: PlayerAvatar(
+                              api: widget.api,
+                              peer: c.peer,
+                              name: names[c.peer] ?? c.peer,
+                              avatarUrl: c.avatarUrl != null
+                                  ? widget.api.absolute(c.avatarUrl!)
+                                  : null,
+                            ),
+                            title: Text(
+                              names[c.peer] ?? c.peer,
+                              style: TextStyle(
+                                fontWeight: c.unread > 0
+                                    ? FontWeight.bold
+                                    : null,
+                              ),
+                            ),
+                            trailing: c.unread == 0
+                                ? null
+                                : TextButton(
+                                    onPressed: () async {
+                                      try {
+                                        await widget.api.readChat(
+                                          c.peer,
+                                          c.newest.id,
+                                        );
+                                        if (mounted) _reload();
+                                      } catch (_) {
+                                        if (context.mounted) {
+                                          showToast(
+                                            context,
+                                            'Could not mark as read',
+                                          );
+                                        }
+                                      }
+                                    },
+                                    child: Tooltip(
+                                      message: 'Mark as read',
+                                      child: Text('${c.unread} unread'),
+                                    ),
+                                  ),
+                            subtitle: Text(
+                              c.newest.from == c.peer
+                                  ? chatLine(l, c.newest)
+                                  : l.chatFromYou(chatLine(l, c.newest)),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(color: t.muted),
+                            ),
+                            onTap: () async {
+                              await Navigator.of(context).push(
+                                MaterialPageRoute(
+                                  builder: (_) => ChatPage(
+                                    api: widget.api,
+                                    peer: c.peer,
+                                    name: names[c.peer] ?? c.peer,
+                                  ),
+                                ),
+                              );
+                              _reload();
+                            },
+                          ),
+                        ],
+                      ],
+                    ),
+                  ),
               ],
             );
           },
@@ -172,7 +233,45 @@ class ChatPage extends StatefulWidget {
   State<ChatPage> createState() => _ChatPageState();
 }
 
-class _ChatPageState extends State<ChatPage> {
+class _ChatPageState extends State<ChatPage> with WidgetsBindingObserver {
+  final _scroll = ScrollController();
+  int _pendingRead = 0, _readThrough = 0;
+  bool _marking = false;
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) {
+      _checkRead();
+    }
+  }
+
+  void _checkRead() {
+    if (!mounted ||
+        widget.api.canMarkRead?.call() == false ||
+        _marking ||
+        _pendingRead <= _readThrough ||
+        _search != null ||
+        !_scroll.hasClients ||
+        _scroll.position.pixels > 2 ||
+        ModalRoute.of(context)?.isCurrent != true ||
+        WidgetsBinding.instance.lifecycleState != AppLifecycleState.resumed) {
+      return;
+    }
+    unawaited(_markRead(_pendingRead));
+  }
+
+  Future<void> _markRead(int through) async {
+    _marking = true;
+    try {
+      await widget.api.readChat(widget.peer, through);
+      _readThrough = through;
+    } catch (_) {
+      // The next history refresh retries only while this conversation is visible.
+    } finally {
+      _marking = false;
+    }
+    if (mounted && _pendingRead > through) _checkRead();
+  }
+
   final _messages = <ChatMessage>[];
   final _input = TextEditingController();
   Timer? _poll, _typing, _throttle;
@@ -201,6 +300,8 @@ class _ChatPageState extends State<ChatPage> {
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    _scroll.addListener(_checkRead);
     _fetch();
     final live = LiveChanges.of(widget.api);
     _live = live.events.listen((event) {
@@ -221,6 +322,8 @@ class _ChatPageState extends State<ChatPage> {
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    _scroll.dispose();
     _poll?.cancel();
     _focus.dispose();
     _live.cancel();
@@ -230,6 +333,127 @@ class _ChatPageState extends State<ChatPage> {
     super.dispose();
   }
 
+  int _revision = 0;
+  void _merge(ChatMessage message) {
+    if (_messages.isEmpty || _messages.last.id < message.id) {
+      _messages.add(message);
+      return;
+    }
+    final index = _messages.indexWhere((m) => m.id == message.id);
+    if (index >= 0) {
+      if (_messages[index].revision <= message.revision) {
+        _messages[index] = message;
+      }
+    } else {
+      _messages.insert(_messages.indexWhere((m) => m.id > message.id), message);
+    }
+  }
+
+  Future<void> _change(ChatMessage m, String action) async {
+    final mine = m.from != widget.peer;
+    final reaction = mine ? m.senderReaction : m.recipientReaction;
+    var value = m.body;
+    final result = await showDialog<String>(
+      context: context,
+      builder: (ctx) {
+        if (action == 'react') {
+          return SimpleDialog(
+            title: const Text("React"),
+            contentPadding: const EdgeInsets.all(14),
+            children: [
+              Wrap(
+                children: [
+                  for (final emoji in const [
+                    '👍',
+                    '❤️',
+                    '😂',
+                    '🎉',
+                    '😢',
+                    '👀',
+                  ])
+                    IconButton(
+                      tooltip: emoji == reaction ? 'Remove reaction' : emoji,
+                      isSelected: reaction == emoji,
+                      icon: Text(emoji, style: const TextStyle(fontSize: 22)),
+                      onPressed: () =>
+                          Navigator.pop(ctx, emoji == reaction ? '' : emoji),
+                    ),
+                ],
+              ),
+              if (reaction.isNotEmpty)
+                TextButton(
+                  onPressed: () => Navigator.pop(ctx, ''),
+                  child: const Text('Remove reaction'),
+                ),
+            ],
+          );
+        }
+        final deleting = action == 'delete';
+        return StatefulBuilder(
+          builder: (ctx, update) => AlertDialog(
+            title: Text(deleting ? 'Delete message?' : 'Edit message'),
+            content: deleting
+                ? const Text(
+                    'This removes the message for both people. Copies and quoted text may remain.',
+                  )
+                : SizedBox(
+                    width: 420,
+                    child: TextFormField(
+                      initialValue: m.body,
+                      autofocus: true,
+                      minLines: 2,
+                      maxLines: 7,
+                      onChanged: (v) => update(() => value = v),
+                      decoration: const InputDecoration(
+                        labelText: 'Message text',
+                      ),
+                    ),
+                  ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(ctx),
+                child: const Text('Cancel'),
+              ),
+              FilledButton(
+                onPressed:
+                    !deleting &&
+                        (value.trim().isEmpty || value.trim() == m.body)
+                    ? null
+                    : () => Navigator.pop(ctx, deleting ? '' : value.trim()),
+                style: deleting
+                    ? FilledButton.styleFrom(
+                        backgroundColor: Theme.of(ctx).colorScheme.error,
+                      )
+                    : null,
+                child: Text(deleting ? 'Delete for both' : 'Save changes'),
+              ),
+            ],
+          ),
+        );
+      },
+    );
+    if (!mounted || result == null) return;
+    try {
+      final changed = await widget.api.changeChat(
+        widget.peer,
+        m.id,
+        action,
+        result,
+      );
+      if (mounted) {
+        setState(() => _merge(changed));
+      }
+    } catch (_) {
+      if (mounted) {
+        showToast(
+          context,
+          'Could not update this message. Refreshing conversation…',
+        );
+        unawaited(_fetch());
+      }
+    }
+  }
+
   Future<void> _fetch() async {
     if (_fetching) {
       _again = true;
@@ -237,21 +461,27 @@ class _ChatPageState extends State<ChatPage> {
     }
     _fetching = true;
     try {
-      final after = _messages.isEmpty ? 0 : _messages.last.id;
-      final more = await widget.api.chatHistory(widget.peer, after: after);
+      final after = _revision;
+      final more = await widget.api.chatHistory(
+        widget.peer,
+        after: after,
+        sync: true,
+      );
       if (!mounted) return;
       setState(() {
         for (final message in more) {
-          if (_messages.isNotEmpty && message.id <= _messages.last.id) continue;
-          _messages.add(message);
+          if (message.revision <= _revision) continue;
+          _revision = message.revision;
+          _merge(message);
+          if (message.unread && message.from == widget.peer) {
+            _pendingRead = max(_pendingRead, message.id);
+          }
           if (message.from == widget.peer) {
             _typing?.cancel();
             _typing = null;
           }
         }
-        if (more.length >= 200 &&
-            _messages.isNotEmpty &&
-            _messages.last.id > after) {
+        if (more.length >= 200 && _messages.isNotEmpty && _revision > after) {
           _again = true;
         }
         _loaded = true;
@@ -308,6 +538,9 @@ class _ChatPageState extends State<ChatPage> {
   Widget build(BuildContext context) {
     final t = tokensOf(context);
     final l = context.l10n;
+    if (_pendingRead > _readThrough) {
+      WidgetsBinding.instance.addPostFrameCallback((_) => _checkRead());
+    }
     final rows = _search == null
         ? _messages
         : _messages
@@ -354,6 +587,7 @@ class _ChatPageState extends State<ChatPage> {
                     ),
                   )
                 : ListView.builder(
+                    controller: _scroll,
                     reverse: true,
                     padding: const EdgeInsets.all(16),
                     itemCount: rows.length,
@@ -381,7 +615,31 @@ class _ChatPageState extends State<ChatPage> {
                             crossAxisAlignment: CrossAxisAlignment.start,
                             mainAxisSize: MainAxisSize.min,
                             children: [
-                              SelectableText(chatLine(l, m)),
+                              if (m.deleted)
+                                Text(
+                                  "Message deleted",
+                                  style: TextStyle(
+                                    color: t.muted,
+                                    fontStyle: FontStyle.italic,
+                                  ),
+                                )
+                              else
+                                SelectableText(chatLine(l, m)),
+                              if (!m.deleted &&
+                                  (m.senderReaction.isNotEmpty ||
+                                      m.recipientReaction.isNotEmpty))
+                                InkWell(
+                                  onTap: () => _change(m, 'react'),
+                                  child: Padding(
+                                    padding: const EdgeInsets.only(top: 4),
+                                    child: Text(
+                                      [
+                                        m.senderReaction,
+                                        m.recipientReaction,
+                                      ].where((r) => r.isNotEmpty).join('  '),
+                                    ),
+                                  ),
+                                ),
                               Row(
                                 mainAxisSize: MainAxisSize.min,
                                 children: [
@@ -398,48 +656,77 @@ class _ChatPageState extends State<ChatPage> {
                                       fontSize: 11,
                                     ),
                                   ),
-                                  PopupMenuButton<String>(
-                                    tooltip: 'Message actions',
-                                    padding: EdgeInsets.zero,
-                                    constraints: const BoxConstraints(
-                                      minWidth: 140,
+                                  if (m.edited)
+                                    Text(
+                                      ' · edited',
+                                      style: TextStyle(
+                                        color: t.muted,
+                                        fontSize: 11,
+                                      ),
                                     ),
-                                    onSelected: (action) {
-                                      if (action == 'copy') {
-                                        Clipboard.setData(
-                                          ClipboardData(text: chatLine(l, m)),
+                                  if (!m.deleted)
+                                    PopupMenuButton<String>(
+                                      tooltip: 'Message actions',
+                                      padding: EdgeInsets.zero,
+                                      constraints: const BoxConstraints(
+                                        minWidth: 140,
+                                      ),
+                                      onSelected: (action) {
+                                        if (action == 'react' ||
+                                            action == 'edit' ||
+                                            action == 'delete') {
+                                          _change(m, action);
+                                          return;
+                                        }
+                                        if (action == 'copy') {
+                                          Clipboard.setData(
+                                            ClipboardData(text: chatLine(l, m)),
+                                          );
+                                          return;
+                                        }
+                                        final excerpt = chatLine(l, m)
+                                            .replaceAll(RegExp(r'\s+'), ' ')
+                                            .trim();
+                                        setState(
+                                          () => _quote = excerpt.characters
+                                              .take(120)
+                                              .toString(),
                                         );
-                                        return;
-                                      }
-                                      final excerpt = chatLine(
-                                        l,
-                                        m,
-                                      ).replaceAll(RegExp(r'\s+'), ' ').trim();
-                                      setState(
-                                        () => _quote = excerpt.characters
-                                            .take(120)
-                                            .toString(),
-                                      );
-                                      _focus.requestFocus();
-                                    },
-                                    itemBuilder: (_) => const [
-                                      PopupMenuItem(
-                                        value: 'quote',
-                                        child: Text('Quote reply'),
+                                        _focus.requestFocus();
+                                      },
+                                      itemBuilder: (_) => [
+                                        if (m.isText)
+                                          const PopupMenuItem(
+                                            value: 'react',
+                                            child: Text('React'),
+                                          ),
+                                        if (mine && m.isText)
+                                          const PopupMenuItem(
+                                            value: 'edit',
+                                            child: Text('Edit message'),
+                                          ),
+                                        if (mine && m.isText)
+                                          const PopupMenuItem(
+                                            value: 'delete',
+                                            child: Text('Delete message'),
+                                          ),
+                                        const PopupMenuItem(
+                                          value: 'quote',
+                                          child: Text('Quote reply'),
+                                        ),
+                                        const PopupMenuItem(
+                                          value: 'copy',
+                                          child: Text('Copy text'),
+                                        ),
+                                      ],
+                                      child: const Padding(
+                                        padding: EdgeInsets.symmetric(
+                                          horizontal: 10,
+                                          vertical: 5,
+                                        ),
+                                        child: Icon(Icons.more_horiz, size: 16),
                                       ),
-                                      PopupMenuItem(
-                                        value: 'copy',
-                                        child: Text('Copy text'),
-                                      ),
-                                    ],
-                                    child: const Padding(
-                                      padding: EdgeInsets.symmetric(
-                                        horizontal: 10,
-                                        vertical: 5,
-                                      ),
-                                      child: Icon(Icons.more_horiz, size: 16),
                                     ),
-                                  ),
                                 ],
                               ),
                             ],

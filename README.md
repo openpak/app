@@ -195,3 +195,9 @@ Desktop Community has a continuous header and two independent sidebar controls. 
 Native clients share a bearer-authenticated WebSocket for message and Community refresh hints. They fetch authorized history again after reconnect and retain periodic checks for changes outside the pilot gateway. DMs show friend typing hints, search loaded text, copy and quote excerpts. Retrying an unchanged unconfirmed message reuses its nonce while that conversation stays open. Quotes are text copies, up to 120 characters. They do not update if the original changes.
 
 Voice stays connected across navigation in the signed-in app. Use the call strip to return, mute or leave. Leaving a screen no longer turns off the microphone. Signing out ends the call. Mobile background calling and automatic audio reconnection are outside this pilot.
+
+### Direct message actions
+
+Message actions offers edits and confirmed deletion for your own text, plus a choice of six reactions for either participant. Each person can replace or remove their reaction. The native conversation requests revision-ordered pages, merges by ID and keeps chronological order. Deleted text is replaced by a marker. A copied quote remains a separate message.
+
+Use the Unread filter or select an unread count to clear that conversation. The foreground app marks incoming messages through the latest received ID while the newest messages are visible outside search.

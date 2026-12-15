@@ -1,0 +1,236 @@
+import 'dart:convert';
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
+import 'package:openpak/api.dart';
+import 'package:openpak/chat_page.dart';
+import 'package:openpak/theme.dart';
+import 'localized.dart';
+
+void main() {
+  testWidgets('Unread filter and explicit mark read only clear selected peer', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(360, 640);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    var count = 2;
+    final api = OpenPakApi(
+      baseUrl: 'https://example.test',
+      token: 'a',
+      client: MockClient((req) async {
+        if (req.method == 'POST') {
+          expect(req.url.path, '/api/v1/me/chat/friend/read');
+          expect(jsonDecode(req.body), {'through': 9});
+          count = 0;
+          return http.Response('', 204);
+        }
+        if (req.url.path.endsWith('/chat')) {
+          return http.Response(
+            jsonEncode({
+              'conversations': [
+                {
+                  'peer': 'friend',
+                  'unread': count,
+                  'newest': {
+                    'id': 9,
+                    'from_account': 'friend',
+                    'body': 'Hello',
+                  },
+                },
+                {
+                  'peer': 'other',
+                  'unread': 0,
+                  'newest': {
+                    'id': 8,
+                    'from_account': 'other',
+                    'body': 'Goodbye',
+                  },
+                },
+              ],
+            }),
+            200,
+          );
+        }
+        return http.Response('{"friends":[]}', 200);
+      }),
+    );
+    await tester.pumpWidget(
+      localizedApp(
+        theme: openPakDark(),
+        home: ConversationsPage(api: api),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Goodbye'), findsOneWidget);
+    await tester.tap(find.text('Unread (1)'));
+    await tester.pumpAndSettle();
+    expect(find.text('Goodbye'), findsNothing);
+    await tester.tap(find.text('2 unread'));
+    await tester.pumpAndSettle();
+    expect(find.text('Unread (0)'), findsOneWidget);
+    await tester.pumpWidget(const SizedBox());
+  });
+  testWidgets(
+    'Search holds incoming DMs unread until the conversation is visible',
+    (tester) async {
+      var received = false;
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      final reads = <int>[];
+      final api = OpenPakApi(
+        baseUrl: 'https://example.test',
+        token: 'a',
+        client: MockClient((req) async {
+          if (req.method == 'POST') {
+            reads.add(jsonDecode(req.body)['through'] as int);
+            return http.Response('', 204);
+          }
+          return http.Response(
+            jsonEncode({
+              'messages': [
+                if (received)
+                  {
+                    'id': 5,
+                    'from_account': 'friend',
+                    'unread': true,
+                    'body': 'Found',
+                  },
+              ],
+            }),
+            200,
+          );
+        }),
+      );
+      await tester.pumpWidget(
+        localizedApp(
+          theme: openPakDark(),
+          home: ChatPage(api: api, peer: 'friend', name: 'Friend'),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.byTooltip('Search conversation'));
+      await tester.pumpAndSettle();
+      received = true;
+      await tester.pump(const Duration(seconds: 5));
+      await tester.pumpAndSettle();
+      expect(reads, isEmpty);
+      expect(find.text("Found"), findsOneWidget);
+      await tester.tap(find.byTooltip('Close search'));
+      await tester.pumpAndSettle();
+      expect(reads, [5]);
+      await tester.pumpWidget(const SizedBox());
+    },
+  );
+
+  for (final mine in [true, false]) {
+    testWidgets('DM owner controls and revision refresh, mine=$mine', (
+      tester,
+    ) async {
+      tester.view.physicalSize = const Size(360, 640);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      final message = <String, dynamic>{
+        'id': 1,
+        'revision': 1,
+        'kind': 'text',
+        'from_account': mine ? 'self' : 'peer',
+        'body': 'Original',
+      };
+      var rev = 2;
+      final api = OpenPakApi(
+        baseUrl: 'https://example.test',
+        token: 'a',
+        client: MockClient((req) async {
+          http.Response respond(Object data) => http.Response.bytes(
+            utf8.encode(jsonEncode(data)),
+            200,
+            headers: {'content-type': 'application/json; charset=utf-8'},
+          );
+          if (req.method == 'GET') {
+            final after = int.parse(req.url.queryParameters['after']!);
+            expect(req.url.queryParameters['sync'], '1');
+            return respond({
+              'messages': [
+                if (after < message['revision']) message,
+                if (after < 2)
+                  {
+                    'id': 2,
+                    'revision': 2,
+                    'from_account': 'peer',
+                    'body': 'Later',
+                  },
+              ],
+            });
+          }
+          expect(req.url.path, '/api/v1/me/chat/peer/messages/1');
+          final data = jsonDecode(req.body);
+          message['revision'] = ++rev;
+          switch (data['action']) {
+            case 'edit':
+              message['body'] = data['value'];
+              message['edited'] = true;
+            case 'delete':
+              message['body'] = '';
+              message['deleted'] = true;
+              message['edited'] = false;
+            case 'react':
+              message[mine ? 'sender_reaction' : 'recipient_reaction'] =
+                  data['value'];
+          }
+          return respond({'message': message});
+        }),
+      );
+      await tester.pumpWidget(
+        localizedApp(
+          theme: openPakDark(),
+          home: ChatPage(api: api, peer: 'peer', name: 'Friend'),
+        ),
+      );
+      await tester.pumpAndSettle();
+      Future<void> tap(Finder f) async {
+        await tester.tap(f);
+        await tester.pumpAndSettle();
+      }
+
+      Future<void> menu() => tap(find.byTooltip('Message actions').last);
+      await menu();
+      expect(find.text('Delete message'), mine ? findsOneWidget : findsNothing);
+      expect(find.text('Edit message'), mine ? findsOneWidget : findsNothing);
+      await tap(find.text('React'));
+      await tap(find.text('👍'));
+      expect(find.text('👍'), findsOneWidget);
+      if (mine) {
+        await menu();
+        await tap(find.text('Edit message'));
+        await tester.enterText(find.byType(TextFormField), 'Updated');
+        await tester.pumpAndSettle();
+        await tap(find.text('Save changes'));
+      } else {
+        message['revision'] = ++rev;
+        message['body'] = 'Updated';
+        message['edited'] = true;
+      }
+      await tester.pump(const Duration(seconds: 5));
+      await tester.pumpAndSettle();
+      expect(find.text('Original'), findsNothing);
+      expect(find.text('Updated'), findsOneWidget);
+      expect(
+        tester.getTopLeft(find.text('Updated')).dy,
+        lessThan(tester.getTopLeft(find.text('Later')).dy),
+      );
+      if (mine) {
+        await menu();
+        await tap(find.text('Delete message'));
+        await tap(find.text('Cancel'));
+        expect(find.text('Updated'), findsOneWidget);
+        await menu();
+        await tap(find.text('Delete message'));
+        await tap(find.text('Delete for both'));
+        expect(find.text('Message deleted'), findsOneWidget);
+        expect(find.text('Updated'), findsNothing);
+      }
+      await tester.pumpWidget(const SizedBox());
+    });
+  }
+}

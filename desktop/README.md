@@ -94,3 +94,5 @@ The people icon toggles the member list independently of navigation. The app rem
 Use the call strip to return to a voice room, mute or leave while browsing another channel. Closing the window to the tray mutes your microphone and keeps you connected. The tray menu can return to voice, change mute or leave. Quit or sign out to end the call. Minimizing is different from closing to tray and keeps the current microphone setting.
 
 In DMs use the search icon to filter loaded messages. The menu beside a timestamp copies text or quotes an excerpt in the composer. If a send is unconfirmed, use Retry in that conversation. Edits create a new send. Typing hints expire automatically and are suppressed for Invisible senders.
+
+Unread DMs appear beside DMs in the sidebar and contribute to the tray total. Mark all as read clears channels and the displayed DM counts through the latest known message in each conversation. Closing to tray keeps incoming messages unread. The Unread filter in DMs shows only conversations with new messages. Use the menu by a timestamp to edit your own text, confirm deletion for both people or react to either person's message.

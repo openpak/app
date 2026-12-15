@@ -258,18 +258,40 @@ class FriendRequests {
 }
 
 class ChatMessage {
-  ChatMessage({required this.id, required this.from, required this.kind, required this.body, required this.sentAt});
+  ChatMessage({
+    this.unread = false,
+    this.edited = false,
+    this.deleted = false,
+    this.senderReaction = '',
+    this.recipientReaction = '',
+    this.revision = 0,
+    required this.id,
+    required this.from,
+    required this.kind,
+    required this.body,
+    required this.sentAt,
+  });
   final int id;
   final String from;
   final String kind;
   final String body;
   final DateTime sentAt;
 
+  final bool unread, edited, deleted;
+  final int revision;
+  final String senderReaction, recipientReaction;
+
   /// Plain text; anything else (an invite, say) is shown by its kind, which the
   /// UI words, as the website does.
   bool get isText => kind.isEmpty || kind == 'text';
 
   factory ChatMessage.fromJson(Map<String, dynamic> j) => ChatMessage(
+    revision: (j['revision'] as num?)?.toInt() ?? (j['id'] as num?)?.toInt() ?? 0,
+    unread: j['unread'] == true,
+    edited: j['edited'] == true,
+    deleted: j['deleted'] == true,
+    senderReaction: j['sender_reaction'] as String? ?? '',
+    recipientReaction: j['recipient_reaction'] as String? ?? '',
     id: (j['id'] as num?)?.toInt() ?? 0,
     from: j['from_account'] as String? ?? '',
     kind: j['kind'] as String? ?? '',
@@ -279,7 +301,8 @@ class ChatMessage {
 }
 
 class Conversation {
-  Conversation({required this.peer, required this.newest, this.avatarUrl});
+  Conversation({required this.peer, required this.newest, this.avatarUrl, this.unread = 0});
+  final int unread;
   final String peer;
 
   /// The peer's picture, a site path; null from a server that does not say.
@@ -979,6 +1002,8 @@ class OpenPakApi {
   /// them: without it a stale token leaves every tab saying "could not load"
   /// with no way back to the sign-in form.
   void Function()? onUnauthorized;
+  void Function()? onInboxChanged;
+  bool Function()? canMarkRead;
 
   Uri _uri(String path) => Uri.parse('$baseUrl/api/v1$path');
 
@@ -1530,23 +1555,52 @@ class OpenPakApi {
   Future<List<Conversation>> conversations() async {
     final body = await _decode(await _http.get(_uri('/me/chat'), headers: _headers()));
     return ((body['conversations'] as List?) ?? const [])
-        .map((e) => Conversation(
-              avatarUrl: e['peer_avatar_url'] as String?,
-              peer: (e as Map)['peer'] as String? ?? '',
-              newest: ChatMessage.fromJson(e['newest'] as Map<String, dynamic>? ?? const {}),
-            ))
+        .map(
+          (e) => Conversation(
+            unread: (e['unread'] as num?)?.toInt() ?? 0,
+            avatarUrl: e['peer_avatar_url'] as String?,
+            peer: (e as Map)['peer'] as String? ?? '',
+            newest: ChatMessage.fromJson(e['newest'] as Map<String, dynamic>? ?? const {}),
+          ),
+        )
         .toList(growable: false);
   }
 
   /// GET /me/chat/{peer} — oldest first; [after] fetches only newer ones.
-  Future<List<ChatMessage>> chatHistory(String peer, {int after = 0}) async {
-    final body = await _decode(await _http.get(
-      _uri('/me/chat/${Uri.encodeComponent(peer)}${after > 0 ? '?after=$after' : ''}'),
-      headers: _headers(),
-    ));
+  Future<List<ChatMessage>> chatHistory(String peer, {int after = 0, bool sync = false}) async {
+    final query = sync
+        ? '?sync=1&after=$after'
+        : after > 0
+        ? '?after=$after'
+        : '';
+    final body = await _decode(
+      await _http.get(_uri('/me/chat/${Uri.encodeComponent(peer)}$query'), headers: _headers()),
+    );
     return ((body['messages'] as List?) ?? const [])
         .map((e) => ChatMessage.fromJson(e as Map<String, dynamic>))
         .toList(growable: false);
+  }
+
+  Future<void> readChat(String peer, int through) async {
+    await _decode(
+      await _http.post(
+        _uri('/me/chat/${Uri.encodeComponent(peer)}/read'),
+        headers: _headers(json: true),
+        body: jsonEncode({'through': through}),
+      ),
+    );
+    onInboxChanged?.call();
+  }
+
+  Future<ChatMessage> changeChat(String peer, int id, String action, String value) async {
+    final response = await _decode(
+      await _http.post(
+        _uri('/me/chat/${Uri.encodeComponent(peer)}/messages/$id'),
+        headers: _headers(json: true),
+        body: jsonEncode({'action': action, 'value': value}),
+      ),
+    );
+    return ChatMessage.fromJson(response['message'] as Map<String, dynamic>);
   }
 
   Future<void> typing(String peer) async {

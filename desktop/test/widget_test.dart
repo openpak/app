@@ -133,6 +133,12 @@ void main() {
           200,
         );
       }
+      if (path == '/api/v1/me/chat') {
+        return http.Response(
+          '{"conversations":[{"peer":"test-friend","unread":7,"newest":{"id":7,"from_account":"test-friend","body":"Hi there"}}]}',
+          200,
+        );
+      }
       if (path == '/api/v1/me/chat/test-friend' && request.method == 'POST') {
         expect(jsonDecode(request.body)['body'], 'Hello');
         calls.add('sent-first-dm');
@@ -362,6 +368,9 @@ void main() {
     );
     expect(find.text('Friends'), findsOneWidget);
     expect(find.text('DMs'), findsOneWidget);
+    await tester.pump(const Duration(milliseconds: 300));
+    await tester.pumpAndSettle();
+    expect(find.widgetWithText(Badge, '7'), findsOneWidget);
     await tester.tap(find.text('DMs'));
     await tester.pumpAndSettle();
     expect(find.text('english'), findsOneWidget);

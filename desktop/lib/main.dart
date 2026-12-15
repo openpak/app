@@ -146,14 +146,61 @@ class _DesktopState extends State<Desktop> with TrayListener, WindowListener {
     });
   }
 
+  StreamSubscription<String>? inboxEvents;
+  Timer? inboxDelay;
+  int inboxVersion = 0, channelCount = 0, dmCount = 0;
+  List<Conversation> unreadPeers = const [];
+  void scheduleInbox() {
+    if (!mounted || !signed) return;
+    inboxDelay ??= Timer(const Duration(milliseconds: 250), () {
+      inboxDelay = null;
+      unawaited(refreshInbox());
+    });
+  }
+
+  Future<void> refreshInbox() async {
+    if (!mounted || !signed) return;
+    final version = ++inboxVersion;
+    try {
+      final list = await api.conversations();
+      if (!mounted || !signed || version != inboxVersion) return;
+      unreadPeers = list.where((c) => c.unread > 0).toList();
+      final total = unreadPeers.fold<int>(0, (n, c) => n + c.unread);
+      if (total != dmCount) {
+        setState(() => dmCount = total);
+        updateBadge(channelCount);
+      }
+    } catch (_) {
+      // Keep the last known count until the next successful refresh.
+    }
+  }
+
+  void stopInbox() {
+    inboxVersion++;
+    inboxDelay?.cancel();
+    inboxDelay = null;
+    inboxEvents?.cancel();
+    inboxEvents = null;
+    api.onInboxChanged = null;
+    api.canMarkRead = null;
+    unreadPeers = const [];
+    dmCount = 0;
+  }
+
   void startPresence() {
+    api.canMarkRead = () => signed && !hidden;
+    api.onInboxChanged = scheduleInbox;
+    inboxEvents ??= LiveChanges.of(api).events.listen((event) {
+      if (event == 'dm' || event == 'ready') scheduleInbox();
+    });
+    scheduleInbox();
     activity();
     syncPresence();
     heartbeat?.cancel();
-    heartbeat = Timer.periodic(
-      const Duration(seconds: 35),
-      (_) => syncPresence(),
-    );
+    heartbeat = Timer.periodic(const Duration(seconds: 35), (_) {
+      syncPresence();
+      scheduleInbox();
+    });
   }
 
   List<Map>? members;
@@ -822,6 +869,7 @@ class _DesktopState extends State<Desktop> with TrayListener, WindowListener {
     if (!mounted || !signed) return;
     heartbeat?.cancel();
     idleTimer?.cancel();
+    stopInbox();
     LiveChanges.of(api).stop();
     unawaited(calls.leave());
     idle = false;
@@ -908,7 +956,10 @@ class _DesktopState extends State<Desktop> with TrayListener, WindowListener {
         items: [
           MenuItem(key: 'show', label: 'Show OpenPak'),
           MenuItem(key: 'updates', label: 'Updates'),
-          MenuItem(key: 'messages', label: 'DMs'),
+          MenuItem(
+            key: 'messages',
+            label: dmCount == 0 ? 'DMs' : 'DMs ($dmCount)',
+          ),
           MenuItem(key: 'help', label: 'Help'),
           if (calls.session != null && calls.session!.failure == null) ...[
             MenuItem.separator(),
@@ -932,7 +983,9 @@ class _DesktopState extends State<Desktop> with TrayListener, WindowListener {
     );
   }
 
-  void updateBadge(int n) {
+  void updateBadge(int channels) {
+    channelCount = channels;
+    final n = channels + dmCount;
     if (n == count) return;
     if (widget.useTray && hidden && n > count && !quiet && Platform.isLinux) {
       Process.run('notify-send', [
@@ -996,7 +1049,19 @@ class _DesktopState extends State<Desktop> with TrayListener, WindowListener {
       return;
     }
     if (key == 'read_all') {
-      if (signed) commands.add('read_all');
+      if (signed) {
+        commands.add('read_all');
+        final token = api.token;
+        for (final peer in unreadPeers) {
+          if (!mounted || !signed || api.token != token) break;
+          try {
+            await api.readChat(peer.peer, peer.newest.id);
+          } catch (_) {
+            break;
+          }
+        }
+        scheduleInbox();
+      }
       return;
     }
     await show(refresh: key != "updates");
@@ -1085,6 +1150,7 @@ class _DesktopState extends State<Desktop> with TrayListener, WindowListener {
     HardwareKeyboard.instance.removeHandler(keyActivity);
     heartbeat?.cancel();
     idleTimer?.cancel();
+    stopInbox();
     api.onUnauthorized = null;
     timer?.cancel();
     commands.close();
@@ -1234,6 +1300,7 @@ class _DesktopState extends State<Desktop> with TrayListener, WindowListener {
       VoidCallback action, {
       bool active = false,
       bool unread = false,
+      int badge = 0,
       bool followed = false,
       bool silenced = false,
       Widget? cover,
@@ -1275,7 +1342,14 @@ class _DesktopState extends State<Desktop> with TrayListener, WindowListener {
                   const Icon(Icons.notifications_off_outlined, size: 15),
                 if (followed)
                   const Icon(Icons.star_rounded, size: 15, color: accent),
-                if (unread) const Icon(Icons.circle, size: 8, color: accent),
+                if (badge > 0)
+                  Badge.count(
+                    count: badge,
+                    backgroundColor: accent,
+                    textColor: Colors.black,
+                  )
+                else if (unread)
+                  const Icon(Icons.circle, size: 8, color: accent),
               ],
             ),
           ),
@@ -1400,6 +1474,8 @@ class _DesktopState extends State<Desktop> with TrayListener, WindowListener {
                             'DMs',
                             () => open('messages'),
                             active: section == 'messages',
+                            unread: dmCount > 0,
+                            badge: dmCount,
                           ),
                           link(
                             Icons.calendar_month_outlined,
