@@ -3,7 +3,9 @@
   "private": true,
   "version": "0.37.1-preview.1",
   "scripts": {
-    "check": "tsc --noEmit"
+    "check": "tsc --noEmit",
+    "plugin": "node plugin/build.mjs",
+    "test": "node --test plugin/*.test.mjs"
   },
   "dependencies": {
     "lucide-react": "1.92.0",
@@ -13,6 +15,7 @@
   "devDependencies": {
     "@types/react": "19.3.4",
     "@types/react-dom": "19.3.0",
+    "esbuild": "0.28.2",
     "typescript": "7.0.2",
     "vite": "8.4.4"
   }

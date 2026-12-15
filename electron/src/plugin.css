@@ -1,0 +1,131 @@
+.opk-directory {
+  width: 100%;
+  height: 100%;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  background: var(--opk-bg);
+  color: var(--opk-text);
+}
+.opk-directory-body {
+  flex: 1;
+  min-height: 0;
+}
+.opk-directory-bar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 14px;
+  background: var(--opk-panel);
+  border-bottom: 1px solid var(--opk-line);
+}
+.opk-directory-bar label,
+.opk-directory-bar select {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 10px;
+  border-radius: calc(var(--opk-radius) - 3px);
+  border: 1px solid var(--opk-line);
+  background: var(--opk-bg);
+  min-width: 0;
+}
+.opk-directory-bar label {
+  flex: 1;
+  color: var(--opk-muted);
+}
+.opk-directory-bar label:focus-within {
+  border-color: var(--ring);
+}
+.opk-directory-bar input {
+  min-width: 0;
+  flex: 1;
+  color: var(--opk-text);
+  outline: none;
+}
+.opk-directory-bar select {
+  max-width: 45%;
+}
+.opk-directory-bar strong {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.opk-directory-bar span {
+  color: var(--opk-muted);
+  white-space: nowrap;
+}
+.opk-directory-list {
+  overflow: auto;
+  padding: 12px;
+}
+.opk-directory-list p {
+  font-size: 12px;
+  color: var(--opk-muted);
+  padding: 0 8px 8px;
+}
+.opk-directory-list button,
+.opk-directory-bar button,
+.opk-game {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  text-align: left;
+  border-radius: calc(var(--opk-radius) - 4px);
+  padding: 8px;
+  cursor: pointer;
+}
+.opk-directory-list button:hover,
+.opk-directory-bar button:hover,
+.opk-game:hover {
+  background: var(--opk-hover);
+}
+.opk-game {
+  width: 100%;
+  color: var(--opk-text);
+  text-decoration: none;
+}
+.opk-game strong {
+  font-weight: 500;
+  overflow-wrap: anywhere;
+}
+.opk-game small {
+  font-size: 12px;
+  display: block;
+  color: var(--opk-muted);
+}
+.opk-game > svg {
+  margin-left: auto;
+  flex: none;
+  color: var(--opk-muted);
+}
+.opk-cover {
+  flex: none;
+  width: 42px;
+  height: 42px;
+  display: grid;
+  place-items: center;
+  background: var(--opk-raised);
+  color: var(--opk-muted);
+  border-radius: 8px;
+  overflow: hidden;
+}
+.opk-cover img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.opk-unlinked {
+  text-align: center;
+  margin: auto;
+  max-width: 370px;
+  padding: 24px;
+}
+.opk-unlinked svg {
+  margin: 0 auto 12px;
+}
+.opk-unlinked p {
+  margin-top: 6px;
+  color: var(--opk-muted);
+}

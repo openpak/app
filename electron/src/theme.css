@@ -1,6 +1,6 @@
 /* Sharkord exposes these tokens on the document. Keep fallbacks local to the
    renderer so a standalone preview never changes the host or another plugin. */
-:where(.lobbies, .opk-conv) {
+:where(.lobbies, .opk-conv, .opk-directory) {
   --opk-bg: var(--background, #0a0a0a);
   --opk-panel: var(--card, #171717);
   --opk-raised: var(--secondary, #262626);
@@ -19,15 +19,15 @@
   color-scheme: inherit;
 }
 
-:where(.lobbies, .opk-conv) :is(button, input, select, textarea) {
+:where(.lobbies, .opk-conv, .opk-directory) :is(button, input, select, textarea) {
   font-family: inherit;
 }
 
-:where(.lobbies, .opk-conv) :is(button, input, select, textarea, a):focus-visible {
+:where(.lobbies, .opk-conv, .opk-directory) :is(button, input, select, textarea, a):focus-visible {
   outline: 2px solid var(--ring, #a3a3a3);
   outline-offset: 2px;
 }
 
-:where(.dark) :where(.lobbies, .opk-conv) {
+:where(.dark) :where(.lobbies, .opk-conv, .opk-directory) {
   color-scheme: dark;
 }
