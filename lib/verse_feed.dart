@@ -14,6 +14,7 @@ import 'player_avatar.dart';
 import 'open_url.dart';
 
 part 'verse_share.dart';
+part 'verse_report.dart';
 part 'verse_drafts.dart';
 
 Map<String, Object> _destination(CatalogItem item) =>
@@ -305,6 +306,29 @@ class _VerseFeedState extends State<VerseFeed> {
     }
   }
 
+  final reported = <String>{};
+
+  Future<void> reportPost(String id) async {
+    final token = widget.api.token;
+    final sent = await showDialog<bool>(
+      context: context,
+      useRootNavigator: false,
+      barrierDismissible: false,
+      builder: (_) => _VerseReport(
+        api: widget.api,
+        token: token,
+        destination: widget.game,
+        post: id,
+        reply: thread != null && id != thread,
+      ),
+    );
+    if (!mounted || sent != true || widget.api.token != token) return;
+    setState(() => reported.add(id));
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(content: Text('Report received by OpenVerse.')),
+    );
+  }
+
   Future<void> removePost(String id) async {
     final reply = thread != null && id != thread;
     final destination = widget.game;
@@ -568,6 +592,21 @@ class _VerseFeedState extends State<VerseFeed> {
                   icon: const Icon(Icons.shortcut_outlined, size: 18),
                   onPressed: () => share(id),
                 ),
+                if (p['canReport'] == true && p['canDelete'] != true)
+                  IconButton(
+                    tooltip: reported.contains(id)
+                        ? 'Reported'
+                        : thread != null && id != thread
+                        ? 'Report reply'
+                        : 'Report post',
+                    icon: Icon(
+                      reported.contains(id) ? Icons.flag : Icons.outlined_flag,
+                      size: 18,
+                    ),
+                    onPressed: loading || reported.contains(id)
+                        ? null
+                        : () => reportPost(id),
+                  ),
                 if (writable && p['canDelete'] == true && p['official'] != true)
                   IconButton(
                     tooltip: thread != null && id != thread

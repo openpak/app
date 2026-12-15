@@ -18,6 +18,7 @@ void main() {
     'verse_feed',
     'verse_drafts',
     'verse_share',
+    'verse_report',
     'mentions',
     'mention_picker',
     'message_body',

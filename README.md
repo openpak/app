@@ -359,3 +359,7 @@ The [optional per-user installer](desktop/tool/linux_update/PILOT.md) in the Ope
 ### Remove an OpenVerse post
 
 The trash icon on your own posts and replies in writable communities opens a confirmation. Removing a reply refreshes the discussion. Removing the original returns you to the feed and makes that discussion unavailable in Community. If the server does not confirm the requested ID, check the refreshed feed before retrying.
+
+## Private OpenVerse reports
+
+Use the flag on another member’s post or reply to submit one of seven reasons and an optional private note of up to 280 characters. The dialog keeps the note on failure. Only a matching target acknowledgement confirms submission.

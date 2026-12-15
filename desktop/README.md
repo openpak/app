@@ -258,3 +258,7 @@ The [optional per-user installer](tool/linux_update/PILOT.md) in the OpenPak-pil
 ### Remove an OpenVerse post
 
 The trash icon on your own posts and replies in writable communities opens a confirmation. Removing a reply refreshes the discussion. Removing the original returns you to the feed and makes that discussion unavailable in Community. If the server does not confirm the requested ID, check the refreshed feed before retrying.
+
+## Private OpenVerse reports
+
+Run `dart tool/prepare.dart` to sync the shared report dialog. The flag on eligible posts and replies opens a private report form even in read-only feeds. Run `flutter test test/verse_report_test.dart` for narrow and desktop layouts.
