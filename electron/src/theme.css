@@ -1,0 +1,33 @@
+/* Sharkord exposes these tokens on the document. Keep fallbacks local to the
+   renderer so a standalone preview never changes the host or another plugin. */
+:where(.lobbies, .opk-conv) {
+  --opk-bg: var(--background, #0a0a0a);
+  --opk-panel: var(--card, #171717);
+  --opk-raised: var(--secondary, #262626);
+  --opk-hover: var(--accent, #262626);
+  --opk-line: var(--border, rgb(255 255 255 / 10%));
+  --opk-text: var(--foreground, #fafafa);
+  --opk-muted: var(--muted-foreground, #a3a3a3);
+  --opk-accent: var(--primary, #e5e5e5);
+  --opk-on-primary: var(--primary-foreground, #171717);
+  --opk-danger: var(--destructive, #ff6467);
+  --opk-warn: color-mix(in srgb, #f59e0b 64%, var(--opk-text));
+  --opk-radius: var(--radius, 0.625rem);
+  font-family: inherit;
+  font-size: 0.875rem;
+  line-height: 1.43;
+  color-scheme: inherit;
+}
+
+:where(.lobbies, .opk-conv) :is(button, input, select, textarea) {
+  font-family: inherit;
+}
+
+:where(.lobbies, .opk-conv) :is(button, input, select, textarea, a):focus-visible {
+  outline: 2px solid var(--ring, #a3a3a3);
+  outline-offset: 2px;
+}
+
+:where(.dark) :where(.lobbies, .opk-conv) {
+  color-scheme: dark;
+}
