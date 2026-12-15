@@ -132,16 +132,16 @@ class PilotTests(unittest.TestCase):
             for v in [10, 11]:
                 (p.location(v) / p.APP).mkdir(parents=True)
                 p.activate(state, v)
-                self.assertEqual(shortcut.resolve(), p.location(v) / p.APP)
+                self.assertTrue(shortcut.samefile(p.location(v) / p.APP))
             p.activate(state, state["previous"])
             self.assertEqual(state, {"floor": 11, "active": 10, "previous": 11})
-            self.assertEqual(shortcut.resolve(), p.location(10) / p.APP)
+            self.assertTrue(shortcut.samefile(p.location(10) / p.APP))
             with (
                 patch.object(p, "save", side_effect=OSError),
                 self.assertRaises(OSError),
             ):
                 p.activate(state, 11)
-            self.assertEqual(shortcut.resolve(), p.location(10) / p.APP)
+            self.assertTrue(shortcut.samefile(p.location(10) / p.APP))
             self.assertEqual(json.loads((self.root / "state.json").read_text()), state)
 
     def test_mac_agent(self):
