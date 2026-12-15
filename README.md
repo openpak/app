@@ -206,7 +206,7 @@ Reply links to an existing text in the same conversation. Select a preview or re
 
 ### Private groups
 
-Open DMs → New group and invite two to nine friends. Only accepted participants who can message each other may chat. Each new participant starts with an empty history. Select Earlier messages for previous pages. The app clears displayed messages on access failure. A failed send keeps the draft and reuses the same nonce for an unchanged retry. Leaving removes your messages and closing a group as owner removes all of it. Groups currently support text.
+Open DMs → New group and invite two to nine friends. Only accepted participants who can message each other may chat. Each new participant starts with an empty history. Select Earlier messages for previous pages. The app clears displayed messages on access failure. A failed send keeps the draft and reuses the same nonce for an unchanged retry. Leaving removes your messages and closing a group as owner removes all of it. Groups support text and a private file.
 
 Owners can open Manage group to rename the conversation, invite friends, revoke pending invitations and remove members. The ten places include pending invitations. Removing someone deletes their messages. Transfer ownership to a joined member after resolving outstanding invitations. You can then leave without closing the group.
 
@@ -228,3 +228,7 @@ so the server can recognize duplicates.
 ### Android test builds
 
 The Community Android test build installs android/ci-mirror.gradle on the disposable runner to resolve settings plugins, Flutter compiler dependencies, buildscript dependencies and Android libraries from the Google-hosted Maven Central mirror. Flutter engine artifacts use the Flutter storage repository exclusively. See desktop/README.md for the dedicated Windows ARM64 build.
+
+### Private files
+
+Use the paperclip in a DM or group to attach a PNG, JPEG, TXT or LOG up to 1 MiB. Select the filename to save. File drafts stay in memory with the conversation until sent, discarded, evicted or signed out. A changed attachment starts a new send attempt. Deleting the message removes the stored file.

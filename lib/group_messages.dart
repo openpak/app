@@ -3,6 +3,7 @@ import 'dart:math';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'api.dart';
+import 'private_file.dart';
 import 'live.dart';
 import 'theme.dart';
 import 'widgets.dart';
@@ -404,6 +405,7 @@ class _GroupConversationState extends State<GroupConversation> {
   Timer? debounce;
   final composeFocus = FocusNode();
   final filter = TextEditingController();
+  PrivateFile? file;
   late final ConversationDrafts drafts;
   String get draftKey => "group:${widget.id}";
 
@@ -413,6 +415,7 @@ class _GroupConversationState extends State<GroupConversation> {
     drafts = widget.api.drafts;
     final draft = drafts.take(draftKey);
     if (draft != null) {
+      file = draft.file;
       input.text = draft.text;
       reply = draft.reply;
       attemptedReply = draft.attemptReply;
@@ -441,6 +444,7 @@ class _GroupConversationState extends State<GroupConversation> {
       draftKey,
       ConversationDraft(
         input.text,
+        file: file,
         attempt: attempt,
         nonce: nonce,
         reply: reply,
@@ -539,7 +543,7 @@ class _GroupConversationState extends State<GroupConversation> {
 
   Future<void> send() async {
     final body = input.text.trim();
-    if (sending || body.isEmpty || failed) return;
+    if (sending || (body.isEmpty && file == null) || failed) return;
     final parent = reply;
     if (attempt != body || parent != attemptedReply) {
       attemptedReply = parent;
@@ -556,6 +560,7 @@ class _GroupConversationState extends State<GroupConversation> {
     });
     try {
       await command('send', {
+        ...?file?.payload,
         'body': body,
         'nonce': nonce!,
         if (parent != null) 'reply_to': parent,
@@ -563,6 +568,7 @@ class _GroupConversationState extends State<GroupConversation> {
       drafts.delivered(draftKey, nonce, body);
       if (!mounted) return;
       attempt = null;
+      file = null;
       if (reply == parent) reply = null;
       if (input.text.trim() == body) input.clear();
       clearFilters();
@@ -1173,6 +1179,13 @@ class _GroupConversationState extends State<GroupConversation> {
                                         ),
                                       ),
                                     SelectableText(row['body']),
+                                    if (row['filename'] != null)
+                                      PrivateDownload(
+                                        name: row['filename'],
+                                        fetch: () => command('download', {
+                                          'message': row['id'],
+                                        }),
+                                      ),
                                     if (reactions.isNotEmpty)
                                       Wrap(
                                         spacing: 4,
@@ -1235,12 +1248,55 @@ class _GroupConversationState extends State<GroupConversation> {
                     label: const Text('Send unconfirmed · Retry'),
                   ),
                 if (members.length > 1)
+                  if (file != null)
+                    ListTile(
+                      dense: true,
+                      leading: const Icon(Icons.insert_drive_file_outlined),
+                      title: Text(
+                        file!.name,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                      trailing: IconButton(
+                        tooltip: "Remove attachment",
+                        onPressed: sending
+                            ? null
+                            : () => setState(() {
+                                file = null;
+                                attempt = null;
+                                nonce = null;
+                                retry = false;
+                              }),
+                        icon: const Icon(Icons.close),
+                      ),
+                    ),
+                if (members.length > 1)
                   SafeArea(
                     top: false,
                     child: Padding(
                       padding: const EdgeInsets.all(10),
                       child: Row(
                         children: [
+                          IconButton(
+                            tooltip: 'Attach private file',
+                            icon: const Icon(Icons.attach_file),
+                            onPressed: sending
+                                ? null
+                                : () async {
+                                    final picked = await pickPrivateFile(
+                                      context,
+                                    );
+                                    if (!mounted || picked == null || sending) {
+                                      return;
+                                    }
+                                    setState(() {
+                                      file = picked;
+                                      attempt = null;
+                                      nonce = null;
+                                      retry = false;
+                                    });
+                                  },
+                          ),
                           Expanded(
                             child: TextField(
                               controller: input,

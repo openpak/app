@@ -126,3 +126,7 @@ so the server can recognize duplicates.
 ### Windows ARM64
 
 After running `dart tool/prepare.dart` in desktop, run `dart tool/windows_arm64.dart`. Change to `build/windows_arm64`, run `flutter pub get --enforce-lockfile`, then `flutter build windows --release` on an ARM64 Windows host. The generated package uses video_player_win with Media Foundation because the default media kit bundle contains x64 native libraries. Codec availability depends on the Windows installation. The workflow verifies the machine type of the runner, Flutter, tray, WebRTC and video plugins before packaging.
+
+### Private files
+
+Use the paperclip in a DM or group to attach a PNG, JPEG, TXT or LOG up to 1 MiB. Select the filename to save. File drafts stay in memory with the conversation until sent, discarded, evicted or signed out. A changed attachment starts a new send attempt. Deleting the message removes the stored file.

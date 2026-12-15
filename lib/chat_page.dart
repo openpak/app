@@ -4,6 +4,7 @@ import 'dart:math';
 import 'package:flutter/material.dart';
 
 import 'api.dart';
+import 'private_file.dart';
 import 'live.dart';
 import 'group_messages.dart';
 import 'package:flutter/services.dart';
@@ -414,6 +415,7 @@ class _ChatPageState extends State<ChatPage> with WidgetsBindingObserver {
   bool _loaded = false;
   bool _sending = false;
 
+  PrivateFile? file;
   late final ConversationDrafts drafts;
   String get draftKey => "dm:${widget.peer}";
 
@@ -423,6 +425,7 @@ class _ChatPageState extends State<ChatPage> with WidgetsBindingObserver {
     drafts = widget.api.drafts;
     final draft = drafts.take(draftKey);
     if (draft != null) {
+      file = draft.file;
       _input.text = draft.text;
       _quote = draft.quote;
       _replyTo = draft.reply;
@@ -461,6 +464,7 @@ class _ChatPageState extends State<ChatPage> with WidgetsBindingObserver {
       draftKey,
       ConversationDraft(
         _input.text,
+        file: file,
         quote: _quote,
         reply: _replyTo ?? _thread,
         attempt: _attemptBody,
@@ -675,7 +679,7 @@ class _ChatPageState extends State<ChatPage> with WidgetsBindingObserver {
 
   Future<void> _send() async {
     final text = _input.text.trim();
-    if (text.isEmpty || _sending) return;
+    if ((text.isEmpty && file == null) || _sending) return;
     final quote = _quote;
     final body = quote == null ? text : '> $quote\n$text';
     final reply = quote == null ? (_replyTo ?? _thread) : null;
@@ -698,10 +702,17 @@ class _ChatPageState extends State<ChatPage> with WidgetsBindingObserver {
     });
     try {
       await widget.api
-          .sendChat(widget.peer, body, nonce: _nonce, replyTo: reply)
+          .sendChat(
+            widget.peer,
+            body,
+            nonce: _nonce,
+            replyTo: reply,
+            file: file,
+          )
           .timeout(const Duration(seconds: 20));
       drafts.delivered(draftKey, _nonce, text);
       _attemptBody = null;
+      file = null;
       if (!mounted) return;
       if (_input.text.trim() == text) _input.clear();
       if (_quote == quote) _quote = null;
@@ -856,6 +867,14 @@ class _ChatPageState extends State<ChatPage> with WidgetsBindingObserver {
                                 )
                               else
                                 SelectableText(chatLine(l, m)),
+                              if (!m.deleted && m.filename.isNotEmpty)
+                                PrivateDownload(
+                                  name: m.filename,
+                                  fetch: () => widget.api.groupChat(
+                                    'download_dm',
+                                    {'target': widget.peer, 'message': m.id},
+                                  ),
+                                ),
                               if (replyCounts.containsKey(m.id) &&
                                   _thread != m.id)
                                 InkWell(
@@ -1073,12 +1092,50 @@ class _ChatPageState extends State<ChatPage> with WidgetsBindingObserver {
               icon: const Icon(Icons.refresh),
               label: const Text('Send unconfirmed · Retry'),
             ),
+          if (file != null)
+            ListTile(
+              dense: true,
+              leading: const Icon(Icons.insert_drive_file_outlined),
+              title: Text(
+                file!.name,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
+              trailing: IconButton(
+                tooltip: "Remove attachment",
+                onPressed: _sending
+                    ? null
+                    : () => setState(() {
+                        file = null;
+                        _attemptBody = null;
+                        _nonce = null;
+                        _failed = false;
+                      }),
+                icon: const Icon(Icons.close),
+              ),
+            ),
           SafeArea(
             top: false,
             child: Padding(
               padding: const EdgeInsets.fromLTRB(12, 4, 8, 8),
               child: Row(
                 children: [
+                  IconButton(
+                    tooltip: 'Attach private file',
+                    icon: const Icon(Icons.attach_file),
+                    onPressed: _sending
+                        ? null
+                        : () async {
+                            final picked = await pickPrivateFile(context);
+                            if (!mounted || picked == null || _sending) return;
+                            setState(() {
+                              file = picked;
+                              _attemptBody = null;
+                              _nonce = null;
+                              _failed = false;
+                            });
+                          },
+                  ),
                   Expanded(
                     child: TextField(
                       controller: _input,

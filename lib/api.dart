@@ -258,7 +258,9 @@ class FriendRequests {
 }
 
 class ChatMessage {
+  final String filename;
   ChatMessage({
+    this.filename = '',
     this.pinned = false,
     this.replyTo = 0,
     this.unread = false,
@@ -290,6 +292,7 @@ class ChatMessage {
 
   factory ChatMessage.fromJson(Map<String, dynamic> j) => ChatMessage(
     revision: (j['revision'] as num?)?.toInt() ?? (j['id'] as num?)?.toInt() ?? 0,
+    filename: j['filename'] as String? ?? '',
     replyTo: (j['reply_to'] as num?)?.toInt() ?? 0,
     pinned: j['pinned'] == true,
     unread: j['unread'] == true,
@@ -987,8 +990,16 @@ PakkaEvent? _pakkaEvent(String block) {
 }
 
 /// Only retained by a single signed-in client. No disk or server writes.
+class PrivateFile {
+  const PrivateFile(this.name, this.bytes);
+  final String name;
+  final Uint8List bytes;
+  Map<String, String> get payload => {'filename': name, 'attachment': base64Encode(bytes)};
+}
+
 class ConversationDraft {
-  ConversationDraft(this.text, {this.quote, this.reply, this.attempt, this.attemptReply, this.nonce});
+  final PrivateFile? file;
+  ConversationDraft(this.text, {this.file, this.quote, this.reply, this.attempt, this.attemptReply, this.nonce});
   final String text;
   final String? quote, attempt, nonce;
   final int? reply, attemptReply;
@@ -1001,7 +1012,7 @@ class ConversationDrafts {
 
   void save(String key, ConversationDraft draft) {
     _items.remove(key);
-    if (draft.text.trim().isEmpty) return;
+    if (draft.text.trim().isEmpty && draft.file == null) return;
     if (_items.length >= 64) _items.remove(_items.keys.first);
     _items[key] = draft;
   }
@@ -1627,7 +1638,7 @@ class OpenPakApi {
       headers: _headers(json: true),
       body: jsonEncode({...input, 'action': action}),
     ));
-    if (action != 'history' && action != 'list') onInboxChanged?.call();
+    if (action != 'history' && action != 'list' && !action.startsWith('download')) onInboxChanged?.call();
     return result;
   }
 
@@ -1658,11 +1669,11 @@ class OpenPakApi {
   }
 
   /// POST /me/chat/{peer}
-  Future<ChatMessage> sendChat(String peer, String text, {String? nonce, int? replyTo}) async {
+  Future<ChatMessage> sendChat(String peer, String text, {String? nonce, int? replyTo, PrivateFile? file}) async {
     final body = await _decode(await _http.post(
       _uri('/me/chat/${Uri.encodeComponent(peer)}'),
       headers: _headers(json: true),
-      body: jsonEncode({'body': text, if (nonce != null) 'nonce': nonce, if (replyTo != null) 'reply_to': replyTo}),
+      body: jsonEncode({'body': text, ...?file?.payload, if (nonce != null) 'nonce': nonce, if (replyTo != null) 'reply_to': replyTo}),
     ));
     return ChatMessage.fromJson(body['message'] as Map<String, dynamic>? ?? const {});
   }

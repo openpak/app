@@ -19,6 +19,7 @@ void main() {
     'clip_dialog',
     'chat_page',
     'group_messages',
+    'private_file',
     'live',
     'player_avatar',
     'voice',
