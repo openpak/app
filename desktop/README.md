@@ -87,13 +87,19 @@ Staff tools include incident and report queues, audit logs, and a ticket desk re
 
 Use the plus buttons beside Games and Platforms to manage local shortcuts per account. The Games picker searches the OpenVerse catalogue. Removing a shortcut preserves the community and its posts. Staff Logs is one filterable timeline. The server decides which events are visible. Ticket attachments open through the site's administrator route in the system browser.
 
+### React to a private message
+
+Open **Message actions** on a DM and choose **React**. In private groups the quick choices appear directly in the menu. Use **More emoji** to search. You can also tap the plus beside existing reactions to open the picker. On the website, choose a quick reaction or paste a single emoji and choose **Add reaction**.
+
+Each message can have up to 20 distinct emoji. At that limit you can still join an existing reaction. The count shows how many people chose it. Select your highlighted reaction again to remove just that one. On the website use **Remove** beside your emoji. Older DM clients may show only one reaction per person and replace all your choices if you react from them.
+
 ### Insert emoji
 
 Select the smiley beside a new DM, group message, channel message or OpenVerse draft. Browse categories, search by English name or paste an emoji into search. For skin tone variants, try `thumbs up medium`. Select a result to replace the current selection or insert it at the cursor. You can review your message before sending.
 
 On a keyboard, Ctrl+Shift+E (Command+Shift+E on Mac) opens the picker. You can also type `:joy` or `:gamepad` at the start of a message or after a space. Use ↑ and ↓ to choose a suggestion, Enter or Tab to insert it and Escape to dismiss suggestions.
 
-The native picker searches offline. **Recent** keeps up to 24 choices in memory for the current session. Newer emoji may need updated system fonts. Some emoji use several characters, so a choice that exceeds the message limit leaves your draft unchanged. Message reactions still use a separate set of choices.
+The native picker searches offline. **Recent** keeps up to 24 choices in memory for the current session. Newer emoji may need updated system fonts. Some emoji use several characters, so a choice that exceeds the message limit leaves your draft unchanged. DM and private group reactions use this catalog too.
 
 ### Format a Community message
 
@@ -141,7 +147,7 @@ Group invitations appear in DMs. Accepted groups contribute to the sidebar and t
 
 Owners can open Manage group to rename the conversation, invite friends, revoke pending invitations and remove members. The ten places include pending invitations. Removing someone deletes their messages. Transfer ownership to a joined member after resolving outstanding invitations. You can then leave without closing the group.
 
-Group message actions support linked replies, shared pins, six independent emoji reactions and confirmed deletion or editing of your own text. Search and pins request filtered history from the server. They preserve unread counts until you return to the conversation. Drafts retain the reply target and an unchanged retry keeps its nonce.
+Group message actions support linked replies, shared pins, independent emoji reactions and confirmed deletion or editing of your own text. Search and pins request filtered history from the server. They preserve unread counts until you return to the conversation. Drafts retain the reply target and an unchanged retry keeps its nonce.
 
 ### Return to an unfinished message
 

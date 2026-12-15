@@ -312,6 +312,72 @@ class _Tile extends StatelessWidget {
   );
 }
 
+Future<String?> pickReaction(BuildContext context, OpenPakApi api) async {
+  final session = api.drafts;
+  final recent = _history[session] ??= <_Emoji>[];
+  final choice = await showDialog<_Emoji>(
+    context: context,
+    useRootNavigator: false,
+    builder: (_) => _EmojiDialog(recent: recent, initial: ''),
+  );
+  if (choice == null || api.drafts != session) return null;
+  recent
+    ..remove(choice)
+    ..insert(0, choice);
+  if (recent.length > 24) recent.removeLast();
+  return choice.symbol;
+}
+
+class ReactionStrip extends StatelessWidget {
+  const ReactionStrip({
+    super.key,
+    required this.counts,
+    required this.selected,
+    required this.toggle,
+    required this.more,
+  });
+  final Map<String, int> counts;
+  final List<String> selected;
+  final ValueChanged<String> toggle;
+  final VoidCallback more;
+  @override
+  Widget build(BuildContext context) => Wrap(
+    spacing: 4,
+    crossAxisAlignment: WrapCrossAlignment.center,
+    children: [
+      for (final entry in counts.entries)
+        Tooltip(
+          message: selected.contains(entry.key)
+              ? 'Remove ${entry.key}'
+              : 'React ${entry.key}',
+          child: FilterChip(
+            showCheckmark: false,
+            visualDensity: VisualDensity.compact,
+            label: Text(
+              '${entry.key} ${entry.value}',
+              style: const TextStyle(
+                fontFamilyFallback: [
+                  'Noto Color Emoji',
+                  'Apple Color Emoji',
+                  'Segoe UI Emoji',
+                ],
+              ),
+            ),
+            selected: selected.contains(entry.key),
+            onSelected: (_) => toggle(entry.key),
+          ),
+        ),
+      if (counts.length < 20)
+        IconButton(
+          tooltip: 'Add reaction',
+          visualDensity: VisualDensity.compact,
+          icon: const Icon(Icons.add_reaction_outlined, size: 17),
+          onPressed: more,
+        ),
+    ],
+  );
+}
+
 class _EmojiDialog extends StatefulWidget {
   const _EmojiDialog({required this.recent, required this.initial});
   final List<_Emoji> recent;

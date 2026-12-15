@@ -877,6 +877,24 @@ class _GroupConversationState extends State<GroupConversation> {
     if (mounted) await load();
   }
 
+  Future<void> _reaction(Map row, [String? quick]) async {
+    final emoji = quick ?? await pickReaction(context, widget.api);
+    if (!mounted || emoji == null || failed) return;
+    final current = lines.where((item) => item['id'] == row['id']).firstOrNull;
+    if (current == null || current['deleted'] == true) return;
+    final counts = current['reactions'] as Map? ?? const {};
+    if (counts.length >= 20 && !counts.containsKey(emoji)) {
+      showToast(context, 'This message already has 20 different reactions.');
+      return;
+    }
+    final mine = current['mine'] as List? ?? const [];
+    await lineAction(
+      current,
+      mine.contains(emoji) ? 'unreact' : 'react',
+      emoji: emoji,
+    );
+  }
+
   Widget lineMenu(Map row) {
     final selected = (row['mine'] as List? ?? const []);
     final pinned = row['pinned'] == true;
@@ -886,13 +904,10 @@ class _GroupConversationState extends State<GroupConversation> {
       padding: EdgeInsets.zero,
       constraints: const BoxConstraints(maxWidth: 310),
       onSelected: (action) {
-        if (action.startsWith('emoji:')) {
-          final emoji = action.substring(6);
-          lineAction(
-            row,
-            selected.contains(emoji) ? 'unreact' : 'react',
-            emoji: emoji,
-          );
+        if (action == 'moreEmoji') {
+          _reaction(row);
+        } else if (action.startsWith('emoji:')) {
+          _reaction(row, action.substring(6));
         } else {
           lineAction(row, action);
         }
@@ -901,6 +916,7 @@ class _GroupConversationState extends State<GroupConversation> {
         for (final (action, label, icon) in [
           if (members.length > 1) ('reply', 'Reply', Icons.reply),
           ('copy', 'Copy text', Icons.copy_outlined),
+          ('moreEmoji', 'More emoji', Icons.add_reaction_outlined),
           pinned
               ? ('unpin', 'Unpin', Icons.push_pin)
               : ('pin', 'Pin', Icons.push_pin_outlined),
@@ -1215,27 +1231,11 @@ class _GroupConversationState extends State<GroupConversation> {
                                         }),
                                       ),
                                     if (reactions.isNotEmpty)
-                                      Wrap(
-                                        spacing: 4,
-                                        children: [
-                                          for (final entry in reactions.entries)
-                                            FilterChip(
-                                              showCheckmark: false,
-                                              visualDensity:
-                                                  VisualDensity.compact,
-                                              label: Text(
-                                                '${entry.key} ${entry.value}',
-                                              ),
-                                              selected: selected.contains(
-                                                entry.key,
-                                              ),
-                                              onSelected: (add) => lineAction(
-                                                row,
-                                                add ? 'react' : 'unreact',
-                                                emoji: entry.key,
-                                              ),
-                                            ),
-                                        ],
+                                      ReactionStrip(
+                                        counts: reactions.cast<String, int>(),
+                                        selected: selected.cast<String>(),
+                                        toggle: (e) => _reaction(row, e),
+                                        more: () => _reaction(row),
                                       ),
                                     Text(
                                       '${local.formatShortDate(date)} · ${local.formatTimeOfDay(TimeOfDay.fromDateTime(date))}',

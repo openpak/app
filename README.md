@@ -180,13 +180,19 @@ Staff tickets render Markdown without loading inline remote images. The reply co
 
 Use the bell to mute the current channel, its category or Community app alerts for this account. The three settings are independent. These controls affect unread badges and Community reminders. Voice microphone controls and device push permissions stay separate. Voice rooms lists occupied public rooms, your current supported game and private code entry. Choosing + and confirming starts a public room. Existing code rooms are private by default.
 
+### React to a private message
+
+Open **Message actions** on a DM and choose **React**. In private groups the quick choices appear directly in the menu. Use **More emoji** to search. You can also tap the plus beside existing reactions to open the picker. On the website, choose a quick reaction or paste a single emoji and choose **Add reaction**.
+
+Each message can have up to 20 distinct emoji. At that limit you can still join an existing reaction. The count shows how many people chose it. Select your highlighted reaction again to remove just that one. On the website use **Remove** beside your emoji. Older DM clients may show only one reaction per person and replace all your choices if you react from them.
+
 ### Insert emoji
 
 Select the smiley beside a new DM, group message, channel message or OpenVerse draft. Browse categories, search by English name or paste an emoji into search. For skin tone variants, try `thumbs up medium`. Select a result to replace the current selection or insert it at the cursor. You can review your message before sending.
 
 On a keyboard, Ctrl+Shift+E (Command+Shift+E on Mac) opens the picker. You can also type `:joy` or `:gamepad` at the start of a message or after a space. Use ↑ and ↓ to choose a suggestion, Enter or Tab to insert it and Escape to dismiss suggestions.
 
-The native picker searches offline. **Recent** keeps up to 24 choices in memory for the current session. Newer emoji may need updated system fonts. Some emoji use several characters, so a choice that exceeds the message limit leaves your draft unchanged. Message reactions still use a separate set of choices.
+The native picker searches offline. **Recent** keeps up to 24 choices in memory for the current session. Newer emoji may need updated system fonts. Some emoji use several characters, so a choice that exceeds the message limit leaves your draft unchanged. DM and private group reactions use this catalog too.
 
 The catalog is generated from [Unicode Emoji 17.0](https://www.unicode.org/Public/17.0.0/emoji/emoji-test.txt) and includes the [Unicode License V3](https://unicode.org/license.txt). Run `python3 tool/generate_emoji.py path/to/emoji-test.txt path/to/license.txt` from the app root with the pinned files. Review any data or license changes before updating the hashes and catalog tests. Desktop preparation copies the generated source.
 
@@ -232,7 +238,7 @@ Voice stays connected across navigation in the signed-in app. Use the call strip
 
 ### Direct message actions
 
-Message actions offers edits and confirmed deletion for your own text, plus a choice of six reactions for either participant. Each person can replace or remove their reaction. The native conversation requests revision-ordered pages, merges by ID and keeps chronological order. Deleted text is replaced by a marker. A copied quote remains a separate message.
+Message actions offers edits and confirmed deletion for your own text, plus multiple emoji reactions for either participant. The native conversation requests revision-ordered pages, merges by ID and keeps chronological order. Deleted text is replaced by a marker. A copied quote remains a separate message.
 
 Use the Unread filter or select an unread count to clear that conversation. The foreground app marks incoming messages through the latest received ID while the newest messages are visible outside search.
 
@@ -244,7 +250,7 @@ Open DMs → New group and invite two to nine friends. Only accepted participant
 
 Owners can open Manage group to rename the conversation, invite friends, revoke pending invitations and remove members. The ten places include pending invitations. Removing someone deletes their messages. Transfer ownership to a joined member after resolving outstanding invitations. You can then leave without closing the group.
 
-Group message actions support linked replies, shared pins, six independent emoji reactions and confirmed deletion or editing of your own text. Search and pins request filtered history from the server. They preserve unread counts until you return to the conversation. Drafts retain the reply target and an unchanged retry keeps its nonce.
+Group message actions support linked replies, shared pins, independent emoji reactions and confirmed deletion or editing of your own text. Search and pins request filtered history from the server. They preserve unread counts until you return to the conversation. Drafts retain the reply target and an unchanged retry keeps its nonce.
 
 ### Return to an unfinished message
 

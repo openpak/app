@@ -266,8 +266,8 @@ class ChatMessage {
     this.unread = false,
     this.edited = false,
     this.deleted = false,
-    this.senderReaction = '',
-    this.recipientReaction = '',
+    this.senderReactions = const [],
+    this.recipientReactions = const [],
     this.revision = 0,
     required this.id,
     required this.from,
@@ -284,7 +284,22 @@ class ChatMessage {
   final bool unread, edited, deleted, pinned;
   final int replyTo;
   final int revision;
-  final String senderReaction, recipientReaction;
+  final List<String> senderReactions, recipientReactions;
+
+  static List<String> _reactions(Map<String, dynamic> j, String key) {
+    final values = j['${key}s'];
+    if (values is List) return values.whereType<String>().toSet().toList();
+    final old = j[key];
+    return old is String && old.isNotEmpty ? [old] : const [];
+  }
+
+  Map<String, int> get reactionCounts {
+    final counts = <String, int>{};
+    for (final item in [...senderReactions, ...recipientReactions]) {
+      counts[item] = (counts[item] ?? 0) + 1;
+    }
+    return counts;
+  }
 
   /// Plain text; anything else (an invite, say) is shown by its kind, which the
   /// UI words, as the website does.
@@ -298,8 +313,8 @@ class ChatMessage {
     unread: j['unread'] == true,
     edited: j['edited'] == true,
     deleted: j['deleted'] == true,
-    senderReaction: j['sender_reaction'] as String? ?? '',
-    recipientReaction: j['recipient_reaction'] as String? ?? '',
+    senderReactions: _reactions(j, 'sender_reaction'),
+    recipientReactions: _reactions(j, 'recipient_reaction'),
     id: (j['id'] as num?)?.toInt() ?? 0,
     from: j['from_account'] as String? ?? '',
     kind: j['kind'] as String? ?? '',

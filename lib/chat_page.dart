@@ -541,9 +541,31 @@ class _ChatPageState extends State<ChatPage> with WidgetsBindingObserver {
     );
   }
 
+  Future<void> _toggleReaction(ChatMessage message, String emoji) async {
+    final m = _byId[message.id];
+    if (m == null || m.deleted) return;
+    final selected = m.from != widget.peer
+        ? m.senderReactions
+        : m.recipientReactions;
+    if (m.reactionCounts.length >= 20 && !m.reactionCounts.containsKey(emoji)) {
+      showToast(context, 'This message already has 20 different reactions.');
+      return;
+    }
+    await _apply(
+      m,
+      selected.contains(emoji) ? 'react_remove' : 'react_add',
+      emoji,
+    );
+  }
+
+  Future<void> _moreReactions(ChatMessage m) async {
+    final item = await pickReaction(context, widget.api);
+    if (mounted && item != null) await _toggleReaction(m, item);
+  }
+
   Future<void> _change(ChatMessage m, String action) async {
     final mine = m.from != widget.peer;
-    final reaction = mine ? m.senderReaction : m.recipientReaction;
+    final selected = mine ? m.senderReactions : m.recipientReactions;
     var value = m.body;
     if (action == 'pin' || action == 'unpin') {
       await _apply(m, action, '');
@@ -559,28 +581,33 @@ class _ChatPageState extends State<ChatPage> with WidgetsBindingObserver {
             children: [
               Wrap(
                 children: [
-                  for (final emoji in const [
-                    '👍',
-                    '❤️',
-                    '😂',
-                    '🎉',
-                    '😢',
-                    '👀',
-                  ])
+                  for (final emoji in {
+                    ...m.reactionCounts.keys,
+                    if (m.reactionCounts.length < 20) ...const [
+                      '👍',
+                      '❤️',
+                      '😂',
+                      '🎉',
+                      '😢',
+                      '👀',
+                    ],
+                  })
                     IconButton(
-                      tooltip: emoji == reaction ? 'Remove reaction' : emoji,
-                      isSelected: reaction == emoji,
+                      tooltip: selected.contains(emoji)
+                          ? 'Remove $emoji'
+                          : 'React $emoji',
+                      isSelected: selected.contains(emoji),
                       icon: Text(emoji, style: const TextStyle(fontSize: 22)),
-                      onPressed: () =>
-                          Navigator.pop(ctx, emoji == reaction ? '' : emoji),
+                      onPressed: () => Navigator.pop(ctx, emoji),
+                    ),
+                  if (m.reactionCounts.length < 20)
+                    IconButton(
+                      tooltip: 'More emoji',
+                      icon: const Icon(Icons.add_reaction_outlined),
+                      onPressed: () => Navigator.pop(ctx, 'more'),
                     ),
                 ],
               ),
-              if (reaction.isNotEmpty)
-                TextButton(
-                  onPressed: () => Navigator.pop(ctx, ''),
-                  child: const Text('Remove reaction'),
-                ),
             ],
           );
         }
@@ -632,6 +659,14 @@ class _ChatPageState extends State<ChatPage> with WidgetsBindingObserver {
       },
     );
     if (!mounted || result == null) return;
+    if (action == 'react') {
+      if (result == 'more') {
+        await _moreReactions(m);
+      } else {
+        await _toggleReaction(m, result);
+      }
+      return;
+    }
     await _apply(m, action, result);
   }
 
@@ -949,20 +984,14 @@ class _ChatPageState extends State<ChatPage> with WidgetsBindingObserver {
                                     ),
                                   ),
                                 ),
-                              if (!m.deleted &&
-                                  (m.senderReaction.isNotEmpty ||
-                                      m.recipientReaction.isNotEmpty))
-                                InkWell(
-                                  onTap: () => _change(m, 'react'),
-                                  child: Padding(
-                                    padding: const EdgeInsets.only(top: 4),
-                                    child: Text(
-                                      [
-                                        m.senderReaction,
-                                        m.recipientReaction,
-                                      ].where((r) => r.isNotEmpty).join('  '),
-                                    ),
-                                  ),
+                              if (!m.deleted && m.reactionCounts.isNotEmpty)
+                                ReactionStrip(
+                                  counts: m.reactionCounts,
+                                  selected: mine
+                                      ? m.senderReactions
+                                      : m.recipientReactions,
+                                  toggle: (e) => _toggleReaction(m, e),
+                                  more: () => _moreReactions(m),
                                 ),
                               Row(
                                 mainAxisSize: MainAxisSize.min,

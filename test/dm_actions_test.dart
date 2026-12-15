@@ -9,6 +9,21 @@ import 'package:openpak/theme.dart';
 import 'localized.dart';
 
 void main() {
+  test(
+    'legacy reactions and multi-select fields count each participant only once',
+    () {
+      final m = ChatMessage.fromJson({
+        'id': 1,
+        'from_account': 'peer',
+        'body': 'text',
+        'sent_at_unix': 0,
+        'sender_reaction': '🎮',
+        'recipient_reaction': '🎮',
+        'recipient_reactions': ['🎮', '👩🏽‍💻', '🎮'],
+      });
+      expect(m.reactionCounts, {'🎮': 2, '👩🏽‍💻': 1});
+    },
+  );
   testWidgets(
     'Group-only inbox counts unread and finds a draft before first send',
     (tester) async {
@@ -324,9 +339,16 @@ void main() {
               message['body'] = '';
               message['deleted'] = true;
               message['edited'] = false;
-            case 'react':
-              message[mine ? 'sender_reaction' : 'recipient_reaction'] =
-                  data['value'];
+            case 'react_add':
+            case 'react_remove':
+              final key = mine ? 'sender_reactions' : 'recipient_reactions';
+              final choices = (message[key] as List? ?? []).toSet();
+              if (data['action'] == 'react_add') {
+                choices.add(data['value']);
+              } else {
+                choices.remove(data['value']);
+              }
+              message[key] = choices.toList();
           }
           return respond({'message': message});
         }),
@@ -349,7 +371,16 @@ void main() {
       expect(find.text('Edit message'), mine ? findsOneWidget : findsNothing);
       await tap(find.text('React'));
       await tap(find.text('👍'));
-      expect(find.text('👍'), findsOneWidget);
+      expect(find.text('👍 1'), findsOneWidget);
+      await tap(find.byTooltip('Add reaction'));
+      await tester.enterText(find.byType(TextField).last, 'gamepad');
+      await tester.pumpAndSettle();
+      await tap(find.text('🎮'));
+      expect(find.text('🎮 1'), findsOneWidget);
+      expect(find.text('👍 1'), findsOneWidget);
+      await tap(find.text('👍 1'));
+      expect(find.text('👍 1'), findsNothing);
+      expect(find.text('🎮 1'), findsOneWidget);
       if (mine) {
         await menu();
         await tap(find.text('Edit message'));

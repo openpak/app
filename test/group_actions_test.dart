@@ -17,6 +17,7 @@ void main() {
     addTearDown(tester.view.reset);
     var pinned = false, reacted = false, deleted = false;
     String body = 'Race tonight';
+    String glyph = '👍';
     int? parent;
     bool filtered = false;
     final api = OpenPakApi(
@@ -45,8 +46,8 @@ void main() {
                     'body': body,
                     'pinned': pinned,
                     'deleted': deleted,
-                    if (reacted) 'reactions': {'👍': 1},
-                    if (reacted) 'mine': ['👍'],
+                    if (reacted) 'reactions': {glyph: 1},
+                    if (reacted) 'mine': [glyph],
                   },
               ],
             });
@@ -68,7 +69,7 @@ void main() {
             break;
           case 'react':
           case 'unreact':
-            expect(data['emoji'], '👍');
+            glyph = data['emoji'];
             reacted = data['action'] == 'react';
             break;
           case 'send':
@@ -107,6 +108,16 @@ void main() {
     expect(reacted, isTrue);
     await tester.pumpAndSettle();
     await tap(find.text('👍 1'));
+    expect(reacted, isFalse);
+    await menu('More emoji');
+    await tester.enterText(
+      find.byType(TextField).last,
+      'thumbs up: medium skin tone',
+    );
+    await tester.pumpAndSettle();
+    await tap(find.text('👍🏽'));
+    expect(find.text('👍🏽 1'), findsOneWidget);
+    await tap(find.text('👍🏽 1'));
     expect(reacted, isFalse);
     await menu('Pin');
     await tap(find.byTooltip('Pinned messages'));
