@@ -273,3 +273,5 @@ Drag one local file over a writable conversation and release it when **Drop to a
 - For public OpenVerse posts and replies, open the editor first. Drop a GIF, PNG or JPEG up to 8 MiB or an MP4 up to 16 MiB. Add a caption and check the destination before publishing.
 
 If the drag source only provides a link or your system restricts access, use the attachment button to select the original file.
+
+When changing plugin dependencies, also run `dart tool/windows_arm64.dart` from `desktop/`. Run `flutter pub get` inside `build/windows_arm64`, review the generated lockfile and copy it to `tool/windows_arm64.lock`. Run the preparation script again and verify `flutter pub get --enforce-lockfile` in both desktop packages.
