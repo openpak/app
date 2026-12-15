@@ -158,6 +158,25 @@ jobs:
           lipo "$app/Contents/Frameworks/App.framework/App" -verify_arch arm64 x86_64
           mkdir package
           ditto -c -k --keepParent "$app" package/OpenPak-macos-universal.zip
+      - if: matrix.os != 'linux'
+        uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065
+        with:
+          python-version: '3.13'
+      - if: matrix.os != 'linux'
+        name: Verify native pilot package and launcher
+        env:
+          PILOT_PACKAGE: package
+          PILOT_ARCH: ${{ matrix.arch }}
+        run: python -B -m unittest discover -s tool/linux_update -p test_pilot.py
+      - if: matrix.os == 'linux' && matrix.arch == 'x64'
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        with:
+          name: OpenPak-pilot-updater
+          path: |
+            desktop/tool/linux_update/pilot.py
+            desktop/tool/linux_update/community_update.py
+            desktop/tool/linux_update/PILOT.md
+          if-no-files-found: error
       - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
         with:
           name: OpenPak-${{ matrix.os }}-${{ matrix.arch }}

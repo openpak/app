@@ -1,6 +1,5 @@
 #!/usr/bin/python3
 """Per-user updater for Linux Community pilot bundles. Python 3.12+."""
-import fcntl
 import hashlib
 import json
 import os
@@ -12,7 +11,11 @@ import subprocess
 import sys
 import tarfile
 import tempfile
+import time
 import zipfile
+
+if os.name != "nt":
+    import fcntl
 
 HOME = Path.home()
 ROOT = HOME / ".local/opt/openpak-community-builds"
@@ -21,22 +24,32 @@ BIN = "openpak-community"
 REPO = "openpak/app"
 BRANCH = "community-pilot-468"
 WORKFLOW = ".github/workflows/community.yml"
-ARCH = {"x86_64": "x64", "aarch64": "arm64"}[platform.machine()]
+ARCH = {"x86_64": "x64", "aarch64": "arm64", "amd64": "x64", "arm64": "arm64"}.get(platform.machine().lower(), "unsupported")
 NAME = "OpenPak-linux-" + ARCH
 LIMIT = 150 * 1024 * 1024
 
 
-def gh(route, output=None):
-    cmd = ["gh", "api", "--hostname", "github.com", f"repos/{REPO}/{route}"]
-    with tempfile.TemporaryFile(dir=ROOT) as errors:
-        result = subprocess.run(cmd, check=True, timeout=180, stderr=errors,
-                                stdout=output or subprocess.PIPE, stdin=subprocess.DEVNULL)
-    if output is None:
-        return json.loads(result.stdout)
+def gh(route, output=None, *, cli="gh"):
+    cmd = [cli, "api", "--hostname", "github.com", f"repos/{REPO}/{route}"]
+    for attempt in range(2):
+        try:
+            result = subprocess.run(cmd, check=True, timeout=145, stderr=subprocess.DEVNULL,
+                                    stdout=output or subprocess.PIPE, stdin=subprocess.DEVNULL)
+            return json.loads(result.stdout) if output is None else None
+        except (subprocess.CalledProcessError, subprocess.TimeoutExpired):
+            if attempt:
+                raise
+            if output is not None:
+                output.seek(0)
+                output.truncate()
+            time.sleep(2)
 
 
-def candidate(floor):
-    runs = gh(f"actions/workflows/community.yml/runs?branch={BRANCH}&event=push&per_page=10")
+def candidate(floor, system="linux", arch=None, fetch=None):
+    arch = arch or ARCH
+    fetch = fetch or gh
+    name = f"OpenPak-{system}-{arch}"
+    runs = fetch(f"actions/workflows/community.yml/runs?branch={BRANCH}&event=push&per_page=30")
     for run in sorted(runs["workflow_runs"], key=lambda r: r["run_number"], reverse=True):
         if run["run_number"] <= floor:
             break
@@ -45,12 +58,12 @@ def candidate(floor):
                 or not re.fullmatch("[0-9a-f]{40}", run["head_sha"])):
             continue
         path = f"actions/runs/{int(run['id'])}"
-        jobs = gh(path + "/jobs")["jobs"]
+        jobs = fetch(path + "/jobs")["jobs"]
         if not any(j["conclusion"] == "success" and j["head_sha"] == run["head_sha"]
-                   and f", linux, {ARCH}," in j["name"] for j in jobs):
+                   and re.search(rf", {system}, {arch}(?:,|\))", j["name"]) for j in jobs):
             continue
-        for item in gh(path + "/artifacts")["artifacts"]:
-            if (item["name"] == NAME and not item["expired"]
+        for item in fetch(path + "/artifacts")["artifacts"]:
+            if (item["name"] == name and not item["expired"]
                     and item["workflow_run"]["id"] == run["id"]
                     and item["workflow_run"]["head_sha"] == run["head_sha"]
                     and 0 < item["size_in_bytes"] <= LIMIT
@@ -58,11 +71,15 @@ def candidate(floor):
                 return run, item
 
 
-def unpack(archive, item, dest):
+def verify(archive, item):
     with archive.open("rb") as f:
         if (archive.stat().st_size != item["size_in_bytes"]
                 or "sha256:" + hashlib.file_digest(f, "sha256").hexdigest() != item["digest"]):
             raise ValueError("Artifact checksum mismatch")
+
+
+def unpack(archive, item, dest):
+    verify(archive, item)
     with zipfile.ZipFile(archive) as z:
         if z.namelist() != [NAME + ".tar.gz"] or z.infolist()[0].file_size > LIMIT:
             raise ValueError("Unexpected update package")
