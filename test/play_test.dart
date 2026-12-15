@@ -8,6 +8,7 @@ import 'package:openpak/activity_page.dart';
 import 'package:openpak/api.dart';
 import 'package:openpak/l10n.dart';
 import 'package:openpak/open_sites.dart';
+import 'package:openpak/open_url.dart';
 import 'package:openpak/rankings_page.dart';
 import 'package:openpak/sites_page.dart';
 import 'package:openpak/theme.dart';
@@ -279,12 +280,14 @@ void main() {
       expect(siteFor('Splatoon', 'Switch'), isNull);
       expect(siteFor('Outbound', 'Switch'), isNull);
       expect(openSites.map((s) => s.key), [
+        'community',
         'opensplat',
         'openkart',
         'openmaker',
         'openverse',
       ]);
-      expect(openSites.first.mark, '/static/sites/opensplat.svg');
+      expect(openSites.first.mark, '/static/sites/community.svg');
+      expect(openSites[1].mark, '/static/sites/opensplat.svg');
     });
 
     test('rankings hub groups by console and searches', () {
@@ -568,13 +571,22 @@ void main() {
       expect(find.textContaining('Nothing has been recorded'), findsOneWidget);
     });
 
-    testWidgets('sites list the four sites with their open buttons', (
+    testWidgets('sites list the companion sites with their open buttons', (
       tester,
     ) async {
       siteMarksFromNetwork = false;
       addTearDown(() => siteMarksFromNetwork = true);
       await tester.pumpWidget(_app(SitesPage(api: _api({}))));
       await tester.pumpAndSettle();
+      final previous = openExternalUrl;
+      addTearDown(() => openExternalUrl = previous);
+      Uri? launched;
+      openExternalUrl = (url) async {
+        launched = url;
+      };
+      await tester.tap(find.text('Open Fluxer'));
+      expect(launched.toString(), 'https://community.openpak.org');
+      await tester.scrollUntilVisible(find.text('Open OpenSplat'), 150);
       expect(find.text('Open OpenSplat'), findsOneWidget);
       expect(find.text('Stage rotations and Splatfest.'), findsOneWidget);
       await tester.scrollUntilVisible(find.text('Open OpenVerse'), 200);

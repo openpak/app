@@ -14,8 +14,15 @@ class OpenSite {
   String get mark => '/static/sites/$key.svg';
 }
 
+const communitySite = OpenSite(
+  'community',
+  'OpenPak Community',
+  'https://community.openpak.org',
+);
+
 /// In the order the website's /sites page shows them.
 const openSites = [
+  communitySite,
   OpenSite('opensplat', 'OpenSplat', 'https://splat.openpak.org'),
   OpenSite('openkart', 'OpenKart', 'https://kart.openpak.org'),
   OpenSite('openmaker', 'OpenMaker', 'https://maker.openpak.org'),

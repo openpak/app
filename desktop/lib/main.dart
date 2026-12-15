@@ -6,6 +6,8 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:tray_manager/tray_manager.dart';
 import 'package:window_manager/window_manager.dart';
 import 'shared/api.dart';
+import 'shared/open_sites.dart';
+import 'shared/open_url.dart';
 import 'members.dart';
 import 'talk_shortcut.dart';
 import 'switcher.dart';
@@ -1829,6 +1831,11 @@ class _DesktopState extends State<Desktop> with TrayListener, WindowListener {
                               c['unread'] == true &&
                               c['muted'] != true,
                         ),
+                      ),
+                      link(
+                        Icons.open_in_new,
+                        'Fluxer',
+                        () => openExternalUrl(Uri.parse(communitySite.url)),
                       ),
                       link(
                         Icons.forum_outlined,

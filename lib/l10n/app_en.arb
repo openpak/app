@@ -3125,6 +3125,8 @@
   "@sitesOpenmakerGames": {
     "description": "Games the openmaker site covers"
   },
+  "sitesCommunityLine": "Chat on Fluxer with your OpenPak account.",
+  "@sitesCommunityLine": {"description": "OpenPak Community directory entry"},
   "sitesOpenverseLine": "Communities and posts for Wii U and 3DS games.",
   "@sitesOpenverseLine": {
     "description": "What the openverse site does"

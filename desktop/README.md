@@ -10,6 +10,15 @@ Use Collapse navigation in the header to switch the left sidebar to a slim icon 
 
 Open Troubleshooting in the sidebar for the public English (#help), Spanish (#ayuda) and Portuguese (#ajuda) discussions. Use Help & tickets for private account support.
 
+## Fluxer alpha
+
+Open **Open sites → OpenPak Community → Open Fluxer** on mobile, or choose
+**Fluxer** in the desktop sidebar. This opens [OpenPak Community](https://community.openpak.org)
+externally. Choose **Sign in with OpenPak**. The official Fluxer apps accept
+the same address under **Add another instance**. Existing Flutter chat, game
+voice, lobbies, support and OpenVerse remain available. Friend lists are still
+separate during the alpha.
+
 ## Build
 
 Use Flutter 3.47.7 from this directory. The preparation step copies the

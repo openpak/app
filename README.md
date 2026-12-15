@@ -11,6 +11,15 @@ header uses the website’s matching light or dark wordmark.
 | Download | [Releases](https://github.com/openpak/app/releases) (signed Android APKs and Community desktop ZIPs, `vX.Y.Z` tags) |
 | Licence | AGPL-3.0-only, see [LICENSE](LICENSE) |
 
+## Fluxer alpha
+
+Open **Open sites → OpenPak Community → Open Fluxer** on mobile, or choose
+**Fluxer** in the desktop sidebar. This opens [OpenPak Community](https://community.openpak.org)
+externally. Choose **Sign in with OpenPak**. The official Fluxer apps accept
+the same address under **Add another instance**. Existing Flutter chat, game
+voice, lobbies, support and OpenVerse remain available. Friend lists are still
+separate during the alpha.
+
 ## What it does
 
 - Home shows the account, online friends, pending invitations, recent play,

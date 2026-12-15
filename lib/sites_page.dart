@@ -1,18 +1,18 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
-import 'package:url_launcher/url_launcher.dart';
 
 import 'api.dart';
 import 'l10n.dart';
 import 'open_sites.dart';
+import 'open_url.dart';
 import 'theme.dart';
 import 'widgets.dart';
 
-Future<void> openSite(OpenSite s) =>
-    launchUrl(Uri.parse(s.url), mode: LaunchMode.externalApplication);
+Future<void> openSite(OpenSite s) => openExternalUrl(Uri.parse(s.url));
 
 /// The Open sites' own words, by key.
 String siteLine(AppLocalizations l, String key) => switch (key) {
+  'community' => l.sitesCommunityLine,
   'opensplat' => l.sitesOpensplatLine,
   'openkart' => l.sitesOpenkartLine,
   'openmaker' => l.sitesOpenmakerLine,
@@ -112,14 +112,16 @@ class SitesPage extends StatelessWidget {
                                   siteLine(l, s.key),
                                   style: TextStyle(color: t.ink2, height: 1.35),
                                 ),
-                                const SizedBox(height: 6),
-                                Text(
-                                  '${l.sitesGames} ${siteGames(l, s.key)}',
-                                  style: TextStyle(
-                                    color: t.muted,
-                                    fontSize: 12.5,
+                                if (siteGames(l, s.key).isNotEmpty) ...[
+                                  const SizedBox(height: 6),
+                                  Text(
+                                    '${l.sitesGames} ${siteGames(l, s.key)}',
+                                    style: TextStyle(
+                                      color: t.muted,
+                                      fontSize: 12.5,
+                                    ),
                                   ),
-                                ),
+                                ],
                               ],
                             ),
                           ),
@@ -128,7 +130,9 @@ class SitesPage extends StatelessWidget {
                       const SizedBox(height: 12),
                       FilledButton(
                         onPressed: () => openSite(s),
-                        child: Text(l.sitesOpen(s.name)),
+                        child: Text(
+                          l.sitesOpen(s == communitySite ? 'Fluxer' : s.name),
+                        ),
                       ),
                     ],
                   ),
