@@ -5,6 +5,12 @@ import 'voice.dart';
 import 'voice_devices.dart';
 import 'l10n.dart';
 
+/// An OS-approved shortcut for the lifetime of one call.
+abstract interface class TalkShortcut {
+  Future<String> bind(String key, ValueChanged<bool> edge, VoidCallback lost);
+  Future<void> close();
+}
+
 /// The call belongs to the signed-in client, independently of navigation.
 class VoiceController extends ChangeNotifier with WidgetsBindingObserver {
   VoiceController({
@@ -12,9 +18,81 @@ class VoiceController extends ChangeNotifier with WidgetsBindingObserver {
     this.muted,
     String? talkKey,
     this.saveTalkKey,
+    this.shortcutFactory,
   }) : _talkKey = talkKeys.contains(talkKey) ? talkKey : null {
     muted?.addListener(_syncMic);
   }
+  final TalkShortcut Function()? shortcutFactory;
+  TalkShortcut? _shortcut;
+  String? _trigger;
+  bool get globalTalk => _trigger != null;
+  bool get binding => _shortcut != null && !globalTalk;
+  String get trigger => _trigger ?? _talkKey ?? 'Open mic';
+  bool shortcutFailed = false;
+  Timer? _guard;
+
+  void _detachShortcut() {
+    final old = _shortcut;
+    _shortcut = null;
+    _trigger = null;
+    _guard?.cancel();
+    if (old != null) {
+      session?.holdToTalk(false);
+      unawaited(old.close().catchError((Object _) {}));
+    }
+  }
+
+  Future<void> toggleGlobalTalk() async {
+    shortcutFailed = false;
+    if (_shortcut != null) {
+      _detachShortcut();
+      notifyListeners();
+      return;
+    }
+    final key = talkKey;
+    final call = session;
+    if (key == null || call == null || !call.connected ||
+        call.failure != null || shortcutFactory == null) {
+      return;
+    }
+    call.holdToTalk(false);
+    final TalkShortcut shortcut;
+    try {
+      shortcut = shortcutFactory!();
+    } catch (_) {
+      shortcutFailed = true;
+      notifyListeners();
+      return;
+    }
+    _shortcut = shortcut;
+    notifyListeners();
+    void lost() {
+      if (_shortcut != shortcut) return;
+      _detachShortcut();
+      shortcutFailed = true;
+      notifyListeners();
+    }
+    bool pressed = false;
+    try {
+      final label = await shortcut.bind(key, (down) {
+        if (_shortcut != shortcut || !globalTalk || pressed == down) return;
+        pressed = down;
+        _guard?.cancel();
+        // Fail closed if a compositor disappears without sending release.
+        if (down) {
+          _guard = Timer(const Duration(seconds: 60), () => call.holdToTalk(false));
+        }
+        call.holdToTalk(down);
+      }, lost).timeout(const Duration(minutes: 2));
+      if (_shortcut != shortcut) return;
+      call.holdToTalk(false);
+      _trigger = label;
+      notifyListeners();
+    } catch (_) {
+      lost();
+    }
+  }
+
   static const talkKeys = ['F6', 'F7', 'F8', 'F9'];
   final ValueChanged<String?>? saveTalkKey;
   String? _talkKey;
@@ -22,6 +100,8 @@ class VoiceController extends ChangeNotifier with WidgetsBindingObserver {
   void selectTalkKey(String? key) {
     if (key == _talkKey || (key != null && !talkKeys.contains(key))) return;
     session?.holdToTalk(false);
+    _detachShortcut();
+    shortcutFailed = false;
     _talkKey = key;
     session?.setPushToTalk(key != null);
     saveTalkKey?.call(key);
@@ -54,6 +134,7 @@ class VoiceController extends ChangeNotifier with WidgetsBindingObserver {
 
   void _update() {
     final call = session;
+    if (call?.failure != null || call?.connected != true) _detachShortcut();
     if (call != null &&
         (call.failure == 'call_declined' ||
             (call.answeringInvitation &&
@@ -108,6 +189,8 @@ class VoiceController extends ChangeNotifier with WidgetsBindingObserver {
     _unanswered = null;
     _answered = false;
     old.removeListener(_update);
+    _detachShortcut();
+    shortcutFailed = false;
     old.holdToTalk(false);
     session = null;
     notifyListeners();
@@ -134,6 +217,7 @@ class VoiceController extends ChangeNotifier with WidgetsBindingObserver {
     _unanswered?.cancel();
     muted?.removeListener(_syncMic);
     session?.removeListener(_update);
+    _detachShortcut();
     session?.dispose();
     session = null;
     super.dispose();
@@ -189,8 +273,8 @@ class VoiceStrip extends StatelessWidget {
                 ? 'Voice connected · Deafened'
                 : controller.talkKey != null && !s.microphoneMuted
                 ? s.muted
-                      ? 'Hold ${controller.talkKey} to talk'
-                      : 'Transmitting · ${controller.talkKey}'
+                      ? 'Hold ${controller.trigger} to talk'
+                      : 'Transmitting · ${controller.trigger}'
                 : s.microphoneMuted
                 ? 'Voice connected · Muted'
                 : 'Voice connected · Mic on';

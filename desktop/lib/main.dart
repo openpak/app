@@ -6,6 +6,7 @@ import 'package:tray_manager/tray_manager.dart';
 import 'package:window_manager/window_manager.dart';
 import 'shared/api.dart';
 import 'members.dart';
+import 'talk_shortcut.dart';
 import 'switcher.dart';
 import 'profile.dart';
 import 'preferences.dart';
@@ -106,6 +107,7 @@ class _DesktopState extends State<Desktop> with TrayListener, WindowListener {
   final muted = ValueNotifier(false);
   late final calls = VoiceController(
     muted: muted,
+    shortcutFactory: desktopShortcut,
     talkKey: widget.prefs.getString('voice.talkKey'),
     saveTalkKey: (key) {
       if (key == null) {
@@ -148,6 +150,10 @@ class _DesktopState extends State<Desktop> with TrayListener, WindowListener {
     if (call != null &&
         calls.talkKey != null &&
         e.logicalKey.keyLabel == calls.talkKey) {
+      if (calls.binding ||
+          (calls.globalTalk && calls.trigger != 'system shortcut')) {
+        return true;
+      }
       if (e is KeyUpEvent) {
         call.holdToTalk(false);
       } else if (signed &&

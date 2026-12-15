@@ -18,7 +18,7 @@ cp .dart_tool/{package*.json,version} "$dir/.dart_tool"
 cp -r linux/{CMakeLists.txt,runner} "$dir/linux"
 cp linux/flutter/*{cmake,txt,cc,h} "$dir/linux/flutter"
 case "${1:-audio}" in
-  audio) cp tool/voice_loopback/loop.dart "$dir/lib" ;;
+  audio) cp tool/voice_loopback/{loop,fake_portal}.dart "$dir/lib" ;;
   video|screen)
     if [[ $1 == screen ]]; then export SHARE_PREVIEW=yes; fi
     export VIDEO_PYTHON="${VIDEO_PYTHON:-$(command -v python3)}"

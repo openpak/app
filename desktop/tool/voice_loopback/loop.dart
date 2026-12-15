@@ -1,4 +1,8 @@
 import 'dart:io';
+import 'package:dbus/dbus.dart';
+import 'package:community/shared/voice_host.dart';
+import 'package:community/talk_shortcut.dart';
+import 'fake_portal.dart';
 import 'package:community/shared/voice_devices.dart';
 import 'dart:convert';
 import 'package:flutter/widgets.dart';
@@ -84,7 +88,13 @@ Future<void> main() async {
     a.devices = devices;
     await a.start();
     stdout.writeln('A started ${a.failure}');
-    await b.start();
+    final host = DBusClient.session();
+    final portal = FakePortal();
+    await host.registerObject(portal);
+    await host.registerObject(Session(portal.session));
+    await host.requestName(PortalShortcut.service);
+    final calls = VoiceController(shortcutFactory: desktopShortcut);
+    await calls.join(b);
     stdout.writeln('B started ${b.failure}');
     for (var i = 0; i < 100; i++) {
       if (a.roster.peers['b']?.linked == true &&
@@ -139,12 +149,18 @@ Future<void> main() async {
         b.toggleMute();
       }
       if (step == 'micOff' || step == 'reverseAgain') b.toggleMute();
-      if (step == 'waiting') b.setPushToTalk(true);
-      if (step == 'held') b.holdToTalk(true);
-      if (step == 'released') b.holdToTalk(false);
+      if (step == 'waiting') {
+        calls.selectTalkKey('F6');
+        await calls.toggleGlobalTalk();
+        if (!calls.globalTalk || calls.trigger != 'F9') exit(5);
+        calls.didChangeAppLifecycleState(AppLifecycleState.inactive);
+      }
+      if (step == 'held') await portal.edge('Activated');
+      if (step == 'released') await portal.edge('Deactivated');
       if (step == 'quit') {
         await a.leave();
-        await b.leave();
+        await calls.leave();
+        await host.close();
       }
       stdout.writeln('STEP $step ${DateTime.now().millisecondsSinceEpoch}');
       await Future.delayed(const Duration(seconds: 3));

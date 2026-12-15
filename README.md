@@ -241,6 +241,10 @@ Use **Voice devices** in the desktop Voice rooms header to select a microphone o
 
 From the desktop Voice rooms header choose **Open mic** or a push-to-talk key (F6–F9). The key setting persists locally and applies before the next join. Hold the selected key with the window focused to send audio. Releasing it, moving focus away, muting, deafening or changing bindings ends transmission. Returning to open mic during a call requires a separate unmute. Leave to release the capture device.
 
+During a connected call, reopen **Voice input mode** and choose **Use during games for this call** to talk while another window has focus. Press the shortcut after switching windows. A single background press stops transmitting after 60 seconds. Release and press again to continue. **Use only in OpenPak**, changing the key, or leaving the call turns off the system shortcut. Mute and deafen still take priority.
+
+Linux uses the Global Shortcuts portal. Approve or assign the shortcut if prompted. The call strip shows the assigned key when available. On Hyprland, run `hyprctl globalshortcuts` while enabled and bind the entry ending in `openpak-push-to-talk` with the compositor’s global dispatcher. OpenPak leaves your compositor settings untouched. On macOS, Input Monitoring permission and standard function keys may be required. On Windows and macOS, avoid choosing a key used by the game. If setup fails, use the key with OpenPak focused.
+
 In a focused desktop window use Ctrl+Shift+M for the microphone or Ctrl+Shift+D for deafen (Command on Mac). The tray also offers both actions during a call.
 
 ### Private calls

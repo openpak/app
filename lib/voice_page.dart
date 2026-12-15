@@ -152,15 +152,38 @@ class _VoicePageState extends State<VoicePage> {
               child: PopupMenuButton<String>(
                 tooltip: 'Voice input mode',
                 initialValue: _controller!.talkKey ?? 'open',
-                onSelected: (mode) => _controller!.selectTalkKey(mode == 'open' ? null : mode),
+                onSelected: (mode) async {
+                  final calls = _controller!;
+                  if (mode != 'global') {
+                    calls.selectTalkKey(mode == 'open' ? null : mode);
+                    return;
+                  }
+                  await calls.toggleGlobalTalk();
+                  if (!context.mounted) return;
+                  if (calls.globalTalk && calls.trigger == 'system shortcut') {
+                    showToast(context, 'Assign OpenPak push to talk in your desktop shortcut settings.');
+                  } else if (calls.shortcutFailed) {
+                    showToast(context, 'System shortcut unavailable. Hold the key with OpenPak focused.');
+                  }
+                },
                 itemBuilder: (_) => [
                   const PopupMenuItem(value: 'open',child: Text('Open microphone')),
                   for (final key in VoiceController.talkKeys)
                     PopupMenuItem(value: key, child: Text('Push to talk · $key')),
-                  const PopupMenuItem(enabled: false,child: Text('Hold the key while OpenPak has focus.')),
+                  if (_controller!.shortcutFactory != null && _controller!.talkKey != null)
+                    PopupMenuItem(
+                      value: 'global',
+                      enabled: s?.connected == true && s?.failure == null,
+                      child: Text(_controller!.binding ? 'Cancel shortcut setup'
+                        : _controller!.globalTalk ? 'Use only in OpenPak'
+                        : s?.connected == true ? 'Use during games for this call' : 'Join a call to use during games'),
+                    ),
+                  PopupMenuItem(enabled: false,child: Text(_controller!.globalTalk
+                    ? 'System shortcut · ${_controller!.trigger}'
+                    : 'Hold the key while OpenPak has focus.')),
                 ],
                 child: Row(mainAxisSize: MainAxisSize.min,children: [
-                  const Icon(Icons.keyboard_outlined,size: 18),
+                  Icon(_controller!.globalTalk ? Icons.public : Icons.keyboard_outlined,size: 18),
                   const SizedBox(width: 6),
                   Text(_controller!.talkKey ?? 'Open mic'),
                   const Icon(Icons.expand_more,size: 18),
