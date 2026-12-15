@@ -243,6 +243,10 @@ From the desktop Voice rooms header choose **Open mic** or a push-to-talk key (F
 
 In a focused desktop window use Ctrl+Shift+M for the microphone or Ctrl+Shift+D for deafen (Command on Mac). The tray also offers both actions during a call.
 
+### Private calls
+
+Use the phone in a DM or joined group to start or join a conversation call. Invitations use the authenticated live socket while the app is connected. Answer within 30 seconds or reopen the conversation to join a running call. Unanswered calls time out after 45 seconds. There is no background push or call history. The caller and recipient need a server with the conversation call endpoint. Normal code rooms work independently.
+
 ### Screen sharing in calls
 
 Desktop users can select **Share screen**, choose a source and check the private preview. Only **Start sharing** advertises the stream. Any room member can select **Watch screen**, including mobile users and later arrivals. Screen and camera have separate peer links and stop controls. System audio is excluded. Stop from the call strip, minimize or leave the room to end capture.

@@ -1690,6 +1690,16 @@ class OpenPakApi {
     return room is Map<String, dynamic> ? VoiceRoom.fromJson(room) : null;
   }
 
+  Future<VoiceRoom?> conversationCall(String target,{required bool group,bool start=false}) async {
+    final body=await _decode(await _http.post(_uri('/me/voice/call'),headers:_headers(json:true),
+      body:jsonEncode({if(group)'group':target else 'peer':target,'start':start})));
+    final data=body['room'];
+    if(data==null)return null;
+    final room=VoiceRoom.fromJson(data as Map<String,dynamic>);
+    if(room.kind!='conversation'||room.code.isEmpty)throw const FormatException('Invalid conversation call');
+    return room;
+  }
+
   /// POST /me/voice/rooms — a new room to share by its code.
   Future<VoiceRoom> createVoiceRoom({bool listed = false}) async {
     final body = await _decode(await _http.post(_uri(listed ? '/me/voice/rooms?listed=true' : '/me/voice/rooms'), headers: _headers()));

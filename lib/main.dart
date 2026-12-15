@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 
 import 'api.dart';
 import 'voice_host.dart';
+import 'private_calls.dart';
 import 'voice_page.dart';
 import 'live.dart';
 import 'dashboard.dart';
@@ -192,6 +193,7 @@ class _OpenPakAppState extends State<OpenPakApp> {
             return ThemePreviewHost(
               controller: _themes,
               child: VoiceStrip(
+                incoming: _api.token==null ? null : IncomingCall(api:_api,calls:_calls),
                 controller: _calls,
                 open: () async {
                   final nav = _navigator.currentState;

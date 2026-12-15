@@ -20,6 +20,7 @@ void main() {
     'chat_page',
     'group_messages',
     'private_file',
+    'private_calls',
     'live',
     'player_avatar',
     'call_video',

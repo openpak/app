@@ -369,12 +369,12 @@ class _VoicePageState extends State<VoicePage> {
       child: Column(
         children: [
           ListTile(
-            title: Text(room.kind=='public'?'Public room ${room.code}':room.isGame ? l.voiceGameRoom(gameName(room.title), room.code) : l.voiceCodeRoom(room.code)),
+            title: Text(room.kind=='conversation'?(room.title=='dm'?'Private call':'Group call'):room.kind=='public'?'Public room ${room.code}':room.isGame ? l.voiceGameRoom(gameName(room.title), room.code) : l.voiceCodeRoom(room.code)),
             subtitle: Text(l.voiceCount(peers.length + 1, room.maxMembers)),
             trailing: Row(mainAxisSize: MainAxisSize.min, children: [
               if (widget.desktop) ScreenShareButton(session: s),
               CameraButton(session: s),
-              IconButton(
+              if(room.kind!='conversation') IconButton(
               tooltip: l.voiceCopyCode,
               icon: const Icon(Icons.copy),
               onPressed: () => copyToClipboard(context, room.code, l.voiceCodeCopied),
@@ -398,7 +398,7 @@ class _VoicePageState extends State<VoicePage> {
                   Padding(
                     padding: const EdgeInsets.all(24),
                     child: Text(
-                      l.voiceAlone(room.code),
+                      room.kind=='conversation'?'Waiting for someone to join…':l.voiceAlone(room.code),
                       textAlign: TextAlign.center,
                       style: TextStyle(color: t.muted),
                     ),

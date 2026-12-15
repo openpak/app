@@ -18,6 +18,7 @@ import 'shared/lobbies.dart';
 import 'shared/l10n.dart';
 import 'shared/voice_page.dart';
 import 'shared/voice_host.dart';
+import 'shared/private_calls.dart';
 import 'shared/live.dart';
 import 'shared/session.dart';
 import 'shared/support_page.dart';
@@ -1926,6 +1927,7 @@ class _DesktopState extends State<Desktop> with TrayListener, WindowListener {
       onPointerSignal: (_) => activity(),
       child: DesktopChrome(
         child: VoiceStrip(
+          incoming: signed ? IncomingCall(api:api,calls:calls,quiet:quiet) : null,
           controller: calls,
           open: () => open('voice'),
           child: child!,

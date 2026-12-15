@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'api.dart';
 import 'private_file.dart';
+import 'private_calls.dart';
 import 'live.dart';
 import 'theme.dart';
 import 'widgets.dart';
@@ -970,6 +971,8 @@ class _GroupConversationState extends State<GroupConversation> {
         ),
         actions: [
           if (loaded && !failed && !managing) ...[
+            if (!searching && !pins)
+              ConversationCall(api:widget.api,target:widget.id,name:title??widget.title,group:true),
             IconButton(
               tooltip: searching ? 'Close search' : 'Search group',
               icon: Icon(searching ? Icons.close : Icons.search),

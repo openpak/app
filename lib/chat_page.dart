@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 
 import 'api.dart';
 import 'private_file.dart';
+import 'private_calls.dart';
 import 'live.dart';
 import 'group_messages.dart';
 import 'package:flutter/services.dart';
@@ -772,6 +773,8 @@ class _ChatPageState extends State<ChatPage> with WidgetsBindingObserver {
                 onChanged: (v) => setState(() => _search = v),
               ),
         actions: [
+          if (_thread == null && !_pins && _search == null)
+            ConversationCall(api: widget.api,target:widget.peer,name:widget.name),
           if (_thread != null || _pins)
             IconButton(
               tooltip: 'Back to conversation',

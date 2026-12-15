@@ -148,6 +148,10 @@ From the prepared desktop checkout with Flutter dependencies installed, set TMPD
 
 The wrapper builds a separate release executable and starts two WebRTC peers with local signaling in a private network. The sandbox hides physical sound devices. It routes a generated tone through a virtual microphone and measures the virtual output. The check covers both directions, microphone mute, individual mute, volume reduction, deafen, restoration and hang-up. It uses no player credentials. Test physical devices and relay connections separately.
 
+### Private calls
+
+Use the phone in a DM or joined group to start or join a conversation call. Invitations use the authenticated live socket while the app is connected. Answer within 30 seconds or reopen the conversation to join a running call. Unanswered calls time out after 45 seconds. There is no background push or call history. The caller and recipient need a server with the conversation call endpoint. Normal code rooms work independently.
+
 ### Screen sharing in calls
 
 Desktop users can select **Share screen**, choose a source and check the private preview. Only **Start sharing** advertises the stream. Any room member can select **Watch screen**, including mobile users and later arrivals. Screen and camera have separate peer links and stop controls. System audio is excluded. Stop from the call strip, minimize or leave the room to end capture.

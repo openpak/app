@@ -1,12 +1,18 @@
 import 'package:flutter/material.dart';
+import 'dart:async';
+import 'api.dart';
 import 'voice.dart';
 import 'voice_devices.dart';
 import 'l10n.dart';
 
 /// The call belongs to the signed-in client, independently of navigation.
 class VoiceController extends ChangeNotifier with WidgetsBindingObserver {
-  VoiceController({this.muted, String? talkKey, this.saveTalkKey})
-    : _talkKey = talkKeys.contains(talkKey) ? talkKey : null {
+  VoiceController({
+    this.sessionFactory = VoiceSession.new,
+    this.muted,
+    String? talkKey,
+    this.saveTalkKey,
+  }) : _talkKey = talkKeys.contains(talkKey) ? talkKey : null {
     muted?.addListener(_syncMic);
   }
   static const talkKeys = ['F6', 'F7', 'F8', 'F9'];
@@ -22,6 +28,16 @@ class VoiceController extends ChangeNotifier with WidgetsBindingObserver {
     notifyListeners();
   }
 
+  final VoiceSession Function(OpenPakApi, String) sessionFactory;
+  Timer? _unanswered;
+  bool _answered = false;
+  Future<void> joinConversation(OpenPakApi api, VoiceRoom room) async {
+    if (session != null || room.kind != 'conversation' || room.code.isEmpty) {
+      return;
+    }
+    await join(sessionFactory(api, room.code));
+  }
+
   final ValueNotifier<bool>? muted;
   final devices = VoiceDevices();
   VoiceSession? session;
@@ -33,6 +49,23 @@ class VoiceController extends ChangeNotifier with WidgetsBindingObserver {
   }
 
   void _update() {
+    final call = session;
+    if (call != null &&
+        call.connected &&
+        call.roster.room?.kind == 'conversation') {
+      if (call.roster.peers.isNotEmpty) {
+        _answered = true;
+        _unanswered?.cancel();
+      } else if (_answered && call.roster.room?.title == 'dm') {
+        scheduleMicrotask(() {
+          if (session == call && call.roster.peers.isEmpty) leave();
+        });
+      } else if (!_answered) {
+        _unanswered ??= Timer(const Duration(seconds: 45), () {
+          if (session == call && !_answered) leave();
+        });
+      }
+    }
     if (muted != null && session != null) {
       muted!.value = session!.microphoneMuted;
     }
@@ -58,6 +91,9 @@ class VoiceController extends ChangeNotifier with WidgetsBindingObserver {
     final old = session;
     if (old == null) return;
     WidgetsBinding.instance.removeObserver(this);
+    _unanswered?.cancel();
+    _unanswered = null;
+    _answered = false;
     old.removeListener(_update);
     old.holdToTalk(false);
     session = null;
@@ -82,6 +118,7 @@ class VoiceController extends ChangeNotifier with WidgetsBindingObserver {
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
+    _unanswered?.cancel();
     muted?.removeListener(_syncMic);
     session?.removeListener(_update);
     session?.dispose();
@@ -105,10 +142,12 @@ class VoiceStrip extends StatelessWidget {
   const VoiceStrip({
     super.key,
     required this.controller,
+    this.incoming,
     required this.open,
     required this.child,
   });
   final VoiceController controller;
+  final Widget? incoming;
   final VoidCallback open;
   final Widget child;
   @override
@@ -117,6 +156,7 @@ class VoiceStrip extends StatelessWidget {
     child: Column(
       children: [
         Expanded(child: child),
+        if (incoming != null) incoming!,
         ListenableBuilder(
           listenable: controller,
           builder: (context, _) {
