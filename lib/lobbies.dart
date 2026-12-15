@@ -58,13 +58,68 @@ class _LobbiesState extends State<Lobbies> {
   void initState() {
     super.initState();
     reload();
-    timer = Timer.periodic(const Duration(seconds: 20), (_) => reload());
+    timer = Timer.periodic(const Duration(seconds: 5), (tick) {
+      if (!TickerMode.valuesOf(context).enabled ||
+          ModalRoute.of(context)?.isCurrent == false) {
+        return;
+      }
+      if (tick.tick % 4 == 0) {
+        reload();
+      } else if (!groups) {
+        refreshServers();
+      }
+    });
   }
 
   @override
   void dispose() {
     timer.cancel();
     super.dispose();
+  }
+
+  Future<void>? pendingServers;
+  Future<void> refreshServers() => pendingServers ??= fetchServers()
+      .whenComplete(() => pendingServers = null);
+
+  Future<void> fetchServers() async {
+    final live = await widget.api.serverLobbies().then<List<Map>?>(
+      (v) => v,
+      onError: (_) => null,
+    );
+    if (!mounted) return;
+    int count(Map g) => (g['rooms'] as List?)?.length ?? 0;
+    unavailable = live?.where((g) => g['available'] != true).length ?? 0;
+    servers =
+        live == null || live.length == unavailable
+              ? null
+              : [
+                  for (final g in live)
+                    if (g['available'] == true)
+                      {
+                        ...g,
+                        'rooms': (g['rooms'] as List? ?? [])
+                            .whereType<Map>()
+                            .where(
+                              (room) =>
+                                  (room['players'] as List?)?.isNotEmpty ==
+                                  true,
+                            )
+                            .toList(),
+                      },
+                ]
+          ?..removeWhere((g) => count(g) == 0)
+          ..sort((a, b) {
+            final byRooms = count(b).compareTo(count(a));
+            return byRooms != 0
+                ? byRooms
+                : a['title'].toString().compareTo(b['title'].toString());
+          });
+    final present = (servers ?? <Map>[])
+        .expand((g) => g['rooms'] as List)
+        .expand((r) => r['players'] as List)
+        .toSet();
+    handles.removeWhere((peer, _) => !present.contains(peer));
+    setState(() {});
   }
 
   Future<void> reload([Map<String, Object>? command]) async {
@@ -74,43 +129,8 @@ class _LobbiesState extends State<Lobbies> {
       if (command != null) {
         await widget.api.community(command);
       }
-      final live = await widget.api.serverLobbies().then<List<Map>?>(
-        (v) => v,
-        onError: (_) => null,
-      );
+      await refreshServers();
       if (!mounted) return;
-      int count(Map g) => (g['rooms'] as List?)?.length ?? 0;
-      unavailable = live?.where((g) => g['available'] != true).length ?? 0;
-      servers =
-          live == null || live.length == unavailable
-                ? null
-                : [
-                    for (final g in live)
-                      if (g['available'] == true)
-                        {
-                          ...g,
-                          'rooms': (g['rooms'] as List? ?? [])
-                              .whereType<Map>()
-                              .where(
-                                (room) =>
-                                    (room['players'] as List?)?.isNotEmpty ==
-                                    true,
-                              )
-                              .toList(),
-                        },
-                  ]
-            ?..removeWhere((g) => count(g) == 0)
-            ..sort((a, b) {
-              final byRooms = count(b).compareTo(count(a));
-              return byRooms != 0
-                  ? byRooms
-                  : a['title'].toString().compareTo(b['title'].toString());
-            });
-      final present = (servers ?? <Map>[])
-          .expand((g) => g['rooms'] as List)
-          .expand((r) => r['players'] as List)
-          .toSet();
-      handles.removeWhere((peer, _) => !present.contains(peer));
       final snapshot = await widget.api.community({'action': 'lobbies'});
       final game = await widget.api.voiceCurrent().catchError((_) => null);
       final peers = await widget.api.friends().catchError((_) => <Friend>[]);
@@ -236,7 +256,8 @@ class _LobbiesState extends State<Lobbies> {
         children: [
           directoryBar(),
           const SizedBox(height: 16),
-          if (busy) const LinearProgressIndicator(),
+          if (busy && (groups || servers == null))
+            const LinearProgressIndicator(),
           if (!groups) ...[
             if (!busy && servers == null)
               const Text('Game servers unavailable. Refresh to retry.'),
@@ -261,8 +282,8 @@ class _LobbiesState extends State<Lobbies> {
                     const SizedBox(height: 6),
                     Text(
                       unavailable == 0
-                          ? 'Checking again every 20 seconds.'
-                          : 'Some servers are unavailable. Checking again every 20 seconds.',
+                          ? 'Players can be in a game without joining a room. Checking every 5 seconds.'
+                          : 'Some servers are unavailable. Checking again every 5 seconds.',
                       textAlign: TextAlign.center,
                     ),
                   ],
@@ -360,7 +381,10 @@ class _LobbiesState extends State<Lobbies> {
       label: label,
       icon: icon,
       selected: groups == group,
-      onTap: () => setState(() => groups = group),
+      onTap: () {
+        setState(() => groups = group);
+        if (!group) refreshServers();
+      },
     );
     final tabs = Row(
       mainAxisSize: MainAxisSize.min,

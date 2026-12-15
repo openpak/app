@@ -463,7 +463,8 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Player 2'), findsOneWidget);
     expect(find.text('You'), findsOneWidget);
-    await tester.tap(find.byTooltip('Refresh lobbies'));
+    await tester.pump(const Duration(seconds: 5));
+    expect(refreshes, 2);
     await tester.pumpAndSettle();
     expect(find.text('ARMS'), findsNothing);
     expect(find.text('No active lobbies'), findsOneWidget);
