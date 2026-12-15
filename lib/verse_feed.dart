@@ -95,8 +95,47 @@ class _VerseFeedState extends State<VerseFeed> {
     return 'https://verse.openpak.org$path';
   }
 
+  final reacting = <String>{};
+
+  Future<void> react(Map post) async {
+    final id = post['id'] as String;
+    if (!reacting.add(id)) return;
+    setState(() {});
+    try {
+      final result = await widget.api.verse({
+        ..._destination(widget.game),
+        'action': post['yeahed'] == true ? 'unyeah' : 'yeah',
+        'post': id,
+      });
+      final updated = (result['posts'] as List).singleWhere(
+        (item) => item['id'] == id,
+      );
+      if (!mounted) return;
+      for (final item in feed?['posts'] ?? const []) {
+        if (item['id'] == id) {
+          item['yeahed'] = updated['yeahed'];
+          item['yeahs'] = updated['yeahs'];
+        }
+      }
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text(
+              'Couldn’t update your reaction. Refresh and try again.',
+            ),
+          ),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => reacting.remove(id));
+    }
+  }
+
   Widget post(Map p) {
     final id = p['id'] as String;
+    final liked = p['yeahed'] == true;
+    final writable = feed?['writable'] == true;
     final hidden = p['spoiler'] == true && !revealed.contains(id);
     final timestamp = DateTime.tryParse(p['created'] ?? '')?.toLocal();
     final loc = MaterialLocalizations.of(context);
@@ -184,18 +223,62 @@ class _VerseFeedState extends State<VerseFeed> {
                     ),
                   ),
             ],
-            if (thread == null)
-              TextButton.icon(
-                icon: const Icon(Icons.chat_bubble_outline, size: 16),
-                label: Text("Replies (${p['replies'] ?? 0})"),
-                onPressed: loading
-                    ? null
-                    : () {
-                        thread = id;
-                        feed = null;
-                        load();
-                      },
-              ),
+            Wrap(
+              spacing: 4,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                if (feed?['canReact'] == true || (p['yeahs'] ?? 0) > 0)
+                  Semantics(
+                    toggled: liked,
+                    child: Tooltip(
+                      message: feed?['canReact'] != true
+                          ? 'Hearts'
+                          : liked
+                          ? 'Remove heart'
+                          : 'Add heart',
+                      child: TextButton.icon(
+                        style: TextButton.styleFrom(
+                          foregroundColor: liked
+                              ? const Color(0xffff8095)
+                              : null,
+                        ),
+                        onPressed:
+                            feed?['canReact'] != true ||
+                                reacting.contains(id) ||
+                                loading
+                            ? null
+                            : () => react(p),
+                        icon: Icon(
+                          liked ? Icons.favorite : Icons.favorite_border,
+                          size: 17,
+                        ),
+                        label: Text("${p['yeahs'] ?? 0}"),
+                      ),
+                    ),
+                  ),
+                if (thread == null && (writable || (p['replies'] ?? 0) > 0))
+                  TextButton.icon(
+                    icon: Icon(
+                      writable
+                          ? Icons.chat_bubble_outline
+                          : Icons.forum_outlined,
+                      size: 16,
+                    ),
+                    label: Text(
+                      writable
+                          ? "Replies (${p['replies'] ?? 0})"
+                          : "View discussion (${p['replies']})",
+                    ),
+                    onPressed: loading
+                        ? null
+                        : () {
+                            thread = id;
+                            feed = null;
+                            load();
+                          },
+                  ),
+              ],
+            ),
           ],
         ),
       ),
@@ -274,9 +357,7 @@ class _VerseFeedState extends State<VerseFeed> {
           TextButton(
             onPressed: () => openExternalUrl(Uri.parse(widget.game.verseUrl)),
             child: const Text('Review the OpenVerse rules before posting ↗'),
-          )
-        else if (feed?['writable'] == false)
-          const Text('This community is read-only.'),
+          ),
         if (loading) const LinearProgressIndicator(),
         if (error)
           TextButton(

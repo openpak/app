@@ -84,3 +84,5 @@ Use the plus buttons beside Games and Platforms to manage local shortcuts per ac
 Use Add video in a post or reply, write a caption and preview before posting. Select Play video to watch. The pilot accepts one MP4 up to 16 MiB and 60 seconds with H.264 up to 1080p and optional AAC. Clips are public. Linux builds require libmpv-dev and playback requires the system libmpv shared library.
 
 The same picker accepts animated GIFs, JPEGs and PNGs up to 8 MiB. A preview card for the first eligible HTTP or HTTPS link displays the domain and a label derived from its path. No external page is fetched until you open it.
+
+OpenVerse hearts are shared between the app and website. Eligible readers can add or remove a heart independently of posting permission. Read-only feeds in the app only offer a discussion link when replies already exist.

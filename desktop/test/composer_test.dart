@@ -9,6 +9,61 @@ import 'package:community/shared/api.dart';
 import 'package:community/shared/verse_feed.dart';
 
 void main() {
+  testWidgets('Updates allows hearts without offering replies', (tester) async {
+    final calls = <String>[];
+    final api = OpenPakApi(
+      baseUrl: 'https://test.invalid',
+      client: MockClient((req) async {
+        final command = jsonDecode(req.body);
+        expect(command['channel'], 'updates');
+        final action = command['action'];
+        calls.add(action);
+        if (action != 'fresh') expect(command['post'], 'p1');
+        return http.Response(
+          jsonEncode({
+            'writable': false,
+            'rules': true,
+            'canReact': true,
+            'posts': [
+              {
+                'id': 'p1',
+                'author': '@pakka',
+                'body': 'News',
+                'replies': 0,
+                'yeahed': action == 'yeah',
+                'yeahs': action == 'yeah' ? 8 : 7,
+              },
+            ],
+          }),
+          200,
+        );
+      }),
+    );
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: desktopTheme(),
+        home: Scaffold(
+          body: VerseFeed(
+            api: api,
+            game: CatalogItem(id: 'updates', kind: 'room', name: '#updates'),
+            votes: const SizedBox.shrink(),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.textContaining('read-only'), findsNothing);
+    expect(find.textContaining('Repl'), findsNothing);
+    expect(find.text('New post'), findsNothing);
+    await tester.tap(find.byTooltip('Add heart'));
+    await tester.pumpAndSettle();
+    expect(find.text('8'), findsOneWidget);
+    await tester.tap(find.byTooltip('Remove heart'));
+    await tester.pumpAndSettle();
+    expect(find.text('7'), findsOneWidget);
+    expect(calls, ['fresh', 'yeah', 'unyeah']);
+  });
+
   test('Clip uploads preserve binary data and Unicode captions', () async {
     final bytes = Uint8List.fromList([0, 255, 1, 128]);
     final command = <String, Object>{
