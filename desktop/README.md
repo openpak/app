@@ -87,6 +87,16 @@ Staff tools include incident and report queues, audit logs, and a ticket desk re
 
 Use the plus buttons beside Games and Platforms to manage local shortcuts per account. The Games picker searches the OpenVerse catalogue. Removing a shortcut preserves the community and its posts. Staff Logs is one filterable timeline. The server decides which events are visible. Ticket attachments open through the site's administrator route in the system browser.
 
+### Format a Community message
+
+In the native app, select text in a DM, group, channel message or OpenVerse draft and open the selection menu. Look under **More** if space is tight. The formatting marks count towards the message limit.
+
+On a keyboard, select text and hold Ctrl (Command on Mac). Press **B** for bold, **I** for italic, **U** for underline, **E** for code, **Shift+X** for strikethrough or **Shift+S** for a spoiler. You can also type `**bold**`, `*italic*`, `__underline__`, `~~strike~~` or `||spoiler||`. Begin a line with `> ` for a quote, `- ` for a bullet or `# ` for a heading.
+
+Select **[spoiler]** to reveal one passage and **[hide]** to cover it again. Inline spoilers are a display preference. The original text remains available when copying or editing a message, and other clients may show it in full. Use the OpenVerse spoiler switch to cover an entire post and its media.
+
+Select a web link to check its destination before opening it. Inline images from external sites are never loaded by the message renderer. OpenVerse omits automatic link cards for messages containing inline spoiler markers or backticks.
+
 ### Community mentions
 
 Type `@` at the start of a message or after a space to see handle suggestions. Keep typing to filter. Tap a handle or use ↑ and ↓, then Enter or Tab to insert it. Escape dismisses the suggestions. Check your message before sending.

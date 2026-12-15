@@ -5,6 +5,7 @@ import 'dart:math';
 import 'package:flutter/material.dart';
 
 import 'api.dart';
+import 'message_body.dart';
 import 'private_file.dart';
 import 'private_calls.dart';
 import 'call_history.dart';
@@ -154,7 +155,9 @@ class _ConversationsPageState extends State<ConversationsPage> {
                       ((names[c.peer] ?? 'Member').toLowerCase().contains(
                             _query,
                           ) ||
-                          chatLine(l, c.newest).toLowerCase().contains(_query)),
+                          messagePreview(
+                            chatLine(l, c.newest),
+                          ).toLowerCase().contains(_query)),
                 )
                 .toList();
             void filter(int index) => setState(() {
@@ -299,8 +302,10 @@ class _ConversationsPageState extends State<ConversationsPage> {
                               drafted(c)
                                   ? 'Draft'
                                   : c.newest.from == c.peer
-                                  ? chatLine(l, c.newest)
-                                  : l.chatFromYou(chatLine(l, c.newest)),
+                                  ? messagePreview(chatLine(l, c.newest))
+                                  : l.chatFromYou(
+                                      messagePreview(chatLine(l, c.newest)),
+                                    ),
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                               style: TextStyle(color: t.muted),
@@ -406,12 +411,9 @@ class _ChatPageState extends State<ChatPage> with WidgetsBindingObserver {
     final message = _byId[id];
     if (message == null) return 'Original unavailable';
     if (message.deleted) return 'Message deleted';
-    return message.body
-        .replaceAll(RegExp(r'\s+'), ' ')
-        .trim()
-        .characters
-        .take(120)
-        .toString();
+    return messagePreview(
+      message.body,
+    ).replaceAll(RegExp(r'\s+'), ' ').trim().characters.take(120).toString();
   }
 
   String? _attemptBody, _nonce;
@@ -591,14 +593,17 @@ class _ChatPageState extends State<ChatPage> with WidgetsBindingObserver {
                   )
                 : SizedBox(
                     width: 420,
-                    child: TextFormField(
-                      initialValue: m.body,
-                      autofocus: true,
-                      minLines: 2,
-                      maxLines: 7,
-                      onChanged: (v) => update(() => value = v),
-                      decoration: const InputDecoration(
-                        labelText: 'Message text',
+                    child: MessageShortcuts(
+                      child: TextFormField(
+                        contextMenuBuilder: messageSelectionMenu,
+                        initialValue: m.body,
+                        autofocus: true,
+                        minLines: 2,
+                        maxLines: 7,
+                        onChanged: (v) => update(() => value = v),
+                        decoration: const InputDecoration(
+                          labelText: 'Message text',
+                        ),
                       ),
                     ),
                   ),
@@ -910,7 +915,10 @@ class _ChatPageState extends State<ChatPage> with WidgetsBindingObserver {
                                   ),
                                 )
                               else
-                                SelectableText(chatLine(l, m)),
+                                MessageBody(
+                                  chatLine(l, m),
+                                  key: ValueKey(m.id),
+                                ),
                               if (!m.deleted && m.filename.isNotEmpty)
                                 PrivateDownload(
                                   name: m.filename,
@@ -1016,9 +1024,10 @@ class _ChatPageState extends State<ChatPage> with WidgetsBindingObserver {
                                           return;
                                         }
                                         _replyTo = null;
-                                        final excerpt = chatLine(l, m)
-                                            .replaceAll(RegExp(r'\s+'), ' ')
-                                            .trim();
+                                        final excerpt =
+                                            messagePreview(chatLine(l, m))
+                                                .replaceAll(RegExp(r'\s+'), ' ')
+                                                .trim();
                                         setState(
                                           () => _quote = excerpt.characters
                                               .take(120)
@@ -1186,18 +1195,21 @@ class _ChatPageState extends State<ChatPage> with WidgetsBindingObserver {
                       controller: _input,
                       focus: _focus,
                       members: [widget.peer],
-                      child: TextField(
-                        controller: _input,
-                        focusNode: _focus,
-                        onChanged: _editing,
-                        autofocus: true,
-                        textInputAction: TextInputAction.send,
-                        onEditingComplete: () {},
-                        minLines: 1,
-                        maxLines: 4,
-                        textCapitalization: TextCapitalization.sentences,
-                        decoration: InputDecoration(hintText: l.chatHint),
-                        onSubmitted: (_) => _send(),
+                      child: MessageShortcuts(
+                        child: TextField(
+                          contextMenuBuilder: messageSelectionMenu,
+                          controller: _input,
+                          focusNode: _focus,
+                          onChanged: _editing,
+                          autofocus: true,
+                          textInputAction: TextInputAction.send,
+                          onEditingComplete: () {},
+                          minLines: 1,
+                          maxLines: 4,
+                          textCapitalization: TextCapitalization.sentences,
+                          decoration: InputDecoration(hintText: l.chatHint),
+                          onSubmitted: (_) => _send(),
+                        ),
                       ),
                     ),
                   ),

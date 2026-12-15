@@ -9,6 +9,7 @@ import 'theme.dart';
 import 'package:intl/intl.dart';
 
 import 'api.dart';
+import 'message_body.dart';
 import 'live.dart';
 import 'player_avatar.dart';
 import 'community_news.dart';
@@ -733,8 +734,9 @@ class _CommunityPageState extends State<CommunityPage> {
             if (mod && p['review'] != null) Text("Pakka · ${p['review']}"),
             if (p['reply'] != null) Text('Reply to #${p['reply']}'),
             if (note.isNotEmpty)
-              SelectableText(
+              MessageBody(
                 note,
+                key: ValueKey(id),
                 style: const TextStyle(fontSize: 15, height: 1.45),
               ),
 
@@ -1770,21 +1772,24 @@ class _CommunityPageState extends State<CommunityPage> {
                         icon: const Icon(Icons.attach_file),
                       ),
                     Expanded(
-                      child: TextField(
-                        controller: draft,
-                        focusNode: composer,
-                        onEditingComplete: () {},
-                        onChanged: (_) {
-                          nonce = null;
-                          if (retrySend) setState(() => retrySend = false);
-                        },
-                        maxLength: 1000,
-                        onSubmitted: (_) => send(),
-                        decoration: InputDecoration(
-                          counterText: '',
-                          hintText: capacity == 0
-                              ? 'Message #$channel'
-                              : 'Room for $capacity',
+                      child: MessageShortcuts(
+                        child: TextField(
+                          contextMenuBuilder: messageSelectionMenu,
+                          controller: draft,
+                          focusNode: composer,
+                          onEditingComplete: () {},
+                          onChanged: (_) {
+                            nonce = null;
+                            if (retrySend) setState(() => retrySend = false);
+                          },
+                          maxLength: 1000,
+                          onSubmitted: (_) => send(),
+                          decoration: InputDecoration(
+                            counterText: '',
+                            hintText: capacity == 0
+                                ? 'Message #$channel'
+                                : 'Room for $capacity',
+                          ),
                         ),
                       ),
                     ),

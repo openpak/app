@@ -4,6 +4,7 @@ import 'dart:math';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'api.dart';
+import 'message_body.dart';
 import 'private_file.dart';
 import 'private_calls.dart';
 import 'live.dart';
@@ -828,12 +829,15 @@ class _GroupConversationState extends State<GroupConversation> {
         builder: (ctx) => AlertDialog(
           title: Text(editing ? 'Edit message' : 'Delete message?'),
           content: editing
-              ? TextFormField(
-                  initialValue: body,
-                  autofocus: true,
-                  minLines: 1,
-                  maxLines: 5,
-                  onChanged: (v) => value = v,
+              ? MessageShortcuts(
+                  child: TextFormField(
+                    contextMenuBuilder: messageSelectionMenu,
+                    initialValue: body,
+                    autofocus: true,
+                    minLines: 1,
+                    maxLines: 5,
+                    onChanged: (v) => value = v,
+                  ),
                 )
               : const Text('This removes the text and reactions for everyone.'),
           actions: [
@@ -950,7 +954,7 @@ class _GroupConversationState extends State<GroupConversation> {
     for (final row in lines) {
       if (row['id'] == reply) {
         if (row['deleted'] == true) return 'Message deleted · cancel reply';
-        return 'Replying to ${name(row["author"])} · ${row["body"]}';
+        return 'Replying to ${name(row["author"])} · ${messagePreview(row["body"])}';
       }
     }
     return 'Replying to an earlier message';
@@ -1190,7 +1194,7 @@ class _GroupConversationState extends State<GroupConversation> {
                                     ),
                                     if (row['reply_to'] != null)
                                       Text(
-                                        '↳ ${row["preview"] ?? "Message deleted"}',
+                                        '↳ ${messagePreview(row["preview"] ?? "Message deleted")}',
                                         maxLines: 2,
                                         overflow: TextOverflow.ellipsis,
                                         style: TextStyle(
@@ -1198,7 +1202,10 @@ class _GroupConversationState extends State<GroupConversation> {
                                           fontSize: 12,
                                         ),
                                       ),
-                                    SelectableText(row['body']),
+                                    MessageBody(
+                                      row['body'],
+                                      key: ValueKey(row['id']),
+                                    ),
                                     if (row['filename'] != null)
                                       PrivateDownload(
                                         name: row['filename'],
@@ -1326,16 +1333,19 @@ class _GroupConversationState extends State<GroupConversation> {
                                 for (final id in members)
                                   if (self != null && id != self) id,
                               ],
-                              child: TextField(
-                                controller: input,
-                                focusNode: composeFocus,
-                                onSubmitted: (_) => send(),
-                                textInputAction: TextInputAction.send,
-                                onChanged: (_) {
-                                  if (retry) setState(() => retry = false);
-                                },
-                                decoration: const InputDecoration(
-                                  hintText: 'Message group',
+                              child: MessageShortcuts(
+                                child: TextField(
+                                  contextMenuBuilder: messageSelectionMenu,
+                                  controller: input,
+                                  focusNode: composeFocus,
+                                  onSubmitted: (_) => send(),
+                                  textInputAction: TextInputAction.send,
+                                  onChanged: (_) {
+                                    if (retry) setState(() => retry = false);
+                                  },
+                                  decoration: const InputDecoration(
+                                    hintText: 'Message group',
+                                  ),
                                 ),
                               ),
                             ),

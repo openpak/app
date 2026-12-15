@@ -1,6 +1,7 @@
 import 'dart:math';
 import 'package:flutter/material.dart';
 import 'api.dart';
+import 'message_body.dart';
 import 'staff_panel.dart';
 
 final postLink = RegExp(r'(^|\n)openpak://post/([1-9][0-9]{0,18})$');
@@ -46,7 +47,7 @@ Future<String?> sharePost(
                 children: [
                   Text('#$source', style: Theme.of(ctx).textTheme.labelLarge),
                   Text(
-                    post['body'],
+                    messagePreview(post['body']),
                     maxLines: 2,
                     overflow: TextOverflow.ellipsis,
                   ),
@@ -151,7 +152,7 @@ class SharedPost extends StatelessWidget {
           dense: true,
           title: Text("#${item['channel']} · Post #${item['id']}"),
           subtitle: Text(
-            item['excerpt'],
+            messagePreview(item['excerpt']),
             maxLines: 2,
             overflow: TextOverflow.ellipsis,
           ),

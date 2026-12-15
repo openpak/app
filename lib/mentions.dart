@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'api.dart';
+import 'message_body.dart';
 import 'live.dart';
 import 'chat_page.dart';
 import 'group_messages.dart';
@@ -189,7 +190,7 @@ class _MentionsPageState extends State<MentionsPage>
                   Text(
                     row['spoiler'] == true
                         ? 'Spoiler · Open thread to reveal'
-                        : row['preview'],
+                        : messagePreview(row['preview']),
                     maxLines: 2,
                     overflow: TextOverflow.ellipsis,
                   ),

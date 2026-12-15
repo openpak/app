@@ -1,3 +1,4 @@
+import 'package:flutter/services.dart';
 import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -118,6 +119,19 @@ void main() {
               .text,
           '@Friend9 ',
         );
+        final input = tester
+            .widget<TextField>(find.byType(TextField).last)
+            .controller!;
+        input.value = const TextEditingValue(
+          text: 'hey there',
+          selection: TextSelection(baseOffset: 4, extentOffset: 9),
+        );
+        await tester.pump();
+        await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
+        await tester.sendKeyEvent(LogicalKeyboardKey.keyB);
+        await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
+        await tester.pumpAndSettle();
+        expect(input.text, 'hey **there**');
         await tester.pumpWidget(const SizedBox());
       },
     );
@@ -155,7 +169,12 @@ void main() {
                 jsonEncode({
                   'writable': true,
                   'posts': [
-                    {'id': 'root', 'body': 'The original', 'author': '@parent'},
+                    {
+                      'id': 'root',
+                      'body':
+                          'The **original** ||https://secret.example/test||',
+                      'author': '@parent',
+                    },
                     {
                       'id': 'reply',
                       'body': 'Hidden reply',
@@ -206,6 +225,11 @@ void main() {
         await tester.pumpAndSettle();
         expect(read, isTrue);
         expect(find.text('Mentioned you'), findsOneWidget);
+        expect(find.text('secret.example'), findsNothing);
+        expect(
+          find.textContaining('The original', findRichText: true),
+          findsOneWidget,
+        );
         expect(find.text('Hidden reply'), findsNothing);
         await tester.tap(find.text('Reveal spoiler'));
         await tester.pumpAndSettle();

@@ -18,6 +18,7 @@ void main() {
     'verse_feed',
     'mentions',
     'mention_picker',
+    'message_body',
     'clip_dialog',
     'chat_page',
     'group_messages',

@@ -6,6 +6,7 @@ import 'clip_dialog.dart';
 import 'package:flutter/material.dart';
 import 'theme.dart';
 import 'api.dart';
+import 'message_body.dart';
 import 'live.dart';
 import 'player_avatar.dart';
 import 'open_url.dart';
@@ -253,8 +254,9 @@ class _VerseFeedState extends State<VerseFeed> {
               )
             else ...[
               if ((p['body'] ?? '') != '')
-                SelectableText(
+                MessageBody(
                   p['body'],
+                  key: ValueKey(id),
                   style: const TextStyle(fontSize: 14, height: 1.45),
                 ),
               _LinkPreview(p['body'] ?? ''),
@@ -762,7 +764,7 @@ class _ComposerState extends State<_Composer> {
                                           label: const Text('Reveal spoiler'),
                                         ),
                                       )
-                                    : SelectableText(
+                                    : MessageBody(
                                         draft.text.trim(),
                                         style: const TextStyle(
                                           fontSize: 15,
@@ -776,27 +778,30 @@ class _ComposerState extends State<_Composer> {
                                 controller: draft,
                                 focus: mentionFocus,
                                 authors: widget.authors,
-                                child: TextField(
-                                  autofocus: true,
-                                  focusNode: mentionFocus,
-                                  controller: draft,
-                                  readOnly: sending,
-                                  maxLength: 280,
-                                  minLines: 5,
-                                  maxLines: 8,
-                                  style: const TextStyle(
-                                    fontSize: 15,
-                                    height: 1.5,
+                                child: MessageShortcuts(
+                                  child: TextField(
+                                    autofocus: true,
+                                    focusNode: mentionFocus,
+                                    contextMenuBuilder: messageSelectionMenu,
+                                    controller: draft,
+                                    readOnly: sending,
+                                    maxLength: 280,
+                                    minLines: 5,
+                                    maxLines: 8,
+                                    style: const TextStyle(
+                                      fontSize: 15,
+                                      height: 1.5,
+                                    ),
+                                    decoration:
+                                        const InputDecoration.collapsed(
+                                          hintText: 'Write a public message',
+                                        ).copyWith(
+                                          counterText: '',
+                                          filled: false,
+                                          focusedBorder: InputBorder.none,
+                                          enabledBorder: InputBorder.none,
+                                        ),
                                   ),
-                                  decoration:
-                                      const InputDecoration.collapsed(
-                                        hintText: 'Write a public message',
-                                      ).copyWith(
-                                        counterText: '',
-                                        filled: false,
-                                        focusedBorder: InputBorder.none,
-                                        enabledBorder: InputBorder.none,
-                                      ),
                                 ),
                               ),
                             if (!preview)
@@ -996,9 +1001,12 @@ class _LinkPreview extends StatelessWidget {
   final String body;
   @override
   Widget build(BuildContext context) {
+    if (body.contains('||') || body.contains(String.fromCharCode(96))) {
+      return const SizedBox.shrink();
+    }
     for (final match in RegExp(r"""https?://[^\s<>"']+""").allMatches(body)) {
       final raw = match.group(0)!.replaceFirst(RegExp(r'[.,;:!?)]+$'), '');
-      final uri = Uri.tryParse(raw);
+      final uri = messageLink(raw);
       if (uri == null ||
           uri.host.isEmpty ||
           uri.userInfo.isNotEmpty ||
@@ -1030,7 +1038,7 @@ class _LinkPreview extends StatelessWidget {
               overflow: TextOverflow.ellipsis,
             ),
             trailing: const Icon(Icons.open_in_new, size: 16),
-            onTap: () => openExternalUrl(uri),
+            onTap: () => confirmMessageLink(context, uri),
           ),
         ),
       );
