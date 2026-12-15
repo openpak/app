@@ -4,6 +4,9 @@ import 'dart:io';
 
 void main() {
   Directory('lib/shared/l10n').createSync(recursive: true);
+  File(
+    'lib/shared/file_drop.dart',
+  ).writeAsStringSync("export '../file_drop.dart';\n");
   for (final name in [
     'api',
     'api_account',

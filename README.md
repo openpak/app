@@ -363,3 +363,7 @@ The trash icon on your own posts and replies in writable communities opens a con
 ## Private OpenVerse reports
 
 Use the flag on another member’s post or reply to submit one of seven reasons and an optional private note of up to 280 characters. The dialog keeps the note on failure. Only a matching target acknowledgement confirms submission.
+
+## Desktop file drops
+
+Drop one file into a desktop DM, private group, writable chat channel or open OpenVerse editor to stage it for review. Mobile keeps the system picker. The desktop preparation step substitutes the native file drop extension for the shared no-op implementation.

@@ -262,3 +262,14 @@ The trash icon on your own posts and replies in writable communities opens a con
 ## Private OpenVerse reports
 
 Run `dart tool/prepare.dart` to sync the shared report dialog. The flag on eligible posts and replies opens a private report form even in read-only feeds. Run `flutter test test/verse_report_test.dart` for narrow and desktop layouts.
+
+## Desktop file drops
+
+Run `dart tool/prepare.dart` and `flutter pub get` before rebuilding the desktop runner with desktop_drop. Test with `flutter test test/file_drop_test.dart`.
+
+Drag one local file over a writable conversation and release it when **Drop to attach** appears. Review the attachment and select **Send** when ready. Remove the current attachment before dropping a replacement.
+
+- DMs, private groups and chat channels with a paperclip accept a PNG, JPEG, TXT or LOG file up to 1 MiB. Use a short filename starting with a letter or number.
+- For public OpenVerse posts and replies, open the editor first. Drop a GIF, PNG or JPEG up to 8 MiB or an MP4 up to 16 MiB. Add a caption and check the destination before publishing.
+
+If the drag source only provides a link or your system restricts access, use the attachment button to select the original file.

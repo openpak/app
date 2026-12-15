@@ -10,13 +10,18 @@ final _filename = RegExp(
   caseSensitive: false,
 );
 
-Future<PrivateFile?> pickPrivateFile(BuildContext context) async {
+Future<PrivateFile?> pickPrivateFile(
+  BuildContext context, [
+  PlatformFile? dropped,
+]) async {
   try {
-    final file = (await FilePicker.platform.pickFiles(
-      type: FileType.custom,
-      allowedExtensions: ['png', 'jpg', 'jpeg', 'log', 'txt'],
-      withData: false,
-    ))?.files.single;
+    final file =
+        dropped ??
+        (await FilePicker.platform.pickFiles(
+          type: FileType.custom,
+          allowedExtensions: ['png', 'jpg', 'jpeg', 'log', 'txt'],
+          withData: false,
+        ))?.files.single;
     if (file == null) return null;
     if (file.size < 1 ||
         file.size > 1048576 ||

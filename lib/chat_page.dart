@@ -1,3 +1,5 @@
+import 'package:file_picker/file_picker.dart';
+import 'file_drop.dart';
 import 'mention_picker.dart';
 import 'dart:async';
 import 'dart:math';
@@ -803,6 +805,26 @@ class _ChatPageState extends State<ChatPage> with WidgetsBindingObserver {
     }
   }
 
+  Future<void> chooseFile([PlatformFile? dropped]) async {
+    final token = widget.api.token;
+    final target = widget.peer;
+
+    final picked = await pickPrivateFile(context, dropped);
+    if (!mounted ||
+        picked == null ||
+        token != widget.api.token ||
+        target != widget.peer ||
+        _sending) {
+      return;
+    }
+    setState(() {
+      file = picked;
+      _attemptBody = null;
+      _nonce = null;
+      _failed = false;
+    });
+  }
+
   @override
   Widget build(BuildContext context) {
     final t = tokensOf(context);
@@ -1218,18 +1240,7 @@ class _ChatPageState extends State<ChatPage> with WidgetsBindingObserver {
                   IconButton(
                     tooltip: 'Attach private file',
                     icon: const Icon(Icons.attach_file),
-                    onPressed: _sending
-                        ? null
-                        : () async {
-                            final picked = await pickPrivateFile(context);
-                            if (!mounted || picked == null || _sending) return;
-                            setState(() {
-                              file = picked;
-                              _attemptBody = null;
-                              _nonce = null;
-                              _failed = false;
-                            });
-                          },
+                    onPressed: _sending ? null : chooseFile,
                   ),
                   Expanded(
                     child: MentionPicker(
@@ -1275,6 +1286,10 @@ class _ChatPageState extends State<ChatPage> with WidgetsBindingObserver {
           ),
         ],
       ),
+    ).withFileDrop(
+      destination: (widget.api.token, widget.peer),
+      enabled: !_sending && file == null,
+      attach: chooseFile,
     );
   }
 }

@@ -1,3 +1,5 @@
+import 'private_file.dart';
+import 'file_drop.dart';
 import 'dart:convert';
 import 'dart:io';
 import 'package:file_picker/file_picker.dart';
@@ -403,36 +405,24 @@ class _CommunityPageState extends State<CommunityPage> {
     }
   }
 
-  Future<void> attach() async {
+  Future<void> attach([PlatformFile? dropped]) async {
     final room = channel;
-    try {
-      final file = (await FilePicker.platform.pickFiles(
-        type: FileType.custom,
-        allowedExtensions: ['png', 'jpg', 'jpeg', 'log', 'txt'],
-        withData: false,
-      ))?.files.single;
-      if (file == null) return;
-      if (file.size == 0 ||
-          file.size > 1048576 ||
-          !RegExp(
-            r'^[a-zA-Z0-9][a-zA-Z0-9_. ()-]{0,95}$',
-          ).hasMatch(file.name)) {
-        notify('Choose a file up to 1 MiB with a short, simple filename.');
-        return;
-      }
-      final bytes = file.bytes ?? await File(file.path!).readAsBytes();
-      if (!mounted || room != channel || snapshot == null || capacity != 0) {
-        return;
-      }
-      setState(() {
-        filename = file.name;
-        fileData = base64Encode(bytes);
-        nonce = null;
-        retrySend = false;
-      });
-    } catch (_) {
-      notify('Unable to open the file.');
+    final token = widget.api.token;
+    final picked = await pickPrivateFile(context, dropped);
+    if (!mounted ||
+        picked == null ||
+        token != widget.api.token ||
+        room != channel ||
+        snapshot == null ||
+        capacity != 0) {
+      return;
     }
+    setState(() {
+      filename = picked.name;
+      fileData = base64Encode(picked.bytes);
+      nonce = null;
+      retrySend = false;
+    });
   }
 
   Future<void> download(Map p) async {
@@ -953,7 +943,7 @@ class _CommunityPageState extends State<CommunityPage> {
         before == 0 &&
         (snapshot?['notices'] ?? []).isEmpty &&
         (snapshot?['appeals'] ?? []).isEmpty;
-    final page = Scaffold(
+    final channelPane = Scaffold(
       appBar: desktop
           ? null
           : AppBar(
@@ -1818,6 +1808,11 @@ class _CommunityPageState extends State<CommunityPage> {
           ],
         ),
       ),
+    );
+    final page = channelPane.withFileDrop(
+      destination: (widget.api.token, channel),
+      enabled: write && capacity == 0 && filename == null,
+      attach: attach,
     );
     if (!desktop) return page;
     return Row(

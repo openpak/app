@@ -1,3 +1,5 @@
+import 'package:file_picker/file_picker.dart';
+import 'file_drop.dart';
 import 'mention_picker.dart';
 import 'dart:async';
 import 'dart:math';
@@ -979,6 +981,30 @@ class _GroupConversationState extends State<GroupConversation> {
 
   String? editedName;
   String name(String id) => id == self ? 'You' : widget.names[id] ?? 'Member';
+  Future<void> chooseFile([PlatformFile? dropped]) async {
+    final token = widget.api.token;
+    final target = widget.id;
+
+    final picked = await pickPrivateFile(context, dropped);
+    if (!mounted ||
+        picked == null ||
+        token != widget.api.token ||
+        target != widget.id ||
+        !loaded ||
+        failed ||
+        managing ||
+        members.length < 2 ||
+        sending) {
+      return;
+    }
+    setState(() {
+      file = picked;
+      attempt = null;
+      nonce = null;
+      retry = false;
+    });
+  }
+
   @override
   Widget build(BuildContext context) {
     final t = tokensOf(context);
@@ -1308,22 +1334,7 @@ class _GroupConversationState extends State<GroupConversation> {
                           IconButton(
                             tooltip: 'Attach private file',
                             icon: const Icon(Icons.attach_file),
-                            onPressed: sending
-                                ? null
-                                : () async {
-                                    final picked = await pickPrivateFile(
-                                      context,
-                                    );
-                                    if (!mounted || picked == null || sending) {
-                                      return;
-                                    }
-                                    setState(() {
-                                      file = picked;
-                                      attempt = null;
-                                      nonce = null;
-                                      retry = false;
-                                    });
-                                  },
+                            onPressed: sending ? null : chooseFile,
                           ),
                           Expanded(
                             child: MentionPicker(
@@ -1366,6 +1377,16 @@ class _GroupConversationState extends State<GroupConversation> {
                   ),
               ],
             ),
+    ).withFileDrop(
+      destination: (widget.api.token, widget.id),
+      enabled:
+          !sending &&
+          loaded &&
+          !failed &&
+          !managing &&
+          members.length > 1 &&
+          file == null,
+      attach: chooseFile,
     );
   }
 }

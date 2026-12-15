@@ -1,3 +1,4 @@
+import 'file_drop.dart';
 import 'mention_picker.dart';
 import 'dart:async';
 import 'package:file_picker/file_picker.dart';
@@ -1025,14 +1026,17 @@ class _ComposerState extends State<_Composer> {
     'jpeg': 'image/jpeg',
     'jpg': 'image/jpeg',
   };
-  Future<void> pickClip() async {
+  Future<void> pickClip([PlatformFile? dropped]) async {
     try {
-      final result = await FilePicker.platform.pickFiles(
-        type: FileType.custom,
-        allowedExtensions: types.keys.toList(),
-      );
-      if (!mounted || result == null || sending) return;
-      final file = result.files.single;
+      final result = dropped == null
+          ? await FilePicker.platform.pickFiles(
+              type: FileType.custom,
+              allowedExtensions: types.keys.toList(),
+            )
+          : null;
+      if (!mounted || sending) return;
+      final file = dropped ?? result?.files.single;
+      if (file == null) return;
       final mime = types[file.extension?.toLowerCase()];
       final image = mime != 'video/mp4';
       if (mime == null ||
@@ -1045,7 +1049,7 @@ class _ComposerState extends State<_Composer> {
         );
         return;
       }
-      final bytes = image ? await file.xFile.readAsBytes() : null;
+      final bytes = image ? file.bytes ?? await file.xFile.readAsBytes() : null;
       if (!mounted || sending) return;
       setState(() {
         savedVideo = null;
@@ -1542,6 +1546,11 @@ class _ComposerState extends State<_Composer> {
           ),
         ),
       ),
+    ).withFileDrop(
+      destination: (widget.api.token, widget.game, widget.parent),
+      enabled: !sending && !preview && clip == null,
+      media: true,
+      attach: pickClip,
     );
   }
 }
