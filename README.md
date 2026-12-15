@@ -232,6 +232,12 @@ In the native app, open **DMs** and select **Search all messages** at the right 
 
 Search downloads up to 12 history pages per batch. A plus beside the count means more history is available. Choose **Search more messages** to continue. The app checks the text on your device without sending your search term or marking results read. Results clear after two minutes without another batch, when the app is hidden, or when a private conversation update arrives. If a conversation is unavailable, retry the search.
 
+### OpenVerse drafts
+
+Close a new post or reply and choose **Save draft**. Open **OpenVerse drafts** from any native feed to resume or delete a draft. The app checks posting access again and keeps replies attached to their original thread. Saving a revision replaces that draft. Publishing or choosing **Discard** removes it. Shared links, spoiler choices and attachments stay with the draft. Keep the original video available and unchanged until you post.
+
+Drafts stay in memory for the current session on this device. You can keep up to 32 OpenVerse drafts with 32 MiB of attachments in total. Sign-out, session replacement or quitting clears them. If you reach a limit, delete another draft or remove the attachment.
+
 ### OpenVerse sharing and search
 
 Choose **Share post** on an OpenVerse post or reply. Use **Copy link** or find a public channel or game. After a posting access check, the composer opens with a link. Add a note above it, review the destination and select **Post to OpenVerse** to publish. The link identifies the original community and discussion. The source text and attachments are not copied. The native app loads a preview using your own access and hides spoiler text. Tap the card to open the original discussion. If access changes or the source disappears, refresh to update the preview.

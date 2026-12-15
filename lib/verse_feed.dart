@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:file_picker/file_picker.dart';
 import 'clip_dialog.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/foundation.dart' show listEquals;
 import 'package:flutter/services.dart';
 import 'theme.dart';
 import 'api.dart';
@@ -13,6 +14,7 @@ import 'player_avatar.dart';
 import 'open_url.dart';
 
 part 'verse_share.dart';
+part 'verse_drafts.dart';
 
 Map<String, Object> _destination(CatalogItem item) =>
     item.kind == 'room' ? {'channel': item.id} : {'game': int.parse(item.id)};
@@ -168,6 +170,45 @@ class _VerseFeedState extends State<VerseFeed> {
     }
   }
 
+  Future<void> openDrafts() async {
+    final posts = _postsFor(widget.api);
+    final selection = await showDialog<(_SavedPost, String?)>(
+      context: context,
+      useRootNavigator: false,
+      builder: (_) => _DraftList(widget.api),
+    );
+    if (!mounted || posts != _postsFor(widget.api)) return;
+    setState(() {});
+    if (selection == null) return;
+    final (saved, source) = selection;
+    if (!posts.contains(saved)) return;
+    final posted = await showDialog<bool>(
+      context: context,
+      useRootNavigator: false,
+      barrierDismissible: false,
+      builder: (_) => _Composer(
+        api: widget.api,
+        game: saved.game,
+        parent: saved.parent,
+        authors: const {},
+        saved: saved,
+        source: source,
+      ),
+    );
+    if (!mounted) return;
+    setState(() {});
+    if (posted == true) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Published to ${saved.game.name}')),
+      );
+      if (widget.game.id == saved.game.id &&
+          widget.game.kind == saved.game.kind &&
+          !loading) {
+        await load();
+      }
+    }
+  }
+
   Future<void> compose() async {
     final posted = await showDialog<bool>(
       context: context,
@@ -184,7 +225,11 @@ class _VerseFeedState extends State<VerseFeed> {
         },
       ),
     );
-    if (!mounted || posted != true) return;
+    if (!mounted) return;
+    if (posted != true) {
+      setState(() {});
+      return;
+    }
     if (thread == null) {
       popular = false;
       page = 1;
@@ -280,6 +325,7 @@ class _VerseFeedState extends State<VerseFeed> {
         initialLink: ref.uri.toString(),
       ),
     );
+    if (mounted && posted != true) setState(() {});
     if (mounted && posted == true) {
       ScaffoldMessenger.of(
         context,
@@ -552,6 +598,15 @@ class _VerseFeedState extends State<VerseFeed> {
               onPressed: loading ? null : load,
               icon: const Icon(Icons.refresh, size: 18),
             ),
+            IconButton(
+              tooltip: 'OpenVerse drafts',
+              icon: Badge.count(
+                count: _postsFor(widget.api).length,
+                isLabelVisible: _postsFor(widget.api).isNotEmpty,
+                child: const Icon(Icons.drafts_outlined, size: 18),
+              ),
+              onPressed: openDrafts,
+            ),
             if (feed?['writable'] == true)
               FilledButton.icon(
                 style: FilledButton.styleFrom(
@@ -774,12 +829,16 @@ class _Composer extends StatefulWidget {
     required this.parent,
     required this.authors,
     this.initialLink,
+    this.saved,
+    this.source,
   });
   final OpenPakApi api;
   final CatalogItem game;
   final String? parent;
   final Map<String, String?> authors;
   final String? initialLink;
+  final _SavedPost? saved;
+  final String? source;
   @override
   State<_Composer> createState() => _ComposerState();
 }
@@ -787,10 +846,25 @@ class _Composer extends StatefulWidget {
 class _ComposerState extends State<_Composer> {
   final mentionFocus = FocusNode();
   final draft = TextEditingController();
+  late final List<_SavedPost> posts;
+  Uint8List? savedVideo;
   @override
   void initState() {
     super.initState();
-    if (widget.initialLink != null) {
+    posts = _postsFor(widget.api);
+    final saved = widget.saved;
+    if (saved != null && posts.contains(saved)) {
+      draft.text = saved.text;
+      draft.selection = TextSelection.collapsed(offset: draft.text.length);
+      spoiler = saved.spoiler;
+      clip = saved.file;
+      type = saved.mime;
+      if (type == 'video/mp4') {
+        savedVideo = saved.bytes;
+      } else {
+        imageBytes = saved.bytes;
+      }
+    } else if (widget.initialLink != null) {
       draft.text = '\n${widget.initialLink}';
       draft.selection = const TextSelection.collapsed(offset: 0);
     }
@@ -840,6 +914,7 @@ class _ComposerState extends State<_Composer> {
       final bytes = image ? await file.xFile.readAsBytes() : null;
       if (!mounted || sending) return;
       setState(() {
+        savedVideo = null;
         imageBytes = bytes;
         type = mime;
         clip = file;
@@ -859,6 +934,7 @@ class _ComposerState extends State<_Composer> {
       problem = null;
     });
     try {
+      if (posts != _postsFor(widget.api)) throw StateError('Session changed');
       final command = <String, Object>{
         ..._destination(widget.game),
         'action': widget.parent == null ? 'post' : 'reply',
@@ -870,15 +946,23 @@ class _ComposerState extends State<_Composer> {
         await widget.api.verse(command);
       } else {
         final file = clip!.xFile;
-        if (await file.length() > 16 * 1024 * 1024) {
+        if (imageBytes == null && await file.length() > 16 * 1024 * 1024) {
           throw const FormatException();
         }
-        await widget.api.verseClip(
-          command,
-          imageBytes ?? await file.readAsBytes(),
-          type: type,
-        );
+        final bytes = imageBytes ?? await file.readAsBytes();
+        if (savedVideo != null && !listEquals(savedVideo, bytes)) {
+          if (mounted) {
+            setState(() {
+              sending = false;
+              problem = 'Video changed. Remove it and select it again.';
+            });
+          }
+          return;
+        }
+        if (posts != _postsFor(widget.api)) throw StateError('Session changed');
+        await widget.api.verseClip(command, bytes, type: type);
       }
+      posts.remove(widget.saved);
       if (mounted) Navigator.pop(context, true);
     } catch (e) {
       if (mounted) {
@@ -897,28 +981,104 @@ class _ComposerState extends State<_Composer> {
   }
 
   bool preview = false, revealed = false;
+  bool saving = false;
+  Future<void> save() async {
+    setState(() {
+      saving = true;
+      sending = true;
+    });
+    try {
+      final others = posts.where((d) => d != widget.saved);
+      if (others.length >= 32 ||
+          others.fold<int>(0, (n, d) => n + (d.bytes?.length ?? 0)) +
+                  (clip?.size ?? 0) >
+              32 * 1024 * 1024) {
+        setState(
+          () => problem =
+              'Drafts are full. Delete another draft or remove the attachment.',
+        );
+        return;
+      }
+      if (clip != null &&
+          imageBytes == null &&
+          savedVideo == null &&
+          await clip!.xFile.length() != clip!.size) {
+        throw const FormatException();
+      }
+      final bytes = imageBytes ?? savedVideo ?? await clip?.xFile.readAsBytes();
+      if (!mounted || posts != _postsFor(widget.api)) return;
+      if (bytes != null && bytes.length != clip!.size) {
+        throw const FormatException();
+      }
+      posts.remove(widget.saved);
+      posts.insert(
+        0,
+        _SavedPost(
+          widget.game,
+          widget.parent,
+          draft.text,
+          spoiler,
+          clip,
+          type,
+          bytes,
+        ),
+      );
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(const SnackBar(content: Text('OpenVerse draft saved')));
+      Navigator.pop(context);
+    } catch (_) {
+      if (mounted) {
+        setState(
+          () => problem =
+              'Could not save this attachment. Remove it or choose it again.',
+        );
+      }
+    } finally {
+      if (mounted) {
+        setState(() {
+          saving = false;
+          sending = false;
+        });
+      }
+    }
+  }
+
   Future<void> close() async {
     if (sending) return;
-    if (clip != null || draft.text.trim().isNotEmpty) {
-      final discard = await showDialog<bool>(
+    if (widget.saved != null || clip != null || draft.text.trim().isNotEmpty) {
+      final action = await showDialog<String>(
         context: context,
         useRootNavigator: false,
         builder: (ctx) => AlertDialog(
-          title: const Text('Discard draft?'),
-          content: const Text('Your message hasn’t been posted.'),
+          title: const Text('Save draft?'),
+          content: const Text(
+            'Keep this draft until you sign out or quit. Nothing will be posted.',
+          ),
           actions: [
             TextButton(
-              onPressed: () => Navigator.pop(ctx, false),
+              onPressed: () => Navigator.pop(ctx),
               child: const Text('Keep editing'),
             ),
-            FilledButton(
-              onPressed: () => Navigator.pop(ctx, true),
+            TextButton(
+              onPressed: () => Navigator.pop(ctx, 'discard'),
               child: const Text('Discard'),
+            ),
+            FilledButton(
+              onPressed: clip == null && draft.text.trim().isEmpty
+                  ? null
+                  : () => Navigator.pop(ctx, 'save'),
+              child: const Text('Save draft'),
             ),
           ],
         ),
       );
-      if (!mounted || discard != true) return;
+      if (!mounted || action == null) return;
+      if (action == 'save') {
+        await save();
+        return;
+      }
+      posts.remove(widget.saved);
     }
     Navigator.pop(context);
   }
@@ -942,7 +1102,11 @@ class _ComposerState extends State<_Composer> {
     final compact = MediaQuery.sizeOf(context).width < 450;
     final pad = compact ? 12.0 : 20.0;
     return PopScope(
-      canPop: !sending && clip == null && draft.text.trim().isEmpty,
+      canPop:
+          widget.saved == null &&
+          !sending &&
+          clip == null &&
+          draft.text.trim().isEmpty,
       onPopInvokedWithResult: (didPop, _) {
         if (!didPop) close();
       },
@@ -1011,6 +1175,13 @@ class _ComposerState extends State<_Composer> {
                           ),
                         ],
                       ),
+                      if (widget.source != null)
+                        Text(
+                          'Replying to ${widget.source}',
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(color: muted),
+                        ),
                       const SizedBox(height: 16),
                       Container(
                         decoration: BoxDecoration(
@@ -1114,6 +1285,7 @@ class _ComposerState extends State<_Composer> {
                                       onPressed: sending
                                           ? null
                                           : () => setState(() {
+                                              savedVideo = null;
                                               clip = null;
                                               imageBytes = null;
                                             }),
@@ -1219,7 +1391,9 @@ class _ComposerState extends State<_Composer> {
                       icon: const Icon(Icons.send_rounded, size: 17),
                       label: Text(
                         sending
-                            ? 'Posting…'
+                            ? saving
+                                  ? 'Saving…'
+                                  : 'Posting…'
                             : reply
                             ? 'Post reply'
                             : compact
