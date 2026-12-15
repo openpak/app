@@ -4,18 +4,36 @@ import 'l10n.dart';
 
 /// The call belongs to the signed-in client, independently of navigation.
 class VoiceController extends ChangeNotifier with WidgetsBindingObserver {
-  VoiceController({this.muted}) {
+  VoiceController({this.muted, String? talkKey, this.saveTalkKey})
+    : _talkKey = talkKeys.contains(talkKey) ? talkKey : null {
     muted?.addListener(_syncMic);
   }
+  static const talkKeys = ['F6', 'F7', 'F8', 'F9'];
+  final ValueChanged<String?>? saveTalkKey;
+  String? _talkKey;
+  String? get talkKey => _talkKey;
+  void selectTalkKey(String? key) {
+    if (key == _talkKey || (key != null && !talkKeys.contains(key))) return;
+    session?.holdToTalk(false);
+    _talkKey = key;
+    session?.setPushToTalk(key != null);
+    saveTalkKey?.call(key);
+    notifyListeners();
+  }
+
   final ValueNotifier<bool>? muted;
   VoiceSession? session;
   void _syncMic() {
     final s = session;
-    if (s != null && muted != null && s.muted != muted!.value) s.toggleMute();
+    if (s != null && muted != null && s.microphoneMuted != muted!.value) {
+      s.toggleMute();
+    }
   }
 
   void _update() {
-    if (muted != null && session != null) muted!.value = session!.muted;
+    if (muted != null && session != null) {
+      muted!.value = session!.microphoneMuted;
+    }
     notifyListeners();
   }
 
@@ -25,6 +43,7 @@ class VoiceController extends ChangeNotifier with WidgetsBindingObserver {
       return;
     }
     WidgetsBinding.instance.addObserver(this);
+    next.setPushToTalk(_talkKey != null);
     session = next;
     next.addListener(_update);
     _syncMic();
@@ -36,8 +55,9 @@ class VoiceController extends ChangeNotifier with WidgetsBindingObserver {
     final old = session;
     if (old == null) return;
     WidgetsBinding.instance.removeObserver(this);
-    session = null;
     old.removeListener(_update);
+    old.holdToTalk(false);
+    session = null;
     notifyListeners();
     try {
       await old.leave();
@@ -48,6 +68,7 @@ class VoiceController extends ChangeNotifier with WidgetsBindingObserver {
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state != AppLifecycleState.resumed) session?.holdToTalk(false);
     if (state == AppLifecycleState.hidden ||
         state == AppLifecycleState.paused ||
         state == AppLifecycleState.detached) {
@@ -106,7 +127,11 @@ class VoiceStrip extends StatelessWidget {
                 ? 'Connecting to voice…'
                 : s.deafened
                 ? 'Voice connected · Deafened'
-                : s.muted
+                : controller.talkKey != null && !s.microphoneMuted
+                ? s.muted
+                      ? 'Hold ${controller.talkKey} to talk'
+                      : 'Transmitting · ${controller.talkKey}'
+                : s.microphoneMuted
                 ? 'Voice connected · Muted'
                 : 'Voice connected · Mic on';
             return Material(
@@ -163,10 +188,10 @@ class VoiceStrip extends StatelessWidget {
                       IconButton(
                         onPressed: s.toggleMute,
                         icon: Icon(
-                          s.muted ? Icons.mic_off : Icons.mic,
+                          s.microphoneMuted ? Icons.mic_off : Icons.mic,
                           semanticLabel: s.deafened
                               ? 'Unmute and undeafen'
-                              : s.muted
+                              : s.microphoneMuted
                               ? l.voiceUnmute
                               : l.voiceMute,
                         ),

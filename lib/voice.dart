@@ -190,8 +190,32 @@ class VoiceSession extends ChangeNotifier {
   final _detector = SpeakingDetector();
   final playback = VoicePlayback();
   bool get deafened => playback.deafened;
-  bool _restoreMic = false;
+  // The actual WebRTC track gate differs from an explicit microphone mute
+  // while waiting for the push-to-talk key.
   bool muted = false;
+  bool _manualMute = false;
+  bool get microphoneMuted => _manualMute || deafened;
+  bool _push = false;
+  bool _held = false;
+
+  void setPushToTalk(bool enabled) {
+    if (_closed || enabled == _push) return;
+    _held = false;
+    _push = enabled;
+    // Switching to open mic always requires a separate unmute.
+    if (!enabled) _manualMute = true;
+    _syncGate();
+  }
+
+  void holdToTalk(bool down) {
+    if (_closed || !_push || down == _held) return;
+    if (down && (!connected || failure != null || microphoneMuted)) return;
+    _held = down;
+    _syncGate();
+  }
+
+  void _syncGate() => _applyMute(microphoneMuted || (_push && !_held));
+
   bool speaker = true;
   bool get speaking => _detector.speaking;
 
@@ -285,26 +309,24 @@ class VoiceSession extends ChangeNotifier {
 
   void toggleDeafen() {
     if (_closed) return;
-    if (!deafened) {
-      _restoreMic = !muted;
-      playback.setDeafened(true);
-      _applyMute(true);
-    } else {
-      playback.setDeafened(false);
-      _applyMute(!_restoreMic);
-    }
+    _held = false;
+    playback.setDeafened(!deafened);
+    _syncGate();
   }
 
-  /// Closing to tray must mute even if deafen already muted the sender.
   void muteForTray() {
-    _restoreMic = false;
-    if (!_closed && !muted) _applyMute(true);
+    if (_closed) return;
+    _held = false;
+    _manualMute = true;
+    _syncGate();
   }
 
   void toggleMute() {
     if (_closed) return;
+    _held = false;
+    _manualMute = !microphoneMuted;
     if (deafened) playback.setDeafened(false);
-    _applyMute(!muted);
+    _syncGate();
   }
 
   void _applyMute(bool value) {

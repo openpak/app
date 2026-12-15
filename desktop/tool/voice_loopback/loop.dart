@@ -104,6 +104,9 @@ Future<void> main() async {
       'reverse',
       'micOff',
       'reverseAgain',
+      'waiting',
+      'held',
+      'released',
       'quit',
     ]) {
       if (step == 'silent') b.adjustPeer('a', silence: true);
@@ -117,6 +120,9 @@ Future<void> main() async {
         b.toggleMute();
       }
       if (step == 'micOff' || step == 'reverseAgain') b.toggleMute();
+      if (step == 'waiting') b.setPushToTalk(true);
+      if (step == 'held') b.holdToTalk(true);
+      if (step == 'released') b.holdToTalk(false);
       if (step == 'quit') {
         await a.leave();
         await b.leave();

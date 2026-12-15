@@ -37,5 +37,5 @@ if test -f feed.py; then
   grep -F 'STOPPED' app.log
   exit 0
 fi
-ffmpeg -loglevel error -re -f lavfi -i "sine=frequency=523:sample_rate=48000:duration=65" -f s16le - | paplay --raw --rate=48000 --channels=1 -d synthetic &
-timeout 60 python3 measure.py
+ffmpeg -loglevel error -re -f lavfi -i "sine=frequency=523:sample_rate=48000:duration=85" -f s16le - | paplay --raw --rate=48000 --channels=1 -d synthetic &
+timeout 80 python3 measure.py

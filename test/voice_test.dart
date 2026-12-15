@@ -44,6 +44,47 @@ class _FakeSession extends VoiceSession {
 }
 
 void main() {
+  testWidgets('Desktop input menu applies before joining and persists the key', (tester) async {
+    final api=OpenPakApi(baseUrl:'https://openpak.test',token:'t',client:MockClient((req) async =>
+        req.url.path.endsWith('/rooms')?_json({'rooms':[{'code':'PQRS22','count':2,'capacity':8}]}):_json({})));
+    String? saved;
+    final calls=VoiceController(saveTalkKey:(k)=>saved=k);
+    await tester.pumpWidget(localizedApp(home:VoiceHost(controller:calls,
+      child:VoicePage(api:api,desktop:true,sessionFactory:_FakeSession.new)),theme:openPakDark()));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Voice input mode'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Push to talk · F7'));
+    await tester.pumpAndSettle();
+    expect(saved,'F7');
+    await tester.tap(find.text('Join room'));
+    await tester.pumpAndSettle();
+    final s=calls.session!;
+    expect(s.muted,isTrue);
+    s.holdToTalk(true);
+    expect(s.muted,isFalse);
+    s.toggleDeafen();
+    s.holdToTalk(true);
+    expect(s.muted,isTrue);
+    s.toggleDeafen();
+    expect(s.muted,isTrue);
+    s.toggleMute();
+    s.holdToTalk(true);
+    expect(s.muted,isTrue);
+    s.toggleMute();
+    expect(s.muted,isTrue);
+    s.holdToTalk(true);
+    expect(s.muted,isFalse);
+    calls.selectTalkKey('F8');
+    expect(s.muted,isTrue);
+    calls.selectTalkKey(null);
+    expect(s.muted,isTrue);
+    expect(saved,isNull);
+    await calls.leave();
+    await tester.pumpWidget(const SizedBox());
+    calls.dispose();
+    _FakeSession.started.clear();
+  });
   testWidgets('A call survives route disposal and stays controllable while browsing', (tester) async {
     final api=OpenPakApi(baseUrl:'https://openpak.test',token:'t',client:MockClient((req) async =>
         req.url.path.endsWith('/rooms')?_json({'rooms':[{'code':'PQRS22','count':2,'capacity':8}]}):_json({})));

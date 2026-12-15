@@ -129,7 +129,29 @@ class _VoicePageState extends State<VoicePage> {
     final s = _session;
     return Scaffold(
         extendBodyBehindAppBar: true,
-        appBar: glassAppBar(title: Text(l.voiceTitle)),
+        appBar: glassAppBar(title: Text(l.voiceTitle), actions: [
+          if (widget.desktop)
+            Padding(
+              padding: const EdgeInsets.only(right: 12),
+              child: PopupMenuButton<String>(
+                tooltip: 'Voice input mode',
+                initialValue: _controller!.talkKey ?? 'open',
+                onSelected: (mode) => _controller!.selectTalkKey(mode == 'open' ? null : mode),
+                itemBuilder: (_) => [
+                  const PopupMenuItem(value: 'open',child: Text('Open microphone')),
+                  for (final key in VoiceController.talkKeys)
+                    PopupMenuItem(value: key, child: Text('Push to talk · $key')),
+                  const PopupMenuItem(enabled: false,child: Text('Hold the key while OpenPak has focus.')),
+                ],
+                child: Row(mainAxisSize: MainAxisSize.min,children: [
+                  const Icon(Icons.keyboard_outlined,size: 18),
+                  const SizedBox(width: 6),
+                  Text(_controller!.talkKey ?? 'Open mic'),
+                  const Icon(Icons.expand_more,size: 18),
+                ]),
+              ),
+            ),
+        ]),
         // A Builder, so the body's context sees the header it scrolls under.
         body: Builder(builder: (context) => s == null ? _lobby(context) : _call(context, s)),
     );
@@ -385,13 +407,13 @@ class _VoicePageState extends State<VoicePage> {
                   Expanded(
                     child: FilledButton.icon(
                       // A plain backgroundBuilder, or the theme's gradient paints over the red.
-                      style: s.muted
+                      style: s.microphoneMuted
                           ? FilledButton.styleFrom(
                               backgroundColor: t.bad,
                             ).copyWith(backgroundBuilder: (_, _, child) => child!)
                           : null,
-                      icon: Icon(s.muted ? Icons.mic_off : Icons.mic),
-                      label: Text(s.deafened ? 'Unmute both' : s.muted ? l.voiceUnmute : l.voiceMute, maxLines: 1, overflow: TextOverflow.ellipsis),
+                      icon: Icon(s.microphoneMuted ? Icons.mic_off : Icons.mic),
+                      label: Text(s.deafened ? 'Unmute both' : s.microphoneMuted ? l.voiceUnmute : l.voiceMute, maxLines: 1, overflow: TextOverflow.ellipsis),
                       onPressed: s.toggleMute,
                     ),
                   ),

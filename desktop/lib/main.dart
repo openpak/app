@@ -103,7 +103,17 @@ class _DesktopState extends State<Desktop> with TrayListener, WindowListener {
   String? section;
   Account? user;
   final muted = ValueNotifier(false);
-  late final calls = VoiceController(muted: muted);
+  late final calls = VoiceController(
+    muted: muted,
+    talkKey: widget.prefs.getString('voice.talkKey'),
+    saveTalkKey: (key) {
+      if (key == null) {
+        widget.prefs.remove('voice.talkKey');
+      } else {
+        widget.prefs.setString('voice.talkKey', key);
+      }
+    },
+  );
   Future<void> loadUser() async {
     final token = api.token;
     try {
@@ -134,6 +144,24 @@ class _DesktopState extends State<Desktop> with TrayListener, WindowListener {
     activity();
     final keyboard = HardwareKeyboard.instance;
     final call = calls.session;
+    if (call != null &&
+        calls.talkKey != null &&
+        e.logicalKey.keyLabel == calls.talkKey) {
+      if (e is KeyUpEvent) {
+        call.holdToTalk(false);
+      } else if (signed &&
+          !hidden &&
+          !e.synthesized &&
+          e is KeyDownEvent &&
+          WidgetsBinding.instance.lifecycleState == AppLifecycleState.resumed &&
+          !keyboard.isControlPressed &&
+          !keyboard.isAltPressed &&
+          !keyboard.isShiftPressed &&
+          !keyboard.isMetaPressed) {
+        call.holdToTalk(true);
+      }
+      return true;
+    }
     if (signed &&
         call != null &&
         call.failure == null &&
@@ -986,7 +1014,7 @@ class _DesktopState extends State<Desktop> with TrayListener, WindowListener {
     final session = calls.session;
     final next = (
       session != null && session.failure == null,
-      session?.muted ?? false,
+      session?.microphoneMuted ?? false,
       session?.deafened ?? false,
     );
     if (_lastVoice == next) return;
@@ -1058,7 +1086,13 @@ class _DesktopState extends State<Desktop> with TrayListener, WindowListener {
   }
 
   @override
-  void onWindowMinimize() => calls.session?.suspendVideo();
+  void onWindowBlur() => calls.session?.holdToTalk(false);
+
+  @override
+  void onWindowMinimize() {
+    calls.session?.holdToTalk(false);
+    calls.session?.suspendVideo();
+  }
 
   @override
   void onWindowClose() async {

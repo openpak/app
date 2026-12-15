@@ -59,7 +59,7 @@ with open("app.log") as log:
     assert "voice: " not in log.read(), "WebRTC signaling error"
 assert all(
     results[k] > 20
-    for k in ["heard", "restored", "undeafened", "normal", "reverse", "reverseAgain"]
+    for k in ["heard", "restored", "undeafened", "normal", "reverse", "reverseAgain", "held"]
 )
-assert all(0 <= results[k] < 5 for k in ["silent", "deafened", "micOff", "quit"])
+assert all(0 <= results[k] < 5 for k in ["silent", "deafened", "micOff", "waiting", "released", "quit"])
 assert 0 <= results["quiet"] < 0.4 * results["normal"]
