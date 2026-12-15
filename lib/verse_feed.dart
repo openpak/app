@@ -1,3 +1,4 @@
+import 'mention_picker.dart';
 import 'dart:async';
 import 'dart:typed_data';
 import 'package:file_picker/file_picker.dart';
@@ -115,8 +116,16 @@ class _VerseFeedState extends State<VerseFeed> {
       context: context,
       useRootNavigator: false,
       barrierDismissible: false,
-      builder: (_) =>
-          _Composer(api: widget.api, game: widget.game, parent: thread),
+      builder: (_) => _Composer(
+        api: widget.api,
+        game: widget.game,
+        parent: thread,
+        authors: {
+          for (final p in feed?['posts'] ?? const [])
+            if (p['author'] is String && p['official'] != true)
+              p['author']: media(p['avatar']),
+        },
+      ),
     );
     if (!mounted || posted != true) return;
     if (thread == null) {
@@ -337,8 +346,12 @@ class _VerseFeedState extends State<VerseFeed> {
   @override
   Widget build(BuildContext context) {
     final posts = (feed?['posts'] as List? ?? []).cast<Map>();
-    final target = thread != null && thread == widget.initialThread ? widget.mention : null;
-    final highlighted = target == null ? null : posts.where((p) => p['id'] == target).firstOrNull;
+    final target = thread != null && thread == widget.initialThread
+        ? widget.mention
+        : null;
+    final highlighted = target == null
+        ? null
+        : posts.where((p) => p['id'] == target).firstOrNull;
     return ListView(
       key: ValueKey((widget.game.id, thread, page, popular)),
       padding: const EdgeInsets.fromLTRB(14, 10, 14, 18),
@@ -431,18 +444,26 @@ class _VerseFeedState extends State<VerseFeed> {
             child: Center(child: Text('No posts yet in this community.')),
           ),
         if (highlighted != null) ...[
-          const Text('Mentioned you', style: TextStyle(fontWeight: FontWeight.bold)),
+          const Text(
+            'Mentioned you',
+            style: TextStyle(fontWeight: FontWeight.bold),
+          ),
           ColoredBox(
             color: Theme.of(context).colorScheme.primary.withValues(alpha: .08),
             child: post(highlighted),
           ),
-          if (posts.length > 1) const Padding(
-            padding: EdgeInsets.symmetric(vertical: 10),
-            child: Text('Thread', style: TextStyle(fontWeight: FontWeight.bold)),
-          ),
+          if (posts.length > 1)
+            const Padding(
+              padding: EdgeInsets.symmetric(vertical: 10),
+              child: Text(
+                'Thread',
+                style: TextStyle(fontWeight: FontWeight.bold),
+              ),
+            ),
         ] else if (target != null && !loading && !error)
           const Text('This mention is no longer available.'),
-        for (final item in posts) if (item != highlighted) post(item),
+        for (final item in posts)
+          if (item != highlighted) post(item),
         if (thread == null)
           Row(
             children: [
@@ -481,20 +502,31 @@ class _Composer extends StatefulWidget {
     required this.api,
     required this.game,
     required this.parent,
+    required this.authors,
   });
   final OpenPakApi api;
   final CatalogItem game;
   final String? parent;
+  final Map<String, String?> authors;
   @override
   State<_Composer> createState() => _ComposerState();
 }
 
 class _ComposerState extends State<_Composer> {
+  final mentionFocus = FocusNode();
   final draft = TextEditingController();
+  @override
+  void initState() {
+    super.initState();
+    draft.addListener(_refresh);
+  }
+
+  void _refresh() => setState(() {});
   bool spoiler = false, sending = false;
   String? problem;
   @override
   void dispose() {
+    mentionFocus.dispose();
     draft.dispose();
     super.dispose();
   }
@@ -739,30 +771,39 @@ class _ComposerState extends State<_Composer> {
                                       ),
                               )
                             else
-                              TextField(
-                                autofocus: true,
+                              MentionPicker(
+                                api: widget.api,
                                 controller: draft,
-                                readOnly: sending,
-                                maxLength: 280,
-                                minLines: 5,
-                                maxLines: 8,
-                                style: const TextStyle(
-                                  fontSize: 15,
-                                  height: 1.5,
+                                focus: mentionFocus,
+                                authors: widget.authors,
+                                child: TextField(
+                                  autofocus: true,
+                                  focusNode: mentionFocus,
+                                  controller: draft,
+                                  readOnly: sending,
+                                  maxLength: 280,
+                                  minLines: 5,
+                                  maxLines: 8,
+                                  style: const TextStyle(
+                                    fontSize: 15,
+                                    height: 1.5,
+                                  ),
+                                  decoration:
+                                      const InputDecoration.collapsed(
+                                        hintText: 'Write a public message',
+                                      ).copyWith(
+                                        counterText: '',
+                                        filled: false,
+                                        focusedBorder: InputBorder.none,
+                                        enabledBorder: InputBorder.none,
+                                      ),
                                 ),
-                                decoration:
-                                    const InputDecoration.collapsed(
-                                      hintText: 'Write a public message',
-                                    ).copyWith(
-                                      counterText: '',
-                                      filled: false,
-                                      focusedBorder: InputBorder.none,
-                                      enabledBorder: InputBorder.none,
-                                    ),
-                                onChanged: (_) => setState(() {}),
                               ),
                             if (!preview)
-                              const Text('Mention someone with @handle', style: TextStyle(fontSize: 12)),
+                              const Text(
+                                'Mention someone with @handle',
+                                style: TextStyle(fontSize: 12),
+                              ),
                             if (preview && (!spoiler || revealed))
                               _LinkPreview(draft.text),
                             if (clip == null && !preview)

@@ -18,6 +18,7 @@ void main() {
         addTearDown(tester.view.reset);
         var opened = false, seen = false;
         final reads = <int>[];
+        final profiles = <String>[];
         final api = OpenPakApi(
           baseUrl: 'https://example.test',
           token: 't',
@@ -48,6 +49,10 @@ void main() {
                 ],
               });
             }
+            if (path.endsWith('/profile')) {
+              profiles.add(path.split('/').reversed.elementAt(1));
+              return ok({'handle': 'Friend9'});
+            }
             if (path.endsWith('/me')) return ok({'account_id': 'me'});
             final group = path.endsWith('/chat-groups');
             final input = req.method == 'POST' ? jsonDecode(req.body) : {};
@@ -75,6 +80,7 @@ void main() {
             };
             return ok({
               'members': ['me', 'friend'],
+              'pending': ['invited'],
               'owner': 'me',
               'title': 'Friends',
               'messages': group
@@ -100,6 +106,18 @@ void main() {
         await tester.tap(find.text('Latest messages'));
         await tester.pumpAndSettle();
         expect(find.text('Newer text'), findsOneWidget);
+        await tester.enterText(find.byType(TextField).last, '@fr');
+        await tester.pumpAndSettle();
+        expect(profiles, ['friend']);
+        await tester.tap(find.text('@Friend9'));
+        await tester.pumpAndSettle();
+        expect(
+          tester
+              .widget<TextField>(find.byType(TextField).last)
+              .controller!
+              .text,
+          '@Friend9 ',
+        );
         await tester.pumpWidget(const SizedBox());
       },
     );
@@ -135,6 +153,7 @@ void main() {
               );
               return http.Response(
                 jsonEncode({
+                  'writable': true,
                   'posts': [
                     {'id': 'root', 'body': 'The original', 'author': '@parent'},
                     {
@@ -191,6 +210,29 @@ void main() {
         await tester.tap(find.text('Reveal spoiler'));
         await tester.pumpAndSettle();
         expect(find.text('Hidden reply'), findsOneWidget);
+        await tester.ensureVisible(find.text('Reply').first);
+        await tester.tap(find.text('Reply').first);
+        await tester.pumpAndSettle();
+        await tester.enterText(find.byType(TextField).last, '@pa');
+        await tester.pumpAndSettle();
+        final chip = find.descendant(
+          of: find.byType(Dialog),
+          matching: find.text('@parent'),
+        );
+        await tester.ensureVisible(chip);
+        await tester.tap(chip);
+        await tester.pumpAndSettle();
+        expect(
+          tester
+              .widget<TextField>(find.byType(TextField).last)
+              .controller!
+              .text,
+          '@parent ',
+        );
+        await tester.enterText(find.byType(TextField).last, '');
+        await tester.pumpAndSettle();
+        await tester.binding.handlePopRoute();
+        await tester.pumpAndSettle();
         await tester.pageBack();
         await tester.pumpAndSettle();
         expect(find.text('No unread mentions'), findsOneWidget);

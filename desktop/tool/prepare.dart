@@ -17,6 +17,7 @@ void main() {
     'network_status',
     'verse_feed',
     'mentions',
+    'mention_picker',
     'clip_dialog',
     'chat_page',
     'group_messages',

@@ -182,6 +182,10 @@ Use the bell to mute the current channel, its category or Community app alerts f
 
 ### Community mentions
 
+Type `@` at the start of a message or after a space to see handle suggestions. Keep typing to filter. Tap a handle or use ↑ and ↓, then Enter or Tab to insert it. Escape dismisses the suggestions. Check your message before sending.
+
+In DMs and private groups the picker looks up current participants. In OpenVerse it suggests authors from the posts or replies on the page you opened. If a handle is missing, you can still type it in full.
+
 In a new Community post or reply, type a space followed by `@handle`. Use the player’s OpenPak handle. The first five distinct handles are checked. Mentioning someone gives them no extra access.
 
 Choose **Mentions** in the desktop sidebar or the **@** icon at the top of Community on mobile. Select **Unread** to filter. Open an entry to see the tagged post or reply first in the thread. Spoiler previews stay hidden. The single check marks one item read and the double check marks the displayed page. Read state follows your account.

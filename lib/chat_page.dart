@@ -1,3 +1,4 @@
+import 'mention_picker.dart';
 import 'dart:async';
 import 'dart:math';
 
@@ -84,9 +85,12 @@ class _ConversationsPageState extends State<ConversationsPage> {
           IconButton(
             tooltip: 'Call history',
             icon: const Icon(Icons.phone_in_talk_outlined),
-            onPressed: () => Navigator.push(context,MaterialPageRoute(
-              builder: (_) => CallHistoryPage(api:widget.api),
-            )),
+            onPressed: () => Navigator.push(
+              context,
+              MaterialPageRoute(
+                builder: (_) => CallHistoryPage(api: widget.api),
+              ),
+            ),
           ),
           TextButton.icon(
             icon: const Icon(Icons.edit_square),
@@ -791,7 +795,11 @@ class _ChatPageState extends State<ChatPage> with WidgetsBindingObserver {
               ),
         actions: [
           if (_thread == null && !_pins && _search == null)
-            ConversationCall(api: widget.api,target:widget.peer,name:widget.name),
+            ConversationCall(
+              api: widget.api,
+              target: widget.peer,
+              name: widget.name,
+            ),
           if (_thread != null || _pins)
             IconButton(
               tooltip: 'Back to conversation',
@@ -862,7 +870,13 @@ class _ChatPageState extends State<ChatPage> with WidgetsBindingObserver {
                           ),
                           decoration: BoxDecoration(
                             color: mine ? t.accentWeak : t.paper2,
-                            border: _jump == m.id ? Border.all(color: Theme.of(context).colorScheme.primary) : null,
+                            border: _jump == m.id
+                                ? Border.all(
+                                    color: Theme.of(
+                                      context,
+                                    ).colorScheme.primary,
+                                  )
+                                : null,
                             borderRadius: BorderRadius.circular(14),
                           ),
                           child: Column(
@@ -1167,18 +1181,24 @@ class _ChatPageState extends State<ChatPage> with WidgetsBindingObserver {
                           },
                   ),
                   Expanded(
-                    child: TextField(
+                    child: MentionPicker(
+                      api: widget.api,
                       controller: _input,
-                      focusNode: _focus,
-                      onChanged: _editing,
-                      autofocus: true,
-                      textInputAction: TextInputAction.send,
-                      onEditingComplete: () {},
-                      minLines: 1,
-                      maxLines: 4,
-                      textCapitalization: TextCapitalization.sentences,
-                      decoration: InputDecoration(hintText: l.chatHint),
-                      onSubmitted: (_) => _send(),
+                      focus: _focus,
+                      members: [widget.peer],
+                      child: TextField(
+                        controller: _input,
+                        focusNode: _focus,
+                        onChanged: _editing,
+                        autofocus: true,
+                        textInputAction: TextInputAction.send,
+                        onEditingComplete: () {},
+                        minLines: 1,
+                        maxLines: 4,
+                        textCapitalization: TextCapitalization.sentences,
+                        decoration: InputDecoration(hintText: l.chatHint),
+                        onSubmitted: (_) => _send(),
+                      ),
                     ),
                   ),
                   IconButton(

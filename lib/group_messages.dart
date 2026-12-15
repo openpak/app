@@ -1,3 +1,4 @@
+import 'mention_picker.dart';
 import 'dart:async';
 import 'dart:math';
 import 'package:flutter/material.dart';
@@ -975,7 +976,12 @@ class _GroupConversationState extends State<GroupConversation> {
         actions: [
           if (loaded && !failed && !managing) ...[
             if (!searching && !pins)
-              ConversationCall(api:widget.api,target:widget.id,name:title??widget.title,group:true),
+              ConversationCall(
+                api: widget.api,
+                target: widget.id,
+                name: title ?? widget.title,
+                group: true,
+              ),
             IconButton(
               tooltip: searching ? 'Close search' : 'Search group',
               icon: Icon(searching ? Icons.close : Icons.search),
@@ -1140,8 +1146,13 @@ class _GroupConversationState extends State<GroupConversation> {
                                 ),
                                 decoration: BoxDecoration(
                                   color: mine ? t.accentWeak : t.paper2,
-                                  border: widget.mention == row['id'] && before > 0
-                                      ? Border.all(color: Theme.of(context).colorScheme.primary)
+                                  border:
+                                      widget.mention == row['id'] && before > 0
+                                      ? Border.all(
+                                          color: Theme.of(
+                                            context,
+                                          ).colorScheme.primary,
+                                        )
                                       : null,
                                   borderRadius: BorderRadius.circular(12),
                                 ),
@@ -1307,16 +1318,25 @@ class _GroupConversationState extends State<GroupConversation> {
                                   },
                           ),
                           Expanded(
-                            child: TextField(
+                            child: MentionPicker(
+                              api: widget.api,
                               controller: input,
-                              focusNode: composeFocus,
-                              onSubmitted: (_) => send(),
-                              textInputAction: TextInputAction.send,
-                              onChanged: (_) {
-                                if (retry) setState(() => retry = false);
-                              },
-                              decoration: const InputDecoration(
-                                hintText: 'Message group',
+                              focus: composeFocus,
+                              members: [
+                                for (final id in members)
+                                  if (self != null && id != self) id,
+                              ],
+                              child: TextField(
+                                controller: input,
+                                focusNode: composeFocus,
+                                onSubmitted: (_) => send(),
+                                textInputAction: TextInputAction.send,
+                                onChanged: (_) {
+                                  if (retry) setState(() => retry = false);
+                                },
+                                decoration: const InputDecoration(
+                                  hintText: 'Message group',
+                                ),
                               ),
                             ),
                           ),
