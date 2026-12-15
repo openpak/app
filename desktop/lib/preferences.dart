@@ -15,12 +15,16 @@ class Preferences extends StatefulWidget {
     required this.silenced,
     required this.setSilenced,
     required this.dnd,
+    required this.audience,
+    required this.changeAudience,
   });
   final OpenPakApi api;
   final Account user;
   final ValueChanged<Account> saved;
   final int start;
   final bool silenced, dnd;
+  final ValueNotifier<String?> audience;
+  final ValueChanged<String> changeAudience;
   final ValueChanged<bool> setSilenced;
   @override
   State<Preferences> createState() => _PreferencesState();
@@ -35,7 +39,7 @@ class _PreferencesState extends State<Preferences> {
       Icons.shield_outlined,
       '2fa authenticator two-factor authentication',
     ),
-    ('Privacy', Icons.lock_outline, 'blocked users messages'),
+    ('Privacy', Icons.lock_outline, 'blocked users messages game activity'),
     ('Notifications', Icons.notifications_outlined, 'sounds mute quiet alerts'),
   ];
   late int tab = widget.start;
@@ -225,6 +229,35 @@ class _PreferencesState extends State<Preferences> {
           ),
         ],
         if (tab == 3) ...[
+          const Text(
+            'Who can see my current game?',
+            style: TextStyle(fontWeight: FontWeight.w700),
+          ),
+          ValueListenableBuilder<String?>(
+            valueListenable: widget.audience,
+            builder: (_, value, child) => DropdownButton<String>(
+              value: value,
+              isExpanded: true,
+              disabledHint: const Text('Game visibility unavailable'),
+              items: const [
+                DropdownMenuItem(value: 'friends', child: Text('Friends only')),
+                DropdownMenuItem(
+                  value: 'community',
+                  child: Text('Community members'),
+                ),
+                DropdownMenuItem(value: 'nobody', child: Text('Nobody')),
+              ],
+              onChanged: value == null
+                  ? null
+                  : (next) {
+                      if (next != null) widget.changeAudience(next);
+                    },
+            ),
+          ),
+          const Text(
+            'Your game is hidden when idle, Away, in Do Not Disturb or Invisible. Recent games on your friend profile are separate.',
+          ),
+          const Divider(height: 28),
           const Text(
             'Blocked accounts',
             style: TextStyle(fontWeight: FontWeight.w700),

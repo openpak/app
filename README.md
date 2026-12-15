@@ -187,3 +187,5 @@ Use Add video in a post or reply, write a caption and preview before posting. Se
 The same picker accepts animated GIFs, JPEGs and PNGs up to 8 MiB. A preview card for the first eligible HTTP or HTTPS link displays the domain and a label derived from its path. No external page is fetched until you open it.
 
 OpenVerse hearts are shared between the app and website. Eligible readers can add or remove a heart independently of posting permission. Read-only feeds in the app only offer a discussion link when replies already exist.
+
+Desktop Community shows active members by role in a right sidebar. Choose Friends only, Community members or Nobody under Preferences → Privacy for the current game. Away, idle and Do not disturb suppress game titles. Invisible hides the member.

@@ -37,6 +37,7 @@ void main() {
     final calls = <String>[];
     var display = 'My Player';
     var mode = 'online';
+    var audience = 'friends';
     final client = MockClient((request) async {
       final path = request.url.path;
       calls.add(path);
@@ -64,7 +65,43 @@ void main() {
       if (path == '/api/v1/me/community/presence') {
         final cmd = jsonDecode(request.body);
         mode = cmd['mode'] ?? mode;
-        return http.Response(jsonEncode({'mode': mode}), 200);
+        audience = cmd['audience'] ?? audience;
+        return http.Response(
+          jsonEncode({
+            'mode': mode,
+            'audience': audience,
+            'members': [
+              {
+                'account_id': 'a',
+                'role': 'admin',
+                'handle': 'pilot',
+                'status': 'online',
+                'game': 'Stardew Valley',
+              },
+              {
+                'account_id': 'b',
+                'role': 'member',
+                'handle': 'sun',
+                'status': 'away',
+                'game': 'Hidden A',
+              },
+              {
+                'account_id': 'c',
+                'role': 'developer',
+                'handle': 'moon',
+                'status': 'dnd',
+                'game': 'Hidden B',
+              },
+              {
+                'account_id': 'd',
+                'role': 'moderator',
+                'handle': 'secret',
+                'status': 'invisible',
+              },
+            ],
+          }),
+          200,
+        );
       }
       if (path == '/api/v1/me/profile') {
         display = jsonDecode(request.body)['display_name'];
@@ -200,6 +237,30 @@ void main() {
     expect(session.saved, 'test-bearer');
     expect(find.byType(AppBar), findsNothing);
     expect(find.text('Updates'), findsWidgets);
+    expect(find.text('ADMINS  ·  1'), findsOneWidget);
+    expect(find.text('@pilot'), findsOneWidget);
+    expect(find.text('Playing Stardew Valley'), findsOneWidget);
+    expect(find.textContaining('Hidden'), findsNothing);
+    expect(find.text('@secret'), findsNothing);
+    tester.view.physicalSize = const Size(941, 510);
+    await tester.pumpAndSettle();
+    expect(tester.getTopLeft(find.text('@pilot')).dx, greaterThan(729));
+    expect(tester.getTopLeft(find.text('Friends')).dx, lessThan(234));
+    expect(tester.takeException(), isNull);
+    tester.view.physicalSize = const Size(1100, 760);
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Hide members'));
+    await tester.pumpAndSettle();
+    expect(find.text('@pilot'), findsNothing);
+    await tester.tap(find.byTooltip('Show members'));
+    await tester.pumpAndSettle();
+    expect(find.text('@pilot'), findsOneWidget);
+    await tester.tap(find.byTooltip('Close member list'));
+    await tester.pumpAndSettle();
+    expect(
+      (await SharedPreferences.getInstance()).getBool('members.me'),
+      false,
+    );
     expect(find.text('START HERE'), findsNothing);
     expect(find.text('welcome'), findsNothing);
     final support = find.text('TROUBLESHOOTING');
@@ -326,6 +387,13 @@ void main() {
     expect(find.text('Taylor'), findsNothing);
     tester.view.physicalSize = const Size(941, 510);
     await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Show members'));
+    await tester.pumpAndSettle();
+    expect(find.text('Message #english'), findsOneWidget);
+    expect(find.text('@pilot'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+    await tester.tap(find.byTooltip('Hide members'));
+    await tester.pumpAndSettle();
     await tester.tap(find.byTooltip('Collapse shortcuts'));
     await tester.pumpAndSettle();
     expect(find.text('Friends'), findsNothing);
@@ -341,6 +409,13 @@ void main() {
     await tester.tap(find.byTooltip('Reveal email'));
     await tester.pumpAndSettle();
     expect(find.text('me@example.com'), findsOneWidget);
+    await tester.tap(find.text('Privacy').first);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Friends only').last);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Nobody').last);
+    await tester.pumpAndSettle();
+    expect(audience, 'nobody');
     await tester.enterText(
       find.widgetWithText(TextField, 'Find settings'),
       '2fa',
@@ -478,6 +553,11 @@ void main() {
     tester.view.physicalSize = const Size(466, 510);
     await tester.pumpAndSettle();
     expect(find.byTooltip('Channels'), findsOneWidget);
+    await tester.tap(find.byTooltip('Show members'));
+    await tester.pumpAndSettle();
+    expect(find.text('@pilot'), findsOneWidget);
+    await tester.tap(find.byTooltip('Close member list'));
+    await tester.pumpAndSettle();
     await tester.tap(find.byTooltip('Search'));
     await tester.pumpAndSettle();
     await tester.enterText(

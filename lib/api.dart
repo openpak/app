@@ -1176,8 +1176,8 @@ class OpenPakApi {
     return jsonDecode(utf8.decode(response.bodyBytes)) as Map<String, dynamic>;
   }
 
-  Future<Map<String, dynamic>> presence({String? mode,required bool idle}) async =>
-      _decode(await _http.post(_uri('/me/community/presence'), headers: _headers(json:true),body:jsonEncode({'idle':idle,if(mode!=null)'mode':mode})));
+  Future<Map<String, dynamic>> presence({String? mode,String? audience,required bool idle}) async =>
+      _decode(await _http.post(_uri('/me/community/presence'), headers: _headers(json:true),body:jsonEncode({'idle':idle,'roster':true,if(audience!=null)'audience':audience,if(mode!=null)'mode':mode})));
 
   Future<List<Map>> serverLobbies() async {
     final body = await _decode(await _http.post(_uri('/me/community/lobbies'), headers:_headers(json:true), body:'{}'));

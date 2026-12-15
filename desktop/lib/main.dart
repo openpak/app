@@ -5,6 +5,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:tray_manager/tray_manager.dart';
 import 'package:window_manager/window_manager.dart';
 import 'shared/api.dart';
+import 'members.dart';
 import 'profile.dart';
 import 'preferences.dart';
 import 'package:flutter/services.dart';
@@ -128,30 +129,74 @@ class _DesktopState extends State<Desktop> with TrayListener, WindowListener {
     );
   }
 
-  void syncPresence([String? choice]) {
+  List<Map>? members;
+  final audience = ValueNotifier<String?>(null);
+  bool popup = false;
+  String get memberKey => 'members.${user?.id}';
+  static const memberBreakpoint = 920.0;
+  bool get docked => widget.prefs.getBool(memberKey) ?? true;
+  void toggleMembers(bool wide) => setState(() {
+    if (wide) {
+      widget.prefs.setBool(memberKey, !docked);
+      popup = false;
+    } else {
+      popup = !popup;
+    }
+  });
+  Widget memberButton(BuildContext context) {
+    final wide = MediaQuery.sizeOf(context).width >= memberBreakpoint;
+    final active = wide ? docked : popup;
+    return IconButton(
+      tooltip: active ? 'Hide members' : 'Show members',
+      style: IconButton.styleFrom(
+        minimumSize: const Size.square(32),
+        padding: EdgeInsets.zero,
+        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+      ),
+      onPressed: () => toggleMembers(wide),
+      icon: Icon(
+        active ? Icons.people : Icons.people_outline,
+        size: 19,
+        color: active ? const Color(0xff70e5d3) : null,
+      ),
+    );
+  }
+
+  void syncPresence([String? choice, String? visibility]) {
     final token = api.token;
     sending = sending.then((_) async {
       if (!mounted || !signed || api.token != token) return;
       try {
         final v = await api
-            .presence(mode: choice, idle: idle)
+            .presence(mode: choice, idle: idle, audience: visibility)
             .timeout(const Duration(seconds: 10));
         if (!mounted || !signed || api.token != token) return;
         if (!modes.containsKey(v['mode'])) throw const FormatException();
         final wasQuiet = quiet;
-        setState(() => mode = v['mode']);
+        audience.value = v['audience'] as String?;
+        setState(() {
+          mode = v['mode'];
+          members = (v['members'] as List?)?.whereType<Map>().toList();
+        });
         if (quiet != wasQuiet) drawTray();
       } catch (_) {
         final ctx = nav.currentState?.overlay?.context;
-        if (choice != null &&
+        if (mounted && signed && api.token == token) {
+          setState(() => members = null);
+        }
+        if ((choice != null || visibility != null) &&
             mounted &&
             signed &&
             api.token == token &&
             ctx != null &&
             ctx.mounted) {
           ScaffoldMessenger.of(ctx).showSnackBar(
-            const SnackBar(
-              content: Text('Status change unconfirmed. Try again.'),
+            SnackBar(
+              content: Text(
+                visibility == null
+                    ? 'Status change unconfirmed. Try again.'
+                    : 'Game visibility change unconfirmed. Try again.',
+              ),
             ),
           );
         }
@@ -180,6 +225,8 @@ class _DesktopState extends State<Desktop> with TrayListener, WindowListener {
     await showDialog<void>(
       context: ctx,
       builder: (_) => Preferences(
+        audience: audience,
+        changeAudience: (v) => syncPresence(null, v),
         api: api,
         user: user!,
         start: start,
@@ -741,6 +788,9 @@ class _DesktopState extends State<Desktop> with TrayListener, WindowListener {
     setState(() {
       signed = false;
       user = null;
+      members = null;
+      popup = false;
+      audience.value = null;
       section = null;
       collapsed.clear();
       titles = null;
@@ -909,7 +959,7 @@ class _DesktopState extends State<Desktop> with TrayListener, WindowListener {
               )
             : null,
     };
-    return Navigator(
+    final navigator = Navigator(
       key: pane,
       pages: [
         MaterialPage<void>(key: const ValueKey('channel'), child: channel),
@@ -920,6 +970,38 @@ class _DesktopState extends State<Desktop> with TrayListener, WindowListener {
         if (mounted && signed && section != null && removed.name == section) {
           setState(() => section = null);
         }
+      },
+    );
+    return Builder(
+      builder: (ctx) {
+        final wide = MediaQuery.sizeOf(ctx).width >= memberBreakpoint;
+        final visible = wide ? docked : popup;
+        final panel = MemberPanel(
+          api: api,
+          me: user?.id,
+          members: members,
+          close: () => toggleMembers(wide),
+        );
+        return Stack(
+          fit: StackFit.expand,
+          children: [
+            Padding(
+              padding: EdgeInsets.only(right: wide && visible ? 212 : 0),
+              child: navigator,
+            ),
+            if (!wide && visible)
+              ModalBarrier(
+                color: Colors.black38,
+                dismissible: true,
+                onDismiss: () => toggleMembers(false),
+              ),
+            if (visible)
+              Align(
+                alignment: Alignment.centerRight,
+                child: SizedBox(width: 212, child: panel),
+              ),
+          ],
+        );
       },
     );
   }
@@ -933,6 +1015,7 @@ class _DesktopState extends State<Desktop> with TrayListener, WindowListener {
     timer?.cancel();
     commands.close();
     muted.dispose();
+    audience.dispose();
     if (widget.useTray) {
       trayManager.removeListener(this);
       windowManager.removeListener(this);
@@ -982,6 +1065,7 @@ class _DesktopState extends State<Desktop> with TrayListener, WindowListener {
                   onPressed: () => select('updates'),
                 ),
               ),
+              memberButton(context),
               IconButton(
                 style: IconButton.styleFrom(
                   minimumSize: const Size.square(36),
@@ -1149,14 +1233,22 @@ class _DesktopState extends State<Desktop> with TrayListener, WindowListener {
                     children: [
                       logo,
                       const SizedBox(width: 8),
-                      const Text(
-                        'OpenPak',
-                        style: TextStyle(
-                          fontWeight: FontWeight.w800,
-                          fontSize: 16,
+                      const Expanded(
+                        child: Align(
+                          alignment: Alignment.centerLeft,
+                          child: FittedBox(
+                            fit: BoxFit.scaleDown,
+                            child: Text(
+                              'OpenPak',
+                              style: TextStyle(
+                                fontWeight: FontWeight.w800,
+                                fontSize: 16,
+                              ),
+                            ),
+                          ),
                         ),
                       ),
-                      const Spacer(),
+                      if (!drawer) memberButton(context),
                       IconButton(
                         tooltip: expanded
                             ? 'Collapse shortcuts'
