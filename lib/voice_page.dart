@@ -54,8 +54,10 @@ class _VoicePageState extends State<VoicePage> {
     if (_session == null) _reload();
   }
 
+  WatchTarget? _focused;
   void _changed() {
     if (!mounted) return;
+    if (_focused?.available(_session) != true) _focused = null;
     if (_session == null) {
       _reload();
     } else {
@@ -128,6 +130,16 @@ class _VoicePageState extends State<VoicePage> {
   Widget build(BuildContext context) {
     final l = context.l10n;
     final s = _session;
+    final target = _focused;
+    if (s != null && target != null && target.available(s)) {
+      return ExpandedVideo(
+        key: ValueKey(target),
+        session: s,
+        target: target,
+        select: (next) => setState(() => _focused = next),
+        leave: _leave,
+      );
+    }
     return Scaffold(
         extendBodyBehindAppBar: true,
         appBar: glassAppBar(title: Text(l.voiceTitle), actions: [
@@ -411,12 +423,12 @@ class _VoicePageState extends State<VoicePage> {
               padding: const EdgeInsets.symmetric(vertical: 8),
               children: [
                 _PeerTile(api: widget.api, peer: me, self: true, session: s),
-                CameraTile(session: s, screen: true),
-                CameraTile(session: s),
+                CameraTile(session: s, screen: true, expand: () => setState(() => _focused = (peer: null, screen: true))),
+                CameraTile(session: s, expand: () => setState(() => _focused = (peer: null, screen: false))),
                 for (final p in peers) ...[
                   _PeerTile(key: ValueKey(p.id), api: widget.api, peer: p, session: s),
-                  CameraTile(key: ValueKey('screen:${p.id}'), session: s, peer: p, screen: true),
-                  CameraTile(key: ValueKey('video:${p.id}'), session: s, peer: p),
+                  CameraTile(key: ValueKey('screen:${p.id}'), session: s, peer: p, screen: true, expand: () => setState(() => _focused = (peer: p.id, screen: true))),
+                  CameraTile(key: ValueKey('video:${p.id}'), session: s, peer: p, expand: () => setState(() => _focused = (peer: p.id, screen: false))),
                 ],
                 if (peers.isEmpty)
                   Padding(

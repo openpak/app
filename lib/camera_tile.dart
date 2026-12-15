@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_webrtc/flutter_webrtc.dart';
 import 'call_video.dart';
 import 'voice.dart';
+import 'voice_host.dart';
 import 'widgets.dart';
 
 class CameraButton extends StatelessWidget {
@@ -67,8 +69,10 @@ class CameraTile extends StatelessWidget {
     required this.session,
     this.peer,
     this.screen = false,
+    required this.expand,
   });
   final bool screen;
+  final VoidCallback expand;
   final VoiceSession session;
   final VoicePeer? peer;
   @override
@@ -159,6 +163,11 @@ class CameraTile extends StatelessWidget {
                         ),
                       ),
                       IconButton(
+                        tooltip: screen ? 'Expand screen' : 'Expand camera',
+                        onPressed: self && !video.publishing ? null : expand,
+                        icon: const Icon(Icons.fullscreen, color: Colors.white),
+                      ),
+                      IconButton(
                         tooltip: self
                             ? (screen ? 'Stop sharing' : 'End video')
                             : 'Stop watching',
@@ -228,4 +237,225 @@ class _PictureState extends State<_Picture> {
             style: const TextStyle(color: Colors.white),
           ),
         );
+}
+
+typedef WatchTarget = ({String? peer, bool screen});
+
+extension WatchSource on WatchTarget {
+  CallVideo channel(VoiceSession session) =>
+      screen ? session.screen : session.video;
+  bool available(VoiceSession? session) {
+    if (session == null || !session.connected || session.failure != null) {
+      return false;
+    }
+    final id = peer;
+    final video = channel(session);
+    return id == null
+        ? video.publishing
+        : session.roster.peers.containsKey(id) && video.watching(id);
+  }
+
+  String title(VoiceSession session) {
+    final id = peer;
+    final who = id == null
+        ? 'You'
+        : session.roster.peers[id]?.name ?? 'Participant';
+    return '$who · ${screen ? "Screen" : "Camera"}';
+  }
+}
+
+class ExpandedVideo extends StatefulWidget {
+  const ExpandedVideo({
+    super.key,
+    required this.session,
+    required this.target,
+    required this.select,
+    required this.leave,
+  });
+  final VoiceSession session;
+  final WatchTarget target;
+  final ValueChanged<WatchTarget?> select;
+  final VoidCallback leave;
+
+  @override
+  State<ExpandedVideo> createState() => _ExpandedVideoState();
+}
+
+class _ExpandedVideoState extends State<ExpandedVideo> {
+  final transform = TransformationController();
+  @override
+  void dispose() {
+    transform.dispose();
+    super.dispose();
+  }
+
+  void reset() => transform.value = Matrix4.identity();
+  void close() => widget.select(null);
+
+  @override
+  Widget build(BuildContext context) {
+    final s = widget.session;
+    final target = widget.target;
+    final video = target.channel(s);
+    final id = target.peer;
+    final stream = id == null ? video.local : video.remote(id);
+    final choices = <WatchTarget>[
+      for (final peer in <String?>[null, ...s.roster.peers.keys])
+        for (final screen in [true, false])
+          if ((peer: peer, screen: screen).available(s))
+            (peer: peer, screen: screen),
+    ];
+    return PopScope(
+      canPop: false,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) close();
+      },
+      child: CallbackShortcuts(
+        bindings: {
+          const SingleActivator(LogicalKeyboardKey.escape): close,
+          const SingleActivator(LogicalKeyboardKey.digit0, control: true):
+              reset,
+          const SingleActivator(LogicalKeyboardKey.digit0, meta: true): reset,
+        },
+        child: Focus(
+          autofocus: true,
+          child: Scaffold(
+            backgroundColor: Colors.black,
+            body: SafeArea(
+              child: Column(
+                children: [
+                  Material(
+                    child: Padding(
+                      padding: const EdgeInsets.only(right: 8),
+                      child: Row(
+                        children: [
+                          IconButton(
+                            tooltip: 'Return to voice room',
+                            onPressed: close,
+                            icon: const Icon(Icons.fullscreen_exit),
+                          ),
+                          Expanded(
+                            child: Text(
+                              target.title(s),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ),
+                          if (choices.length > 1)
+                            PopupMenuButton<WatchTarget>(
+                              tooltip: 'Switch video',
+                              initialValue: target,
+                              icon: const Icon(Icons.video_collection_outlined),
+                              onSelected: (choice) {
+                                if (choice.available(s)) widget.select(choice);
+                              },
+                              itemBuilder: (_) => [
+                                for (final choice in choices)
+                                  PopupMenuItem(
+                                    value: choice,
+                                    child: Text(
+                                      choice.title(s),
+                                      maxLines: 2,
+                                      overflow: TextOverflow.ellipsis,
+                                    ),
+                                  ),
+                              ],
+                            ),
+                          IconButton(
+                            tooltip: id == null
+                                ? (target.screen ? 'Stop sharing' : 'End video')
+                                : 'Stop watching',
+                            onPressed: () {
+                              close();
+                              if (id == null) {
+                                video.stop();
+                              } else {
+                                video.unwatch(id);
+                              }
+                            },
+                            icon: Icon(
+                              id != null
+                                  ? Icons.visibility_off_outlined
+                                  : target.screen
+                                  ? Icons.stop_screen_share_outlined
+                                  : Icons.videocam_off_outlined,
+                            ),
+                          ),
+                          IconButton(
+                            tooltip: 'Reset zoom',
+                            onPressed: reset,
+                            icon: const Icon(Icons.fit_screen),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                  Expanded(
+                    child: SizedBox.expand(
+                      child: stream == null
+                          ? const Center(
+                              child: Text(
+                                'Connecting video…',
+                                style: TextStyle(color: Colors.white),
+                              ),
+                            )
+                          : InteractiveViewer(
+                              transformationController: transform,
+                              maxScale: 6,
+                              child: _Picture(
+                                key: ObjectKey(stream),
+                                stream: stream,
+                                mirror: id == null && !target.screen,
+                              ),
+                            ),
+                    ),
+                  ),
+                  if (context.findAncestorWidgetOfExactType<VoiceStrip>() ==
+                      null)
+                    Material(
+                      child: SizedBox(
+                        width: double.infinity,
+                        child: Wrap(
+                          alignment: WrapAlignment.center,
+                          children: [
+                            IconButton(
+                              tooltip: s.deafened
+                                  ? 'Unmute and undeafen'
+                                  : s.microphoneMuted
+                                  ? 'Unmute microphone'
+                                  : 'Mute microphone',
+                              onPressed: s.toggleMute,
+                              icon: Icon(
+                                s.microphoneMuted ? Icons.mic_off : Icons.mic,
+                              ),
+                            ),
+                            IconButton(
+                              tooltip: s.deafened ? 'Undeafen' : 'Deafen',
+                              onPressed: s.toggleDeafen,
+                              icon: Icon(
+                                s.deafened
+                                    ? Icons.headset_off_outlined
+                                    : Icons.headphones,
+                              ),
+                            ),
+                            IconButton(
+                              tooltip: 'Leave call',
+                              onPressed: widget.leave,
+                              icon: const Icon(
+                                Icons.call_end,
+                                color: Colors.redAccent,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
 }

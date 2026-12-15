@@ -221,6 +221,12 @@ Use the phone in a DM or joined group to start or join a conversation call. Invi
 Open **DMs → Call history** to see up to 50 recent calls from the last 30 days. Choose **Missed** to filter them. Select **Call back** and confirm before the microphone starts. Calls appear when the room closes and only while you have access to the conversation. **Clear history** removes your records across devices. Other people keep their own history.
 
 
+### Expand a camera or shared screen
+
+Select **Expand camera** or **Expand screen** on a video tile to fill the call area. Pinch or scroll to zoom, then drag to pan. **Reset zoom** or Ctrl+0 (Command+0 on Mac) fits the picture again. **Switch video** lists your own broadcasts and the streams you are already watching. Switching keeps those streams connected.
+
+Use **Return to voice room**, Escape or the system Back action to leave the expanded view. **Stop watching** closes only that stream. If the selected stream ends, the room reappears automatically.
+
 ### Screen sharing in calls
 
 Desktop users can select **Share screen**, choose a source and check the private preview. Only **Start sharing** advertises the stream. Any room member can select **Watch screen**, including mobile users and later arrivals. Screen and camera have separate peer links and stop controls. System audio is excluded. Stop from the call strip, minimize or leave the room to end capture.

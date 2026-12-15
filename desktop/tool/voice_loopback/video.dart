@@ -94,6 +94,17 @@ Future<void> main() async {
       throw StateError('wrong size');
     }
     await renderer.dispose();
+    // Expanding and returning recreate the renderer on the same subscription.
+    for (final mode in ['expanded', 'inline']) {
+      final next = RTCVideoRenderer();
+      await next.initialize();
+      bool frame = false;
+      next.onFirstFrameRendered = () => frame = true;
+      await showCameraStream(next, b.remote('a')!);
+      await waitFor(() => frame, mode);
+      if (a.viewers != 1) throw StateError('duplicate subscription');
+      await next.dispose();
+    }
     await srcRenderer.dispose();
     a.stop();
     await waitFor(
