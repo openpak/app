@@ -1,5 +1,7 @@
 import 'dart:io';
 import 'package:community/app_updates.dart';
+import 'package:community/preferences.dart';
+import 'package:community/shared/api.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -102,6 +104,46 @@ void main() {
       },
     );
   }
+
+  testWidgets('Compact preferences use a single header for navigation', (
+    t,
+  ) async {
+    t.view.physicalSize = const Size(380, 420);
+    t.view.devicePixelRatio = 1;
+    addTearDown(t.view.reset);
+    final audience = ValueNotifier<String?>(null);
+    addTearDown(audience.dispose);
+    await t.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: Preferences(
+            api: OpenPakApi(baseUrl: 'https://test.invalid'),
+            user: Account(id: 'test', displayName: 'Player'),
+            saved: (_) {},
+            start: 5,
+            silenced: false,
+            setSilenced: (_) {},
+            dnd: false,
+            audience: audience,
+            changeAudience: (_) {},
+            updates: const Text('Installed version'),
+          ),
+        ),
+      ),
+    );
+    await t.pumpAndSettle();
+    expect(find.text('App updates'), findsOneWidget);
+    expect(find.text('Installed version'), findsOneWidget);
+    expect(
+      t.getCenter(find.text('App updates')).dy,
+      t.getCenter(find.byTooltip('Close preferences')).dy,
+    );
+    await t.tap(find.text('App updates'));
+    await t.pumpAndSettle();
+    await t.tap(find.text('Notifications').last);
+    await t.pumpAndSettle();
+    expect(find.text('Desktop alerts'), findsOneWidget);
+  });
 
   late FakeUpdates updater;
   late bool inCall;

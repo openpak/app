@@ -436,13 +436,48 @@ class _PreferencesState extends State<Preferences> {
                     child: Row(
                       children: [
                         Expanded(
-                          child: Text(
-                            sections[tab].$1,
-                            style: const TextStyle(
-                              fontSize: 16,
-                              fontWeight: FontWeight.w700,
-                            ),
-                          ),
+                          child: narrow
+                              ? DropdownButtonHideUnderline(
+                                  child: DropdownButton<int>(
+                                    isExpanded: true,
+                                    value: tab,
+                                    style: Theme.of(context)
+                                        .textTheme
+                                        .titleMedium
+                                        ?.copyWith(fontWeight: FontWeight.w700),
+                                    items: [
+                                      for (final (i, section)
+                                          in sections.indexed)
+                                        DropdownMenuItem(
+                                          value: i,
+                                          child: Row(
+                                            children: [
+                                              Icon(section.$2, size: 18),
+                                              const SizedBox(width: 10),
+                                              Expanded(
+                                                child: Text(
+                                                  section.$1,
+                                                  maxLines: 1,
+                                                  overflow:
+                                                      TextOverflow.ellipsis,
+                                                ),
+                                              ),
+                                            ],
+                                          ),
+                                        ),
+                                    ],
+                                    onChanged: (v) {
+                                      if (v != null) select(v);
+                                    },
+                                  ),
+                                )
+                              : Text(
+                                  sections[tab].$1,
+                                  style: const TextStyle(
+                                    fontSize: 16,
+                                    fontWeight: FontWeight.w700,
+                                  ),
+                                ),
                         ),
                         IconButton(
                           tooltip: 'Close preferences',
@@ -453,19 +488,6 @@ class _PreferencesState extends State<Preferences> {
                     ),
                   ),
                   const Divider(height: 1),
-                  if (narrow)
-                    Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 12),
-                      child: DropdownButton<int>(
-                        isExpanded: true,
-                        value: tab,
-                        items: [
-                          for (final (i, s) in sections.indexed)
-                            DropdownMenuItem(value: i, child: Text(s.$1)),
-                        ],
-                        onChanged: (v) => select(v!),
-                      ),
-                    ),
                   Expanded(child: panel()),
                 ],
               ),
