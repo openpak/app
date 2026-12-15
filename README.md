@@ -383,3 +383,7 @@ Run `flutter test test/paste_image_test.dart` from the desktop package. Rebuild 
 The desktop sidebar scrolls as one column from the OpenPak logo through the account controls, independently of the conversation. The Lobbies badge counts occupied game server rooms. Opening Game servers shows feed coverage and local check time. An empty result can show the last occupied time for this session. Polls share a pending request, time out after 12 seconds and retry on the next refresh. Community groups have a separate empty state.
 
 While Updates is open, the app refreshes the published Pakka archive about once a minute.
+
+### Private welcome in Updates
+
+The first channel list that creates a new membership enables a private Pakka welcome with setup guides, rules and help. Existing memberships remain unchanged. Choosing **Got it** saves dismissal on the account across web and native clients. Visiting a guide leaves the card available. No greeting is posted to public channels or sent as a DM.

@@ -2083,6 +2083,7 @@ class _DesktopState extends State<Desktop> with TrayListener, WindowListener {
               ),
             ),
             titles: catalogue,
+            onShowSupport: () => open('help'),
             onShowChannel: () => setState(() => section = null),
             contentPane: contentPane,
             commands: commands.stream,

@@ -345,3 +345,84 @@ class _ChannelSearchState extends State<ChannelSearch> {
     );
   }
 }
+
+/// A private, account-scoped first visit. The server owns dismissal.
+class MemberWelcome extends StatelessWidget {
+  const MemberWelcome({
+    super.key,
+    required this.onDismiss,
+    required this.openRules,
+    required this.openHelp,
+  });
+  final VoidCallback onDismiss, openHelp;
+  final VoidCallback? openRules;
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Card(
+      margin: const EdgeInsets.only(bottom: 12),
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                const PakkaAvatar(size: 36),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'Welcome to OpenPak!',
+                        style: theme.textTheme.titleMedium?.copyWith(
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
+                      Text(
+                        'Pakka · Only you can see this',
+                        style: theme.textTheme.bodySmall,
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 12),
+            const Text(
+              'Set up your console, then choose a language channel to meet players. Keep personal details and friend codes out of public posts.',
+            ),
+            const SizedBox(height: 10),
+            Wrap(
+              crossAxisAlignment: WrapCrossAlignment.center,
+              spacing: 6,
+              runSpacing: 4,
+              children: [
+                TextButton.icon(
+                  icon: const Icon(Icons.open_in_new, size: 16),
+                  label: const Text('Setup guides'),
+                  onPressed: () => openExternalUrl(
+                    Uri.parse('https://docs.openpak.org/players/setup/'),
+                  ),
+                ),
+                if (openRules != null)
+                  TextButton.icon(
+                    icon: const Icon(Icons.rule, size: 16),
+                    label: const Text('Read rules'),
+                    onPressed: openRules,
+                  ),
+                TextButton.icon(
+                  icon: const Icon(Icons.support_agent, size: 16),
+                  label: const Text('Help & tickets'),
+                  onPressed: openHelp,
+                ),
+                FilledButton(onPressed: onDismiss, child: const Text('Got it')),
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}

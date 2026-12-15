@@ -50,6 +50,7 @@ void main() {
     var display = 'My Player';
     var mode = 'online';
     var audience = 'friends';
+    bool welcomePending = true;
     final client = MockClient((request) async {
       final path = request.url.path;
       if (path.endsWith('/community/lobbies')) {
@@ -202,9 +203,13 @@ void main() {
       if (path == '/api/v1/me/community') {
         expect(request.headers['Authorization'], 'Bearer test-bearer');
         final channel = jsonDecode(request.body)['channel'];
+        if (jsonDecode(request.body)['action'] == 'dismiss_welcome') {
+          welcomePending = false;
+        }
         return http.Response(
           jsonEncode({
             'channel': channel,
+            'welcome': welcomePending && channel == 'updates',
             'roles': [],
             'events': [
               {
@@ -223,7 +228,7 @@ void main() {
             ],
             'channels': [
               {'name': 'updates', 'category': 'start'},
-              {'name': 'rules', 'category': 'start'},
+              {'name': 'rules', 'category': 'start', 'history': true},
               {'name': 'status', 'category': 'start'},
               {'name': 'ps3', 'category': 'platforms'},
               {'name': 'welcome', 'category': 'start'},
@@ -285,6 +290,20 @@ void main() {
       ),
       findsWidgets,
     );
+    await tester.tap(find.text('Help & tickets'));
+    await tester.pumpAndSettle();
+    expect(find.text('Help'), findsWidgets);
+    expect(find.byKey(const ValueKey('navigation-scroll')), findsOneWidget);
+    await tester.tap(find.text('Updates').first);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Read rules'));
+    await tester.pumpAndSettle();
+    expect(find.text('OpenPak community rules'), findsOneWidget);
+    await tester.tap(find.text('Updates').first);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Got it'));
+    await tester.pumpAndSettle();
+    expect(welcomePending, isFalse);
     tester.view.physicalSize = const Size(941, 510);
     await tester.pumpAndSettle();
     expect(tester.getTopLeft(find.text('@pilot')).dx, greaterThan(729));

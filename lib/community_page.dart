@@ -81,6 +81,7 @@ class CommunityPage extends StatefulWidget {
     this.sidebar,
     this.contentPane,
     this.onShowChannel,
+    this.onShowSupport,
     this.titles,
     this.commands,
     this.onUnread,
@@ -93,6 +94,7 @@ class CommunityPage extends StatefulWidget {
   sidebar;
   final Widget Function(Widget channel, Widget calendar)? contentPane;
   final VoidCallback? onShowChannel;
+  final VoidCallback? onShowSupport;
   final Future<List<CatalogItem>>? titles;
   final Stream<String>? commands;
   final ValueChanged<int>? onUnread;
@@ -1177,17 +1179,6 @@ class _CommunityPageState extends State<CommunityPage> {
                   votes: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      if (channel == 'welcome')
-                        const Padding(
-                          padding: EdgeInsets.symmetric(vertical: 16),
-                          child: Text(
-                            'Welcome to OpenPak! Read the rules, choose your language and visit #help if you need a hand.',
-                            style: TextStyle(
-                              fontSize: 16,
-                              fontWeight: FontWeight.w600,
-                            ),
-                          ),
-                        ),
                       if (channel == 'rules' && rulePost != null)
                         NewsPost(api: widget.api, item: rulePost!),
                       if (channel == 'rules' && newsFailed)
@@ -1584,6 +1575,31 @@ class _CommunityPageState extends State<CommunityPage> {
                                 write,
                                 selected?['react'] == true,
                               ),
+                          if (channel == 'updates' &&
+                              snapshot?['welcome'] == true &&
+                              !reviewing &&
+                              !searching &&
+                              !earlier)
+                            MemberWelcome(
+                              onDismiss: () => refresh('dismiss_welcome'),
+                              openRules:
+                                  channels.any(
+                                    (c) =>
+                                        c['name'] == 'rules' &&
+                                        c['history'] == true,
+                                  )
+                                  ? () => refresh('list', {'channel': 'rules'})
+                                  : null,
+                              openHelp:
+                                  widget.onShowSupport ??
+                                  () => Navigator.push(
+                                    context,
+                                    MaterialPageRoute(
+                                      builder: (_) =>
+                                          SupportPage(api: widget.api),
+                                    ),
+                                  ),
+                            ),
                         ]),
                       ),
                     ),
