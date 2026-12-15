@@ -991,6 +991,12 @@ class _ChatPageState extends State<ChatPage> with WidgetsBindingObserver {
                                 ),
                               if (!m.deleted && m.filename.isNotEmpty)
                                 PrivateDownload(
+                                  api: widget.api,
+                                  key: ValueKey((
+                                    widget.api.drafts,
+                                    widget.peer,
+                                    m.id,
+                                  )),
                                   name: m.filename,
                                   fetch: () => widget.api.groupChat(
                                     'download_dm',
@@ -1212,7 +1218,7 @@ class _ChatPageState extends State<ChatPage> with WidgetsBindingObserver {
           if (file != null)
             ListTile(
               dense: true,
-              leading: const Icon(Icons.insert_drive_file_outlined),
+              leading: DraftThumbnail(file!),
               title: Text(
                 file!.name,
                 maxLines: 1,

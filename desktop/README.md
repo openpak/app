@@ -275,3 +275,7 @@ Drag one local file over a writable conversation and release it when **Drop to a
 If the drag source only provides a link or your system restricts access, use the attachment button to select the original file.
 
 When changing plugin dependencies, also run `dart tool/windows_arm64.dart` from `desktop/`. Run `flutter pub get` inside `build/windows_arm64`, review the generated lockfile and copy it to `tool/windows_arm64.lock`. Run the preparation script again and verify `flutter pub get --enforce-lockfile` in both desktop packages.
+
+## Picture viewer
+
+Select the thumbnail of a PNG or JPEG to review it in a draft or open a received image. Use pinch or the zoom controls, drag to pan and choose **Fit image** to reset. Select the filename to save a copy. Chat attachments use the existing authenticated download action for previews, opening and saving. OpenVerse images and drawings also support zoom after spoiler reveal.

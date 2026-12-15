@@ -32,6 +32,7 @@ void main() {
     'inbox_search',
     'group_messages',
     'private_file',
+    'photo_viewer',
     'private_calls',
     'call_history',
     'live',

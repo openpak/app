@@ -1251,6 +1251,12 @@ class _GroupConversationState extends State<GroupConversation> {
                                     ),
                                     if (row['filename'] != null)
                                       PrivateDownload(
+                                        api: widget.api,
+                                        key: ValueKey((
+                                          widget.api.drafts,
+                                          widget.id,
+                                          row['id'],
+                                        )),
                                         name: row['filename'],
                                         fetch: () => command('download', {
                                           'message': row['id'],
@@ -1305,7 +1311,7 @@ class _GroupConversationState extends State<GroupConversation> {
                   if (file != null)
                     ListTile(
                       dense: true,
-                      leading: const Icon(Icons.insert_drive_file_outlined),
+                      leading: DraftThumbnail(file!),
                       title: Text(
                         file!.name,
                         maxLines: 1,

@@ -1,3 +1,4 @@
+import 'photo_viewer.dart';
 import 'file_drop.dart';
 import 'mention_picker.dart';
 import 'dart:async';
@@ -533,19 +534,7 @@ class _VerseFeedState extends State<VerseFeed> {
                   RegExp(r'^[a-zA-Z0-9_-]{1,128}$').hasMatch(id))
                 _WatchClip(source: 'https://verse.openpak.org/posts/$id/video'),
               for (final path in [p['drawing'], p['image']])
-                if (media(path) != null)
-                  Padding(
-                    padding: const EdgeInsets.only(top: 8),
-                    child: ConstrainedBox(
-                      constraints: const BoxConstraints(maxHeight: 250),
-                      child: Image.network(
-                        media(path)!,
-                        fit: BoxFit.contain,
-                        errorBuilder: (_, _, _) =>
-                            const Text('Image unavailable'),
-                      ),
-                    ),
-                  ),
+                if (media(path) != null) _PostImage(NetworkImage(media(path)!)),
             ],
             Wrap(
               spacing: 4,
@@ -1582,10 +1571,25 @@ class _PostImage extends StatelessWidget {
       constraints: const BoxConstraints(maxHeight: 250),
       child: ClipRRect(
         borderRadius: BorderRadius.circular(12),
-        child: Image(
-          image: image,
-          fit: BoxFit.contain,
-          errorBuilder: (_, _, _) => const Text('Image unavailable'),
+        child: InkWell(
+          onTap: () => showDialog<void>(
+            context: context,
+            useRootNavigator: false,
+            builder: (_) => PhotoViewer(
+              title: 'OpenVerse',
+              picture: Image(
+                image: image,
+                fit: BoxFit.contain,
+                errorBuilder: (_, _, _) =>
+                    const Center(child: Text('Image unavailable')),
+              ),
+            ),
+          ),
+          child: Image(
+            image: image,
+            fit: BoxFit.contain,
+            errorBuilder: (_, _, _) => const Text('Image unavailable'),
+          ),
         ),
       ),
     ),

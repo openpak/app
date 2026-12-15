@@ -367,3 +367,7 @@ Use the flag on another member’s post or reply to submit one of seven reasons 
 ## Desktop file drops
 
 Drop one file into a desktop DM, private group, writable chat channel or open OpenVerse editor to stage it for review. Mobile keeps the system picker. The desktop preparation step substitutes the native file drop extension for the shared no-op implementation.
+
+## Picture viewer
+
+Select the thumbnail of a PNG or JPEG to review it in a draft or open a received image. Use pinch or the zoom controls, drag to pan and choose **Fit image** to reset. Select the filename to save a copy. Chat attachments use the existing authenticated download action for previews, opening and saving. OpenVerse images and drawings also support zoom after spoiler reveal.

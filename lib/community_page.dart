@@ -1,7 +1,5 @@
 import 'private_file.dart';
 import 'file_drop.dart';
-import 'dart:convert';
-import 'dart:io';
 import 'package:file_picker/file_picker.dart';
 import 'dart:async';
 import 'dart:math';
@@ -390,11 +388,10 @@ class _CommunityPageState extends State<CommunityPage> {
     },
   );
 
-  String? filename, fileData;
+  PrivateFile? file;
   bool toolsOpen = false;
   void resetFile() {
-    filename = null;
-    fileData = null;
+    file = null;
   }
 
   void notify(String message) {
@@ -418,40 +415,14 @@ class _CommunityPageState extends State<CommunityPage> {
       return;
     }
     setState(() {
-      filename = picked.name;
-      fileData = base64Encode(picked.bytes);
+      file = picked;
       nonce = null;
       retrySend = false;
     });
   }
 
-  Future<void> download(Map p) async {
-    try {
-      final room = channel;
-      final data = await widget.api.community({
-        'action': 'download',
-        'post': p['id'],
-        'channel': room,
-      });
-      if (!mounted || channel != room || snapshot == null) return;
-      final bytes = base64Decode(data['attachment']);
-      final path = await FilePicker.platform.saveFile(
-        fileName: p['filename'],
-        bytes: bytes,
-      );
-      if (path != null && !(Platform.isAndroid || Platform.isIOS)) {
-        await File(path).writeAsBytes(bytes);
-      }
-      if (path != null) notify('Attachment saved');
-    } catch (_) {
-      notify(
-        'Cannot save this attachment. Check channel access and try again.',
-      );
-    }
-  }
-
   void send() {
-    if (draft.text.trim().isEmpty && filename == null) return;
+    if (draft.text.trim().isEmpty && file == null) return;
     final random = Random.secure();
     nonce ??= List.generate(
       16,
@@ -460,7 +431,7 @@ class _CommunityPageState extends State<CommunityPage> {
     if (widget.sidebar != null) composer.requestFocus();
     refresh('send', {
       'body': draft.text.trim().isEmpty ? 'Attachment' : draft.text,
-      if (filename != null) ...{'filename': filename!, 'attachment': fileData!},
+      if (file != null) ...file!.payload,
       'nonce': nonce!,
       'post': reply,
       'capacity': capacity,
@@ -753,12 +724,16 @@ class _CommunityPageState extends State<CommunityPage> {
                 },
               ),
             if (p['filename'] != null)
-              TextButton.icon(
-                onPressed: () => download(p),
-                icon: const Icon(Icons.download),
-                label: Text(
-                  "${p['filename']} · ${((p['size'] as int) / 1024).ceil()} KB",
-                ),
+              PrivateDownload(
+                api: widget.api,
+                size: p['size'],
+                key: ValueKey((widget.api.drafts, channel, id)),
+                name: p['filename'],
+                fetch: () => widget.api.community({
+                  'action': 'download',
+                  'post': id,
+                  'channel': channel,
+                }),
               ),
             if (size > 0)
               Text(
@@ -1746,10 +1721,11 @@ class _CommunityPageState extends State<CommunityPage> {
                   child: Text('Cancel reply to #$reply'),
                 ),
 
-              if (filename != null)
+              if (file != null)
                 ListTile(
                   dense: true,
-                  title: Text(filename!, overflow: TextOverflow.ellipsis),
+                  leading: DraftThumbnail(file!),
+                  title: Text(file!.name, overflow: TextOverflow.ellipsis),
                   trailing: IconButton(
                     tooltip: 'Remove attachment',
                     onPressed: () => setState(() {
@@ -1811,7 +1787,7 @@ class _CommunityPageState extends State<CommunityPage> {
     );
     final page = channelPane.withFileDrop(
       destination: (widget.api.token, channel),
-      enabled: write && capacity == 0 && filename == null,
+      enabled: write && capacity == 0 && file == null,
       attach: attach,
     );
     if (!desktop) return page;
