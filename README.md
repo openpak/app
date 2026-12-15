@@ -208,4 +208,4 @@ Reply links to an existing text in the same conversation. Select a preview or re
 
 Open DMs → New group and invite two to nine friends. Only accepted participants who can message each other may chat. Each new participant starts with an empty history. Select Earlier messages for previous pages. The app clears displayed messages on access failure. A failed send keeps the draft and reuses the same nonce for an unchanged retry. Leaving removes your messages and closing a group as owner removes all of it. Groups currently support text and a fixed invitation list.
 
-The Community Android test build installs android/ci-mirror.gradle on the disposable runner to resolve plugin build dependencies from the Google-hosted Maven Central mirror before falling back to project repositories. See desktop/README.md for the dedicated Windows ARM64 build.
+The Community Android test build installs android/ci-mirror.gradle on the disposable runner to resolve settings plugins, buildscript dependencies and Android libraries from the Google-hosted Maven Central mirror before falling back to project repositories. See desktop/README.md for the dedicated Windows ARM64 build.

@@ -6,6 +6,7 @@ import 'package:tray_manager/tray_manager.dart';
 import 'package:window_manager/window_manager.dart';
 import 'shared/api.dart';
 import 'members.dart';
+import 'switcher.dart';
 import 'profile.dart';
 import 'preferences.dart';
 import 'package:flutter/services.dart';
@@ -127,8 +128,20 @@ class _DesktopState extends State<Desktop> with TrayListener, WindowListener {
   bool get expanded => widget.prefs.getBool('shortcuts.${user?.id}') ?? true;
   Timer? heartbeat, idleTimer;
   Future<void> sending = Future.value();
+  VoidCallback? jump;
   bool keyActivity(KeyEvent e) {
     activity();
+    final keyboard = HardwareKeyboard.instance;
+    if (signed &&
+        e is KeyDownEvent &&
+        e.logicalKey == LogicalKeyboardKey.keyK &&
+        (keyboard.isControlPressed || keyboard.isMetaPressed) &&
+        !keyboard.isAltPressed &&
+        !keyboard.isShiftPressed &&
+        jump != null) {
+      jump!();
+      return true;
+    }
     return false;
   }
 
@@ -896,6 +909,7 @@ class _DesktopState extends State<Desktop> with TrayListener, WindowListener {
     nav.currentState?.popUntil((route) => route.isFirst);
     setState(() {
       signed = false;
+      jump = null;
       user = null;
       members = null;
       popup = false;
@@ -1217,6 +1231,52 @@ class _DesktopState extends State<Desktop> with TrayListener, WindowListener {
     ValueChanged<String> select, {
     bool drawer = false,
   }) {
+    if (!drawer) {
+      jump = () async {
+        if (!context.mounted || ModalRoute.of(context)?.isCurrent != true) {
+          return;
+        }
+        final result = await showDialog<Destination>(
+          context: context,
+          builder: (_) => QuickSwitcher(
+            items: [
+              for (final page in [
+                ('Friends', 'friends', Icons.people_outline),
+                ('DMs', 'messages', Icons.forum_outlined),
+                ('Calendar', 'calendar', Icons.calendar_month_outlined),
+                ('Game reports', 'votes', Icons.how_to_vote_outlined),
+                ('Lobbies', 'lobbies', Icons.groups_outlined),
+                ('Voice channels', 'voice', Icons.volume_up_outlined),
+                ('Help & tickets', 'help', Icons.support_agent),
+              ])
+                Destination(page.$1, 'Page', page.$3, () => open(page.$2)),
+              for (final c in channels)
+                Destination(
+                  c['name'] == 'staff' ? 'staff-chat' : c['name'],
+                  groupFor(c),
+                  c['private'] == true ? Icons.lock_outline : Icons.tag,
+                  () => select(c['name']),
+                ),
+            ],
+            games: catalogue.then(
+              (titles) => [
+                for (final t in titles.where(hasCommunity))
+                  Destination(
+                    t.name,
+                    t.console,
+                    Icons.sports_esports_outlined,
+                    () {
+                      game = t;
+                      open('verse/${t.id}');
+                    },
+                  ),
+              ],
+            ),
+          ),
+        );
+        if (context.mounted && signed) result?.open();
+      };
+    }
     const accent = Color(0xff70e5d3);
     const logo = Image(
       image: AssetImage('assets/openpak.png'),
@@ -1429,7 +1489,15 @@ class _DesktopState extends State<Desktop> with TrayListener, WindowListener {
                   padding: const EdgeInsets.fromLTRB(12, 0, 6, 0),
                   child: Row(
                     children: [
-                      logo,
+                      if (drawer)
+                        logo
+                      else
+                        Tooltip(
+                          message: Platform.isMacOS
+                              ? 'Quick switcher (⌘ K)'
+                              : 'Quick switcher (Ctrl K)',
+                          child: InkWell(onTap: jump, child: logo),
+                        ),
                       const SizedBox(width: 8),
                       const Expanded(
                         child: Align(

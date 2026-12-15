@@ -269,6 +269,29 @@ void main() {
     );
     expect(tester.getTopLeft(find.byKey(const ValueKey('room-header'))).dx, 55);
     expect(find.text('@pilot'), findsOneWidget);
+    await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
+    await tester.sendKeyEvent(LogicalKeyboardKey.keyK);
+    await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
+    await tester.pumpAndSettle();
+    final finder = find.widgetWithText(
+      TextField,
+      'Jump to a channel, game or page',
+    );
+    expect(finder, findsOneWidget);
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+    await tester.pump();
+    expect(
+      tester
+          .widget<ListTile>(find.widgetWithText(ListTile, 'DMs').last)
+          .selected,
+      isTrue,
+    );
+    await tester.enterText(finder, '#english');
+    await tester.pump();
+    expect(find.widgetWithText(ListTile, 'english'), findsOneWidget);
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await tester.pumpAndSettle();
+    expect(finder, findsNothing);
     await tester.tap(find.byTooltip('Close member list'));
     await tester.pumpAndSettle();
     expect(find.text('@pilot'), findsNothing);
@@ -341,7 +364,13 @@ void main() {
     await tester.sendKeyEvent(LogicalKeyboardKey.escape);
     await tester.pumpAndSettle();
     expect(find.byTooltip('Close search'), findsNothing);
-    await tester.tap(find.text('Rules'));
+    await tester.tap(find.byTooltip(RegExp('Quick switcher')));
+    await tester.pumpAndSettle();
+    await tester.enterText(finder, 'rules');
+    await tester.pump();
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    await tester.pumpAndSettle();
+    expect(finder, findsNothing);
     await tester.pumpAndSettle();
     expect(find.text('OpenPak community rules'), findsOneWidget);
     await tester.tap(find.text('Status'));

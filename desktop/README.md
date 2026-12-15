@@ -35,6 +35,13 @@ assets/icon.svg as ~/.local/share/icons/hicolor/scalable/apps/org.openpak.commun
 
 ## Controls
 
+### Desktop quick switcher
+
+Press **Ctrl+K** (**⌘K** on Mac) or click the OpenPak logo in the expanded sidebar.
+Type a page, channel or game name. You can include a console to narrow game results.
+Use **↑** and **↓** to select a result, **Enter** to open it and **Esc** to cancel.
+Opening a game this way leaves your pinned games unchanged.
+
 Navigation stays available while you browse. Friends, DMs, conversations, voice rooms, game reports and tickets open in the right pane. Select any channel to return directly to chat.
 Narrow windows show the channel picker under Channels. The tray menu can restore the
 window, open Updates, DMs or Help, mark all read, silence the badge or

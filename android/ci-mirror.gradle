@@ -1,8 +1,17 @@
-// Some Android plugins declare their own buildscript repositories, so the
-// application repository list alone cannot handle Central rate limiting.
-gradle.beforeProject { project ->
-    project.buildscript.repositories.maven {
+// Settings plugins, buildscript classpaths and app dependencies resolve
+// separately. Keep the standard repositories as fallbacks in every scope.
+def centralMirror = { repositories ->
+    repositories.maven {
         name = "OpenPakCentralMirror"
-        url = project.uri("https://maven-central.storage-download.googleapis.com/maven2/")
+        url = new URI("https://maven-central.storage-download.googleapis.com/maven2/")
+    }
+}
+gradle.beforeSettings { settings ->
+    centralMirror(settings.pluginManagement.repositories)
+}
+gradle.beforeProject { project ->
+    centralMirror(project.buildscript.repositories)
+    if (project.rootProject.file("app/src/main/AndroidManifest.xml").isFile()) {
+        centralMirror(project.repositories)
     }
 }
