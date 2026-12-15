@@ -18,6 +18,8 @@ import 'l10n.dart';
 import 'theme.dart';
 import 'widgets.dart';
 
+part 'inbox_search.dart';
+
 /// What a message shows: its text, or what kind of message it was, as the
 /// website words it.
 String chatLine(AppLocalizations l, ChatMessage m) => m.deleted
@@ -178,8 +180,18 @@ class _ConversationsPageState extends State<ConversationsPage> {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       TextField(
-                        decoration: const InputDecoration(
-                          prefixIcon: Icon(Icons.search),
+                        decoration: InputDecoration(
+                          prefixIcon: const Icon(Icons.search),
+                          suffixIcon: IconButton(
+                            tooltip: 'Search all messages',
+                            icon: const Icon(Icons.manage_search),
+                            onPressed: () => Navigator.of(context).push(
+                              MaterialPageRoute(
+                                builder: (_) =>
+                                    _InboxSearch(widget.api, names, _query),
+                              ),
+                            ),
+                          ),
                           hintText: 'Find a conversation',
                           isDense: true,
                         ),

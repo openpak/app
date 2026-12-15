@@ -24,6 +24,7 @@ void main() {
     'emoji_data',
     'clip_dialog',
     'chat_page',
+    'inbox_search',
     'group_messages',
     'private_file',
     'private_calls',

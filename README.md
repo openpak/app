@@ -226,6 +226,14 @@ Use Add video in a post or reply, write a caption and preview before posting. Se
 
 The same picker accepts animated GIFs, JPEGs and PNGs up to 8 MiB. A preview card for the first eligible HTTP or HTTPS link displays the domain and a label derived from its path. No external page is fetched until you open it.
 
+### Search private messages
+
+In the native app, open **DMs** and select **Search all messages** at the right of **Find a conversation**. Enter part of a message or filename and press Enter or the search icon. Choose **Files** or **Pinned** with or without a search term. The app checks friend DMs and joined groups. It skips deleted messages and masks spoiler text. Select a match to open it in context. Choose **Latest messages** to return to the newest messages.
+
+Search downloads up to 12 history pages per batch. A plus beside the count means more history is available. Choose **Search more messages** to continue. The app checks the text on your device without sending your search term or marking results read. Results clear after two minutes without another batch, when the app is hidden, or when a private conversation update arrives. If a conversation is unavailable, retry the search.
+
+### OpenVerse sharing and search
+
 Choose **Share post** on an OpenVerse post or reply. Use **Copy link** or find a public channel or game. After a posting access check, the composer opens with a link. Add a note above it, review the destination and select **Post to OpenVerse** to publish. The link identifies the original community and discussion. The source text and attachments are not copied. The native app loads a preview using your own access and hides spoiler text. Tap the card to open the original discussion. If access changes or the source disappears, refresh to update the preview.
 
 In OpenVerse, choose **Search posts** or press Ctrl+F (Command+F on Mac) while the feed has focus. Type a handle or part of a post. Searches stay on your device and skip hidden spoiler text. The counter shows matches on the current page. Move between them with the arrows, Enter or Shift+Enter. **Older** and **Newer** check up to five pages at a time and stop at the first page with matches. Open a discussion to search its loaded replies. Press Escape to close search. For archived chat, choose **Earlier messages** before searching.
