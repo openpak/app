@@ -18,24 +18,31 @@ void main() {
         expect(command['channel'], 'updates');
         final action = command['action'];
         calls.add(action);
+        if (action == 'react' || action == 'unreact') {
+          expect(command['emoji'], '🎮');
+        }
         if (action != 'fresh') expect(command['post'], 'p1');
         return http.Response(
           jsonEncode({
             'writable': false,
             'rules': true,
             'canReact': true,
+            'canReactEmoji': true,
             'posts': [
               {
                 'id': 'p1',
                 'author': '@pakka',
                 'body': 'News',
                 'replies': 0,
+                if (action == 'react') 'reactions': {'🎮': 1},
+                if (action == 'react') 'myReactions': {'🎮': true},
                 'yeahed': action == 'yeah',
                 'yeahs': action == 'yeah' ? 8 : 7,
               },
             ],
           }),
           200,
+          headers: {'content-type': 'application/json; charset=utf-8'},
         );
       }),
     );
@@ -61,7 +68,18 @@ void main() {
     await tester.tap(find.byTooltip('Remove heart'));
     await tester.pumpAndSettle();
     expect(find.text('7'), findsOneWidget);
-    expect(calls, ['fresh', 'yeah', 'unyeah']);
+    await tester.tap(find.byTooltip('Add reaction'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField).last, 'gamepad');
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('🎮'));
+    await tester.pumpAndSettle();
+    expect(find.text('🎮 1'), findsOneWidget);
+    await tester.tap(find.text('🎮 1'));
+    await tester.pumpAndSettle();
+    expect(find.text('🎮 1'), findsNothing);
+    expect(find.text('Reply'), findsNothing);
+    expect(calls, ['fresh', 'yeah', 'unyeah', 'react', 'unreact']);
   });
 
   test('Clip uploads preserve binary data and Unicode captions', () async {

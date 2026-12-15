@@ -332,10 +332,12 @@ class ReactionStrip extends StatelessWidget {
   const ReactionStrip({
     super.key,
     required this.counts,
+    this.enabled = true,
     required this.selected,
     required this.toggle,
     required this.more,
   });
+  final bool enabled;
   final Map<String, int> counts;
   final List<String> selected;
   final ValueChanged<String> toggle;
@@ -347,7 +349,9 @@ class ReactionStrip extends StatelessWidget {
     children: [
       for (final entry in counts.entries)
         Tooltip(
-          message: selected.contains(entry.key)
+          message: !enabled
+              ? entry.key
+              : selected.contains(entry.key)
               ? 'Remove ${entry.key}'
               : 'React ${entry.key}',
           child: FilterChip(
@@ -364,10 +368,10 @@ class ReactionStrip extends StatelessWidget {
               ),
             ),
             selected: selected.contains(entry.key),
-            onSelected: (_) => toggle(entry.key),
+            onSelected: enabled ? (_) => toggle(entry.key) : null,
           ),
         ),
-      if (counts.length < 20)
+      if (enabled && counts.length < 20)
         IconButton(
           tooltip: 'Add reaction',
           visualDensity: VisualDensity.compact,

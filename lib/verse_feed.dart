@@ -150,14 +150,32 @@ class _VerseFeedState extends State<VerseFeed> {
 
   final reacting = <String>{};
 
-  Future<void> react(Map post) async {
+  Future<void> chooseReaction(Map post) async {
+    final emoji = await pickReaction(context, widget.api);
+    if (!mounted || emoji == null || feed?['canReactEmoji'] != true) return;
+    for (final item in feed?['posts'] ?? const []) {
+      if (item['id'] == post['id']) {
+        await react(item, emoji);
+        return;
+      }
+    }
+  }
+
+  Future<void> react(Map post, [String? emoji]) async {
+    final heart = emoji == null || emoji == '❤️';
+    final selected = heart
+        ? post['yeahed'] == true
+        : (post['myReactions'] as Map?)?[emoji] == true;
     final id = post['id'] as String;
     if (!reacting.add(id)) return;
     setState(() {});
     try {
       final result = await widget.api.verse({
         ..._destination(widget.game),
-        'action': post['yeahed'] == true ? 'unyeah' : 'yeah',
+        'action': heart
+            ? (selected ? 'unyeah' : 'yeah')
+            : (selected ? 'unreact' : 'react'),
+        if (!heart) 'emoji': emoji,
         'post': id,
       });
       final updated = (result['posts'] as List).singleWhere(
@@ -168,6 +186,8 @@ class _VerseFeedState extends State<VerseFeed> {
         if (item['id'] == id) {
           item['yeahed'] = updated['yeahed'];
           item['yeahs'] = updated['yeahs'];
+          item['reactions'] = updated['reactions'];
+          item['myReactions'] = updated['myReactions'];
         }
       }
     } catch (_) {
@@ -188,6 +208,11 @@ class _VerseFeedState extends State<VerseFeed> {
   Widget post(Map p) {
     final id = p['id'] as String;
     final liked = p['yeahed'] == true;
+    final counts = (p['reactions'] as Map? ?? const {}).cast<String, int>();
+    final choices = (p['myReactions'] as Map? ?? const {}).keys
+        .cast<String>()
+        .toList();
+    final allowEmoji = feed?['canReactEmoji'] == true;
     final writable = feed?['writable'] == true;
     final hidden = p['spoiler'] == true && !revealed.contains(id);
     final timestamp = DateTime.tryParse(p['created'] ?? '')?.toLocal();
@@ -316,6 +341,14 @@ class _VerseFeedState extends State<VerseFeed> {
                         label: Text("${p['yeahs'] ?? 0}"),
                       ),
                     ),
+                  ),
+                if (allowEmoji || counts.isNotEmpty)
+                  ReactionStrip(
+                    counts: counts,
+                    selected: choices,
+                    enabled: allowEmoji && !reacting.contains(id) && !loading,
+                    toggle: (e) => react(p, e),
+                    more: () => chooseReaction(p),
                   ),
                 if (thread == null && (writable || (p['replies'] ?? 0) > 0))
                   TextButton.icon(
