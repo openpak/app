@@ -40,6 +40,53 @@ void main() {
     signal: (id, data) => sent.add(data),
   );
   setUp(sent.clear);
+  test('Desktop camera targets one device and never captures sound', () {
+    final config = CallVideo.cameraConstraints('usb');
+    expect(config['audio'], false);
+    expect(config['video']['deviceId'], 'usb');
+    expect(config['video']['optional'], [
+      {'sourceId': 'usb'},
+    ]);
+    expect(config['video'].containsKey('facingMode'), false);
+  });
+  test('Rear camera stays live without renegotiation and flips back', () async {
+    final stream = _Stream();
+    final video = make(() async => stream);
+    await video.start();
+    expect(
+      await video.flip(
+        switchLens: (track) async {
+          expect(track, same(stream.track));
+          return false;
+        },
+      ),
+      true,
+    );
+    expect(video.frontFacing, false);
+    expect(await video.flip(switchLens: (_) async => true), true);
+    expect(video.frontFacing, true);
+    expect(sent.single['op'], 'live');
+    expect(
+      await video.flip(switchLens: (_) async => throw StateError('failed')),
+      false,
+    );
+    expect(sent.last['op'], 'off');
+    expect(stream.track.stopped, true);
+  });
+  test('Backgrounding cancels a flip without changing the next call', () async {
+    final video = make(() async => _Stream());
+    await video.start();
+    final result = Completer<bool>();
+    final first = video.flip(switchLens: (_) => result.future);
+    expect(await video.flip(), false);
+    video.suspend();
+    await video.start();
+    result.complete(false);
+    expect(await first, false);
+    expect(video.frontFacing, true);
+    expect(video.publishing, true);
+    video.stop();
+  });
   test(
     'Preview remains private until confirmed, even for new arrivals',
     () async {

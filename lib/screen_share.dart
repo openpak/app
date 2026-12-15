@@ -63,6 +63,56 @@ class ScreenSource {
   }
 }
 
+Future<List<ScreenSource>> cameraSources() async {
+  final devices = await Helper.cameras;
+  final seen = <String>{};
+  final results = <ScreenSource>[];
+  for (final d in devices) {
+    final id = d.deviceId;
+    if (id.isEmpty || !seen.add(id)) continue;
+    results.add(
+      ScreenSource(
+        d.label.trim().isEmpty ? 'Camera ${results.length + 1}' : d.label,
+        Icons.videocam_outlined,
+        () async {
+          if (!(await Helper.cameras).any(
+            (c) => c.deviceId == id && c.label == d.label,
+          )) {
+            throw StateError('Camera disconnected');
+          }
+          return CallVideo.openCamera(id);
+        },
+      ),
+    );
+  }
+  if (results.isEmpty) {
+    results.add(
+      ScreenSource(
+        'Default camera',
+        Icons.videocam_outlined,
+        () => CallVideo.openCamera(null),
+      ),
+    );
+  }
+  return results;
+}
+
+Future<void> previewCamera(
+  BuildContext context,
+  VoiceSession session, {
+  Future<List<ScreenSource>> Function() sources = cameraSources,
+}) async {
+  try {
+    await showDialog<void>(
+      context: context,
+      builder: (_) =>
+          _ShareDialog(session: session, sources: sources, camera: true),
+    );
+  } finally {
+    if (!session.video.publishing && session.video.active) session.video.stop();
+  }
+}
+
 class ScreenShareButton extends StatelessWidget {
   const ScreenShareButton({
     super.key,
@@ -102,7 +152,12 @@ class ScreenShareButton extends StatelessWidget {
 }
 
 class _ShareDialog extends StatefulWidget {
-  const _ShareDialog({required this.session, required this.sources});
+  const _ShareDialog({
+    required this.session,
+    required this.sources,
+    this.camera = false,
+  });
+  final bool camera;
   final VoiceSession session;
   final Future<List<ScreenSource>> Function() sources;
   @override
@@ -111,7 +166,8 @@ class _ShareDialog extends StatefulWidget {
 
 class _ShareDialogState extends State<_ShareDialog> {
   late Future<List<ScreenSource>> sources;
-  CallVideo get share => widget.session.screen;
+  CallVideo get share =>
+      widget.camera ? widget.session.video : widget.session.screen;
   bool busy = false;
   String? error;
   RTCVideoRenderer? renderer;
@@ -185,8 +241,9 @@ class _ShareDialogState extends State<_ShareDialog> {
     setState(() {
       busy = false;
       preview = null;
-      error =
-          'No preview available. Check screen recording permission or choose another source.';
+      error = widget.camera
+          ? 'No preview available. Check camera permission or choose another camera.'
+          : 'No preview available. Check screen recording permission or choose another source.';
     });
     if (share.active) share.stop();
   }
@@ -205,7 +262,11 @@ class _ShareDialogState extends State<_ShareDialog> {
     return AlertDialog(
       scrollable: true,
       insetPadding: const EdgeInsets.all(14),
-      title: Text(stream == null ? 'Share screen' : 'Private preview'),
+      title: Text(
+        stream == null
+            ? (widget.camera ? 'Choose camera' : 'Share screen')
+            : 'Private preview',
+      ),
       content: SizedBox(
         width: 510,
         child: Column(
@@ -214,7 +275,9 @@ class _ShareDialogState extends State<_ShareDialog> {
           children: [
             Text(
               stream == null
-                  ? 'Choose a window or display to preview. System audio stays off.'
+                  ? widget.camera
+                        ? 'Select a camera for a private preview. Check the picture before sharing.'
+                        : 'Choose a window or display to preview. System audio stays off.'
                   : 'Anyone in this room, including later arrivals, can watch. Check for private details before sharing.',
             ),
             const SizedBox(height: 12),
@@ -228,7 +291,7 @@ class _ShareDialogState extends State<_ShareDialog> {
                 aspectRatio: 16 / 9,
                 child: ColoredBox(
                   color: Colors.black,
-                  child: RTCVideoView(renderer!),
+                  child: RTCVideoView(renderer!, mirror: widget.camera),
                 ),
               )
             else if (busy)
@@ -242,8 +305,10 @@ class _ShareDialogState extends State<_ShareDialog> {
                   }
                   final list = snapshot.data ?? [];
                   if (list.isEmpty) {
-                    return const Text(
-                      'No windows or displays available. Check your screen recording permission.',
+                    return Text(
+                      widget.camera
+                          ? 'Could not list cameras. Check camera permission and refresh.'
+                          : 'No windows or displays available. Check your screen recording permission.',
                     );
                   }
                   return Column(
@@ -271,10 +336,27 @@ class _ShareDialogState extends State<_ShareDialog> {
           onPressed: () => Navigator.pop(context),
           child: const Text('Cancel'),
         ),
+        if (stream != null && widget.camera)
+          TextButton(
+            onPressed: () {
+              renderer?.dispose();
+              renderer = null;
+              setState(() {
+                preview = null;
+                sources = widget.sources();
+              });
+              share.stop();
+            },
+            child: const Text('Choose another'),
+          ),
         if (stream != null)
           FilledButton.icon(
-            icon: const Icon(Icons.screen_share_outlined),
-            label: const Text('Start sharing'),
+            icon: Icon(
+              widget.camera
+                  ? Icons.videocam_outlined
+                  : Icons.screen_share_outlined,
+            ),
+            label: Text(widget.camera ? 'Share camera' : 'Start sharing'),
             onPressed: () {
               if (widget.session.connected && share.publishPreview(stream)) {
                 Navigator.pop(context);

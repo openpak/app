@@ -341,3 +341,11 @@ The desktop loopback script accepts `screen` to exercise private preview and pub
 ### Camera sharing in calls
 
 Joining starts voice only. Confirm **Share camera** to let any current or future member choose **Watch camera**. Stop from the preview or the red camera button on the persistent call strip. Muting the microphone leaves video active. Backgrounding or minimizing stops both publishing and watching. Extra WebRTC links are created on viewer request. Older voice peers can stay connected without video. Each viewer adds upload traffic.
+
+### Camera selection and Linux pilot updates
+
+Select a desktop camera to see a private preview. Check the picture before choosing **Share camera**. To change webcams, stop video and pick another. Phones offer **Switch camera** on the live tile and expanded view.
+
+For an existing Linux pilot installation at `~/.local/opt/openpak-community` with the per-user desktop entry, run `desktop/tool/linux_update/install.sh NUMBER` from the repository root. Supply the Community push workflow run number of the installed build. Requires systemd user services, Python 3.12+, ldd and gh signed into github.com with Actions read access. Only install if you trust pilot branch pushes. The updater checks hourly for a successful Linux x64 or ARM64 job, verifies the GitHub artifact digest and runtime dependencies, then stages the bundle for the next full quit and desktop launch. The check uses GitHub metadata and the artifact from the same source. It does not independently sign builds.
+
+Use `~/.local/bin/openpak-community-update check` or `status` to inspect updates. Quit and use `rollback` to restore the prior build. Disable checks with `systemctl --user disable --now openpak-community-update.timer`. To return to the original launcher, copy `~/.local/opt/openpak-community-builds/original.desktop` over `~/.local/share/applications/org.openpak.community.desktop`. Run `python3 -B -m unittest discover -s desktop/tool/linux_update` from the repository root to test.

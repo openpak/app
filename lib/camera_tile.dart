@@ -1,15 +1,43 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_webrtc/flutter_webrtc.dart';
 import 'call_video.dart';
 import 'voice.dart';
+import 'screen_share.dart';
 import 'voice_host.dart';
 import 'widgets.dart';
+
+bool get _mobile => [
+  TargetPlatform.android,
+  TargetPlatform.iOS,
+].contains(defaultTargetPlatform);
+
+class _FlipCamera extends StatelessWidget {
+  const _FlipCamera(this.video);
+  final CallVideo video;
+  @override
+  Widget build(BuildContext context) => IconButton(
+    tooltip: 'Switch camera',
+    icon: const Icon(Icons.flip_camera_ios_outlined),
+    onPressed: video.flipping
+        ? null
+        : () async {
+            if (!await video.flip() && context.mounted && !video.active) {
+              showToast(
+                context,
+                'Unable to switch cameras. Camera sharing stopped.',
+              );
+            }
+          },
+  );
+}
 
 class CameraButton extends StatelessWidget {
   const CameraButton({super.key, required this.session});
   final VoiceSession session;
   Future<void> start(BuildContext context) async {
+    if (!_mobile) return previewCamera(context, session);
     final accepted = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
@@ -80,8 +108,7 @@ class CameraTile extends StatelessWidget {
     final video = screen ? session.screen : session.video;
     final id = peer?.id;
     final self = id == null;
-    if (self && !(screen ? video.publishing : video.active) ||
-        !self && !video.available(id)) {
+    if (self && !video.publishing || !self && !video.available(id)) {
       return const SizedBox.shrink();
     }
     if (!self && !video.watching(id)) {
@@ -136,7 +163,7 @@ class CameraTile extends StatelessWidget {
                 _Picture(
                   key: ObjectKey(stream),
                   stream: stream,
-                  mirror: self && !screen,
+                  mirror: self && !screen && video.frontFacing,
                 ),
               Align(
                 alignment: Alignment.bottomCenter,
@@ -151,6 +178,7 @@ class CameraTile extends StatelessWidget {
                         size: 9,
                       ),
                       const SizedBox(width: 8),
+                      if (self && !screen && _mobile) _FlipCamera(video),
                       Expanded(
                         child: Text(
                           title,
@@ -341,6 +369,8 @@ class _ExpandedVideoState extends State<ExpandedVideo> {
                               overflow: TextOverflow.ellipsis,
                             ),
                           ),
+                          if (id == null && !target.screen && _mobile)
+                            _FlipCamera(video),
                           if (choices.length > 1)
                             PopupMenuButton<WatchTarget>(
                               tooltip: 'Switch video',
@@ -405,7 +435,10 @@ class _ExpandedVideoState extends State<ExpandedVideo> {
                               child: _Picture(
                                 key: ObjectKey(stream),
                                 stream: stream,
-                                mirror: id == null && !target.screen,
+                                mirror:
+                                    id == null &&
+                                    !target.screen &&
+                                    video.frontFacing,
                               ),
                             ),
                     ),

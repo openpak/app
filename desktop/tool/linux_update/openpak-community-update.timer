@@ -1,0 +1,10 @@
+[Unit]
+Description=Check for OpenPak Community Linux pilot updates
+
+[Timer]
+OnStartupSec=3min
+OnUnitActiveSec=1h
+RandomizedDelaySec=3min
+
+[Install]
+WantedBy=timers.target

@@ -6,6 +6,48 @@ import 'package:openpak/screen_share.dart';
 import 'localized.dart';
 
 void main() {
+  testWidgets('Desktop cameras stay private on selection failure', (
+    tester,
+  ) async {
+    final s = VoiceSession(
+      OpenPakApi(baseUrl: 'https://openpak.test', token: 't'),
+      'TEST22',
+    )..connected = true;
+    addTearDown(s.dispose);
+    var attempts = 0;
+    await tester.pumpWidget(
+      localizedApp(
+        home: Scaffold(
+          body: Builder(
+            builder: (context) => TextButton(
+              onPressed: () => previewCamera(
+                context,
+                s,
+                sources: () async => [
+                  ScreenSource('External camera', Icons.videocam, () async {
+                    attempts++;
+                    throw StateError('unplugged');
+                  }),
+                ],
+              ),
+              child: const Text('Open'),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.text('Open'));
+    await tester.pumpAndSettle();
+    expect(attempts, 0);
+    await tester.tap(find.text('External camera'));
+    await tester.pumpAndSettle();
+    expect(attempts, 1);
+    expect(find.textContaining('No preview'), findsOneWidget);
+    expect(find.text('Share camera'), findsNothing);
+    expect(s.video.active, false);
+    await tester.tap(find.text('Cancel'));
+    await tester.pumpAndSettle();
+  });
   test('Only the selected video source is requested', () {
     final constraints = ScreenSource.constraints('42');
     expect(constraints['audio'], false);

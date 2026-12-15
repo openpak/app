@@ -1,0 +1,9 @@
+[Unit]
+Description=Stage a verified OpenPak Community Linux pilot update
+
+[Service]
+Type=oneshot
+ExecStart=%h/.local/bin/openpak-community-update check
+TimeoutStartSec=6min
+NoNewPrivileges=yes
+UMask=0077

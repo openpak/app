@@ -29,15 +29,57 @@ class CallVideo {
   final VoidCallback changed;
   final Future<MediaStream> Function() capture;
 
-  static Future<MediaStream> _camera() => navigator.mediaDevices.getUserMedia({
+  static Future<MediaStream> _camera() => openCamera(null);
+
+  static Future<MediaStream> openCamera(String? id) =>
+      navigator.mediaDevices.getUserMedia(cameraConstraints(id));
+
+  static Map<String, dynamic> cameraConstraints(String? id) => {
     'audio': false,
     'video': {
-      'facingMode': 'user',
+      if (id == null)
+        'facingMode': 'user'
+      else ...{
+        'deviceId': id,
+        'optional': [
+          {'sourceId': id},
+        ],
+      },
       'width': {'ideal': 640},
       'height': {'ideal': 360},
       'frameRate': {'ideal': 15, 'max': 24},
     },
-  });
+  };
+
+  bool frontFacing = true;
+  bool flipping = false;
+
+  Future<bool> flip({
+    Future<bool> Function(MediaStreamTrack) switchLens = Helper.switchCamera,
+  }) async {
+    final stream = local;
+    if (stream == null || !publishing || flipping) return false;
+    final epoch = _epoch;
+    flipping = true;
+    changed();
+    try {
+      // Both native platforms return the new facing direction, not success.
+      final front = await switchLens(
+        stream.getVideoTracks().first,
+      ).timeout(const Duration(seconds: 8));
+      if (_epoch != epoch) return false;
+      frontFacing = front;
+      return true;
+    } catch (_) {
+      if (_epoch == epoch) stop();
+      return false;
+    } finally {
+      if (_epoch == epoch) {
+        flipping = false;
+        changed();
+      }
+    }
+  }
 
   final _available = <String, String>{};
   final _sending = <String, _VideoLink>{};
@@ -133,6 +175,8 @@ class CallVideo {
 
   void stop() {
     ++_epoch;
+    flipping = false;
+    frontFacing = true;
     starting = false;
     final stream = local;
     final source = _broadcast;

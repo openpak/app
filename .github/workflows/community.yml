@@ -123,6 +123,7 @@ jobs:
         working-directory: ${{ matrix.os == 'windows' && matrix.arch == 'arm64' && 'desktop/build/windows_arm64' || 'desktop' }}
       - if: matrix.os == 'linux'
         run: |
+          python3 -B -m unittest discover -s tool/linux_update
           bundle=build/linux/${{ matrix.arch }}/release/bundle
           test "$(uname -m)" = "${{ matrix.machine }}"
           test -s "$bundle/lib/libapp.so"

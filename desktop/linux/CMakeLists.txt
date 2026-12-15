@@ -73,6 +73,10 @@ set_target_properties(${BINARY_NAME}
 # Generated plugin build rules, which manage building the plugins and adding
 # them to the application.
 include(flutter/generated_plugins.cmake)
+# Ubuntu exports additional Ayatana libraries through pkg-config. Only link
+# libraries actually used by the tray and runner so other distros can load them.
+target_link_options(tray_manager_plugin PRIVATE -Wl,--as-needed)
+target_link_options(${BINARY_NAME} PRIVATE -Wl,--as-needed)
 # WebRTC sets an unused global messenger on newer Clang releases.
 if(TARGET flutter_webrtc_plugin AND CMAKE_CXX_COMPILER_ID MATCHES "Clang")
   target_compile_options(flutter_webrtc_plugin PRIVATE -Wno-error=unused-but-set-global -Wno-unknown-warning-option)
