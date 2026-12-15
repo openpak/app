@@ -156,7 +156,7 @@ cover and title open the game’s OpenVerse feed when available. Use the
 thumb icons to replace your vote without opening the game. Friends shows profile images or initials and
 a separate availability indicator.
 
-Desktop game channels use the signed-in OpenVerse feed. The public composer
+On desktop, Games shows only the OpenVerse titles you select with +. Choose a title to open its signed-in feed. The public composer
 requires an explicit action and observes account restrictions and the
 280-character limit. Check the game and console, mark spoilers and preview the message before publishing. Closing a nonempty draft prompts before discarding it. Calendar opens a daily schedule and individual details.
 

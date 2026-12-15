@@ -154,6 +154,13 @@ void main() {
               {'name': 'status', 'category': 'start'},
               {'name': 'ps3', 'category': 'platforms'},
               {'name': 'welcome', 'category': 'start'},
+              for (final slug in [
+                'minecraft',
+                'openmaker',
+                'mario-kart',
+                'splatoon',
+              ])
+                {'name': slug, 'category': 'community'},
               {'name': 'ajuda', 'category': 'support'},
               {'name': 'help', 'category': 'community'},
               {'name': 'ayuda', 'category': 'support'},
@@ -402,6 +409,9 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('ps3'), findsOneWidget);
     expect(find.text('Race'), findsNothing);
+    for (final slug in ['minecraft', 'openmaker', 'mario-kart', 'splatoon']) {
+      expect(find.text(slug), findsNothing);
+    }
     await tester.tap(find.byTooltip('Choose game communities'));
     await tester.pumpAndSettle();
     await tester.enterText(

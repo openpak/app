@@ -814,7 +814,17 @@ class _CommunityPageState extends State<CommunityPage> {
   @override
   Widget build(BuildContext context) {
     final channels = (snapshot?['channels'] as List? ?? []).cast<Map>();
-    final navigation = channels.where((c) => c['name'] != 'welcome').toList();
+    // Events and groups still reference these rooms outside navigation.
+    const hiddenRooms = {
+      'welcome',
+      'splatoon',
+      'mario-kart',
+      'minecraft',
+      'openmaker',
+    };
+    final navigation = channels
+        .where((c) => !hiddenRooms.contains(c['name']))
+        .toList();
     final posts = (snapshot?['posts'] as List? ?? []).cast<Map>();
     final roles = snapshot?['roles'] as List? ?? [];
     final selected = channels.where((c) => c['name'] == channel).firstOrNull;
@@ -1090,7 +1100,9 @@ class _CommunityPageState extends State<CommunityPage> {
             if (!desktop && navigation.isNotEmpty)
               DropdownButton<String>(
                 isExpanded: true,
-                value: channel == 'welcome' ? null : channel,
+                value: navigation.any((c) => c['name'] == channel)
+                    ? channel
+                    : null,
                 items: [
                   for (final c in navigation)
                     DropdownMenuItem(
@@ -1790,20 +1802,12 @@ class GameResults extends StatefulWidget {
     this.catalogue,
     this.desktop = false,
     this.game,
-    this.room,
-    this.openChat,
-    this.editions = const [],
-    this.chooseEdition,
     this.initialDevice,
   });
   final Future<List<CatalogItem>>? catalogue;
   final bool desktop;
   final CatalogItem? game;
-  final String? room;
   final String? initialDevice;
-  final VoidCallback? openChat;
-  final List<CatalogItem> editions;
-  final ValueChanged<CatalogItem>? chooseEdition;
   final OpenPakApi api;
   @override
   State<GameResults> createState() => _GameResultsState();
@@ -2188,41 +2192,11 @@ class _GameResultsState extends State<GameResults> {
     return Scaffold(
       appBar: AppBar(
         flexibleSpace: const SectionSurface(),
-        title: widget.editions.length > 1
-            ? DropdownButtonHideUnderline(
-                child: DropdownButton<CatalogItem>(
-                  isExpanded: true,
-                  value: widget.game,
-                  items: [
-                    for (final g in widget.editions)
-                      DropdownMenuItem(
-                        value: g,
-                        child: Text(
-                          '${g.name} · ${g.console}',
-                          overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(
-                            fontWeight: FontWeight.w700,
-                            fontSize: 15,
-                          ),
-                        ),
-                      ),
-                  ],
-                  onChanged: (g) {
-                    if (g != null) widget.chooseEdition?.call(g);
-                  },
-                ),
-              )
-            : Text(
-                widget.game?.name ?? 'Game reports',
-                overflow: TextOverflow.ellipsis,
-              ),
+        title: Text(
+          widget.game?.name ?? 'Game reports',
+          overflow: TextOverflow.ellipsis,
+        ),
         actions: [
-          if (widget.openChat != null)
-            IconButton(
-              tooltip: 'Open #${widget.room} chat',
-              onPressed: widget.openChat,
-              icon: const Icon(Icons.chat_outlined, size: 19),
-            ),
           IconButton(
             tooltip: 'How voting works',
             icon: const Icon(Icons.info_outline, size: 20),

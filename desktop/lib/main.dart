@@ -509,6 +509,24 @@ class _DesktopState extends State<Desktop> with TrayListener, WindowListener {
       item.isTitle &&
       item.verseUrl.startsWith('https://verse.openpak.org/communities/');
 
+  Widget gameCover(CatalogItem title) {
+    const fallback = Icon(Icons.sports_esports_outlined, size: 18);
+    if (!title.artUrl.startsWith('/') || title.artUrl.startsWith('//')) {
+      return fallback;
+    }
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(4),
+      child: Image.network(
+        api.absolute(title.artUrl),
+        width: 20,
+        height: 20,
+        fit: BoxFit.cover,
+        cacheWidth: 64,
+        errorBuilder: (_, _, _) => fallback,
+      ),
+    );
+  }
+
   String get platformKey => 'platforms.${user?.id}';
   Set<String> get platforms =>
       (widget.prefs.getStringList(platformKey) ?? const <String>[]).toSet();
@@ -627,6 +645,7 @@ class _DesktopState extends State<Desktop> with TrayListener, WindowListener {
                           return CheckboxListTile(
                             dense: true,
                             contentPadding: EdgeInsets.zero,
+                            secondary: gameCover(t),
                             title: Text(t.name),
                             subtitle: Text(t.console),
                             value: chosen.contains(value),
@@ -870,55 +889,6 @@ class _DesktopState extends State<Desktop> with TrayListener, WindowListener {
     if (key == 'updates') commands.add('updates');
   }
 
-  static const gameFamilies = {
-    'mario-kart': 'Mario Kart',
-    'splatoon': 'Splatoon',
-    'openmaker': 'Super Mario Maker',
-    'minecraft': 'Minecraft',
-  };
-  Widget familyView(String room) {
-    void chat() {
-      setState(() => section = null);
-      commands.add('room/$room');
-    }
-
-    return FutureBuilder<List<CatalogItem>>(
-      future: catalogue,
-      builder: (_, state) {
-        if (!state.hasData) {
-          return const Center(child: CircularProgressIndicator());
-        }
-        final items = state.data!
-            .where(
-              (g) =>
-                  g.isTitle &&
-                  g.verseUrl.startsWith(
-                    'https://verse.openpak.org/communities/',
-                  ) &&
-                  g.name.startsWith(gameFamilies[room]!),
-            )
-            .toList();
-        if (items.isEmpty) {
-          return Center(
-            child: TextButton(onPressed: chat, child: Text('Open #$room chat')),
-          );
-        }
-        final chosen = items.contains(game) ? game! : items.first;
-        return GameResults(
-          key: ValueKey(chosen.id),
-          api: api,
-          desktop: true,
-          catalogue: catalogue,
-          game: chosen,
-          room: room,
-          openChat: chat,
-          editions: items,
-          chooseEdition: (g) => setState(() => game = g),
-        );
-      },
-    );
-  }
-
   Widget contentPane(Widget channel, Widget calendar) {
     final key = section;
     final page = switch (key) {
@@ -928,7 +898,6 @@ class _DesktopState extends State<Desktop> with TrayListener, WindowListener {
       'help' => SupportPage(api: api),
       'calendar' => calendar,
       'lobbies' => Lobbies(api: api, catalogue: catalogue),
-      final String k when k.startsWith('games/') => familyView(k.substring(6)),
       'votes' => GameResults(api: api, desktop: true, catalogue: catalogue),
       _ =>
         key != null && key.startsWith('verse/')
@@ -982,7 +951,6 @@ class _DesktopState extends State<Desktop> with TrayListener, WindowListener {
       'help' || 'ayuda' || 'ajuda' => 'Troubleshooting',
       'development' || 'bugs' || 'suggestions' => 'Development',
       'staff' => 'Staff',
-      'splatoon' || 'openmaker' || 'mario-kart' || 'minecraft' => 'Games',
       _ => category == 'support' ? 'Troubleshooting' : 'Community',
     };
   }
@@ -1091,6 +1059,7 @@ class _DesktopState extends State<Desktop> with TrayListener, WindowListener {
       bool unread = false,
       bool followed = false,
       bool silenced = false,
+      Widget? cover,
     }) => Padding(
       padding: const EdgeInsets.symmetric(vertical: 1),
       child: Material(
@@ -1103,11 +1072,12 @@ class _DesktopState extends State<Desktop> with TrayListener, WindowListener {
             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
             child: Row(
               children: [
-                Icon(
-                  icon,
-                  size: 18,
-                  color: active ? accent : const Color(0xff9aa9bd),
-                ),
+                cover ??
+                    Icon(
+                      icon,
+                      size: 18,
+                      color: active ? accent : const Color(0xff9aa9bd),
+                    ),
                 const SizedBox(width: 12),
                 Expanded(
                   child: Text(
@@ -1395,12 +1365,13 @@ class _DesktopState extends State<Desktop> with TrayListener, WindowListener {
                                         message:
                                             '${title.name} · ${title.console}',
                                         child: link(
-                                          Icons.tag,
+                                          Icons.sports_esports_outlined,
                                           title.name,
                                           () {
                                             game = title;
                                             open('verse/${title.id}');
                                           },
+                                          cover: gameCover(title),
                                           active:
                                               section == 'verse/${title.id}',
                                         ),
@@ -1426,18 +1397,8 @@ class _DesktopState extends State<Desktop> with TrayListener, WindowListener {
                                     ? Icons.rule
                                     : Icons.tag,
                                 c['name'] == 'staff' ? 'staff-chat' : c['name'],
-                                () {
-                                  if (gameFamilies.containsKey(c['name']) &&
-                                      c['private'] != true) {
-                                    game = null;
-                                    open("games/${c['name']}");
-                                  } else {
-                                    select(c['name']);
-                                  }
-                                },
-                                active:
-                                    current == c['name'] ||
-                                    section == "games/${c['name']}",
+                                () => select(c['name']),
+                                active: current == c['name'],
                                 unread:
                                     c['unread'] == true && c['muted'] != true,
                                 silenced: c['muted'] == true,
