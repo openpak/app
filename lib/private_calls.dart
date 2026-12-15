@@ -14,10 +14,11 @@ class ConversationCall extends StatefulWidget {
     required this.target,
     required this.name,
     this.group = false,
+    this.callback = false,
   });
   final OpenPakApi api;
   final String target, name;
-  final bool group;
+  final bool group, callback;
   @override
   State<ConversationCall> createState() => _ConversationCallState();
 }
@@ -98,7 +99,11 @@ class _ConversationCallState extends State<ConversationCall> {
     final calls = VoiceHost.of(context);
     if (calls == null) return const SizedBox.shrink();
     return IconButton(
-      tooltip: widget.group ? 'Call group' : 'Call friend',
+      tooltip: widget.callback
+          ? 'Call back'
+          : widget.group
+          ? 'Call group'
+          : 'Call friend',
       onPressed: busy ? null : () => start(calls),
       icon: Icon(busy ? Icons.hourglass_top : Icons.call_outlined, size: 20),
     );

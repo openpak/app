@@ -1706,6 +1706,15 @@ class OpenPakApi {
     return VoiceRoom.fromJson(body['room'] as Map<String, dynamic>? ?? const {});
   }
 
+  Future<List<Map<String,dynamic>>> recentCalls() async {
+    final body = await _decode(await _http.get(_uri('/me/voice/history'),headers:_headers()));
+    return (body['calls'] as List).cast<Map<String,dynamic>>();
+  }
+
+  Future<void> clearCalls() async {
+    await _decode(await _http.delete(_uri('/me/voice/history'),headers:_headers()));
+  }
+
   Future<VoiceRoom?> pendingCall(String code) async {
     final body = await _decode(await _http.get(
       _uri('/me/voice/rooms/${Uri.encodeComponent(code)}'),

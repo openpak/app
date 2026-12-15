@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import 'api.dart';
 import 'private_file.dart';
 import 'private_calls.dart';
+import 'call_history.dart';
 import 'live.dart';
 import 'group_messages.dart';
 import 'package:flutter/services.dart';
@@ -80,6 +81,13 @@ class _ConversationsPageState extends State<ConversationsPage> {
       appBar: glassAppBar(
         title: Text(l.chatTitle),
         actions: [
+          IconButton(
+            tooltip: 'Call history',
+            icon: const Icon(Icons.phone_in_talk_outlined),
+            onPressed: () => Navigator.push(context,MaterialPageRoute(
+              builder: (_) => CallHistoryPage(api:widget.api),
+            )),
+          ),
           TextButton.icon(
             icon: const Icon(Icons.edit_square),
             label: const Text('New message'),

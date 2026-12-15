@@ -21,6 +21,7 @@ void main() {
     'group_messages',
     'private_file',
     'private_calls',
+    'call_history',
     'live',
     'player_avatar',
     'call_video',
