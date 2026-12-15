@@ -20,6 +20,7 @@ import 'open_url.dart';
 
 import 'support_page.dart';
 import 'verse_feed.dart';
+import 'mentions.dart';
 
 /// Uses the same baseline and bottom border as the right-pane app bars.
 class CommunityHeader extends StatelessWidget {
@@ -954,6 +955,14 @@ class _CommunityPageState extends State<CommunityPage> {
               flexibleSpace: const SectionSurface(),
               title: const Text('Community'),
               actions: [
+                IconButton(
+                  tooltip: 'Mentions',
+                  icon: const Icon(Icons.alternate_email),
+                  onPressed: () => Navigator.push(
+                    context,
+                    MaterialPageRoute(builder: (_) => MentionsPage(api: widget.api)),
+                  ),
+                ),
                 IconButton(
                   tooltip: 'Game reports',
                   icon: const Icon(Icons.how_to_vote_outlined),

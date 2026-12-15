@@ -21,6 +21,7 @@ import 'shared/voice_page.dart';
 import 'shared/voice_host.dart';
 import 'shared/private_calls.dart';
 import 'shared/live.dart';
+import 'shared/mentions.dart';
 import 'shared/session.dart';
 import 'shared/support_page.dart';
 import 'shared/theme.dart';
@@ -257,7 +258,26 @@ class _DesktopState extends State<Desktop> with TrayListener, WindowListener {
     }
   }
 
+  bool hasMentions = false;
+  int mentionVersion = 0;
+  Future<void> checkMentions() async {
+    final attempt = ++mentionVersion;
+    try {
+      final result = await api.mentions(unread: true);
+      if (mounted && signed && attempt == mentionVersion) {
+        final any = (result['mentions'] as List?)?.isNotEmpty == true;
+        if (any != hasMentions) setState(() => hasMentions = any);
+      }
+    } catch (_) {
+      if (mounted && attempt == mentionVersion && hasMentions) {
+        setState(() => hasMentions = false);
+      }
+    }
+  }
+
   void stopInbox() {
+    mentionVersion++;
+    hasMentions = false;
     inboxVersion++;
     inboxDelay?.cancel();
     inboxDelay = null;
@@ -274,6 +294,7 @@ class _DesktopState extends State<Desktop> with TrayListener, WindowListener {
     api.canMarkRead = () => signed && !hidden;
     api.onInboxChanged = scheduleInbox;
     inboxEvents ??= LiveChanges.of(api).events.listen((event) {
+      if (event == 'mentions' || event == 'ready') checkMentions();
       if (event == 'groups' || event == 'dm' || event == 'ready') {
         scheduleInbox();
       }
@@ -1263,6 +1284,7 @@ class _DesktopState extends State<Desktop> with TrayListener, WindowListener {
       'friends' => FriendsDirectory(api: api),
       'voice' => VoicePage(api: api, desktop: true, microphoneMuted: muted),
       'messages' => ConversationsPage(api: api),
+      'mentions' => MentionsPage(api: api),
       'help' => SupportPage(api: api),
       'calendar' => calendar,
       'lobbies' => Lobbies(api: api, catalogue: catalogue),
@@ -1380,6 +1402,7 @@ class _DesktopState extends State<Desktop> with TrayListener, WindowListener {
               for (final page in [
                 ('Friends', 'friends', Icons.people_outline),
                 ('DMs', 'messages', Icons.forum_outlined),
+                ('Mentions', 'mentions', Icons.alternate_email),
                 ('Calendar', 'calendar', Icons.calendar_month_outlined),
                 ('Game reports', 'votes', Icons.how_to_vote_outlined),
                 ('Lobbies', 'lobbies', Icons.groups_outlined),
@@ -1471,6 +1494,7 @@ class _DesktopState extends State<Desktop> with TrayListener, WindowListener {
                     for (final e in {
                       'friends': Icons.people_outline,
                       'messages': Icons.forum_outlined,
+                      'mentions': Icons.alternate_email,
                       'voice': Icons.headset_mic_outlined,
                       'calendar': Icons.calendar_month_outlined,
                       'lobbies': Icons.groups_outlined,
@@ -1485,6 +1509,7 @@ class _DesktopState extends State<Desktop> with TrayListener, WindowListener {
                         tooltip: const {
                           'friends': 'Friends',
                           'messages': 'DMs',
+                          'mentions': 'Mentions',
                           'voice': 'Voice channels',
                           'calendar': 'Calendar',
                           'lobbies': 'Lobbies',
@@ -1712,6 +1737,13 @@ class _DesktopState extends State<Desktop> with TrayListener, WindowListener {
                             active: section == 'messages',
                             unread: dmCount > 0,
                             badge: dmCount,
+                          ),
+                          link(
+                            Icons.alternate_email,
+                            'Mentions',
+                            () => open('mentions'),
+                            active: section == 'mentions',
+                            unread: hasMentions,
                           ),
                           link(
                             Icons.calendar_month_outlined,

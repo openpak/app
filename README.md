@@ -180,6 +180,14 @@ Staff tickets render Markdown without loading inline remote images. The reply co
 
 Use the bell to mute the current channel, its category or Community app alerts for this account. The three settings are independent. These controls affect unread badges and Community reminders. Voice microphone controls and device push permissions stay separate. Voice rooms lists occupied public rooms, your current supported game and private code entry. Choosing + and confirming starts a public room. Existing code rooms are private by default.
 
+### OpenVerse mentions
+
+In a new Community post or reply, type a space followed by `@handle`. Use the player’s OpenPak handle. The first five distinct handles are checked. Mentioning someone gives them no extra access.
+
+Choose **Mentions** in the desktop sidebar or the **@** icon at the top of Community on mobile. Select **Unread** to filter. Open an entry to see the tagged post or reply first in the thread. Spoiler previews stay hidden. The single check marks one item read and the double check marks the displayed page. Read state follows your account.
+
+The inbox covers the last 30 days of public OpenVerse posts and replies sent through the Community app since this feature was enabled. Posts sent directly from the OpenVerse website, private chats and older posts are outside this inbox. Delivery is best effort. If access changes, some pages may have fewer than ten entries. Choose **Older** to continue.
+
 ### OpenVerse clips
 
 Use Add video in a post or reply, write a caption and preview before posting. Select Play video to watch. The pilot accepts one MP4 up to 16 MiB and 60 seconds with H.264 up to 1080p and optional AAC. Clips are public. Linux builds require libmpv-dev and playback requires the system libmpv shared library.

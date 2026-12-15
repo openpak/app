@@ -1596,6 +1596,13 @@ class OpenPakApi {
         'X-OpenVerse-Post': base64Url.encode(utf8.encode(jsonEncode(input))),
       }, body: clip));
 
+  Future<Map<String,dynamic>> mentions({int offset=0,bool unread=false}) async =>
+      _decode(await _http.get(_uri('/me/community/mentions?offset=$offset&unread=${unread ? 1 : 0}'),headers:_headers()));
+
+  Future<void> readMentions(List<String> posts) async {
+    await _decode(await _http.post(_uri('/me/community/mentions/read'),headers:_headers(json:true),body:jsonEncode({'posts':posts})));
+  }
+
   Future<Map<String, dynamic>> verse(Map<String, Object> input) async =>
       _decode(await _http.post(_uri("/me/community/verse"), headers: _headers(json: true), body: jsonEncode(input)));
 

@@ -16,6 +16,7 @@ void main() {
     'post_share',
     'network_status',
     'verse_feed',
+    'mentions',
     'clip_dialog',
     'chat_page',
     'group_messages',

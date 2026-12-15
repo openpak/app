@@ -20,10 +20,13 @@ class VerseFeed extends StatefulWidget {
     required this.api,
     required this.game,
     required this.votes,
+    this.initialThread,
+    this.mention,
   });
   final OpenPakApi api;
   final CatalogItem game;
   final Widget votes;
+  final String? initialThread, mention;
   @override
   State<VerseFeed> createState() => _VerseFeedState();
 }
@@ -59,6 +62,7 @@ class _VerseFeedState extends State<VerseFeed> {
   @override
   void initState() {
     super.initState();
+    thread = widget.initialThread;
     live = LiveChanges.of(widget.api).events.listen((event) {
       if (event == 'verse' || event == 'ready') changed();
     });
@@ -333,6 +337,8 @@ class _VerseFeedState extends State<VerseFeed> {
   @override
   Widget build(BuildContext context) {
     final posts = (feed?['posts'] as List? ?? []).cast<Map>();
+    final target = thread != null && thread == widget.initialThread ? widget.mention : null;
+    final highlighted = target == null ? null : posts.where((p) => p['id'] == target).firstOrNull;
     return ListView(
       key: ValueKey((widget.game.id, thread, page, popular)),
       padding: const EdgeInsets.fromLTRB(14, 10, 14, 18),
@@ -424,7 +430,19 @@ class _VerseFeedState extends State<VerseFeed> {
             padding: EdgeInsets.symmetric(vertical: 28),
             child: Center(child: Text('No posts yet in this community.')),
           ),
-        for (final item in posts) post(item),
+        if (highlighted != null) ...[
+          const Text('Mentioned you', style: TextStyle(fontWeight: FontWeight.bold)),
+          ColoredBox(
+            color: Theme.of(context).colorScheme.primary.withValues(alpha: .08),
+            child: post(highlighted),
+          ),
+          if (posts.length > 1) const Padding(
+            padding: EdgeInsets.symmetric(vertical: 10),
+            child: Text('Thread', style: TextStyle(fontWeight: FontWeight.bold)),
+          ),
+        ] else if (target != null && !loading && !error)
+          const Text('This mention is no longer available.'),
+        for (final item in posts) if (item != highlighted) post(item),
         if (thread == null)
           Row(
             children: [
@@ -743,6 +761,8 @@ class _ComposerState extends State<_Composer> {
                                     ),
                                 onChanged: (_) => setState(() {}),
                               ),
+                            if (!preview)
+                              const Text('Mention someone with @handle', style: TextStyle(fontSize: 12)),
                             if (preview && (!spoiler || revealed))
                               _LinkPreview(draft.text),
                             if (clip == null && !preview)
