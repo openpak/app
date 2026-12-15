@@ -30,7 +30,18 @@ jobs:
           sudo xcode-select --switch "$xcode/Contents/Developer"
           xcodebuild -version
       - run: flutter pub get
-      - run: flutter build ios --release --no-codesign
+      - name: Build unsigned iPhone app
+        env:
+          FCM_APP_ID: ${{ vars.FCM_IOS_APP_ID }}
+          FCM_API_KEY: ${{ vars.FCM_IOS_API_KEY }}
+          FCM_PROJECT_ID: ${{ vars.FCM_PROJECT_ID }}
+          FCM_SENDER_ID: ${{ vars.FCM_SENDER_ID }}
+        run: |
+          flutter build ios --release --no-codesign \
+            --dart-define="FCM_APP_ID=$FCM_APP_ID" \
+            --dart-define="FCM_API_KEY=$FCM_API_KEY" \
+            --dart-define="FCM_PROJECT_ID=$FCM_PROJECT_ID" \
+            --dart-define="FCM_SENDER_ID=$FCM_SENDER_ID"
       - name: Verify iPhone binary and preserve the app bundle
         run: |
           app=build/ios/iphoneos/Runner.app

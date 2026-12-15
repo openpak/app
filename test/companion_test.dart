@@ -44,6 +44,34 @@ void main() {
     },
   );
 
+  testWidgets('A call notification opens history without starting audio', (
+    tester,
+  ) async {
+    final requests = <String>[];
+    final api = OpenPakApi(
+      baseUrl: 'https://openpak.test',
+      token: 'a',
+      client: MockClient((req) async {
+        if (req.url.path.contains('/voice/')) {
+          requests.add('${req.method} ${req.url.path}');
+        }
+        return http.Response('{"calls":[]}', 200);
+      }),
+    );
+    final key = GlobalKey<ShellState>();
+    await tester.pumpWidget(
+      localizedApp(
+        theme: openPakDark(),
+        home: Shell(key: key, api: api, onSignedOut: () async {}),
+      ),
+    );
+    await tester.pumpAndSettle();
+    key.currentState!.openLink(notificationRoute('call')!);
+    await tester.pumpAndSettle();
+    expect(find.text('No recent calls'), findsOneWidget);
+    expect(requests, ['GET /api/v1/me/voice/history']);
+  });
+
   setUp(() => FlutterSecureStorage.setMockInitialValues({}));
   test('scanner accepts only linking codes and cannot follow URLs', () {
     expect(consoleCode(' qxzp-7k2m '), 'QXZP-7K2M');
@@ -69,6 +97,8 @@ void main() {
       'https://profile',
       'openpak://profile?token=X',
       'openpak://invitations/decline',
+      'openpak://calls/answer',
+      'openpak://calls?room=abc',
       'openpak://titles/a%2Fb',
       'openpak://user@profile',
     ]) {

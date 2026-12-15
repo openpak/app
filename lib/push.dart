@@ -112,6 +112,7 @@ Uri? notificationRoute(Object? type) => switch (type) {
   'friend_request' ||
   'friend_accepted' ||
   'message' => Uri.parse('openpak://friends'),
+  'call' => Uri.parse('openpak://calls'),
   'invitation' => Uri.parse('openpak://invitations'),
   _ => null,
 };

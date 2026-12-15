@@ -245,7 +245,13 @@ In a focused desktop window use Ctrl+Shift+M for the microphone or Ctrl+Shift+D 
 
 ### Private calls
 
-Use the phone in a DM or joined group to start or join a conversation call. Invitations use the authenticated live socket while the app is connected. Answer within 30 seconds or reopen the conversation to join a running call. Answering or declining clears the banner across connected devices. A direct decline ends an unanswered DM and shows **Call declined** to the caller. Declining a group invitation only stops alerts for your account. Unanswered calls time out after 45 seconds. There is no background push. The caller and recipient need a server with the conversation call endpoint. Normal code rooms work independently.
+Use the phone in a DM or joined group to start or join a conversation call. Invitations use the authenticated live socket while the app is connected. Answer within 30 seconds or reopen the conversation to join a running call. Answering or declining clears the banner across connected devices. A direct decline ends an unanswered DM and shows **Call declined** to the caller. Declining a group invitation only stops alerts for your account. Unanswered calls time out after 45 seconds. Reconnecting within 30 seconds can restore an active invitation.
+
+On configured mobile builds, enable **Push notifications** in your account to receive an incoming call alert while the app is closed. Open the alert to see call history. If the invitation is still active, select **Answer** to join. Opening a notification never turns on the microphone. Delivery is best effort. If the switch is missing, the build has no push configuration.
+
+For optional mobile alerts, mount the Firebase service account file read-only on the website and set `FCM_CREDENTIALS_FILE` to its path. Keep that file out of app builds. The Community workflows read public Firebase client settings from repository variables `FCM_PROJECT_ID`, `FCM_SENDER_ID`, `FCM_ANDROID_APP_ID`, `FCM_ANDROID_API_KEY`, `FCM_IOS_APP_ID` and `FCM_IOS_API_KEY`. For iOS configure APNs in Firebase and sign with push entitlements. Unsigned CI bundles cannot receive alerts as built. Test with two consenting accounts and a signed build. Opt in on one phone, close the app, call it, tap the notification and check that joining requires Answer. Repeat with Do Not Disturb or a muted group and verify no alert arrives.
+
+The caller and recipient need a server with the conversation call endpoint. Normal code rooms work independently.
 
 Open **DMs → Call history** to see up to 50 recent calls from the last 30 days. Choose **Missed** to filter them. Select **Call back** and confirm before the microphone starts. Calls appear when the room closes and only while you have access to the conversation. **Clear history** removes your records across devices. Other people keep their own history.
 

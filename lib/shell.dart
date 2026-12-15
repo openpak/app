@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'dashboard.dart';
+import 'call_history.dart';
 
 import 'account_page.dart';
 import 'api.dart';
@@ -72,6 +73,13 @@ class ShellState extends State<Shell> with WidgetsBindingObserver {
     final index = destinationFor(uri);
     if (index == null) return;
     select(index);
+    if (uri.host == 'calls') {
+      // The authenticated live stream supplies any pending invitation.
+      // A stale notification must never start a new call or answer a room.
+      Navigator.of(context).push(
+        MaterialPageRoute(builder: (_) => CallHistoryPage(api: widget.api)),
+      );
+    }
     if (index == 3 && uri.pathSegments.isNotEmpty) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted && _index == 3) {
@@ -193,6 +201,7 @@ int? destinationFor(Uri uri) {
   return const {
     'home': 0,
     'friends': 1,
+    'calls': 1,
     'invitations': 2,
     'titles': 3,
     'saves': 4,
