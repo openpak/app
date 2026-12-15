@@ -10,6 +10,55 @@ import 'localized.dart';
 
 void main() {
   testWidgets(
+    'Group-only inbox counts unread and finds a draft before first send',
+    (tester) async {
+      tester.view.physicalSize = const Size(360, 640);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      final api = OpenPakApi(
+        baseUrl: 'https://example.test',
+        token: 'a',
+        client: MockClient(
+          (req) async => http.Response(
+            jsonEncode({
+              'friends': [
+                {'account_id': 'friend', 'display_name': 'Taylor'},
+              ],
+              'conversations': [],
+              'groups': [
+                {'id': 'g', 'title': 'Game night', 'joined': true, 'unread': 3},
+              ],
+            }),
+            200,
+          ),
+        ),
+      );
+      api.drafts.save('dm:friend', ConversationDraft('never preview'));
+      await tester.pumpWidget(
+        localizedApp(
+          theme: openPakDark(),
+          home: ConversationsPage(api: api),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('All (2)'), findsOneWidget);
+      expect(find.text('never preview'), findsNothing);
+      await tester.tap(find.text('Unread (1)'));
+      await tester.pumpAndSettle();
+      expect(find.text('Game night'), findsOneWidget);
+      expect(find.text('Taylor'), findsNothing);
+      await tester.tap(find.text('Drafts'));
+      await tester.pumpAndSettle();
+      expect(find.text('Game night'), findsNothing);
+      expect(find.text('Taylor'), findsOneWidget);
+      await tester.enterText(find.byType(TextField), 'never preview');
+      await tester.pumpAndSettle();
+      expect(find.text('Taylor'), findsNothing);
+      await tester.pumpWidget(const SizedBox());
+    },
+  );
+
+  testWidgets(
     'Linked replies show current text, filter threads and remove deleted pins',
     (tester) async {
       tester.view.physicalSize = const Size(360, 640);

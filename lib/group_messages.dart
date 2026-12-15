@@ -12,10 +12,15 @@ class GroupInbox extends StatefulWidget {
     required this.api,
     required this.names,
     required this.unreadOnly,
+    this.header,
+    this.draftsOnly = false,
+    this.query = '',
   });
   final OpenPakApi api;
   final Map<String, String> names;
-  final bool unreadOnly;
+  final bool unreadOnly, draftsOnly;
+  final String query;
+  final Widget Function(int total, int unread)? header;
   @override
   State<GroupInbox> createState() => _GroupInboxState();
 }
@@ -199,8 +204,25 @@ class _GroupInboxState extends State<GroupInbox> {
   @override
   Widget build(BuildContext context) {
     final t = tokensOf(context);
+    bool unread(Map g) =>
+        g['unavailable'] != true &&
+        (g['joined'] != true || (g['unread'] ?? 0) > 0);
+    bool draft(Map g) =>
+        g['unavailable'] != true &&
+        g['joined'] == true &&
+        widget.api.drafts.contains("group:${g['id']}");
+    final visible = groups.where(
+      (g) =>
+          (!widget.unreadOnly || unread(g)) &&
+          (!widget.draftsOnly || draft(g)) &&
+          (g['title'] as String? ?? 'Group unavailable').toLowerCase().contains(
+            widget.query,
+          ),
+    );
     return Column(
       children: [
+        if (widget.header != null)
+          widget.header!(groups.length, groups.where(unread).length),
         Row(
           children: [
             Icon(Icons.groups_outlined, size: 19, color: t.muted),
@@ -224,114 +246,108 @@ class _GroupInboxState extends State<GroupInbox> {
             ),
           ],
         ),
-        if (groups.isNotEmpty)
+        if (visible.isNotEmpty)
           Panel(
             child: Column(
               children: [
-                for (final g in groups)
-                  if (!widget.unreadOnly ||
-                      g['joined'] != true ||
-                      (g['unread'] ?? 0) > 0)
-                    ListTile(
-                      contentPadding: const EdgeInsets.symmetric(
-                        horizontal: 10,
-                      ),
-                      title: Text(
-                        g['title'] ?? 'Group unavailable',
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                      subtitle: Text(
-                        g['unavailable'] == true
-                            ? 'Access changed'
-                            : g['joined'] == true
-                            ? g['muted'] == true
-                                  ? 'Muted'
-                                  : g['mine'] == true
-                                  ? 'You own this group'
-                                  : 'Private group'
-                            : 'Invitation from ${widget.names[g['owner']] ?? "a friend"}',
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                      leading: Badge.count(
-                        count: g['unread'] ?? 0,
-                        isLabelVisible: (g['unread'] ?? 0) > 0,
-                        child: const Icon(Icons.forum_outlined),
-                      ),
-                      onTap: g['joined'] != true || g['unavailable'] == true
-                          ? null
-                          : () async {
-                              await Navigator.push(
-                                context,
-                                MaterialPageRoute(
-                                  builder: (_) => GroupConversation(
-                                    api: widget.api,
-                                    id: g['id'],
-                                    title: g['title'],
-                                    names: widget.names,
-                                  ),
-                                ),
-                              );
-                              if (mounted) await load();
-                            },
-                      trailing: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          if (g['joined'] != true && g['unavailable'] != true)
-                            IconButton(
-                              tooltip: 'Accept invitation',
-                              onPressed: busy
-                                  ? null
-                                  : () => act('join', {'room': g['id']}),
-                              icon: Icon(
-                                Icons.check_circle_outline,
-                                color: t.ok,
-                              ),
-                            ),
-                          if (g['joined'] != true)
-                            IconButton(
-                              tooltip: 'Decline invitation',
-                              onPressed: busy ? null : () => leave(g),
-                              icon: const Icon(Icons.close),
-                            )
-                          else
-                            PopupMenuButton<String>(
-                              tooltip: 'Group actions',
-                              enabled: !busy,
-                              onSelected: (v) {
-                                if (v == 'leave') {
-                                  unawaited(leave(g));
-                                } else {
-                                  unawaited(
-                                    act('mute', {
-                                      'room': g['id'],
-                                      'muted': g['muted'] != true,
-                                    }),
-                                  );
-                                }
-                              },
-                              itemBuilder: (_) => [
-                                if (g['unavailable'] != true)
-                                  PopupMenuItem(
-                                    value: 'mute',
-                                    child: Text(
-                                      g['muted'] == true ? 'Unmute' : 'Mute',
-                                    ),
-                                  ),
-                                PopupMenuItem(
-                                  value: 'leave',
-                                  child: Text(
-                                    g['mine'] == true
-                                        ? 'Close group'
-                                        : 'Leave group',
-                                  ),
-                                ),
-                              ],
-                            ),
-                        ],
-                      ),
+                for (final g in visible)
+                  ListTile(
+                    contentPadding: const EdgeInsets.symmetric(horizontal: 10),
+                    title: Text(
+                      g['title'] ?? 'Group unavailable',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
                     ),
+                    subtitle: Text(
+                      g['unavailable'] == true
+                          ? 'Access changed'
+                          : draft(g)
+                          ? 'Draft'
+                          : g['joined'] == true
+                          ? g['muted'] == true
+                                ? 'Muted'
+                                : g['mine'] == true
+                                ? 'You own this group'
+                                : 'Private group'
+                          : 'Invitation from ${widget.names[g['owner']] ?? "a friend"}',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                    leading: Badge.count(
+                      count: g['unread'] ?? 0,
+                      isLabelVisible: (g['unread'] ?? 0) > 0,
+                      child: const Icon(Icons.forum_outlined),
+                    ),
+                    onTap: g['joined'] != true || g['unavailable'] == true
+                        ? null
+                        : () async {
+                            await Navigator.push(
+                              context,
+                              MaterialPageRoute(
+                                builder: (_) => GroupConversation(
+                                  api: widget.api,
+                                  id: g['id'],
+                                  title: g['title'],
+                                  names: widget.names,
+                                ),
+                              ),
+                            );
+                            if (mounted) await load();
+                          },
+                    trailing: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        if (g['joined'] != true && g['unavailable'] != true)
+                          IconButton(
+                            tooltip: 'Accept invitation',
+                            onPressed: busy
+                                ? null
+                                : () => act('join', {'room': g['id']}),
+                            icon: Icon(Icons.check_circle_outline, color: t.ok),
+                          ),
+                        if (g['joined'] != true)
+                          IconButton(
+                            tooltip: 'Decline invitation',
+                            onPressed: busy ? null : () => leave(g),
+                            icon: const Icon(Icons.close),
+                          )
+                        else
+                          PopupMenuButton<String>(
+                            tooltip: 'Group actions',
+                            enabled: !busy,
+                            onSelected: (v) {
+                              if (v == 'leave') {
+                                unawaited(leave(g));
+                              } else {
+                                unawaited(
+                                  act('mute', {
+                                    'room': g['id'],
+                                    'muted': g['muted'] != true,
+                                  }),
+                                );
+                              }
+                            },
+                            itemBuilder: (_) => [
+                              if (g['unavailable'] != true)
+                                PopupMenuItem(
+                                  value: 'mute',
+                                  child: Text(
+                                    g['muted'] == true ? 'Unmute' : 'Mute',
+                                  ),
+                                ),
+                              PopupMenuItem(
+                                value: 'leave',
+                                child: Text(
+                                  g['mine'] == true
+                                      ? 'Close group'
+                                      : 'Leave group',
+                                ),
+                              ),
+                            ],
+                          ),
+                      ],
+                    ),
+                  ),
               ],
             ),
           ),

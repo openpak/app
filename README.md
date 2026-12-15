@@ -210,6 +210,11 @@ Open DMs → New group and invite two to nine friends. Only accepted participant
 
 ### Return to an unfinished message
 
+Open **DMs** and select **Drafts** to find unfinished messages, including
+a first message to a friend. Only the draft label appears in the list.
+**Unread** counts conversations with new messages and pending invitations.
+Search matches group titles, friends and the latest direct message.
+
 In the native app, leave a DM or private group and reopen it to resume typing.
 The app remembers up to 64 drafts in memory for the current session.
 Signing out or quitting clears them. Drafts stay on this device.

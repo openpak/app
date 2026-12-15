@@ -31,7 +31,8 @@ class ConversationsPage extends StatefulWidget {
 }
 
 class _ConversationsPageState extends State<ConversationsPage> {
-  bool _unreadOnly = false;
+  bool _unreadOnly = false, _draftsOnly = false;
+  String _query = '';
   late Future<(List<Conversation>, Map<String, String>)> _data;
 
   @override
@@ -105,10 +106,47 @@ class _ConversationsPageState extends State<ConversationsPage> {
             }
             if (snap.hasError) return LoadFailure(snap.error);
             final (all, names) = snap.data!;
-            final convs = _unreadOnly
-                ? all.where((c) => c.unread > 0).toList()
-                : all;
+            bool drafted(Conversation c) =>
+                widget.api.drafts.contains('dm:${c.peer}');
+            final known = {for (final c in all) c.peer};
+            final unsent = names.entries
+                .where(
+                  (e) =>
+                      !known.contains(e.key) &&
+                      widget.api.drafts.contains('dm:${e.key}'),
+                )
+                .toList();
+            final firstMessages = unsent.where(
+              (e) => !_unreadOnly && e.value.toLowerCase().contains(_query),
+            );
+            Future<void> openChat(String peer) async {
+              await Navigator.of(context).push(
+                MaterialPageRoute(
+                  builder: (_) => ChatPage(
+                    api: widget.api,
+                    peer: peer,
+                    name: names[peer] ?? 'Member',
+                  ),
+                ),
+              );
+              if (mounted) _reload();
+            }
 
+            final convs = all
+                .where(
+                  (c) =>
+                      (!_unreadOnly || c.unread > 0) &&
+                      (!_draftsOnly || drafted(c)) &&
+                      ((names[c.peer] ?? 'Member').toLowerCase().contains(
+                            _query,
+                          ) ||
+                          chatLine(l, c.newest).toLowerCase().contains(_query)),
+                )
+                .toList();
+            void filter(int index) => setState(() {
+              _unreadOnly = index == 1;
+              _draftsOnly = index == 2;
+            });
             return ListView(
               padding: pagePadding(context),
               children: [
@@ -116,35 +154,85 @@ class _ConversationsPageState extends State<ConversationsPage> {
                   api: widget.api,
                   names: names,
                   unreadOnly: _unreadOnly,
-                ),
-                if (all.isEmpty)
-                  Padding(
-                    padding: const EdgeInsets.all(24),
-                    child: Text(l.chatNoConversations),
-                  ),
-                if (all.isNotEmpty)
-                  Wrap(
-                    spacing: 8,
+                  draftsOnly: _draftsOnly,
+                  query: _query,
+                  header: (groups, unread) => Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      ChoiceChip(
-                        label: Text('All (${all.length})'),
-                        selected: !_unreadOnly,
-                        onSelected: (_) => setState(() => _unreadOnly = false),
-                      ),
-                      ChoiceChip(
-                        label: Text(
-                          'Unread (${all.where((c) => c.unread > 0).length})',
+                      TextField(
+                        decoration: const InputDecoration(
+                          prefixIcon: Icon(Icons.search),
+                          hintText: 'Find a conversation',
+                          isDense: true,
                         ),
-                        selected: _unreadOnly,
-                        onSelected: (_) => setState(() => _unreadOnly = true),
+                        onChanged: (q) =>
+                            setState(() => _query = q.trim().toLowerCase()),
+                      ),
+                      const SizedBox(height: 6),
+                      Wrap(
+                        spacing: 6,
+                        children: [
+                          ChoiceChip(
+                            showCheckmark: false,
+                            label: Text(
+                              'All (${all.length + groups + unsent.length})',
+                            ),
+                            selected: !_unreadOnly && !_draftsOnly,
+                            onSelected: (_) => filter(0),
+                          ),
+                          ChoiceChip(
+                            showCheckmark: false,
+                            label: Text(
+                              'Unread (${all.where((c) => c.unread > 0).length + unread})',
+                            ),
+                            selected: _unreadOnly,
+                            onSelected: (_) => filter(1),
+                          ),
+                          ChoiceChip(
+                            showCheckmark: false,
+                            label: const Text('Drafts'),
+                            selected: _draftsOnly,
+                            onSelected: (_) => filter(2),
+                          ),
+                        ],
                       ),
                     ],
                   ),
-                const SizedBox(height: 10),
-                if (all.isNotEmpty && convs.isEmpty)
-                  const Padding(
-                    padding: EdgeInsets.all(24),
-                    child: Center(child: Text("You're all caught up.")),
+                ),
+                const Padding(
+                  padding: EdgeInsets.symmetric(vertical: 8),
+                  child: Text(
+                    'Direct messages',
+                    style: TextStyle(fontWeight: FontWeight.w600),
+                  ),
+                ),
+                for (final f in firstMessages)
+                  ListTile(
+                    leading: PlayerAvatar(
+                      api: widget.api,
+                      peer: f.key,
+                      name: f.value,
+                    ),
+                    title: Text(
+                      f.value,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                    subtitle: const Text('Draft'),
+                    onTap: () => openChat(f.key),
+                  ),
+                if (convs.isEmpty && firstMessages.isEmpty)
+                  Padding(
+                    padding: const EdgeInsets.all(16),
+                    child: Text(
+                      _query.isNotEmpty
+                          ? 'No matching direct messages'
+                          : _draftsOnly
+                          ? 'No direct message drafts'
+                          : _unreadOnly
+                          ? 'No unread direct messages'
+                          : l.chatNoConversations,
+                    ),
                   ),
                 if (convs.isNotEmpty)
                   Panel(
@@ -156,13 +244,13 @@ class _ConversationsPageState extends State<ConversationsPage> {
                             leading: PlayerAvatar(
                               api: widget.api,
                               peer: c.peer,
-                              name: names[c.peer] ?? c.peer,
+                              name: names[c.peer] ?? 'Member',
                               avatarUrl: c.avatarUrl != null
                                   ? widget.api.absolute(c.avatarUrl!)
                                   : null,
                             ),
                             title: Text(
-                              names[c.peer] ?? c.peer,
+                              names[c.peer] ?? 'Member',
                               style: TextStyle(
                                 fontWeight: c.unread > 0
                                     ? FontWeight.bold
@@ -194,25 +282,16 @@ class _ConversationsPageState extends State<ConversationsPage> {
                                     ),
                                   ),
                             subtitle: Text(
-                              c.newest.from == c.peer
+                              drafted(c)
+                                  ? 'Draft'
+                                  : c.newest.from == c.peer
                                   ? chatLine(l, c.newest)
                                   : l.chatFromYou(chatLine(l, c.newest)),
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                               style: TextStyle(color: t.muted),
                             ),
-                            onTap: () async {
-                              await Navigator.of(context).push(
-                                MaterialPageRoute(
-                                  builder: (_) => ChatPage(
-                                    api: widget.api,
-                                    peer: c.peer,
-                                    name: names[c.peer] ?? c.peer,
-                                  ),
-                                ),
-                              );
-                              _reload();
-                            },
+                            onTap: () => openChat(c.peer),
                           ),
                         ],
                       ],

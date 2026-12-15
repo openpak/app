@@ -996,6 +996,7 @@ class ConversationDraft {
 
 class ConversationDrafts {
   final _items = <String, ConversationDraft>{};
+  bool contains(String key) => _items.containsKey(key);
   ConversationDraft? take(String key) => _items.remove(key);
 
   void save(String key, ConversationDraft draft) {
