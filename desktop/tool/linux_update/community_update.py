@@ -80,12 +80,12 @@ def unpack(archive, item, dest):
             raise ValueError("Incomplete bundle")
     if not os.access(dest / BIN, os.X_OK):
         raise ValueError("Missing executable")
-    for target in [dest / BIN, *(dest / "lib").glob("*.so")]:
-        result = subprocess.run(["ldd", target], capture_output=True, timeout=15,
-                                env=dict(os.environ, LC_ALL="C"))
-        if result.returncode or b"not found" in result.stdout + result.stderr:
-            print([x for x in (result.stdout + result.stderr).splitlines() if b"not found" in x])
-            raise ValueError("Missing runtime libraries for " + target.name)
+    # Resolve the launcher's transitive dependency tree in its real loader
+    # context. Optional JNI helpers are not loaded by the Linux runner.
+    result = subprocess.run(["ldd", dest / BIN], capture_output=True, timeout=15,
+                            env=dict(os.environ, LC_ALL="C"))
+    if result.returncode or b"not found" in result.stdout + result.stderr:
+        raise ValueError("Missing runtime libraries for Community")
 
 
 def read():

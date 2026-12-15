@@ -69,3 +69,28 @@ class UpdateTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "member"):
                 u.unpack(archive, item, dest)
             self.assertFalse((u.ROOT / "escape").exists())
+
+    def test_use_runner_dependency_tree(self):
+        archive = u.ROOT / "download.zip"
+        data = io.BytesIO()
+        with u.tarfile.open(fileobj=data, mode="w:gz") as t:
+            for name in (u.BIN, "lib/libapp.so", "lib/libflutter_linux_gtk.so",
+                         "lib/libtray_manager_plugin.so", "lib/libdartjni.so",
+                         "data/icudtl.dat"):
+                member = u.tarfile.TarInfo(name)
+                member.size = 1
+                member.mode = 0o755
+                t.addfile(member, io.BytesIO(b"x"))
+        with u.zipfile.ZipFile(archive, "w") as z:
+            z.writestr(u.NAME + ".tar.gz", data.getvalue())
+        item = dict(size_in_bytes=archive.stat().st_size,
+                    digest="sha256:" + u.hashlib.sha256(archive.read_bytes()).hexdigest())
+        dest = u.ROOT / "bundle"
+        with patch.object(u.subprocess, "run") as run:
+            run.return_value = u.subprocess.CompletedProcess([], 0, b"", b"")
+            u.unpack(archive, item, dest)
+            self.assertEqual(run.call_count, 1)
+            self.assertEqual(run.call_args.args[0], ["ldd", dest / u.BIN])
+            run.return_value = u.subprocess.CompletedProcess([], 0, b"librequired => not found", b"")
+            with self.assertRaisesRegex(ValueError, "Missing runtime"):
+                u.unpack(archive, item, dest)
