@@ -7,6 +7,9 @@ def centralMirror = { repositories ->
     }
 }
 gradle.beforeSettings { settings ->
+    // Included builds such as Flutter resolve compiler libraries here and
+    // forbid adding project repositories (FAIL_ON_PROJECT_REPOS).
+    centralMirror(settings.dependencyResolutionManagement.repositories)
     // Flutter's included Gradle build relies on the implicit plugin portal.
     // Adding even one repository there would disable that default.
     if (new File(settings.settingsDir, "app/src/main/AndroidManifest.xml").isFile()) {
