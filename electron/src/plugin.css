@@ -129,3 +129,35 @@
   margin-top: 6px;
   color: var(--opk-muted);
 }
+
+.opk-link-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 6px 14px;
+  gap: 8px;
+  font-size: 13px;
+  color: var(--opk-muted);
+  border-bottom: 1px solid var(--opk-line);
+}
+.opk-link-bar a,
+.opk-link-bar strong {
+  color: var(--opk-text);
+}
+.opk-link-bar a {
+  text-decoration: underline;
+}
+.opk-link-bar button,
+.opk-link-btn {
+  padding: 6px 10px;
+  border-radius: 6px;
+  cursor: pointer;
+}
+.opk-link-bar button:hover {
+  color: var(--opk-text);
+  background: var(--opk-hover);
+}
+.opk-link-btn {
+  color: var(--opk-on-primary);
+  background: var(--opk-accent);
+}

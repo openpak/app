@@ -10,7 +10,7 @@ Import the panels directly. Each imports the same scoped theme stylesheet. The h
 
 In an isolated Sharkord 0.0.34 instance, check the server list, game picker, host form, expanded roster and OpenVerse feed at desktop width and in a 340 px wide content pane. Check the focus outline and keyboard navigation. Return to the group after switching pages and verify that the host can close it.
 
-The preview uses synthetic accounts and a test dispatcher. It does not provide production sign-in, console calls or a packaged desktop updater. OpenVerse uploads and DM attachment downloads still require a transport implementation.
+The preview has been tested with synthetic accounts. Console calls and a packaged desktop updater are pending. OpenVerse uploads and DM attachment downloads still require a transport implementation.
 
 ## Sharkord plugin preview
 
@@ -18,6 +18,10 @@ Build from this folder using Node 22. Run `npm ci --ignore-scripts`, `npm run ch
 
 For a local Sharkord 0.0.34 trial, copy `dist/openpak` as a directory under the server's plugins folder. Enable plugins, enable OpenPak Community and grant the test member role permission to use plugins. Select OpenVerse in the sidebar, then search or filter by console. Unlinked users open the official community links externally. OpenPak Lobbies explains that an account connection is required. This preview registers no message hooks.
 
-The included `server/sessions.js` returns no linked account. A trusted server integration must implement `resolveSession(userId)` for the authenticated Sharkord caller. Resolve the immutable mapping and current eligibility on every action. Return null for expired or unlinked sessions. Otherwise return an object with an OpenPak accountId and an async request(path, payload) method bound exclusively to that account. The method must use the OpenPak v1 API, GET when payload is absent and POST with JSON otherwise, enforce authorization and return only the decoded response. Never accept credentials or identity mappings from the browser. The UI refreshes its account view every 30 seconds.
+## Optional account connection
 
-Do not deploy the synthetic test adapter or enable real account access until identity provisioning and revocation are integrated. The package uses the host React instance and store from Sharkord SDK 2. Verify compatibility before updating Sharkord.
+Use one trusted test instance of Sharkord and one matching website process. Leave both unconfigured for public catalogue access only. To test with a local website, set `COMMUNITY_APPROVAL_ORIGIN` to its browser-visible origin when running `npm run plugin`. The default approval origin is https://openpak.org. The server process needs `COMMUNITY_SHARKORD_ORIGIN` pointing to the same website's private origin and `COMMUNITY_SHARKORD_KEY` matching the dedicated website key. Only HTTPS and local loopback HTTP origins are accepted. Keep the key out of build variables and client code. Use only audited plugins on this server.
+
+Select **Connect**, open the OpenPak link and sign in with the normal website flow, including 2FA where enabled. Enter the five-minute code shown in your own window and choose **Allow access**. Never share a code. The plugin checks pending approvals every four seconds. The website checks the approving session and Community eligibility before every protected action. It accepts no general app token through this bridge.
+
+**Disconnect** removes the current grant. The approval page can also revoke all links for your account. Access ends within eight hours or when the approving session ends. The preview stores grants in memory. Restarting the website removes all grants. If the plugin restarts while the website retains a grant, revoke it on the website before reconnecting. Use synthetic accounts until the deployment has been reviewed. The plugin uses the host React instance and store from Sharkord SDK 2.

@@ -14,6 +14,7 @@ type Game = {
   art_url: string;
 };
 declare const OPENPAK_GAMES: Game[];
+declare const OPENPAK_APPROVAL_URL: string;
 const games = OPENPAK_GAMES;
 const communities = games.filter((g) => g.verse_url);
 const consoles = [...new Set(communities.map((g) => g.console))].sort();
@@ -171,49 +172,119 @@ function Directory({ account }: { account: string | null }) {
   );
 }
 
+type Viewer = { account_id?: string; enabled?: boolean; code?: string };
 function Panel({ lobbies = false }: { lobbies?: boolean }) {
-  const [account, setAccount] = useState<string | null | undefined>();
+  const [viewer, setViewer] = useState<Viewer>();
+  const [failed, setFailed] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const sequence = useRef(0);
+  async function update(command = 'viewer') {
+    const n = ++sequence.current;
+    if (command !== 'viewer') setBusy(true);
+    try {
+      const data = await api(command);
+      if (n === sequence.current) {
+        setViewer(data);
+        setFailed(false);
+      }
+    } catch {
+      if (n === sequence.current) {
+        setFailed(true);
+        setViewer(undefined);
+      }
+    } finally {
+      if (n === sequence.current) setBusy(false);
+    }
+  }
   useEffect(() => {
-    let active = true;
-    let pending = false;
-    const refresh = () => {
-      if (pending) return;
-      pending = true;
-      return api('viewer')
-        .then((v) => {
-          if (active) setAccount(v.account_id || null);
-        })
-        .catch(() => {
-          if (active) setAccount(null);
-        })
-        .finally(() => {
-          pending = false;
-        });
-    };
-    void refresh();
-    const timer = setInterval(refresh, 30000);
+    void update();
     return () => {
-      active = false;
-      clearInterval(timer);
+      ++sequence.current;
     };
   }, []);
+  useEffect(() => {
+    if (busy) return;
+    const refresh = () => {
+      if (!document.hidden) void update();
+    };
+    const timer = setInterval(refresh, viewer?.code ? 4000 : 30000);
+    document.addEventListener('visibilitychange', refresh);
+    return () => {
+      clearInterval(timer);
+      document.removeEventListener('visibilitychange', refresh);
+    };
+  }, [busy, viewer?.code]);
+  const account = viewer?.account_id;
   return (
     <div className="opk-directory">
-      {account === undefined ? (
-        <p role="status">Loading…</p>
-      ) : !lobbies ? (
-        <Directory key={account ?? 'public'} account={account} />
-      ) : account ? (
-        <Lobbies key={account} api={api} me={{ account_id: account }} />
-      ) : (
+      {failed ? (
         <div className="opk-unlinked">
-          <Gamepad2 size={32} />
-          <strong>OpenPak connection required</strong>
-          <p>
-            Live rooms and groups need a linked OpenPak account. You can still browse game
-            communities in OpenVerse.
-          </p>
+          <p>Couldn’t check your OpenPak connection.</p>
+          <button className="opk-link-btn" onClick={() => void update()}>
+            Try again
+          </button>
         </div>
+      ) : !viewer ? (
+        <p role="status">Loading…</p>
+      ) : (
+        <>
+          {viewer.enabled && (
+            <div className="opk-link-bar">
+              {account ? (
+                <>
+                  <span>OpenPak connected</span>
+                  <button disabled={busy} onClick={() => void update('disconnect')}>
+                    Disconnect
+                  </button>
+                </>
+              ) : viewer.code ? (
+                <>
+                  <span>
+                    Enter{' '}
+                    <strong>
+                      {viewer.code.slice(0, 4)}-{viewer.code.slice(4)}
+                    </strong>{' '}
+                    on{' '}
+                    <a href={OPENPAK_APPROVAL_URL} target="_blank" rel="noopener noreferrer">
+                      OpenPak
+                    </a>{' '}
+                    within 5 minutes. Keep this code private.
+                  </span>
+                  <button disabled={busy} onClick={() => void update('disconnect')}>
+                    Cancel
+                  </button>
+                </>
+              ) : (
+                <>
+                  <span>Use your OpenPak account</span>
+                  <button
+                    disabled={busy}
+                    className="opk-link-btn"
+                    onClick={() => void update('connect')}
+                  >
+                    Connect
+                  </button>
+                </>
+              )}
+            </div>
+          )}
+          {!lobbies ? (
+            <Directory key={account ?? 'public'} account={account ?? null} />
+          ) : account ? (
+            <div className="opk-directory-body">
+              <Lobbies key={account} api={api} me={{ account_id: account }} />
+            </div>
+          ) : (
+            <div className="opk-unlinked">
+              <Gamepad2 size={32} />
+              <strong>OpenPak connection required</strong>
+              <p>
+                Live rooms and groups need a linked OpenPak account. You can still browse game
+                communities in OpenVerse.
+              </p>
+            </div>
+          )}
+        </>
       )}
     </div>
   );
