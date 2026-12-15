@@ -181,9 +181,10 @@ class _CommunityPageState extends State<CommunityPage> {
       if (request != null) await request.future;
       if (mounted) await refresh();
     });
-    timer = Timer.periodic(const Duration(seconds: 8), (_) {
+    timer = Timer.periodic(const Duration(seconds: 8), (timer) {
       if (WidgetsBinding.instance.lifecycleState == AppLifecycleState.resumed &&
           ModalRoute.of(context)?.isCurrent == true) {
+        if (channel == 'updates' && timer.tick % 8 == 0) readArchive();
         refresh();
       }
     });

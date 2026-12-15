@@ -377,3 +377,9 @@ Select the thumbnail of a PNG or JPEG to review it in a draft or open a received
 Focus the desktop message field and press Ctrl+V (Command+V on macOS) or choose **Paste image**. The Linux, Windows and macOS runners return an in-memory PNG for review before sending. OpenVerse posts and replies can retain that PNG in a session draft. Use the original file for animation or transparency, since Windows reads an opaque bitmap. Text-only clipboard content still pastes with the keyboard shortcut.
 
 Run `flutter test test/paste_image_test.dart` from the desktop package. Rebuild the native runner after clipboard changes.
+
+### Navigation and lobby discovery
+
+The desktop sidebar scrolls as one column from the OpenPak logo through the account controls, independently of the conversation. The Lobbies badge counts occupied game server rooms. Opening Game servers shows feed coverage and local check time. An empty result can show the last occupied time for this session. Polls share a pending request, time out after 12 seconds and retry on the next refresh. Community groups have a separate empty state.
+
+While Updates is open, the app refreshes the published Pakka archive about once a minute.

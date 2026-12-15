@@ -306,7 +306,15 @@ class _DesktopState extends State<Desktop> with TrayListener, WindowListener {
     dmCount = 0;
   }
 
+  LobbyPulse lobbyPulse = LobbyPulse();
+  void checkLobbies() {
+    if (signed && !hidden && section != 'lobbies') {
+      unawaited(lobbyPulse.check(api));
+    }
+  }
+
   void startPresence() {
+    checkLobbies();
     api.canMarkRead = () => signed && !hidden;
     api.onInboxChanged = scheduleInbox;
     inboxEvents ??= LiveChanges.of(api).events.listen((event) {
@@ -324,6 +332,7 @@ class _DesktopState extends State<Desktop> with TrayListener, WindowListener {
     syncPresence();
     heartbeat?.cancel();
     heartbeat = Timer.periodic(const Duration(seconds: 35), (_) {
+      checkLobbies();
       syncPresence();
       scheduleInbox();
     });
@@ -1059,6 +1068,7 @@ class _DesktopState extends State<Desktop> with TrayListener, WindowListener {
     nav.currentState?.popUntil((route) => route.isFirst);
     setState(() {
       signed = false;
+      lobbyPulse = LobbyPulse();
       jump = null;
       user = null;
       members = null;
@@ -1361,7 +1371,7 @@ class _DesktopState extends State<Desktop> with TrayListener, WindowListener {
       'mentions' => MentionsPage(api: api),
       'help' => SupportPage(api: api),
       'calendar' => calendar,
-      'lobbies' => Lobbies(api: api, catalogue: catalogue),
+      'lobbies' => Lobbies(api: api, catalogue: catalogue, pulse: lobbyPulse),
       'votes' => GameResults(api: api, desktop: true, catalogue: catalogue),
       _ =>
         key != null && key.startsWith('verse/')
@@ -1525,7 +1535,7 @@ class _DesktopState extends State<Desktop> with TrayListener, WindowListener {
         color: const Color(0xff0d151e),
         child: SizedBox(
           width: 54,
-          child: Column(
+          child: _SidebarScroll(
             children: [
               CommunityHeader(
                 key: const ValueKey('brand-header'),
@@ -1539,84 +1549,79 @@ class _DesktopState extends State<Desktop> with TrayListener, WindowListener {
                       : railButton(),
                 ),
               ),
-              Expanded(
-                child: ListView(
-                  children: [
-                    if (!narrow)
-                      IconButton(
-                        tooltip: 'Updates',
-                        icon: logo,
-                        onPressed: () => select('updates'),
-                      ),
-                    memberButton(context),
-                    IconButton(
-                      style: IconButton.styleFrom(
-                        minimumSize: const Size.square(36),
-                        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                      ),
-                      tooltip: 'Channels',
-                      icon: const Icon(Icons.menu),
-                      onPressed: () => showDialog<void>(
-                        context: context,
-                        builder: (ctx) => Align(
-                          alignment: Alignment.centerLeft,
-                          child: sidebar(ctx, channels, current, (name) {
-                            Navigator.pop(ctx);
-                            select(name);
-                          }, drawer: true),
-                        ),
-                      ),
-                    ),
-                    for (final e in {
-                      'friends': Icons.people_outline,
-                      'messages': Icons.forum_outlined,
-                      'mentions': Icons.alternate_email,
-                      'voice': Icons.headset_mic_outlined,
-                      'calendar': Icons.calendar_month_outlined,
-                      'lobbies': Icons.groups_outlined,
-                      'votes': Icons.how_to_vote_outlined,
-                      'help': Icons.help_outline,
-                    }.entries)
-                      IconButton(
-                        style: IconButton.styleFrom(
-                          minimumSize: const Size.square(36),
-                          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                        ),
-                        tooltip: const {
-                          'friends': 'Friends',
-                          'messages': 'DMs',
-                          'mentions': 'Mentions',
-                          'voice': 'Voice channels',
-                          'calendar': 'Calendar',
-                          'lobbies': 'Lobbies',
-                          'votes': 'Game reports',
-                          'help': 'Help & tickets',
-                        }[e.key],
-                        isSelected: section == e.key,
-                        selectedIcon: Icon(e.value, color: accent),
-                        onPressed: () => open(e.key),
-                        icon: Icon(e.value),
-                      ),
-                    IconButton(
-                      style: IconButton.styleFrom(
-                        minimumSize: const Size.square(36),
-                        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                      ),
-                      tooltip: 'Preferences',
-                      icon: settingsIcon(19),
-                      onPressed: () => preferences(),
-                    ),
-                    IconButton(
-                      style: IconButton.styleFrom(
-                        minimumSize: const Size.square(36),
-                        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                      ),
-                      tooltip: 'Sign out',
-                      icon: const Icon(Icons.logout),
-                      onPressed: () => endSession(true),
-                    ),
-                  ],
+
+              if (!narrow)
+                IconButton(
+                  tooltip: 'Updates',
+                  icon: logo,
+                  onPressed: () => select('updates'),
                 ),
+              memberButton(context),
+              IconButton(
+                style: IconButton.styleFrom(
+                  minimumSize: const Size.square(36),
+                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                ),
+                tooltip: 'Channels',
+                icon: const Icon(Icons.menu),
+                onPressed: () => showDialog<void>(
+                  context: context,
+                  builder: (ctx) => Align(
+                    alignment: Alignment.centerLeft,
+                    child: sidebar(ctx, channels, current, (name) {
+                      Navigator.pop(ctx);
+                      select(name);
+                    }, drawer: true),
+                  ),
+                ),
+              ),
+              for (final e in {
+                'friends': Icons.people_outline,
+                'messages': Icons.forum_outlined,
+                'mentions': Icons.alternate_email,
+                'voice': Icons.headset_mic_outlined,
+                'calendar': Icons.calendar_month_outlined,
+                'lobbies': Icons.groups_outlined,
+                'votes': Icons.how_to_vote_outlined,
+                'help': Icons.help_outline,
+              }.entries)
+                IconButton(
+                  style: IconButton.styleFrom(
+                    minimumSize: const Size.square(36),
+                    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                  ),
+                  tooltip: const {
+                    'friends': 'Friends',
+                    'messages': 'DMs',
+                    'mentions': 'Mentions',
+                    'voice': 'Voice channels',
+                    'calendar': 'Calendar',
+                    'lobbies': 'Lobbies',
+                    'votes': 'Game reports',
+                    'help': 'Help & tickets',
+                  }[e.key],
+                  isSelected: section == e.key,
+                  selectedIcon: Icon(e.value, color: accent),
+                  onPressed: () => open(e.key),
+                  icon: Icon(e.value),
+                ),
+              IconButton(
+                style: IconButton.styleFrom(
+                  minimumSize: const Size.square(36),
+                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                ),
+                tooltip: 'Preferences',
+                icon: settingsIcon(19),
+                onPressed: () => preferences(),
+              ),
+              IconButton(
+                style: IconButton.styleFrom(
+                  minimumSize: const Size.square(36),
+                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                ),
+                tooltip: 'Sign out',
+                icon: const Icon(Icons.logout),
+                onPressed: () => endSession(true),
               ),
             ],
           ),
@@ -1719,7 +1724,16 @@ class _DesktopState extends State<Desktop> with TrayListener, WindowListener {
       child: Material(
         color: const Color(0xff0d151e),
         child: SafeArea(
-          child: Column(
+          child: _SidebarScroll(
+            footer: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const Divider(height: 1),
+                profileBar(
+                  MediaQuery.sizeOf(context).width < 700 && !drawer ? 190 : 234,
+                ),
+              ],
+            ),
             children: [
               CommunityHeader(
                 key: ValueKey("brand-header"),
@@ -1779,90 +1793,89 @@ class _DesktopState extends State<Desktop> with TrayListener, WindowListener {
                 ),
               ),
               if (expanded)
-                ConstrainedBox(
-                  constraints: BoxConstraints(
-                    maxHeight: MediaQuery.sizeOf(context).height * .55,
-                  ),
-                  child: SingleChildScrollView(
-                    child: Padding(
-                      padding: const EdgeInsets.fromLTRB(10, 6, 10, 0),
-                      child: Column(
-                        children: [
-                          link(
-                            Icons.people_outline,
-                            'Friends',
-                            () => open('friends'),
-                            active: section == 'friends',
-                          ),
-                          link(
-                            Icons.campaign_outlined,
-                            'Updates',
-                            () => select('updates'),
-                            active: current == 'updates',
-                            unread: channels.any(
-                              (c) =>
-                                  c['name'] == 'updates' &&
-                                  c['unread'] == true &&
-                                  c['muted'] != true,
-                            ),
-                          ),
-                          link(
-                            Icons.forum_outlined,
-                            'DMs',
-                            () => open('messages'),
-                            active: section == 'messages',
-                            unread: dmCount > 0,
-                            badge: dmCount,
-                          ),
-                          link(
-                            Icons.alternate_email,
-                            'Mentions',
-                            () => open('mentions'),
-                            active: section == 'mentions',
-                            unread: hasMentions,
-                          ),
-                          link(
-                            Icons.calendar_month_outlined,
-                            'Calendar',
-                            () => open('calendar'),
-                            active: section == 'calendar',
-                          ),
-                          link(
-                            Icons.how_to_vote_outlined,
-                            'Game reports',
-                            () => open('votes'),
-                            active: section == 'votes',
-                          ),
-                          link(
-                            Icons.groups_outlined,
-                            'Lobbies',
-                            () => open('lobbies'),
-                            active: section == 'lobbies',
-                          ),
-                          if (channels.any((c) => c['name'] == 'rules'))
-                            link(
-                              Icons.rule,
-                              'Rules',
-                              () => select('rules'),
-                              active: current == 'rules',
-                            ),
-                          if (channels.any((c) => c['name'] == 'status'))
-                            link(
-                              Icons.monitor_heart_outlined,
-                              'Status',
-                              () => select('status'),
-                              active: current == 'status',
-                            ),
-                          const Divider(height: 12),
-                        ],
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(10, 6, 10, 0),
+                  child: Column(
+                    children: [
+                      link(
+                        Icons.people_outline,
+                        'Friends',
+                        () => open('friends'),
+                        active: section == 'friends',
                       ),
-                    ),
+                      link(
+                        Icons.campaign_outlined,
+                        'Updates',
+                        () => select('updates'),
+                        active: current == 'updates',
+                        unread: channels.any(
+                          (c) =>
+                              c['name'] == 'updates' &&
+                              c['unread'] == true &&
+                              c['muted'] != true,
+                        ),
+                      ),
+                      link(
+                        Icons.forum_outlined,
+                        'DMs',
+                        () => open('messages'),
+                        active: section == 'messages',
+                        unread: dmCount > 0,
+                        badge: dmCount,
+                      ),
+                      link(
+                        Icons.alternate_email,
+                        'Mentions',
+                        () => open('mentions'),
+                        active: section == 'mentions',
+                        unread: hasMentions,
+                      ),
+                      link(
+                        Icons.calendar_month_outlined,
+                        'Calendar',
+                        () => open('calendar'),
+                        active: section == 'calendar',
+                      ),
+                      link(
+                        Icons.how_to_vote_outlined,
+                        'Game reports',
+                        () => open('votes'),
+                        active: section == 'votes',
+                      ),
+                      ValueListenableBuilder<int>(
+                        valueListenable: lobbyPulse,
+                        builder: (_, count, _) => link(
+                          Icons.groups_outlined,
+                          'Lobbies',
+                          () => open('lobbies'),
+                          badge: count,
+                          active: section == 'lobbies',
+                        ),
+                      ),
+                      if (channels.any((c) => c['name'] == 'rules'))
+                        link(
+                          Icons.rule,
+                          'Rules',
+                          () => select('rules'),
+                          active: current == 'rules',
+                        ),
+                      if (channels.any((c) => c['name'] == 'status'))
+                        link(
+                          Icons.monitor_heart_outlined,
+                          'Status',
+                          () => select('status'),
+                          active: current == 'status',
+                        ),
+                      const Divider(height: 12),
+                    ],
                   ),
                 ),
-              Expanded(
-                child: StatefulBuilder(
-                  builder: (ctx, update) => ListView(
-                    padding: const EdgeInsets.fromLTRB(10, 0, 10, 10),
+
+              StatefulBuilder(
+                builder: (ctx, update) => Padding(
+                  padding: const EdgeInsets.fromLTRB(10, 0, 10, 10),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
                     children: [
                       for (final g in groups.entries)
                         if (g.key == 'Games' ||
@@ -2020,10 +2033,6 @@ class _DesktopState extends State<Desktop> with TrayListener, WindowListener {
                   ),
                 ),
               ),
-              const Divider(height: 1),
-              profileBar(
-                MediaQuery.sizeOf(context).width < 700 && !drawer ? 190 : 234,
-              ),
             ],
           ),
         ),
@@ -2080,6 +2089,30 @@ class _DesktopState extends State<Desktop> with TrayListener, WindowListener {
             onUnread: updateBadge,
           )
         : Login(api: api, done: loggedIn),
+  );
+}
+
+class _SidebarScroll extends StatelessWidget {
+  const _SidebarScroll({required this.children, this.footer});
+  final List<Widget> children;
+  final Widget? footer;
+
+  @override
+  Widget build(BuildContext context) => LayoutBuilder(
+    builder: (_, constraints) => SingleChildScrollView(
+      key: const ValueKey('navigation-scroll'),
+      primary: false,
+      child: ConstrainedBox(
+        constraints: BoxConstraints(minHeight: constraints.maxHeight),
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          children: [
+            Column(mainAxisSize: MainAxisSize.min, children: children),
+            if (footer != null) footer!,
+          ],
+        ),
+      ),
+    ),
   );
 }
 

@@ -52,6 +52,12 @@ void main() {
     var audience = 'friends';
     final client = MockClient((request) async {
       final path = request.url.path;
+      if (path.endsWith('/community/lobbies')) {
+        return http.Response(
+          '{"games":[{"title":"Mario Kart 8 Deluxe","available":true,"rooms":[{"private":true,"capacity":12,"players":[""]}]}]}',
+          200,
+        );
+      }
       calls.add(path);
       if (path == '/api/v1/token' && request.method == 'POST') {
         return http.Response(
@@ -272,6 +278,13 @@ void main() {
     expect(find.text('Playing Stardew Valley'), findsOneWidget);
     expect(find.textContaining('Hidden'), findsNothing);
     expect(find.text('@secret'), findsNothing);
+    expect(
+      find.descendant(
+        of: find.byKey(const ValueKey('navigation-scroll')),
+        matching: find.widgetWithText(Badge, '1'),
+      ),
+      findsWidgets,
+    );
     tester.view.physicalSize = const Size(941, 510);
     await tester.pumpAndSettle();
     expect(tester.getTopLeft(find.text('@pilot')).dx, greaterThan(729));
@@ -547,6 +560,25 @@ void main() {
     );
     await tester.tap(find.byTooltip('Expand shortcuts'));
     await tester.pumpAndSettle();
+    final navigation = find.byKey(const ValueKey('navigation-scroll'));
+    expect(
+      find.descendant(of: navigation, matching: find.byType(Scrollable)),
+      findsOneWidget,
+    );
+    final brand = find.byKey(const ValueKey('brand-header'));
+    final english = find.descendant(
+      of: navigation,
+      matching: find.text('english'),
+    );
+    final profile = find.byTooltip('Preferences');
+    final y = tester.getTopLeft(english).dy;
+    expect(profile.hitTestable(), findsNothing);
+    await tester.drag(find.text('Friends'), const Offset(0, -340));
+    await tester.pumpAndSettle();
+    expect(tester.getTopLeft(brand).dy, lessThan(0));
+    expect(tester.getTopLeft(english).dy, lessThan(y));
+    expect(profile.hitTestable(), findsOneWidget);
+    expect(tester.getTopLeft(find.byKey(const ValueKey('room-header'))).dy, 0);
     await tester.tap(find.byTooltip('Preferences'));
     await tester.pumpAndSettle();
     expect(find.text('me@example.com'), findsNothing);
@@ -593,6 +625,8 @@ void main() {
     await tester.pumpAndSettle();
     expect(mode, 'invisible');
     await tester.tapAt(const Offset(540, 250));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text('Calendar'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Calendar'));
     await tester.pumpAndSettle();
@@ -726,6 +760,8 @@ void main() {
     await tester.tap(find.byTooltip('Close search'));
     await tester.pumpAndSettle();
     expect(tester.takeException(), isNull);
+    await tester.ensureVisible(find.byTooltip('Sign out'));
+    await tester.pumpAndSettle();
     await tester.tap(find.byTooltip('Sign out'));
     await tester.pumpAndSettle();
     expect(session.saved, isNull);

@@ -384,6 +384,47 @@ void main() {
     await tester.pumpAndSettle();
     expect(actions, ['list', 'view', 'draft', 'reply', 'view']);
   });
+  testWidgets('Lobby polling recovers from timeout and ignores late replies', (
+    tester,
+  ) async {
+    final stuck = Completer<http.Response>();
+    int attempts = 0;
+    final api = OpenPakApi(
+      baseUrl: 'https://test.invalid',
+      client: MockClient((req) async {
+        final path = req.url.path;
+        if (path.endsWith('/community/lobbies') && attempts++ == 0) {
+          return stuck.future;
+        }
+        if (path.endsWith('/community/lobbies')) {
+          return http.Response(
+            '{"games":[{"title":"Mario Kart 8 Deluxe","available":true,"rooms":[{"private":true,"capacity":12,"players":[""]}]}]}',
+            200,
+          );
+        }
+        return http.Response('{"channels":[],"lobbies":[],"friends":[]}', 200);
+      }),
+    );
+    final pulse = LobbyPulse();
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: desktopTheme(),
+        home: Lobbies(api: api, catalogue: Future.value([]), pulse: pulse),
+      ),
+    );
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 12));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Game servers unavailable'), findsOneWidget);
+    await tester.pump(const Duration(seconds: 5));
+    await tester.pumpAndSettle();
+    expect(pulse.value, 1);
+    expect(find.text('1 / 12'), findsOneWidget);
+    stuck.complete(http.Response('{"games":[]}', 200));
+    await tester.pumpAndSettle();
+    expect(pulse.value, 1);
+    await tester.pumpWidget(const SizedBox());
+  });
   testWidgets('Public lobby expands into a roster', (tester) async {
     int refreshes = 0;
     final api = OpenPakApi(
@@ -471,6 +512,8 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('ARMS'), findsNothing);
     expect(find.text('No active lobbies'), findsOneWidget);
+    expect(find.textContaining('Last occupied room seen at'), findsOneWidget);
+    expect(find.text('0 active rooms'), findsOneWidget);
     await tester.tap(find.byTooltip('Refresh lobbies'));
     await tester.pumpAndSettle();
     expect(
@@ -538,6 +581,8 @@ void main() {
           ),
         );
         await tester.pumpAndSettle();
+        expect(find.text('2 active rooms'), findsOneWidget);
+        expect(find.textContaining('2/2 servers · Checked'), findsOneWidget);
         expect(find.text('Mario Kart 8 Deluxe'), findsOneWidget);
         expect(find.text('Lobby 1'), findsNothing);
         expect(find.text('1 / 12'), findsOneWidget);

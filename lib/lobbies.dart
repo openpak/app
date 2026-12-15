@@ -32,8 +32,67 @@ String? lobbyCover(String title, List<CatalogItem> catalogue) {
   return null;
 }
 
+// The sidebar retains a count and timestamps only. The room roster belongs
+// to the open page and is never used as a fallback for an empty response.
+class LobbyPulse extends ValueNotifier<int> {
+  LobbyPulse() : super(0);
+  DateTime? lastOccupied, checked;
+  int responding = 0, total = 0;
+  Future<List<Map>?>? pending;
+  Future<List<Map>?> check(OpenPakApi api) =>
+      pending ??= fetch(api).whenComplete(() => pending = null);
+
+  Future<List<Map>?> fetch(OpenPakApi api) async {
+    final session = api.drafts;
+    try {
+      final live = await api.serverLobbies().timeout(
+        const Duration(seconds: 12),
+      );
+      if (session != api.drafts) return null;
+      final available = live.where((g) => g['available'] == true).toList();
+      final games = <Map>[];
+      var occupied = 0;
+      for (final g in available) {
+        final rooms = (g['rooms'] as List? ?? [])
+            .whereType<Map>()
+            .where(
+              (r) => r['players'] is List && (r['players'] as List).isNotEmpty,
+            )
+            .toList();
+        if (rooms.isEmpty) continue;
+        occupied += rooms.length;
+        games.add({...g, 'rooms': rooms});
+      }
+      games.sort((a, b) {
+        final order = (b['rooms'] as List).length.compareTo(
+          (a['rooms'] as List).length,
+        );
+        return order != 0
+            ? order
+            : a['title'].toString().compareTo(b['title'].toString());
+      });
+      total = live.length;
+      responding = available.length;
+      checked = DateTime.now();
+      if (occupied > 0) lastOccupied = checked;
+      value = occupied;
+      return responding == 0 ? null : games;
+    } catch (_) {
+      value = 0;
+      responding = 0;
+      return null;
+    }
+  }
+}
+
 class Lobbies extends StatefulWidget {
-  const Lobbies({super.key, required this.api, required this.catalogue});
+  const Lobbies({
+    super.key,
+    required this.api,
+    required this.catalogue,
+    this.pulse,
+  });
+  final LobbyPulse? pulse;
   final OpenPakApi api;
   final Future<List<CatalogItem>> catalogue;
   @override
@@ -43,7 +102,13 @@ class Lobbies extends StatefulWidget {
 class _LobbiesState extends State<Lobbies> {
   late final Timer timer;
   List<Map>? servers;
-  int unavailable = 0;
+  late final pulse = widget.pulse ?? LobbyPulse();
+  int get unavailable => pulse.total - pulse.responding;
+  String clock(DateTime time) => [
+    time.hour,
+    time.minute,
+    time.second,
+  ].map((n) => n.toString().padLeft(2, '0')).join(':');
   bool groups = false;
   String filter = '';
   Iterable<Map> get games => (servers ?? <Map>[]).where(
@@ -82,38 +147,10 @@ class _LobbiesState extends State<Lobbies> {
       .whenComplete(() => pendingServers = null);
 
   Future<void> fetchServers() async {
-    final live = await widget.api.serverLobbies().then<List<Map>?>(
-      (v) => v,
-      onError: (_) => null,
-    );
+    final live = await pulse.check(widget.api);
     if (!mounted) return;
-    int count(Map g) => (g['rooms'] as List?)?.length ?? 0;
-    unavailable = live?.where((g) => g['available'] != true).length ?? 0;
-    servers =
-        live == null || live.length == unavailable
-              ? null
-              : [
-                  for (final g in live)
-                    if (g['available'] == true)
-                      {
-                        ...g,
-                        'rooms': (g['rooms'] as List? ?? [])
-                            .whereType<Map>()
-                            .where(
-                              (room) =>
-                                  (room['players'] as List?)?.isNotEmpty ==
-                                  true,
-                            )
-                            .toList(),
-                      },
-                ]
-          ?..removeWhere((g) => count(g) == 0)
-          ..sort((a, b) {
-            final byRooms = count(b).compareTo(count(a));
-            return byRooms != 0
-                ? byRooms
-                : a['title'].toString().compareTo(b['title'].toString());
-          });
+    servers = live;
+    if (servers?.isEmpty == true) filter = '';
     final present = (servers ?? <Map>[])
         .expand((g) => g['rooms'] as List)
         .expand((r) => r['players'] as List)
@@ -131,9 +168,17 @@ class _LobbiesState extends State<Lobbies> {
       }
       await refreshServers();
       if (!mounted) return;
-      final snapshot = await widget.api.community({'action': 'lobbies'});
-      final game = await widget.api.voiceCurrent().catchError((_) => null);
-      final peers = await widget.api.friends().catchError((_) => <Friend>[]);
+      final snapshot = await widget.api
+          .community({'action': 'lobbies'})
+          .timeout(const Duration(seconds: 10));
+      final game = await widget.api
+          .voiceCurrent()
+          .timeout(const Duration(seconds: 8))
+          .catchError((_) => null);
+      final peers = await widget.api
+          .friends()
+          .timeout(const Duration(seconds: 8))
+          .catchError((_) => <Friend>[]);
       if (!mounted) return;
       current = game?.isGame == true ? game : null;
       rows = (snapshot['lobbies'] as List? ?? []).cast<Map>();
@@ -245,7 +290,9 @@ class _LobbiesState extends State<Lobbies> {
             ),
           IconButton(
             tooltip: 'Refresh lobbies',
-            onPressed: busy ? null : () => reload(),
+            onPressed: groups
+                ? (busy ? null : () => reload())
+                : () => refreshServers(),
             icon: const Icon(Icons.refresh),
           ),
           const SizedBox(width: 14),
@@ -261,7 +308,39 @@ class _LobbiesState extends State<Lobbies> {
           if (!groups) ...[
             if (!busy && servers == null)
               const Text('Game servers unavailable. Refresh to retry.'),
-            if (servers?.isEmpty == true)
+            if (servers != null && pulse.checked != null)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 12),
+                child: Wrap(
+                  spacing: 8,
+                  runSpacing: 4,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  children: [
+                    Icon(
+                      Icons.circle,
+                      size: 8,
+                      color: unavailable == 0
+                          ? const Color(0xff70e5d3)
+                          : Colors.orangeAccent,
+                    ),
+                    Text(
+                      '${pulse.value} active ${pulse.value == 1 ? "room" : "rooms"}',
+                      style: const TextStyle(
+                        fontWeight: FontWeight.w600,
+                        fontSize: 12,
+                      ),
+                    ),
+                    Text(
+                      '${pulse.responding}/${pulse.total} servers · Checked ${clock(pulse.checked!)}',
+                      style: TextStyle(
+                        color: Theme.of(context).colorScheme.onSurfaceVariant,
+                        fontSize: 12,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            if (servers?.isEmpty == true && current == null)
               Padding(
                 padding: const EdgeInsets.symmetric(vertical: 48),
                 child: Column(
@@ -279,6 +358,11 @@ class _LobbiesState extends State<Lobbies> {
                         fontWeight: FontWeight.w700,
                       ),
                     ),
+                    if (pulse.lastOccupied case final last?)
+                      Text(
+                        'Last occupied room seen at ${clock(last)}',
+                        textAlign: TextAlign.center,
+                      ),
                     const SizedBox(height: 6),
                     Text(
                       unavailable == 0
@@ -355,7 +439,7 @@ class _LobbiesState extends State<Lobbies> {
                   children: [
                     const Icon(Icons.groups_outlined, size: 40),
                     const SizedBox(height: 12),
-                    const Text('No active lobbies'),
+                    const Text('No active Community groups'),
                     if (writable.isNotEmpty)
                       TextButton(
                         onPressed: busy ? null : create,
