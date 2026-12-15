@@ -246,6 +246,30 @@ void main() {
     await tester.pumpAndSettle();
     expect(tester.getTopLeft(find.text('@pilot')).dx, greaterThan(729));
     expect(tester.getTopLeft(find.text('Friends')).dx, lessThan(234));
+    for (final key in ['brand-header', 'room-header', 'members-header']) {
+      expect(tester.getBottomLeft(find.byKey(ValueKey(key))).dy, 50);
+    }
+    await tester.tap(find.byTooltip('Collapse navigation'));
+    await tester.pumpAndSettle();
+    expect(
+      (await SharedPreferences.getInstance()).getBool('navigationCollapsed.me'),
+      true,
+    );
+    expect(tester.getTopLeft(find.byKey(const ValueKey('room-header'))).dx, 55);
+    expect(find.text('@pilot'), findsOneWidget);
+    await tester.tap(find.byTooltip('Close member list'));
+    await tester.pumpAndSettle();
+    expect(find.text('@pilot'), findsNothing);
+    expect(
+      tester.getSize(find.byKey(const ValueKey('room-header'))).width,
+      886,
+    );
+    await tester.tap(find.byTooltip('Show members'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Expand navigation'));
+    await tester.pumpAndSettle();
+    expect(find.text('Friends'), findsOneWidget);
+    expect(find.text('@pilot'), findsOneWidget);
     expect(tester.takeException(), isNull);
     tester.view.physicalSize = const Size(1100, 760);
     await tester.pumpAndSettle();

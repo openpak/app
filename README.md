@@ -188,4 +188,4 @@ The same picker accepts animated GIFs, JPEGs and PNGs up to 8 MiB. A preview car
 
 OpenVerse hearts are shared between the app and website. Eligible readers can add or remove a heart independently of posting permission. Read-only feeds in the app only offer a discussion link when replies already exist.
 
-Desktop Community shows active members by role in a right sidebar. Choose Friends only, Community members or Nobody under Preferences → Privacy for the current game. Away, idle and Do not disturb suppress game titles. Invisible hides the member.
+Desktop Community has a continuous header and two independent sidebar controls. Collapse navigation to an icon rail and toggle the member list with the people icon. The right sidebar groups active members by role. Choose Friends only, Community members or Nobody under Preferences → Privacy for the current game. Away, idle and Do not disturb suppress game titles. Invisible hides the member.

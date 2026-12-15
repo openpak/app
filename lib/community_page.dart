@@ -27,10 +27,12 @@ class CommunityHeader extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final flat = DesktopChrome.of(context);
     return Container(
       height: theme.appBarTheme.toolbarHeight ?? kToolbarHeight,
       decoration: BoxDecoration(
-        gradient: sectionGradient(context),
+        color: flat ? theme.appBarTheme.backgroundColor : null,
+        gradient: flat ? null : sectionGradient(context),
         border: Border(
           bottom: BorderSide(
             color: theme.dividerTheme.color ?? theme.dividerColor,
@@ -995,8 +997,10 @@ class _CommunityPageState extends State<CommunityPage> {
                             : selected?['private'] == true
                             ? Icons.lock_outline
                             : Icons.tag,
-                        color: const Color(0xff70e5d3),
-                        size: 23,
+                        color: desktop
+                            ? const Color(0xff9aafbe)
+                            : const Color(0xff70e5d3),
+                        size: desktop ? 19 : 23,
                       ),
                       const SizedBox(width: 10),
                       Expanded(
@@ -1017,8 +1021,10 @@ class _CommunityPageState extends State<CommunityPage> {
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                               style: TextStyle(
-                                fontWeight: FontWeight.w800,
-                                fontSize: 15,
+                                fontWeight: desktop
+                                    ? FontWeight.w600
+                                    : FontWeight.w800,
+                                fontSize: desktop ? 14 : 15,
                                 height: 1.2,
                               ),
                             ),
@@ -1040,6 +1046,21 @@ class _CommunityPageState extends State<CommunityPage> {
                         ),
                       ),
                       if (selected != null) ...[
+                        if (desktop &&
+                            mapped &&
+                            !reviewing &&
+                            !toolsOpen &&
+                            !searching)
+                          IconButton(
+                            tooltip: earlier
+                                ? 'Back to OpenVerse'
+                                : 'Earlier messages',
+                            onPressed: () => setState(() => earlier = !earlier),
+                            icon: Icon(
+                              earlier ? Icons.forum_outlined : Icons.history,
+                              size: 19,
+                            ),
+                          ),
                         if (!staff &&
                             !reviewing &&
                             !status &&
@@ -1067,7 +1088,8 @@ class _CommunityPageState extends State<CommunityPage> {
                             selected['muted'] == true
                                 ? Icons.notifications_off_outlined
                                 : Icons.notifications_outlined,
-                            size: 21,
+                            size: 20,
+                            color: desktop ? const Color(0xffa4b4c3) : null,
                           ),
                           itemBuilder: (_) => [
                             for (final scope in [
@@ -1117,7 +1139,7 @@ class _CommunityPageState extends State<CommunityPage> {
                 },
               ),
 
-            if (mapped && !reviewing && !toolsOpen && !searching)
+            if (!desktop && mapped && !reviewing && !toolsOpen && !searching)
               Align(
                 alignment: Alignment.centerRight,
                 child: TextButton.icon(
@@ -1770,7 +1792,20 @@ class _CommunityPageState extends State<CommunityPage> {
           channel,
           (next) => refresh('list', {'channel': next}),
         ),
-        const VerticalDivider(width: 1),
+        SizedBox(
+          width: 1,
+          child: Column(
+            children: [
+              const CommunityHeader(child: SizedBox.expand()),
+              Expanded(
+                child: ColoredBox(
+                  color: Theme.of(context).dividerColor,
+                  child: const SizedBox.expand(),
+                ),
+              ),
+            ],
+          ),
+        ),
         Expanded(
           child:
               widget.contentPane?.call(

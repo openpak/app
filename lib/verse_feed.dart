@@ -139,10 +139,17 @@ class _VerseFeedState extends State<VerseFeed> {
     final hidden = p['spoiler'] == true && !revealed.contains(id);
     final timestamp = DateTime.tryParse(p['created'] ?? '')?.toLocal();
     final loc = MaterialLocalizations.of(context);
+    final desktop = DesktopChrome.of(context);
     return Card(
-      margin: const EdgeInsets.only(bottom: 10),
+      color: desktop ? Colors.transparent : null,
+      shape: desktop
+          ? Border(bottom: BorderSide(color: Theme.of(context).dividerColor))
+          : null,
+      margin: EdgeInsets.only(bottom: desktop ? 0 : 10),
       child: Padding(
-        padding: const EdgeInsets.all(14),
+        padding: desktop
+            ? const EdgeInsets.symmetric(horizontal: 4, vertical: 16)
+            : const EdgeInsets.all(14),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -311,10 +318,11 @@ class _VerseFeedState extends State<VerseFeed> {
                       },
               )
             else ...[
-              const Text(
-                'OpenVerse',
-                style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
-              ),
+              if (!DesktopChrome.of(context))
+                const Text(
+                  'OpenVerse',
+                  style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+                ),
               for (final order in [false, true])
                 SectionTab(
                   icon: order

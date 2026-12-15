@@ -484,13 +484,24 @@ LinearGradient sectionGradient(BuildContext context) {
   ]);
 }
 
+/// Scope the desktop shell's continuous toolbar to the native client.
+class DesktopChrome extends InheritedWidget {
+  const DesktopChrome({super.key, required super.child});
+  static bool of(BuildContext context) =>
+      context.dependOnInheritedWidgetOfExactType<DesktopChrome>() != null;
+  @override
+  bool updateShouldNotify(DesktopChrome oldWidget) => false;
+}
+
 class SectionSurface extends StatelessWidget {
   const SectionSurface({super.key, this.child});
   final Widget? child;
 
   @override
   Widget build(BuildContext context) => DecoratedBox(
-    decoration: BoxDecoration(gradient: sectionGradient(context)),
+    decoration: DesktopChrome.of(context)
+        ? BoxDecoration(color: Theme.of(context).appBarTheme.backgroundColor)
+        : BoxDecoration(gradient: sectionGradient(context)),
     child: child ?? const SizedBox.expand(),
   );
 }

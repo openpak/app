@@ -6,7 +6,7 @@ codes. The session token uses the platform credential store. If it cannot be
 saved the current session stays in memory. Use Sign out to revoke the token.
 Game site links open the system browser.
 
-The sidebar stays visible while you switch views. In Friends, select All friends or Online and search within that list. A teal underline marks the active tab. Public OpenVerse channels keep their old chat history under Earlier messages.
+Use Collapse navigation in the header to switch the left sidebar to a slim icon rail. Use Expand navigation to restore it. Channels opens the full list from the rail. Below 560 logical pixels the rail appears automatically. In Friends, select All friends or Online and search within that list. A teal underline marks the active tab. Use the history icon in the channel header for Earlier messages. Select Back to OpenVerse to return to current posts.
 
 Open Troubleshooting in the sidebar for the public English (#help), Spanish (#ayuda) and Portuguese (#ajuda) discussions. Use Help & tickets for private account support.
 
@@ -35,7 +35,7 @@ assets/icon.svg as ~/.local/share/icons/hicolor/scalable/apps/org.openpak.commun
 
 ## Controls
 
-The sidebar stays visible while you browse. Friends, DMs, conversations, voice rooms, game reports and tickets open in the right pane. Select any channel to return directly to chat.
+Navigation stays available while you browse. Friends, DMs, conversations, voice rooms, game reports and tickets open in the right pane. Select any channel to return directly to chat.
 Narrow windows show the channel picker under Channels. The tray menu can restore the
 window, open Updates, DMs or Help, mark all read, silence the badge or
 quit. Linux needs gdbus and a StatusNotifier watcher for background operation.
@@ -87,4 +87,4 @@ The same picker accepts animated GIFs, JPEGs and PNGs up to 8 MiB. A preview car
 
 OpenVerse hearts are shared between the app and website. Eligible readers can add or remove a heart independently of posting permission. Read-only feeds in the app only offer a discussion link when replies already exist.
 
-The people icon beside OpenPak toggles the member list. Windows at least 920 logical pixels wide remember the docked list per account. Smaller windows open an overlay. Select an avatar for a player card. Preferences → Privacy controls live game sharing independently of the list. Friends only is the default.
+The people icon toggles the member list independently of navigation. The app remembers both sidebar choices per account. Windows at least 920 logical pixels wide remember the docked list per account. Smaller windows open an overlay. Select an avatar for a player card. Preferences → Privacy controls live game sharing independently of the list. Friends only is the default.

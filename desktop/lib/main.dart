@@ -21,15 +21,39 @@ import 'shared/theme.dart';
 
 ThemeData desktopTheme() {
   final base = openPakDark();
+  const line = Color(0xff22303b);
+  const bar = Color(0xff101923);
   return base.copyWith(
+    scaffoldBackgroundColor: const Color(0xff101a24),
+    dividerColor: line,
+    dividerTheme: base.dividerTheme.copyWith(color: line),
+    iconButtonTheme: IconButtonThemeData(
+      style: IconButton.styleFrom(
+        foregroundColor: const Color(0xffa4b4c3),
+        iconSize: 19,
+      ),
+    ),
+    cardTheme: base.cardTheme.copyWith(
+      color: const Color(0xff16232f),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(10),
+        side: const BorderSide(color: line),
+      ),
+    ),
     textTheme: base.textTheme.copyWith(
       titleMedium: base.textTheme.titleMedium?.copyWith(fontSize: 14),
       bodyLarge: base.textTheme.bodyLarge?.copyWith(fontSize: 14),
       bodyMedium: base.textTheme.bodyMedium?.copyWith(fontSize: 13),
     ),
     appBarTheme: base.appBarTheme.copyWith(
-      toolbarHeight: 54,
-      titleTextStyle: base.appBarTheme.titleTextStyle?.copyWith(fontSize: 17),
+      toolbarHeight: 50,
+      backgroundColor: bar,
+      surfaceTintColor: Colors.transparent,
+      shape: const Border(bottom: BorderSide(color: line)),
+      titleTextStyle: base.appBarTheme.titleTextStyle?.copyWith(
+        fontSize: 15,
+        fontWeight: FontWeight.w600,
+      ),
     ),
     inputDecorationTheme: base.inputDecorationTheme.copyWith(
       isDense: true,
@@ -132,6 +156,23 @@ class _DesktopState extends State<Desktop> with TrayListener, WindowListener {
   List<Map>? members;
   final audience = ValueNotifier<String?>(null);
   bool popup = false;
+  String get railKey => 'navigationCollapsed.${user?.id}';
+  bool get rail => widget.prefs.getBool(railKey) ?? false;
+  Widget railButton() => IconButton(
+    tooltip: rail ? 'Expand navigation' : 'Collapse navigation',
+    style: IconButton.styleFrom(
+      minimumSize: const Size.square(32),
+      padding: EdgeInsets.zero,
+      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+    ),
+    onPressed: () => setState(() {
+      widget.prefs.setBool(railKey, !rail);
+    }),
+    icon: Transform.flip(
+      flipX: true,
+      child: const Icon(Icons.view_sidebar_outlined, size: 18),
+    ),
+  );
   String get memberKey => 'members.${user?.id}';
   static const memberBreakpoint = 920.0;
   bool get docked => widget.prefs.getBool(memberKey) ?? true;
@@ -154,11 +195,7 @@ class _DesktopState extends State<Desktop> with TrayListener, WindowListener {
         tapTargetSize: MaterialTapTargetSize.shrinkWrap,
       ),
       onPressed: () => toggleMembers(wide),
-      icon: Icon(
-        active ? Icons.people : Icons.people_outline,
-        size: 19,
-        color: active ? const Color(0xff70e5d3) : null,
-      ),
+      icon: const Icon(Icons.people_outline, size: 18),
     );
   }
 
@@ -333,7 +370,7 @@ class _DesktopState extends State<Desktop> with TrayListener, WindowListener {
                           padding: const EdgeInsets.all(4),
                           decoration: const BoxDecoration(
                             shape: BoxShape.circle,
-                            color: Color(0xff14212c),
+                            color: Color(0xff131f2a),
                           ),
                           child: AccountAvatar(api: api, account: me, size: 54),
                         ),
@@ -434,7 +471,7 @@ class _DesktopState extends State<Desktop> with TrayListener, WindowListener {
       ],
       child: Material(
         key: const ValueKey('profile-strip'),
-        color: const Color(0xff14212c),
+        color: const Color(0xff131f2a),
         child: Padding(
           padding: const EdgeInsets.fromLTRB(9, 8, 6, 8),
           child: Row(
@@ -463,7 +500,7 @@ class _DesktopState extends State<Desktop> with TrayListener, WindowListener {
                                     padding: const EdgeInsets.all(2),
                                     decoration: const BoxDecoration(
                                       shape: BoxShape.circle,
-                                      color: Color(0xff14212c),
+                                      color: Color(0xff131f2a),
                                     ),
                                     child: statusDot(effective, size: 12),
                                   ),
@@ -986,7 +1023,7 @@ class _DesktopState extends State<Desktop> with TrayListener, WindowListener {
           fit: StackFit.expand,
           children: [
             Padding(
-              padding: EdgeInsets.only(right: wide && visible ? 212 : 0),
+              padding: EdgeInsets.only(right: wide && visible ? 192 : 0),
               child: navigator,
             ),
             if (!wide && visible)
@@ -998,7 +1035,7 @@ class _DesktopState extends State<Desktop> with TrayListener, WindowListener {
             if (visible)
               Align(
                 alignment: Alignment.centerRight,
-                child: SizedBox(width: 212, child: panel),
+                child: SizedBox(width: 192, child: panel),
               ),
           ],
         );
@@ -1048,87 +1085,105 @@ class _DesktopState extends State<Desktop> with TrayListener, WindowListener {
     const accent = Color(0xff70e5d3);
     const logo = Image(
       image: AssetImage('assets/openpak.png'),
-      width: 34,
-      height: 34,
+      width: 26,
+      height: 26,
     );
-    if (!drawer && MediaQuery.sizeOf(context).width < 560) {
+    final narrow = MediaQuery.sizeOf(context).width < 560;
+    if (!drawer && (narrow || rail)) {
       return Material(
-        color: const Color(0xff0a1722),
+        color: const Color(0xff0d151e),
         child: SizedBox(
           width: 54,
-          child: ListView(
+          child: Column(
             children: [
               CommunityHeader(
-                child: IconButton(
-                  tooltip: 'Updates',
-                  icon: logo,
-                  onPressed: () => select('updates'),
+                key: const ValueKey('brand-header'),
+                child: Center(
+                  child: narrow
+                      ? IconButton(
+                          tooltip: 'Updates',
+                          icon: logo,
+                          onPressed: () => select('updates'),
+                        )
+                      : railButton(),
                 ),
               ),
-              memberButton(context),
-              IconButton(
-                style: IconButton.styleFrom(
-                  minimumSize: const Size.square(36),
-                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+              Expanded(
+                child: ListView(
+                  children: [
+                    if (!narrow)
+                      IconButton(
+                        tooltip: 'Updates',
+                        icon: logo,
+                        onPressed: () => select('updates'),
+                      ),
+                    memberButton(context),
+                    IconButton(
+                      style: IconButton.styleFrom(
+                        minimumSize: const Size.square(36),
+                        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                      ),
+                      tooltip: 'Channels',
+                      icon: const Icon(Icons.menu),
+                      onPressed: () => showDialog<void>(
+                        context: context,
+                        builder: (ctx) => Align(
+                          alignment: Alignment.centerLeft,
+                          child: sidebar(ctx, channels, current, (name) {
+                            Navigator.pop(ctx);
+                            select(name);
+                          }, drawer: true),
+                        ),
+                      ),
+                    ),
+                    for (final e in {
+                      'friends': Icons.people_outline,
+                      'messages': Icons.forum_outlined,
+                      'voice': Icons.headset_mic_outlined,
+                      'calendar': Icons.calendar_month_outlined,
+                      'lobbies': Icons.groups_outlined,
+                      'votes': Icons.how_to_vote_outlined,
+                      'help': Icons.help_outline,
+                    }.entries)
+                      IconButton(
+                        style: IconButton.styleFrom(
+                          minimumSize: const Size.square(36),
+                          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                        ),
+                        tooltip: const {
+                          'friends': 'Friends',
+                          'messages': 'DMs',
+                          'voice': 'Voice channels',
+                          'calendar': 'Calendar',
+                          'lobbies': 'Lobbies',
+                          'votes': 'Game reports',
+                          'help': 'Help & tickets',
+                        }[e.key],
+                        isSelected: section == e.key,
+                        selectedIcon: Icon(e.value, color: accent),
+                        onPressed: () => open(e.key),
+                        icon: Icon(e.value),
+                      ),
+                    IconButton(
+                      style: IconButton.styleFrom(
+                        minimumSize: const Size.square(36),
+                        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                      ),
+                      tooltip: 'Preferences',
+                      icon: const Icon(Icons.settings_outlined),
+                      onPressed: () => preferences(),
+                    ),
+                    IconButton(
+                      style: IconButton.styleFrom(
+                        minimumSize: const Size.square(36),
+                        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                      ),
+                      tooltip: 'Sign out',
+                      icon: const Icon(Icons.logout),
+                      onPressed: () => endSession(true),
+                    ),
+                  ],
                 ),
-                tooltip: 'Channels',
-                icon: const Icon(Icons.menu),
-                onPressed: () => showDialog<void>(
-                  context: context,
-                  builder: (ctx) => Align(
-                    alignment: Alignment.centerLeft,
-                    child: sidebar(ctx, channels, current, (name) {
-                      Navigator.pop(ctx);
-                      select(name);
-                    }, drawer: true),
-                  ),
-                ),
-              ),
-              for (final e in {
-                'friends': Icons.people_outline,
-                'messages': Icons.forum_outlined,
-                'voice': Icons.headset_mic_outlined,
-                'calendar': Icons.calendar_month_outlined,
-                'lobbies': Icons.groups_outlined,
-                'votes': Icons.how_to_vote_outlined,
-                'help': Icons.help_outline,
-              }.entries)
-                IconButton(
-                  style: IconButton.styleFrom(
-                    minimumSize: const Size.square(36),
-                    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                  ),
-                  tooltip: const {
-                    'friends': 'Friends',
-                    'messages': 'DMs',
-                    'voice': 'Voice channels',
-                    'calendar': 'Calendar',
-                    'lobbies': 'Lobbies',
-                    'votes': 'Game reports',
-                    'help': 'Help & tickets',
-                  }[e.key],
-                  isSelected: section == e.key,
-                  selectedIcon: Icon(e.value, color: accent),
-                  onPressed: () => open(e.key),
-                  icon: Icon(e.value),
-                ),
-              IconButton(
-                style: IconButton.styleFrom(
-                  minimumSize: const Size.square(36),
-                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                ),
-                tooltip: 'Preferences',
-                icon: const Icon(Icons.settings_outlined),
-                onPressed: () => preferences(),
-              ),
-              IconButton(
-                style: IconButton.styleFrom(
-                  minimumSize: const Size.square(36),
-                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                ),
-                tooltip: 'Sign out',
-                icon: const Icon(Icons.logout),
-                onPressed: () => endSession(true),
               ),
             ],
           ),
@@ -1147,7 +1202,7 @@ class _DesktopState extends State<Desktop> with TrayListener, WindowListener {
     }) => Padding(
       padding: const EdgeInsets.symmetric(vertical: 1),
       child: Material(
-        color: active ? accent.withValues(alpha: .13) : Colors.transparent,
+        color: active ? accent.withValues(alpha: .09) : Colors.transparent,
         borderRadius: BorderRadius.circular(8),
         child: InkWell(
           onTap: action,
@@ -1159,7 +1214,7 @@ class _DesktopState extends State<Desktop> with TrayListener, WindowListener {
                 cover ??
                     Icon(
                       icon,
-                      size: 18,
+                      size: 16,
                       color: active ? accent : const Color(0xff9aa9bd),
                     ),
                 const SizedBox(width: 12),
@@ -1168,13 +1223,13 @@ class _DesktopState extends State<Desktop> with TrayListener, WindowListener {
                     name,
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(
-                      fontSize: 13.5,
+                      fontSize: 13,
                       fontWeight: active || unread
                           ? FontWeight.w700
                           : FontWeight.w500,
                       color: active || unread
                           ? Colors.white
-                          : const Color(0xffc2ccda),
+                          : const Color(0xffb3bfce),
                     ),
                   ),
                 ),
@@ -1221,14 +1276,14 @@ class _DesktopState extends State<Desktop> with TrayListener, WindowListener {
     return SizedBox(
       width: MediaQuery.sizeOf(context).width < 700 && !drawer ? 190 : 234,
       child: Material(
-        color: const Color(0xff0a1722),
+        color: const Color(0xff0d151e),
         child: SafeArea(
           child: Column(
             children: [
               CommunityHeader(
                 key: ValueKey("brand-header"),
                 child: Padding(
-                  padding: const EdgeInsets.fromLTRB(14, 0, 6, 0),
+                  padding: const EdgeInsets.fromLTRB(12, 0, 6, 0),
                   child: Row(
                     children: [
                       logo,
@@ -1241,15 +1296,21 @@ class _DesktopState extends State<Desktop> with TrayListener, WindowListener {
                             child: Text(
                               'OpenPak',
                               style: TextStyle(
-                                fontWeight: FontWeight.w800,
-                                fontSize: 16,
+                                fontWeight: FontWeight.w600,
+                                fontSize: 14,
                               ),
                             ),
                           ),
                         ),
                       ),
+                      if (!drawer) railButton(),
                       if (!drawer) memberButton(context),
                       IconButton(
+                        style: IconButton.styleFrom(
+                          minimumSize: const Size.square(30),
+                          padding: EdgeInsets.zero,
+                          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                        ),
                         tooltip: expanded
                             ? 'Collapse shortcuts'
                             : 'Expand shortcuts',
@@ -1520,7 +1581,7 @@ class _DesktopState extends State<Desktop> with TrayListener, WindowListener {
       onPointerHover: (_) => activity(),
       onPointerMove: (_) => activity(),
       onPointerSignal: (_) => activity(),
-      child: child,
+      child: DesktopChrome(child: child!),
     ),
     debugShowCheckedModeBanner: false,
     title: 'OpenPak Community',

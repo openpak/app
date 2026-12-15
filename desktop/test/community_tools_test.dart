@@ -77,9 +77,10 @@ void main() {
         calls.every((m) => m['channel'] == 'english' && !m.containsKey('game')),
         isTrue,
       );
-      await tester.tap(find.text('Earlier messages'));
+      await tester.tap(find.byTooltip('Earlier messages'));
       await tester.pumpAndSettle();
       expect(find.text('Earlier sample'), findsOneWidget);
+      expect(find.byTooltip('Back to OpenVerse'), findsOneWidget);
       expect(find.text('New post'), findsNothing);
     },
   );

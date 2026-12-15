@@ -43,45 +43,48 @@ class MemberPanel extends StatelessWidget {
     }
     final count = groups.values.fold<int>(0, (n, g) => n + g.length);
     return Material(
-      color: const Color(0xff0a1722),
-      child: Container(
-        decoration: const BoxDecoration(
-          border: Border(left: BorderSide(color: Color(0xff213746))),
-        ),
-        child: Column(
-          children: [
-            CommunityHeader(
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(14, 0, 8, 0),
-                child: Row(
-                  children: [
-                    const Expanded(
-                      child: Text(
-                        'Members',
-                        style: TextStyle(
-                          fontSize: 15,
-                          fontWeight: FontWeight.w700,
-                        ),
+      color: const Color(0xff0d151e),
+      child: Column(
+        children: [
+          CommunityHeader(
+            key: const ValueKey('members-header'),
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(14, 0, 8, 0),
+              child: Row(
+                children: [
+                  const Expanded(
+                    child: Text(
+                      'Members',
+                      style: TextStyle(
+                        fontSize: 14,
+                        fontWeight: FontWeight.w600,
                       ),
                     ),
-                    if (members != null)
-                      Text(
-                        '$count',
-                        style: const TextStyle(
-                          color: Color(0xff70e5d3),
-                          fontWeight: FontWeight.bold,
-                        ),
+                  ),
+                  if (members != null)
+                    Text(
+                      '$count',
+                      style: const TextStyle(
+                        color: Color(0xff9cabb9),
+                        fontWeight: FontWeight.bold,
                       ),
-                    IconButton(
-                      tooltip: 'Close member list',
-                      icon: const Icon(Icons.close, size: 18),
-                      onPressed: close,
                     ),
-                  ],
-                ),
+                  IconButton(
+                    tooltip: 'Close member list',
+                    icon: const Icon(Icons.view_sidebar_outlined, size: 18),
+                    onPressed: close,
+                  ),
+                ],
               ),
             ),
-            Expanded(
+          ),
+          Expanded(
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                border: Border(
+                  left: BorderSide(color: Theme.of(context).dividerColor),
+                ),
+              ),
               child: count == 0
                   ? Center(
                       child: Text(
@@ -104,7 +107,7 @@ class MemberPanel extends StatelessWidget {
                                 '${roles[g.key]!.toUpperCase()}  ·  ${g.value.length}',
                                 style: const TextStyle(
                                   letterSpacing: 1.1,
-                                  fontWeight: FontWeight.w700,
+                                  fontWeight: FontWeight.w600,
                                   color: Color(0xff9aaebe),
                                   fontSize: 10,
                                 ),
@@ -115,8 +118,8 @@ class MemberPanel extends StatelessWidget {
                       ],
                     ),
             ),
-          ],
-        ),
+          ),
+        ],
       ),
     );
   }
@@ -132,7 +135,7 @@ class MemberPanel extends StatelessWidget {
       child: Row(
         children: [
           SizedBox.square(
-            dimension: 36,
+            dimension: 32,
             child: FittedBox(
               child: PlayerAvatar(
                 api: api,
