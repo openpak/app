@@ -341,8 +341,8 @@ class _VoicePageState extends State<VoicePage> {
             child: ListView(
               padding: const EdgeInsets.symmetric(vertical: 8),
               children: [
-                _PeerTile(api: widget.api, peer: me, self: true),
-                for (final p in peers) _PeerTile(api: widget.api, peer: p),
+                _PeerTile(api: widget.api, peer: me, self: true, session: s),
+                for (final p in peers) _PeerTile(key: ValueKey(p.id), api: widget.api, peer: p, session: s),
                 if (peers.isEmpty)
                   Padding(
                     padding: const EdgeInsets.all(24),
@@ -379,7 +379,7 @@ class _VoicePageState extends State<VoicePage> {
                             ).copyWith(backgroundBuilder: (_, _, child) => child!)
                           : null,
                       icon: Icon(s.muted ? Icons.mic_off : Icons.mic),
-                      label: Text(s.muted ? l.voiceUnmute : l.voiceMute),
+                      label: Text(s.deafened ? 'Unmute both' : s.muted ? l.voiceUnmute : l.voiceMute, maxLines: 1, overflow: TextOverflow.ellipsis),
                       onPressed: s.toggleMute,
                     ),
                   ),
@@ -396,25 +396,44 @@ class _VoicePageState extends State<VoicePage> {
 }
 
 /// One person in the call. The ring around the avatar is the speaking light.
-class _PeerTile extends StatelessWidget {
+class _PeerTile extends StatefulWidget {
   final OpenPakApi api;
-  const _PeerTile({required this.api, required this.peer, this.self = false});
+  const _PeerTile({super.key, required this.api, required this.peer, required this.session, this.self = false});
+  final VoiceSession session;
   final VoicePeer peer;
   final bool self;
+  @override
+  State<_PeerTile> createState() => _PeerTileState();
+}
+
+class _PeerTileState extends State<_PeerTile> {
+  bool expanded = false;
 
   @override
   Widget build(BuildContext context) {
+    final peer = widget.peer;
+    final self = widget.self;
+    final api = widget.api;
+    final session = widget.session;
+    final volume = session.playback.volume(peer.id);
+    final percent = '${(volume * 100).round()}%';
+    final silent = session.playback.silenced(peer.id);
     final t = tokensOf(context);
     final l = context.l10n;
     final talking = peer.speaking && !peer.muted;
-    final status = peer.muted
+    final status = self && session.deafened
+        ? 'Deafened'
+        : !self && (silent || volume == 0)
+        ? 'Muted for you'
+        : peer.muted
         ? l.voiceMuted
         : talking
         ? l.voiceSpeaking
         : !peer.linked
         ? l.voiceConnecting
         : null;
-    return ListTile(
+    return Column(children: [
+    ListTile(
       leading: AnimatedContainer(
         duration: const Duration(milliseconds: 150),
         padding: const EdgeInsets.all(3),
@@ -424,9 +443,50 @@ class _PeerTile extends StatelessWidget {
         ),
         child: PlayerAvatar(api: api, peer: peer.id, self: self, name: peer.name, contextLabel: 'Voice participant'),
       ),
-      title: Text(self ? l.voiceYou(peer.name) : peer.name),
+      title: Text(self ? l.voiceYou(peer.name) : peer.name, maxLines: 1, overflow: TextOverflow.ellipsis),
       subtitle: status == null ? null : Text(status, style: TextStyle(color: talking ? t.ok : t.muted)),
-      trailing: peer.muted ? Icon(Icons.mic_off, color: t.bad) : null,
-    );
+      trailing: self
+          ? IconButton(
+              tooltip: session.deafened ? 'Undeafen' : 'Deafen',
+              icon: Icon(session.deafened ? Icons.headset_off_outlined : Icons.headphones_outlined,
+                  color: session.deafened ? t.bad : null),
+              onPressed: session.toggleDeafen,
+            )
+          : IconButton(
+              tooltip: 'Listening controls for ${peer.name}',
+              icon: Icon(silent || volume == 0 ? Icons.volume_off_outlined : Icons.tune),
+              onPressed: () => setState(() => expanded = !expanded),
+            ),
+    ),
+    if (expanded && !self)
+      Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 12),
+        child: Row(children: [
+          IconButton(
+            tooltip: silent ? 'Unmute for me' : 'Mute for me',
+            onPressed: () => session.adjustPeer(peer.id, silence: !silent),
+            icon: Icon(silent ? Icons.volume_off : Icons.volume_up),
+          ),
+          Expanded(child: Semantics(
+            label: 'Volume for ${peer.name}',
+            child: Slider(
+              value: volume,
+              max: 2,
+              divisions: 40,
+              label: percent,
+              semanticFormatterCallback: (v) => '${(v * 100).round()}%',
+              onChanged: (v) => session.adjustPeer(peer.id, level: v),
+            ),
+          )),
+          Text(percent),
+          IconButton(
+            tooltip: 'Reset listening controls',
+            icon: const Icon(Icons.restart_alt),
+            onPressed: () => session.adjustPeer(peer.id, silence: false, level: 1),
+          ),
+        ]),
+      ),
+    ]);
+
   }
 }

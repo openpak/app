@@ -6,9 +6,21 @@ import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:community/main.dart';
+import 'package:community/shared/voice.dart';
+import 'package:community/shared/voice_host.dart';
+
 import 'package:community/shared/player_avatar.dart';
 import 'package:community/shared/api.dart';
 import 'package:community/shared/session.dart';
+
+class TestCall extends VoiceSession {
+  TestCall(OpenPakApi api) : super(api, 'TEST');
+  @override
+  Future<void> start() async {
+    connected = true;
+    notifyListeners();
+  }
+}
 
 class MemorySession extends Session {
   String? saved;
@@ -402,6 +414,26 @@ void main() {
     await tester.tap(find.text('Status'));
     await tester.pumpAndSettle();
     expect(find.text('Network status'), findsOneWidget);
+    final controller = tester
+        .widget<VoiceStrip>(find.byType(VoiceStrip))
+        .controller;
+    final call = TestCall(OpenPakApi(baseUrl: 'https://example.test'));
+    await controller.join(call);
+    await tester.pumpAndSettle();
+    await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
+    await tester.sendKeyDownEvent(LogicalKeyboardKey.shiftLeft);
+    await tester.sendKeyEvent(LogicalKeyboardKey.keyD);
+    await tester.pumpAndSettle();
+    expect(call.deafened, isTrue);
+    expect(controller.muted!.value, isTrue);
+    await tester.sendKeyEvent(LogicalKeyboardKey.keyM);
+    await tester.pumpAndSettle();
+    expect(call.deafened, isFalse);
+    expect(controller.muted!.value, isFalse);
+    await tester.sendKeyUpEvent(LogicalKeyboardKey.shiftLeft);
+    await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
+    await controller.leave();
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Websites'));
     await tester.pumpAndSettle();
     expect(find.text('Registration'), findsOneWidget);

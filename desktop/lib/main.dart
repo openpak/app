@@ -133,6 +133,23 @@ class _DesktopState extends State<Desktop> with TrayListener, WindowListener {
   bool keyActivity(KeyEvent e) {
     activity();
     final keyboard = HardwareKeyboard.instance;
+    final call = calls.session;
+    if (signed &&
+        call != null &&
+        call.failure == null &&
+        e is KeyDownEvent &&
+        keyboard.isShiftPressed &&
+        (keyboard.isControlPressed || keyboard.isMetaPressed) &&
+        !keyboard.isAltPressed) {
+      if (e.logicalKey == LogicalKeyboardKey.keyM) {
+        call.toggleMute();
+        return true;
+      }
+      if (e.logicalKey == LogicalKeyboardKey.keyD) {
+        call.toggleDeafen();
+        return true;
+      }
+    }
     if (signed &&
         e is KeyDownEvent &&
         e.logicalKey == LogicalKeyboardKey.keyK &&
@@ -964,12 +981,13 @@ class _DesktopState extends State<Desktop> with TrayListener, WindowListener {
     });
   }
 
-  (bool, bool)? _lastVoice;
+  (bool, bool, bool)? _lastVoice;
   void _trayVoice() {
     final session = calls.session;
     final next = (
       session != null && session.failure == null,
       session?.muted ?? false,
+      session?.deafened ?? false,
     );
     if (_lastVoice == next) return;
     _lastVoice = next;
@@ -1000,7 +1018,15 @@ class _DesktopState extends State<Desktop> with TrayListener, WindowListener {
             MenuItem(key: 'voice', label: 'Return to voice'),
             MenuItem(
               key: 'voice-mute',
-              label: muted.value ? 'Unmute microphone' : 'Mute microphone',
+              label: calls.session!.deafened
+                  ? 'Unmute and undeafen'
+                  : muted.value
+                  ? 'Unmute microphone'
+                  : 'Mute microphone',
+            ),
+            MenuItem(
+              key: 'voice-deafen',
+              label: calls.session!.deafened ? 'Undeafen' : 'Deafen',
             ),
             MenuItem(key: 'voice-leave', label: 'Leave voice'),
           ],
@@ -1037,7 +1063,7 @@ class _DesktopState extends State<Desktop> with TrayListener, WindowListener {
       await windowManager.destroy();
       return;
     }
-    if (calls.session != null) muted.value = true;
+    calls.session?.muteForTray();
     hidden = true;
     await windowManager.hide();
   }
@@ -1066,6 +1092,10 @@ class _DesktopState extends State<Desktop> with TrayListener, WindowListener {
     final key = item.key;
     if (key == 'voice-leave') {
       await calls.leave();
+      return;
+    }
+    if (key == 'voice-deafen') {
+      calls.session?.toggleDeafen();
       return;
     }
     if (key == 'voice-mute') {

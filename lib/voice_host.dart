@@ -92,6 +92,8 @@ class VoiceStrip extends StatelessWidget {
                 ? l.voiceFailedDisconnected
                 : !s.connected
                 ? 'Connecting to voice…'
+                : s.deafened
+                ? 'Voice connected · Deafened'
                 : s.muted
                 ? 'Voice connected · Muted'
                 : 'Voice connected · Mic on';
@@ -119,10 +121,24 @@ class VoiceStrip extends StatelessWidget {
                     ),
                     if (!failed)
                       IconButton(
+                        onPressed: s.toggleDeafen,
+                        icon: Icon(
+                          s.deafened
+                              ? Icons.headset_off_outlined
+                              : Icons.headphones_outlined,
+                          semanticLabel: s.deafened ? 'Undeafen' : 'Deafen',
+                        ),
+                      ),
+                    if (!failed)
+                      IconButton(
                         onPressed: s.toggleMute,
                         icon: Icon(
                           s.muted ? Icons.mic_off : Icons.mic,
-                          semanticLabel: s.muted ? l.voiceUnmute : l.voiceMute,
+                          semanticLabel: s.deafened
+                              ? 'Unmute and undeafen'
+                              : s.muted
+                              ? l.voiceUnmute
+                              : l.voiceMute,
                         ),
                       ),
                     IconButton(

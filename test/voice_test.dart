@@ -40,12 +40,6 @@ class _FakeSession extends VoiceSession {
   }
 
   @override
-  void toggleMute() {
-    muted = !muted;
-    notifyListeners();
-  }
-
-  @override
   Future<void> leave() async {}
 }
 
@@ -53,6 +47,9 @@ void main() {
   testWidgets('A call survives route disposal and stays controllable while browsing', (tester) async {
     final api=OpenPakApi(baseUrl:'https://openpak.test',token:'t',client:MockClient((req) async =>
         req.url.path.endsWith('/rooms')?_json({'rooms':[{'code':'PQRS22','count':2,'capacity':8}]}):_json({})));
+    tester.view.physicalSize=const Size(360,720);
+    tester.view.devicePixelRatio=1;
+    addTearDown(tester.view.reset);
     final mic=ValueNotifier(false);
     final calls=VoiceController(muted:mic);
     final nav=GlobalKey<NavigatorState>();
@@ -67,6 +64,11 @@ void main() {
     nav.currentState!.pop();await tester.pumpAndSettle();
     expect(find.text('Browsing'),findsOneWidget);
     expect(find.text('Voice connected · Mic on'),findsOneWidget);
+    await tester.tap(find.bySemanticsLabel('Deafen'));await tester.pumpAndSettle();
+    expect(mic.value,isTrue);
+    expect(find.text('Voice connected · Deafened'),findsOneWidget);
+    await tester.tap(find.bySemanticsLabel('Undeafen'));await tester.pumpAndSettle();
+    expect(mic.value,isFalse);
     await tester.tap(find.byIcon(Icons.mic));await tester.pumpAndSettle();
     expect(mic.value,isTrue);
     await tester.tap(find.text('Voice connected · Muted'));await tester.pumpAndSettle();
@@ -207,10 +209,28 @@ void main() {
     await tester.tap(find.text('Join voice chat'));
     await tester.pumpAndSettle();
     expect(_FakeSession.started, ['KX7P2Q']);
+    tester.view.physicalSize=const Size(360,640);
+    tester.view.devicePixelRatio=1;
+    addTearDown(tester.view.reset);
+    await tester.pumpAndSettle();
     expect(find.text('Marina (you)'), findsOneWidget);
     expect(find.text('Speaking'), findsOneWidget);
     expect(find.text('2 of 8 connected'), findsOneWidget);
 
+    await tester.tap(find.byTooltip('Listening controls for Pearl'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Mute for me'));
+    await tester.pumpAndSettle();
+    expect(find.text('Muted for you'), findsOneWidget);
+    await tester.tap(find.byTooltip('Deafen'));
+    await tester.pumpAndSettle();
+    expect(find.text('Deafened'), findsOneWidget);
+    await tester.tap(find.byTooltip('Undeafen'));
+    await tester.pumpAndSettle();
+    expect(find.text('Muted for you'), findsOneWidget);
+    await tester.tap(find.byTooltip('Reset listening controls'));
+    await tester.pumpAndSettle();
+    expect(find.text('Speaking'), findsOneWidget);
     await tester.tap(find.text('Mute'));
     await tester.pumpAndSettle();
     expect(find.text('Unmute'), findsOneWidget);

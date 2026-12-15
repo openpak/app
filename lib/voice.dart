@@ -15,6 +15,73 @@ import 'package:flutter_webrtc/flutter_webrtc.dart';
 
 import 'api.dart';
 
+/// Receive controls stay local to this call. Late tracks and replacements
+/// inherit both the room-wide and individual listening settings.
+class VoicePlayback {
+  final _tracks = <String, Map<String?, MediaStreamTrack>>{};
+  final _silenced = <String>{};
+  final _levels = <String, double>{};
+  bool _deafened = false;
+  bool get deafened => _deafened;
+  bool silenced(String id) => _silenced.contains(id);
+  double volume(String id) => _levels[id] ?? 1;
+
+  void attach(String id, MediaStreamTrack track) {
+    if (track.kind != 'audio') return;
+    (_tracks[id] ??= {})[track.id] = track;
+    _enable(id, track);
+    if (_levels.containsKey(id)) _gain(track, volume(id));
+  }
+
+  void detach(String id, MediaStreamTrack track) {
+    _tracks[id]?.remove(track.id);
+  }
+
+  void forget(String id) {
+    _tracks.remove(id);
+    _silenced.remove(id);
+    _levels.remove(id);
+  }
+
+  void clear() {
+    _tracks.clear();
+    _silenced.clear();
+    _levels.clear();
+  }
+
+  void _enable(String id, MediaStreamTrack track) {
+    final active = !_deafened && !silenced(id) && volume(id) > 0;
+    if (track.enabled != active) track.enabled = active;
+  }
+
+  Future<void> _gain(MediaStreamTrack track, double value) async {
+    try {
+      await Helper.setVolume(value, track);
+    } catch (_) {
+      // A receiver can disappear between a slider change and native dispatch.
+    }
+  }
+
+  void setDeafened(bool value) {
+    _deafened = value;
+    for (final entry in _tracks.entries) {
+      for (final track in entry.value.values) {
+        _enable(entry.key, track);
+      }
+    }
+  }
+
+  void adjust(String id, {bool? silence, double? level}) {
+    if (silence == true) _silenced.add(id);
+    if (silence == false) _silenced.remove(id);
+    if (level != null) _levels[id] = level.clamp(0.0, 2.0);
+    for (final track in _tracks[id]?.values ?? const <MediaStreamTrack>[]) {
+      if (level != null) _gain(track, volume(id));
+      _enable(id, track);
+    }
+  }
+}
+
 /// Someone connected to the room.
 class VoicePeer {
   VoicePeer({required this.id, required this.name, this.muted = false, this.speaking = false});
@@ -104,6 +171,9 @@ class VoiceSession extends ChangeNotifier {
 
   final roster = VoiceRoster();
   final _detector = SpeakingDetector();
+  final playback = VoicePlayback();
+  bool get deafened => playback.deafened;
+  bool _restoreMic = false;
   bool muted = false;
   bool speaker = true;
   bool get speaking => _detector.speaking;
@@ -117,6 +187,9 @@ class VoiceSession extends ChangeNotifier {
   MediaStream? _local;
   final _pcs = <String, RTCPeerConnection>{};
   final _pending = <String, List<RTCIceCandidate>>{};
+  // Some native engines throw when queried before the first remote SDP.
+  // The serialized signaling queue knows exactly when it was applied.
+  final _remoteReady = <String>{};
   Future<void> _queue = Future.value();
   Timer? _meter;
   bool _closed = false;
@@ -187,8 +260,38 @@ class VoiceSession extends ChangeNotifier {
     if(!_closed)notifyListeners();
   }
 
+  void adjustPeer(String id, {bool? silence, double? level}) {
+    if (_closed || !roster.peers.containsKey(id)) return;
+    playback.adjust(id, silence: silence, level: level);
+    notifyListeners();
+  }
+
+  void toggleDeafen() {
+    if (_closed) return;
+    if (!deafened) {
+      _restoreMic = !muted;
+      playback.setDeafened(true);
+      _applyMute(true);
+    } else {
+      playback.setDeafened(false);
+      _applyMute(!_restoreMic);
+    }
+  }
+
+  /// Closing to tray must mute even if deafen already muted the sender.
+  void muteForTray() {
+    _restoreMic = false;
+    if (!_closed && !muted) _applyMute(true);
+  }
+
   void toggleMute() {
-    muted = !muted;
+    if (_closed) return;
+    if (deafened) playback.setDeafened(false);
+    _applyMute(!muted);
+  }
+
+  void _applyMute(bool value) {
+    muted = value;
     for (final t in _local?.getAudioTracks() ?? const <MediaStreamTrack>[]) {
       t.enabled = !muted;
     }
@@ -211,8 +314,10 @@ class VoiceSession extends ChangeNotifier {
         return;
       case 'leave':
         final id = m['id'] as String?;
+        if (id != null) playback.forget(id);
         await _pcs.remove(id)?.close();
         _pending.remove(id);
+        _remoteReady.remove(id);
       case 'signal':
         await _onSignal(m['from'] as String? ?? '', m['data'] as Map<String, dynamic>? ?? const {});
         return;
@@ -242,6 +347,12 @@ class VoiceSession extends ChangeNotifier {
     final pc = await createPeerConnection({'iceServers': roster.iceServers, 'sdpSemantics': 'unified-plan'});
     if (_closed) {await pc.close();throw StateError("Voice session closed");}
     _pcs[id] = pc;
+    pc.onTrack = (event) {
+      if (!_closed && identical(_pcs[id], pc)) playback.attach(id, event.track);
+    };
+    pc.onRemoveTrack = (_, track) {
+      if (!_closed && identical(_pcs[id], pc)) playback.detach(id, track);
+    };
     final local = _local!;
     for (final t in local.getAudioTracks()) {
       await pc.addTrack(t, local);
@@ -257,7 +368,7 @@ class VoiceSession extends ChangeNotifier {
     };
     pc.onConnectionState = (s) {
       final p = roster.peers[id];
-      if (_closed || p == null) return;
+      if (_closed || p == null || !identical(_pcs[id], pc)) return;
       p.linked = s == RTCPeerConnectionState.RTCPeerConnectionStateConnected;
       notifyListeners();
     };
@@ -271,6 +382,8 @@ class VoiceSession extends ChangeNotifier {
     if (sdp is Map) {
       final pc = await _peerConnection(from);
       await pc.setRemoteDescription(RTCSessionDescription(sdp['sdp'] as String?, sdp['type'] as String?));
+      if (_closed || !identical(_pcs[from], pc)) return;
+      _remoteReady.add(from);
       for (final c in _pending.remove(from) ?? const <RTCIceCandidate>[]) {
         await pc.addCandidate(c);
       }
@@ -293,10 +406,11 @@ class VoiceSession extends ChangeNotifier {
         (cand['sdpMLineIndex'] as num?)?.toInt(),
       );
       final pc = _pcs[from];
-      if (pc != null && await pc.getRemoteDescription() != null) {
+      if (pc != null && _remoteReady.contains(from)) {
         await pc.addCandidate(c);
       } else {
-        (_pending[from] ??= []).add(c);
+        final pending = _pending[from] ??= [];
+        if (pending.length < 128) pending.add(c);
       }
     }
   }
@@ -307,7 +421,7 @@ class VoiceSession extends ChangeNotifier {
     if (muted || _pcs.isEmpty) return;
     try {
       final stats = await _pcs.values.first.getStats();
-      if (_closed) return;
+      if (_closed || muted) return;
       for (final r in stats) {
         if (r.type == 'media-source' && r.values['kind'] == 'audio') {
           final level = (r.values['audioLevel'] as num?)?.toDouble() ?? 0;
@@ -345,6 +459,9 @@ class VoiceSession extends ChangeNotifier {
       pc.close();
     }
     _pcs.clear();
+    playback.clear();
+    _pending.clear();
+    _remoteReady.clear();
     for (final t in _local?.getTracks() ?? const <MediaStreamTrack>[]) {
       t.stop();
     }

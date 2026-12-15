@@ -232,3 +232,9 @@ The Community Android test build installs android/ci-mirror.gradle on the dispos
 ### Private files
 
 Use the paperclip in a DM or group to attach a PNG, JPEG, TXT or LOG up to 1 MiB. Select the filename to save. File drafts stay in memory with the conversation until sent, discarded, evicted or signed out. A changed attachment starts a new send attempt. Deleting the message removes the stored file.
+
+### Listening controls
+
+Deafen on the voice strip silences incoming tracks and mutes the microphone. Undeafen restores the previous mute state. Closing to tray cancels microphone restoration. Explicitly unmuting while deafened enables both directions. Use the sliders beside a participant for local mute, volume or reset. These adjustments end when the participant leaves. Actual gain depends on the audio backend.
+
+In a focused desktop window use Ctrl+Shift+M for the microphone or Ctrl+Shift+D for deafen (Command on Mac). The tray also offers both actions during a call.
