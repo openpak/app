@@ -10,6 +10,7 @@ import 'package:intl/intl.dart';
 
 import 'api.dart';
 import 'message_body.dart';
+import 'emoji_picker.dart';
 import 'live.dart';
 import 'player_avatar.dart';
 import 'community_news.dart';
@@ -1773,22 +1774,26 @@ class _CommunityPageState extends State<CommunityPage> {
                       ),
                     Expanded(
                       child: MessageShortcuts(
-                        child: TextField(
-                          contextMenuBuilder: messageSelectionMenu,
-                          controller: draft,
-                          focusNode: composer,
-                          onEditingComplete: () {},
-                          onChanged: (_) {
-                            nonce = null;
-                            if (retrySend) setState(() => retrySend = false);
-                          },
-                          maxLength: 1000,
-                          onSubmitted: (_) => send(),
-                          decoration: InputDecoration(
-                            counterText: '',
-                            hintText: capacity == 0
-                                ? 'Message #$channel'
-                                : 'Room for $capacity',
+                        child: EmojiComposer(
+                          api: widget.api,
+                          maxBytes: 4000,
+                          child: TextField(
+                            contextMenuBuilder: messageSelectionMenu,
+                            controller: draft,
+                            focusNode: composer,
+                            onEditingComplete: () {},
+                            onChanged: (_) {
+                              nonce = null;
+                              if (retrySend) setState(() => retrySend = false);
+                            },
+                            maxLength: 1000,
+                            onSubmitted: (_) => send(),
+                            decoration: InputDecoration(
+                              counterText: '',
+                              hintText: capacity == 0
+                                  ? 'Message #$channel'
+                                  : 'Room for $capacity',
+                            ),
                           ),
                         ),
                       ),

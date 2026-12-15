@@ -7,6 +7,7 @@ import 'package:flutter/material.dart';
 import 'theme.dart';
 import 'api.dart';
 import 'message_body.dart';
+import 'emoji_picker.dart';
 import 'live.dart';
 import 'player_avatar.dart';
 import 'open_url.dart';
@@ -779,28 +780,33 @@ class _ComposerState extends State<_Composer> {
                                 focus: mentionFocus,
                                 authors: widget.authors,
                                 child: MessageShortcuts(
-                                  child: TextField(
-                                    autofocus: true,
-                                    focusNode: mentionFocus,
-                                    contextMenuBuilder: messageSelectionMenu,
-                                    controller: draft,
-                                    readOnly: sending,
-                                    maxLength: 280,
-                                    minLines: 5,
-                                    maxLines: 8,
-                                    style: const TextStyle(
-                                      fontSize: 15,
-                                      height: 1.5,
+                                  child: EmojiComposer(
+                                    api: widget.api,
+                                    maxBytes: 1120,
+                                    maxRunes: 280,
+                                    child: TextField(
+                                      autofocus: true,
+                                      focusNode: mentionFocus,
+                                      contextMenuBuilder: messageSelectionMenu,
+                                      controller: draft,
+                                      readOnly: sending,
+                                      maxLength: 280,
+                                      minLines: 5,
+                                      maxLines: 8,
+                                      style: const TextStyle(
+                                        fontSize: 15,
+                                        height: 1.5,
+                                      ),
+                                      decoration:
+                                          const InputDecoration.collapsed(
+                                            hintText: 'Write a public message',
+                                          ).copyWith(
+                                            counterText: '',
+                                            filled: false,
+                                            focusedBorder: InputBorder.none,
+                                            enabledBorder: InputBorder.none,
+                                          ),
                                     ),
-                                    decoration:
-                                        const InputDecoration.collapsed(
-                                          hintText: 'Write a public message',
-                                        ).copyWith(
-                                          counterText: '',
-                                          filled: false,
-                                          focusedBorder: InputBorder.none,
-                                          enabledBorder: InputBorder.none,
-                                        ),
                                   ),
                                 ),
                               ),

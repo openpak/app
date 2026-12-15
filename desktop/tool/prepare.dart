@@ -19,6 +19,8 @@ void main() {
     'mentions',
     'mention_picker',
     'message_body',
+    'emoji_picker',
+    'emoji_data',
     'clip_dialog',
     'chat_page',
     'group_messages',

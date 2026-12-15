@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 
 import 'api.dart';
 import 'message_body.dart';
+import 'emoji_picker.dart';
 import 'private_file.dart';
 import 'private_calls.dart';
 import 'call_history.dart';
@@ -1196,19 +1197,23 @@ class _ChatPageState extends State<ChatPage> with WidgetsBindingObserver {
                       focus: _focus,
                       members: [widget.peer],
                       child: MessageShortcuts(
-                        child: TextField(
-                          contextMenuBuilder: messageSelectionMenu,
-                          controller: _input,
-                          focusNode: _focus,
-                          onChanged: _editing,
-                          autofocus: true,
-                          textInputAction: TextInputAction.send,
-                          onEditingComplete: () {},
-                          minLines: 1,
-                          maxLines: 4,
-                          textCapitalization: TextCapitalization.sentences,
-                          decoration: InputDecoration(hintText: l.chatHint),
-                          onSubmitted: (_) => _send(),
+                        child: EmojiComposer(
+                          api: widget.api,
+                          maxBytes: 65536,
+                          child: TextField(
+                            contextMenuBuilder: messageSelectionMenu,
+                            controller: _input,
+                            focusNode: _focus,
+                            onChanged: _editing,
+                            autofocus: true,
+                            textInputAction: TextInputAction.send,
+                            onEditingComplete: () {},
+                            minLines: 1,
+                            maxLines: 4,
+                            textCapitalization: TextCapitalization.sentences,
+                            decoration: InputDecoration(hintText: l.chatHint),
+                            onSubmitted: (_) => _send(),
+                          ),
                         ),
                       ),
                     ),

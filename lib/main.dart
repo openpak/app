@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:app_links/app_links.dart';
 import 'package:flutter/material.dart';
+import 'emoji_picker.dart';
 
 import 'api.dart';
 import 'voice_host.dart';
@@ -31,6 +32,7 @@ final crashReporter = CrashReporter();
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
+  registerEmojiLicense();
   crashReporter.install();
   runApp(const OpenPakApp());
 }

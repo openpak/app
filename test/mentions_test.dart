@@ -132,6 +132,11 @@ void main() {
         await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
         await tester.pumpAndSettle();
         expect(input.text, 'hey **there**');
+        await tester.enterText(find.byType(TextField).last, 'gg :tada');
+        await tester.pumpAndSettle();
+        await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+        await tester.pumpAndSettle();
+        expect(input.text, 'gg 🎉');
         await tester.pumpWidget(const SizedBox());
       },
     );
@@ -237,6 +242,17 @@ void main() {
         await tester.ensureVisible(find.text('Reply').first);
         await tester.tap(find.text('Reply').first);
         await tester.pumpAndSettle();
+        await tester.enterText(find.byType(TextField).last, ':gamepad');
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('🎮'));
+        await tester.pumpAndSettle();
+        expect(
+          tester
+              .widget<TextField>(find.byType(TextField).last)
+              .controller!
+              .text,
+          '🎮',
+        );
         await tester.enterText(find.byType(TextField).last, '@pa');
         await tester.pumpAndSettle();
         final chip = find.descendant(

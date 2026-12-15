@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'api.dart';
 import 'message_body.dart';
+import 'emoji_picker.dart';
 import 'private_file.dart';
 import 'private_calls.dart';
 import 'live.dart';
@@ -1334,17 +1335,21 @@ class _GroupConversationState extends State<GroupConversation> {
                                   if (self != null && id != self) id,
                               ],
                               child: MessageShortcuts(
-                                child: TextField(
-                                  contextMenuBuilder: messageSelectionMenu,
-                                  controller: input,
-                                  focusNode: composeFocus,
-                                  onSubmitted: (_) => send(),
-                                  textInputAction: TextInputAction.send,
-                                  onChanged: (_) {
-                                    if (retry) setState(() => retry = false);
-                                  },
-                                  decoration: const InputDecoration(
-                                    hintText: 'Message group',
+                                child: EmojiComposer(
+                                  api: widget.api,
+                                  maxBytes: 8192,
+                                  child: TextField(
+                                    contextMenuBuilder: messageSelectionMenu,
+                                    controller: input,
+                                    focusNode: composeFocus,
+                                    onSubmitted: (_) => send(),
+                                    textInputAction: TextInputAction.send,
+                                    onChanged: (_) {
+                                      if (retry) setState(() => retry = false);
+                                    },
+                                    decoration: const InputDecoration(
+                                      hintText: 'Message group',
+                                    ),
                                   ),
                                 ),
                               ),

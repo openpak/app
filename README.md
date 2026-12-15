@@ -180,6 +180,16 @@ Staff tickets render Markdown without loading inline remote images. The reply co
 
 Use the bell to mute the current channel, its category or Community app alerts for this account. The three settings are independent. These controls affect unread badges and Community reminders. Voice microphone controls and device push permissions stay separate. Voice rooms lists occupied public rooms, your current supported game and private code entry. Choosing + and confirming starts a public room. Existing code rooms are private by default.
 
+### Insert emoji
+
+Select the smiley beside a new DM, group message, channel message or OpenVerse draft. Browse categories, search by English name or paste an emoji into search. For skin tone variants, try `thumbs up medium`. Select a result to replace the current selection or insert it at the cursor. You can review your message before sending.
+
+On a keyboard, Ctrl+Shift+E (Command+Shift+E on Mac) opens the picker. You can also type `:joy` or `:gamepad` at the start of a message or after a space. Use ↑ and ↓ to choose a suggestion, Enter or Tab to insert it and Escape to dismiss suggestions.
+
+The native picker searches offline. **Recent** keeps up to 24 choices in memory for the current session. Newer emoji may need updated system fonts. Some emoji use several characters, so a choice that exceeds the message limit leaves your draft unchanged. Message reactions still use a separate set of choices.
+
+The catalog is generated from [Unicode Emoji 17.0](https://www.unicode.org/Public/17.0.0/emoji/emoji-test.txt) and includes the [Unicode License V3](https://unicode.org/license.txt). Run `python3 tool/generate_emoji.py path/to/emoji-test.txt path/to/license.txt` from the app root with the pinned files. Review any data or license changes before updating the hashes and catalog tests. Desktop preparation copies the generated source.
+
 ### Format a Community message
 
 In the native app, select text in a DM, group, channel message or OpenVerse draft and open the selection menu. Look under **More** if space is tight. The formatting marks count towards the message limit.

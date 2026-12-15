@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:io';
 import 'package:flutter/material.dart';
+import 'shared/emoji_picker.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:tray_manager/tray_manager.dart';
 import 'package:window_manager/window_manager.dart';
@@ -71,6 +72,7 @@ ThemeData desktopTheme() {
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  registerEmojiLicense();
   await windowManager.ensureInitialized();
   await windowManager.setMinimumSize(const Size(380, 420));
   await windowManager.setTitle('OpenPak Community');
