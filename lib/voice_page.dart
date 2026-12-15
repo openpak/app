@@ -8,6 +8,7 @@ import 'player_avatar.dart';
 import 'l10n.dart';
 import 'theme.dart';
 import 'voice.dart';
+import 'voice_devices.dart';
 import 'voice_host.dart';
 import 'widgets.dart';
 
@@ -130,6 +131,21 @@ class _VoicePageState extends State<VoicePage> {
     return Scaffold(
         extendBodyBehindAppBar: true,
         appBar: glassAppBar(title: Text(l.voiceTitle), actions: [
+          if (widget.desktop)
+            IconButton(
+              tooltip: 'Voice devices',
+              icon: const Icon(Icons.tune),
+              onPressed: s != null && !s.connected && s.failure == null ? null : () {
+                final controller = _controller!;
+                showDialog<void>(
+                  context: context,
+                  builder: (_) => VoiceDevicePicker(
+                    devices: controller.devices,
+                    live: () => controller.session?.connected == true,
+                  ),
+                );
+              },
+            ),
           if (widget.desktop)
             Padding(
               padding: const EdgeInsets.only(right: 12),
@@ -307,6 +323,7 @@ class _VoicePageState extends State<VoicePage> {
     if (s.failure != null) {
       final why = switch (s.failure) {
         'microphone' => l.voiceFailedMicrophone,
+        'audio_device' => 'Audio device unavailable. Choose a replacement in Voice devices before rejoining.',
         'voice_room_full' => l.errorVoiceRoomFull,
         'voice_room_unknown' => l.errorVoiceRoomUnknown,
         _ => l.voiceFailedDisconnected,

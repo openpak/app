@@ -26,6 +26,7 @@ void main() {
     'camera_tile',
     'screen_share',
     'voice',
+    'voice_devices',
     'voice_page',
     'voice_host',
     'l10n',

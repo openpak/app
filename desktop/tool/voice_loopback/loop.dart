@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'package:community/shared/voice_devices.dart';
 import 'dart:convert';
 import 'package:flutter/widgets.dart';
 import 'package:community/shared/api.dart';
@@ -73,6 +74,14 @@ Future<void> main() async {
       token: 'test',
     );
     final a = VoiceSession(api, 'ABCDEF'), b = VoiceSession(api, 'ABCDEF');
+    final devices = VoiceDevices();
+    final list = await devices.list();
+    for (final d in list.where(
+      (d) => d.label == 'Primary' || d.label == 'Speakers',
+    )) {
+      await devices.select(d, live: false);
+    }
+    a.devices = devices;
     await a.start();
     stdout.writeln('A started ${a.failure}');
     await b.start();
@@ -93,6 +102,8 @@ Future<void> main() async {
       exit(4);
     }
     b.toggleMute();
+    Future<void> switchTo(String label) =>
+        devices.select(list.firstWhere((d) => d.label == label), live: true);
     for (final step in [
       'heard',
       'silent',
@@ -101,6 +112,10 @@ Future<void> main() async {
       'undeafened',
       'quiet',
       'normal',
+      'headset',
+      'speakers',
+      'spare',
+      'primary',
       'reverse',
       'micOff',
       'reverseAgain',
@@ -115,6 +130,10 @@ Future<void> main() async {
       if (step == 'undeafened') b.toggleDeafen();
       if (step == 'quiet') b.adjustPeer('a', level: 0.1);
       if (step == 'normal') b.adjustPeer('a', level: 1);
+      if (step == 'headset') await switchTo('Headset');
+      if (step == 'speakers') await switchTo('Speakers');
+      if (step == 'spare') await switchTo('Spare');
+      if (step == 'primary') await switchTo('Primary');
       if (step == 'reverse') {
         a.toggleMute();
         b.toggleMute();

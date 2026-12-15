@@ -136,6 +136,8 @@ Use the paperclip in a DM or group to attach a PNG, JPEG, TXT or LOG up to 1 MiB
 
 Deafen on the voice strip silences incoming tracks and mutes the microphone. Undeafen restores the previous mute state. Closing to tray cancels microphone restoration. Explicitly unmuting while deafened enables both directions. Use the sliders beside a participant for local mute, volume or reset. These adjustments end when the participant leaves. Actual gain depends on the audio backend.
 
+Use **Voice devices** in the desktop Voice rooms header to select a microphone or speakers. The running app remembers explicit choices across calls. Refresh the list after connecting a device. A missing selection at join time stops connection until you choose another device. Live changes apply immediately through WebRTC.
+
 From the desktop Voice rooms header choose **Open mic** or a push-to-talk key (F6–F9). The key setting persists locally and applies before the next join. Hold the selected key with the window focused to send audio. Releasing it, moving focus away, muting, deafening or changing bindings ends transmission. Returning to open mic during a call requires a separate unmute. Leave to release the capture device.
 
 In a focused desktop window use Ctrl+Shift+M for the microphone or Ctrl+Shift+D for deafen (Command on Mac). The tray also offers both actions during a call.

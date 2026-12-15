@@ -15,6 +15,7 @@ import 'package:flutter_webrtc/flutter_webrtc.dart';
 
 import 'api.dart';
 import 'call_video.dart';
+import 'voice_devices.dart';
 
 /// Receive controls stay local to this call. Late tracks and replacements
 /// inherit both the room-wide and individual listening settings.
@@ -216,6 +217,7 @@ class VoiceSession extends ChangeNotifier {
 
   void _syncGate() => _applyMute(microphoneMuted || (_push && !_held));
 
+  VoiceDevices? devices;
   bool speaker = true;
   bool get speaking => _detector.speaking;
 
@@ -250,6 +252,13 @@ class VoiceSession extends ChangeNotifier {
       track.enabled = !muted;
     }
     await _route();
+    if(_closed)return;
+    try {
+      await devices?.prepare();
+    } catch (_) {
+      _fail('audio_device');
+      return;
+    }
     if(_closed)return;
     try {
       _ws = await WebSocket.connect(

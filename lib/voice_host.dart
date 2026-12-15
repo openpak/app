@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'voice.dart';
+import 'voice_devices.dart';
 import 'l10n.dart';
 
 /// The call belongs to the signed-in client, independently of navigation.
@@ -22,6 +23,7 @@ class VoiceController extends ChangeNotifier with WidgetsBindingObserver {
   }
 
   final ValueNotifier<bool>? muted;
+  final devices = VoiceDevices();
   VoiceSession? session;
   void _syncMic() {
     final s = session;
@@ -43,6 +45,7 @@ class VoiceController extends ChangeNotifier with WidgetsBindingObserver {
       return;
     }
     WidgetsBinding.instance.addObserver(this);
+    next.devices = devices;
     next.setPushToTalk(_talkKey != null);
     session = next;
     next.addListener(_update);
