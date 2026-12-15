@@ -28,14 +28,28 @@ void main() {
     );
   }
 
-  Future<void> drop(WidgetTester t, List<String> uris) async {
+  Future<void> drop(WidgetTester t, List<String> uris, {Finder? until}) async {
     await t.runAsync(() async {
       await event(t, 'performOperation_linux', [
         uris.join('\r\n'),
         [400.0, 300.0],
       ]);
-      await Future<void>.delayed(const Duration(milliseconds: 100));
+      if (until == null) {
+        await Future<void>.delayed(const Duration(milliseconds: 100));
+      }
     });
+    // The native drop callback reads files asynchronously, outside fake time.
+    // Wait for the actual editor state even on a busy filesystem.
+    if (until != null) {
+      final watch = Stopwatch()..start();
+      do {
+        await t.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 25)),
+        );
+        await t.pump();
+      } while (until.evaluate().isEmpty &&
+          watch.elapsed < const Duration(seconds: 8));
+    }
     await t.pumpAndSettle();
   }
 
@@ -75,7 +89,7 @@ void main() {
       await event(t, 'entered', [400.0, 300.0]);
       await t.pump();
       expect(find.text('Drop to attach'), findsOneWidget);
-      await drop(t, [uri]);
+      await drop(t, [uri], until: find.text('test file.txt'));
       expect(find.text('test file.txt'), findsOneWidget);
       expect(find.text('Drop to attach'), findsNothing);
       final other = File('${dir.path}/second.txt')
@@ -131,7 +145,9 @@ void main() {
       await t.tap(find.text(name));
       await t.pumpAndSettle();
     }
-    await drop(t, [text.uri.toString()]);
+    await drop(t, [
+      text.uri.toString(),
+    ], until: find.textContaining('Choose a GIF'));
     expect(find.textContaining('Choose a GIF'), findsOneWidget);
     final image = File('${dir.path}/image.png')
       ..writeAsBytesSync(
@@ -139,7 +155,9 @@ void main() {
           'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=',
         ),
       );
-    await drop(t, [image.uri.toString()]);
+    await drop(t, [
+      image.uri.toString(),
+    ], until: find.byTooltip('Remove attachment'));
     expect(find.byTooltip('Remove attachment'), findsOneWidget);
     expect(sent, isEmpty);
     await t.pumpWidget(const SizedBox());

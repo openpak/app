@@ -529,7 +529,7 @@ void main() {
     await tester.tap(find.text('Worldwide race'));
     await tester.pumpAndSettle();
     expect(find.text('Host'), findsOneWidget);
-    expect(find.text('Player bbbb'), findsOneWidget);
+    expect(find.text('Player 2'), findsOneWidget);
     expect(find.text('Join lobby'), findsOneWidget);
   });
   for (final width in [714.0, 360.0]) {
@@ -597,5 +597,127 @@ void main() {
         expect(tester.takeException(), isNull);
       },
     );
+  }
+  for (final width in [360.0, 720.0]) {
+    testWidgets('Host by game and console, see handles and leave at $width', (
+      tester,
+    ) async {
+      tester.view.physicalSize = Size(width, 690);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      Map? sent;
+      final api = OpenPakApi(
+        baseUrl: 'https://test.invalid',
+        client: MockClient((req) async {
+          final path = req.url.path;
+          if (path.endsWith('/community/lobbies')) {
+            return http.Response('{"games":[]}', 200);
+          }
+          if (path.endsWith('/profile')) {
+            return http.Response('{"handle":"nova"}', 200);
+          }
+          if (!path.endsWith('/community')) {
+            return http.Response('{"friends":[]}', 200);
+          }
+          final data = jsonDecode(req.body);
+          if (data['action'] == 'host_lobby' || data['action'] == 'leave') {
+            sent = data;
+          }
+          return http.Response(
+            jsonEncode({
+              'channels': [
+                for (final slug in ['vita', 'ps2'])
+                  {
+                    'name': slug,
+                    'category': 'platforms',
+                    'group_write': true,
+                    'write': false,
+                  },
+              ],
+              'lobbies': [
+                if (sent?['action'] == 'host_lobby')
+                  {
+                    'id': 9,
+                    'channel': 'vita',
+                    'body': sent!['body'],
+                    'count': 1,
+                    'capacity': 4,
+                    'members': ['secret-id'],
+                    'host': 'secret-id',
+                    'expires': '2026-12-25T10:00:00Z',
+                    'joined': true,
+                  },
+              ],
+            }),
+            200,
+          );
+        }),
+      );
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: desktopTheme(),
+          home: Lobbies(
+            api: api,
+            catalogue: Future.value([
+              for (final console in ['PS2', 'Vita'])
+                CatalogItem(
+                  id: console,
+                  kind: 'title',
+                  name: 'Test Racer',
+                  console: console,
+                ),
+              CatalogItem(
+                id: '3',
+                kind: 'title',
+                name: 'Other Game',
+                console: 'Vita',
+              ),
+            ]),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Community groups'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byTooltip('Host lobby'));
+      await tester.pumpAndSettle();
+      expect(find.text('Test Racer'), findsNWidgets(2));
+      await tester.tap(find.text('All consoles'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Vita').last);
+      await tester.pumpAndSettle();
+      await tester.enterText(
+        find.descendant(
+          of: find.byType(Dialog),
+          matching: find.byType(EditableText),
+        ),
+        'racer',
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('Test Racer'), findsOneWidget);
+      expect(find.text('Other Game'), findsNothing);
+      await tester.tap(find.text('Test Racer'));
+      await tester.pumpAndSettle();
+      await tester.enterText(
+        find.descendant(
+          of: find.byType(Dialog),
+          matching: find.byType(EditableText),
+        ),
+        'Time trial',
+      );
+      await tester.tap(find.text('Host lobby'));
+      await tester.pumpAndSettle();
+      expect(sent?['channel'], 'vita');
+      expect(sent?['body'], 'Test Racer · Time trial');
+      expect(sent?['capacity'], 4);
+      expect(find.text('@nova'), findsOneWidget);
+      expect(find.text('Time trial'), findsOneWidget);
+      expect(find.textContaining('secret-id'), findsNothing);
+      await tester.tap(find.text('Leave lobby'));
+      await tester.pumpAndSettle();
+      expect(sent?['action'], 'leave');
+      expect(find.text('No active Community groups'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
   }
 }

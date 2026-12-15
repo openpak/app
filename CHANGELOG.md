@@ -11,6 +11,16 @@
 Generated from git history on 2026-09-15. `git log` stays the source
 of truth; this file is the readable summary.
 
+## v0.37.1 — 2026-12-15
+
+**OpenPak Community Alpha** · Lobbies
+
+- Choose **Community groups → Host lobby** to search the full game catalogue or browse by console. Pick a game, optionally add a mode and set your group size.
+- Group cards show cover art when available, the console, occupied slots and host. Players appear by handle when allowed. Account ID fragments are no longer displayed.
+- In **Game servers**, restricted rooms show anonymous occupancy only. Their identities, codes and join controls stay hidden. Community groups are for coordinating play and do not start a match.
+
+[Hosting and updates](https://docs.openpak.org/players/friends/)
+
 ## v0.37.0 — 2026-12-15
 
 **OpenPak Community Alpha** is open for testing. Sign in with your OpenPak account. Community chat requires an active, unsupervised adult account.

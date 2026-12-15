@@ -182,12 +182,15 @@ class _LobbiesState extends State<Lobbies> {
       if (!mounted) return;
       current = game?.isGame == true ? game : null;
       rows = (snapshot['lobbies'] as List? ?? []).cast<Map>();
+      final activePeers = rows!.expand((r) => r['members'] as List).toSet();
+      profiles.removeWhere((peer, _) => !activePeers.contains(peer));
       friends = peers.map((p) => p.accountId).toList();
       writable = [
         for (final c in snapshot['channels'])
-          if (c['write'] == true &&
-              c['private'] != true &&
-              _games.containsKey(c['name']))
+          if (c['private'] != true &&
+              (c['category'] == 'platforms'
+                  ? c['group_write'] == true
+                  : c['write'] == true && _games.containsKey(c['name'])))
             c['name'] as String,
       ];
       failed = false;
@@ -203,68 +206,250 @@ class _LobbiesState extends State<Lobbies> {
     }
   }
 
+  String platform(String console) => console.toLowerCase().replaceAll(' ', '-');
+  Widget art(CatalogItem? game) {
+    final path = game?.artUrl ?? '';
+    final icon = ColoredBox(
+      color: Theme.of(context).colorScheme.surfaceContainerHighest,
+      child: const Icon(Icons.sports_esports_outlined, size: 22),
+    );
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(9),
+      child: SizedBox.square(
+        dimension: 40,
+        child: path.startsWith('/') && !path.startsWith('//')
+            ? Image.network(
+                widget.api.absolute(path),
+                fit: BoxFit.cover,
+                errorBuilder: (_, _, _) => icon,
+              )
+            : icon,
+      ),
+    );
+  }
+
   Future<void> create() async {
-    var room = writable.first, description = '';
+    var titles = await widget.catalogue;
+    if (titles.isEmpty && mounted) {
+      titles = await widget.api.requests().catchError((_) => <CatalogItem>[]);
+    }
+    if (!mounted) return;
+    final all = titles.where((g) => g.isTitle && g.console.isNotEmpty).toList()
+      ..sort((a, b) => a.name.toLowerCase().compareTo(b.name.toLowerCase()));
+    final consoles = all.map((g) => g.console).toSet().toList()..sort();
+    if (all.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Game catalogue unavailable. Try again.')),
+      );
+      return;
+    }
+    String query = '', description = '';
+    String? console;
+    CatalogItem? game;
     var size = 4;
     final ok = await showDialog<bool>(
       context: context,
       builder: (ctx) => StatefulBuilder(
-        builder: (ctx, update) => AlertDialog(
-          title: const Text('Host a public lobby'),
-          content: SingleChildScrollView(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                DropdownButton<String>(
-                  isExpanded: true,
-                  value: room,
-                  items: [
-                    for (final k in writable)
-                      DropdownMenuItem(value: k, child: Text(_games[k]!)),
+        builder: (ctx, update) {
+          final selected = game;
+          final visible = all
+              .where(
+                (g) =>
+                    (console == null || g.console == console) &&
+                    '${g.name} ${g.console}'.toLowerCase().contains(query),
+              )
+              .toList();
+          final allowed =
+              selected != null && writable.contains(platform(selected.console));
+          return Dialog(
+            insetPadding: const EdgeInsets.symmetric(
+              horizontal: 14,
+              vertical: 20,
+            ),
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 480, maxHeight: 530),
+              child: Padding(
+                padding: const EdgeInsets.all(16),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Row(
+                      children: [
+                        if (selected != null)
+                          IconButton(
+                            tooltip: 'Change game',
+                            onPressed: () => update(() {
+                              game = null;
+                              query = '';
+                            }),
+                            icon: const Icon(Icons.arrow_back),
+                          ),
+                        Expanded(
+                          child: Text(
+                            selected == null ? 'Choose a game' : 'Host a lobby',
+                            style: const TextStyle(
+                              fontWeight: FontWeight.bold,
+                              fontSize: 17,
+                            ),
+                          ),
+                        ),
+                        IconButton(
+                          tooltip: 'Cancel',
+                          onPressed: () => Navigator.pop(ctx),
+                          icon: const Icon(Icons.close),
+                        ),
+                      ],
+                    ),
+                    if (selected == null) ...[
+                      Flexible(
+                        child: CustomScrollView(
+                          slivers: [
+                            SliverToBoxAdapter(
+                              child: Column(
+                                children: [
+                                  DropdownButtonFormField<String>(
+                                    initialValue: console ?? '',
+                                    isExpanded: true,
+                                    decoration: const InputDecoration(
+                                      prefixIcon: Icon(Icons.devices_outlined),
+                                      labelText: 'Console',
+                                    ),
+                                    items: [
+                                      const DropdownMenuItem(
+                                        value: '',
+                                        child: Text('All consoles'),
+                                      ),
+                                      for (final c in consoles)
+                                        DropdownMenuItem(
+                                          value: c,
+                                          child: Text(c),
+                                        ),
+                                    ],
+                                    onChanged: (v) => update(
+                                      () => console = v == '' ? null : v,
+                                    ),
+                                  ),
+                                  const SizedBox(height: 10),
+                                  TextField(
+                                    decoration: const InputDecoration(
+                                      prefixIcon: Icon(Icons.search),
+                                      hintText: 'Search games',
+                                    ),
+                                    onChanged: (v) => update(
+                                      () => query = v.trim().toLowerCase(),
+                                    ),
+                                  ),
+                                  const SizedBox(height: 8),
+                                  if (visible.isEmpty)
+                                    const Padding(
+                                      padding: EdgeInsets.all(18),
+                                      child: Text('No matching games'),
+                                    ),
+                                ],
+                              ),
+                            ),
+                            SliverList.builder(
+                              itemCount: visible.length,
+                              itemBuilder: (_, i) {
+                                final g = visible[i];
+                                return ListTile(
+                                  contentPadding: const EdgeInsets.symmetric(
+                                    horizontal: 6,
+                                  ),
+                                  leading: art(g),
+                                  title: Text(
+                                    g.name,
+                                    maxLines: 2,
+                                    overflow: TextOverflow.ellipsis,
+                                  ),
+                                  subtitle: Text(g.console),
+                                  trailing: const Icon(
+                                    Icons.chevron_right,
+                                    size: 18,
+                                  ),
+                                  onTap: () => update(() => game = g),
+                                );
+                              },
+                            ),
+                          ],
+                        ),
+                      ),
+                    ] else
+                      Flexible(
+                        child: SingleChildScrollView(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              ListTile(
+                                contentPadding: EdgeInsets.zero,
+                                leading: art(selected),
+                                title: Text(selected.name),
+                                subtitle: Text(selected.console),
+                              ),
+                              TextFormField(
+                                initialValue: description,
+                                decoration: const InputDecoration(
+                                  labelText: 'Mode or plan (optional)',
+                                  hintText: 'Casual races, beginners welcome',
+                                ),
+                                maxLength: 100,
+                                onChanged: (v) => description = v.trim(),
+                              ),
+                              const Text(
+                                'Players',
+                                style: TextStyle(fontWeight: FontWeight.bold),
+                              ),
+                              Wrap(
+                                spacing: 8,
+                                children: [
+                                  for (final n in [2, 4, 8, 12])
+                                    ChoiceChip(
+                                      label: Text('$n'),
+                                      selected: n == size,
+                                      showCheckmark: false,
+                                      onSelected: (_) => update(() => size = n),
+                                    ),
+                                ],
+                              ),
+                              const SizedBox(height: 10),
+                              Text(
+                                allowed
+                                    ? 'Public for up to two hours. Players join the game separately. Keep invite codes private.'
+                                    : 'You cannot host on this platform right now.',
+                              ),
+                              const SizedBox(height: 14),
+                              FilledButton.icon(
+                                onPressed: allowed
+                                    ? () => Navigator.pop(ctx, true)
+                                    : null,
+                                icon: const Icon(Icons.group_add_outlined),
+                                label: const Text('Host lobby'),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
                   ],
-                  onChanged: (v) => update(() => room = v!),
                 ),
-                TextField(
-                  decoration: const InputDecoration(labelText: 'Game and mode'),
-                  maxLength: 100,
-                  onChanged: (v) => update(() => description = v.trim()),
-                ),
-                DropdownButton<int>(
-                  isExpanded: true,
-                  value: size,
-                  items: [
-                    for (final n in [2, 4, 8, 12])
-                      DropdownMenuItem(value: n, child: Text('$n players')),
-                  ],
-                  onChanged: (v) => update(() => size = v!),
-                ),
-                Text(
-                  'Posts to #$room for up to two hours. Members are visible in Lobbies. Leave private codes out.',
-                ),
-              ],
+              ),
             ),
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(ctx),
-              child: const Text('Cancel'),
-            ),
-            FilledButton(
-              onPressed: description.isEmpty
-                  ? null
-                  : () => Navigator.pop(ctx, true),
-              child: const Text('Host lobby'),
-            ),
-          ],
-        ),
+          );
+        },
       ),
     );
-    if (ok == true && mounted) {
+    final selected = game;
+    if (ok == true && mounted && selected != null) {
+      final room = platform(selected.console);
+      if (!writable.contains(room)) return;
       final rng = Random.secure();
       await reload({
-        'action': 'send',
+        'action': 'host_lobby',
         'channel': room,
-        'body': description,
+        'body': [
+          selected.name,
+          if (description.isNotEmpty) description,
+        ].join(' · '),
         'capacity': size,
         'nonce': List.generate(
           16,
@@ -843,150 +1028,250 @@ class _LobbiesState extends State<Lobbies> {
     );
   }
 
-  Widget group(String channel, List<Map> rooms) {
-    final title = _games[channel] ?? '#$channel';
-    final peers = rooms
-        .expand((r) => r['members'] as List)
-        .where((p) => friends.contains(p))
-        .toSet();
-    return Column(
-      children: [
-        ListTile(
-          contentPadding: EdgeInsets.zero,
-          leading: FutureBuilder<List<CatalogItem>>(
+  final profiles = <String, Future<String>>{};
+  Widget group(String channel, List<Map> rooms) =>
+      Column(children: [for (final r in rooms) groupCard(channel, r)]);
+
+  Widget groupCard(String channel, Map r) {
+    final joined = r['joined'] == true,
+        own = r['own'] == true,
+        full = r['count'] >= r['capacity'];
+    final colors = Theme.of(context).colorScheme;
+    final accent = full ? colors.onSurfaceVariant : colors.primary;
+    final until = TimeOfDay.fromDateTime(
+      DateTime.parse(r['expires']).toLocal(),
+    ).format(context);
+    final members = (r['members'] as List).cast<String>();
+    final text = r['body'] as String;
+    return Container(
+      key: ValueKey(r['id']),
+      margin: const EdgeInsets.only(top: 12),
+      clipBehavior: Clip.antiAlias,
+      decoration: BoxDecoration(
+        gradient: sectionGradient(context),
+        border: Border.all(color: colors.outlineVariant),
+        borderRadius: BorderRadius.circular(14),
+      ),
+      child: Material(
+        color: Colors.transparent,
+        child: ExpansionTile(
+          key: PageStorageKey(r['id']),
+          initiallyExpanded: joined,
+          shape: const Border(),
+          collapsedShape: const Border(),
+          tilePadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+          childrenPadding: const EdgeInsets.fromLTRB(14, 0, 14, 12),
+          title: FutureBuilder<List<CatalogItem>>(
             future: widget.catalogue,
-            builder: (_, state) {
-              final g = state.data
+            builder: (_, snapshot) {
+              final game = snapshot.data
                   ?.where(
                     (g) =>
                         g.isTitle &&
-                        g.name.startsWith(title) &&
-                        g.artUrl.startsWith('/') &&
-                        rooms.any(
-                          (r) => (r['body'] as String).toLowerCase().contains(
-                            g.name.toLowerCase(),
-                          ),
-                        ),
+                        platform(g.console) == channel &&
+                        (text == g.name || text.startsWith('${g.name} · ')),
                   )
                   .firstOrNull;
-              const icon = Icon(Icons.sports_esports_outlined, size: 34);
-              return g == null
-                  ? icon
-                  : ClipRRect(
-                      borderRadius: BorderRadius.circular(10),
-                      child: Image.network(
-                        widget.api.absolute(g.artUrl),
-                        width: 46,
-                        height: 46,
-                        fit: BoxFit.cover,
-                        errorBuilder: (_, _, _) => icon,
-                      ),
-                    );
-            },
-          ),
-          title: Text(
-            title,
-            style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 17),
-          ),
-          subtitle: Text(
-            "${rooms.length} ${rooms.length == 1 ? 'lobby' : 'lobbies'} · ${peers.length} ${peers.length == 1 ? 'friend' : 'friends'}",
-          ),
-        ),
-        for (final r in rooms)
-          Card(
-            margin: const EdgeInsets.only(bottom: 10),
-            child: ExpansionTile(
-              key: PageStorageKey(r['id']),
-              initiallyExpanded: r['joined'] == true,
-              title: Row(
+              final title = game?.name ?? text;
+              final subtitle = game?.console ?? _games[channel] ?? channel;
+              return Row(
                 children: [
+                  art(game),
+                  const SizedBox(width: 10),
                   Expanded(
-                    child: Text(
-                      r['body'],
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(fontWeight: FontWeight.w700),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          title,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            fontWeight: FontWeight.w700,
+                            fontSize: 14,
+                          ),
+                        ),
+                        Text(
+                          subtitle,
+                          style: TextStyle(
+                            color: colors.onSurfaceVariant,
+                            fontSize: 12,
+                          ),
+                        ),
+                        if (game != null && text != title)
+                          Text(
+                            text.substring(title.length + 3),
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(fontSize: 13),
+                          ),
+                      ],
                     ),
                   ),
-                  const Icon(Icons.group_outlined, size: 17),
-                  Text(" ${r['count']}/${r['capacity']}"),
-                ],
-              ),
-              subtitle: Text(
-                "${r['count'] == r['capacity'] ? 'Full' : 'Open'} · Until ${TimeOfDay.fromDateTime(DateTime.parse(r['expires']).toLocal()).format(context)}",
-              ),
-              childrenPadding: const EdgeInsets.fromLTRB(14, 0, 14, 10),
-              children: [
-                const Divider(),
-                LayoutBuilder(
-                  builder: (_, box) => Wrap(
-                    runSpacing: 10,
+                  const SizedBox(width: 8),
+                  Column(
                     children: [
-                      for (final peer in r['members'])
-                        SizedBox(
-                          width: box.maxWidth / (box.maxWidth > 370 ? 2 : 1),
-                          child: Row(
+                      Text(
+                        "${r['count']} / ${r['capacity']}",
+                        style: TextStyle(
+                          color: accent,
+                          fontWeight: FontWeight.w700,
+                          fontSize: 12,
+                        ),
+                      ),
+                      const SizedBox(height: 5),
+                      SizedBox(
+                        width: 48,
+                        child: LinearProgressIndicator(
+                          value: r['count'] / r['capacity'],
+                          color: accent,
+                          borderRadius: BorderRadius.circular(4),
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
+              );
+            },
+          ),
+          children: [
+            const Divider(height: 1),
+            const SizedBox(height: 12),
+            LayoutBuilder(
+              builder: (_, box) => Wrap(
+                runSpacing: 10,
+                children: [
+                  for (final (index, peer) in members.indexed)
+                    SizedBox(
+                      width: box.maxWidth / (box.maxWidth >= 400 ? 2 : 1),
+                      child: FutureBuilder<Account>(
+                        future: ownAccount,
+                        builder: (_, me) {
+                          final host = peer == r['host'],
+                              self = me.data?.id == peer || host && own;
+                          return Row(
                             children: [
                               PlayerAvatar(
                                 api: widget.api,
                                 name: '',
                                 peer: peer,
-                                self: peer == r['host'] && r['own'] == true,
+                                self: self,
                                 avatarUrl: widget.api.absolute(
                                   '/media/avatars/$peer/256',
                                 ),
                               ),
-                              const SizedBox(width: 8),
-                              Flexible(
-                                child: Text(
-                                  peer == r['host'] && r['own'] == true
-                                      ? 'You'
-                                      : "Player ${peer.toString().split('-').first}",
-                                  overflow: TextOverflow.ellipsis,
+                              const SizedBox(width: 9),
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    if (self)
+                                      const Text('You')
+                                    else
+                                      FutureBuilder<String>(
+                                        future: profiles.putIfAbsent(
+                                          peer,
+                                          () async {
+                                            final card = await widget.api
+                                                .playerCard(peer);
+                                            return (card['handle'] as String? ??
+                                                    '')
+                                                .trim()
+                                                .replaceFirst(RegExp('^@'), '');
+                                          },
+                                        ),
+                                        builder: (_, s) => Text(
+                                          s.data?.isNotEmpty == true
+                                              ? '@${s.data}'
+                                              : 'Player ${index + 1}',
+                                          maxLines: 1,
+                                          overflow: TextOverflow.ellipsis,
+                                          style: const TextStyle(
+                                            fontWeight: FontWeight.w600,
+                                          ),
+                                        ),
+                                      ),
+                                    if (host || friends.contains(peer))
+                                      Text(
+                                        host ? 'Host' : 'Friend',
+                                        style: TextStyle(
+                                          fontSize: 11,
+                                          color: colors.primary,
+                                        ),
+                                      ),
+                                  ],
                                 ),
                               ),
-                              if (peer == r['host'])
-                                const Padding(
-                                  padding: EdgeInsets.only(left: 4),
-                                  child: Text(
-                                    'Host',
-                                    style: TextStyle(fontSize: 11),
-                                  ),
-                                ),
-                              if (friends.contains(peer))
-                                const Icon(
-                                  Icons.star,
-                                  size: 16,
-                                  color: Colors.lightBlue,
-                                ),
                             ],
-                          ),
+                          );
+                        },
+                      ),
+                    ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 12),
+            const Divider(height: 1),
+            const SizedBox(height: 8),
+            Row(
+              children: [
+                Expanded(
+                  child: Wrap(
+                    spacing: 6,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    children: [
+                      Text(
+                        full ? 'Full' : 'Open',
+                        style: TextStyle(
+                          color: accent,
+                          fontWeight: FontWeight.w700,
+                          fontSize: 12,
                         ),
+                      ),
+                      Text(
+                        'Until $until',
+                        style: TextStyle(
+                          fontSize: 12,
+                          color: colors.onSurfaceVariant,
+                        ),
+                      ),
                     ],
                   ),
                 ),
-                if (r['joined'] == true ||
-                    r['count'] < r['capacity'] && writable.contains(channel))
-                  TextButton(
+                if (joined || !full && writable.contains(channel))
+                  FilledButton.tonalIcon(
+                    style: joined
+                        ? FilledButton.styleFrom(
+                            foregroundColor: colors.error,
+                            backgroundColor: colors.error.withValues(
+                              alpha: .09,
+                            ),
+                          )
+                        : null,
                     onPressed: busy
                         ? null
                         : () => reload({
-                            'action': r['joined'] == true ? 'leave' : 'join',
+                            'action': joined ? 'leave' : 'join',
                             'channel': channel,
                             'post': r['id'],
                           }),
-                    child: Text(
-                      r['own'] == true
+                    icon: Icon(
+                      joined ? Icons.logout : Icons.group_add_outlined,
+                      size: 16,
+                    ),
+                    label: Text(
+                      own
                           ? 'Close lobby'
-                          : r['joined'] == true
+                          : joined
                           ? 'Leave lobby'
                           : 'Join lobby',
                     ),
                   ),
               ],
             ),
-          ),
-      ],
+          ],
+        ),
+      ),
     );
   }
 }
