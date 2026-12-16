@@ -1,6 +1,6 @@
 # Community renderer preview
 
-React panels for the Community desktop experiment. They are separate from the Flutter release. Lobbies covers game servers and player-hosted groups. Conversation covers Community, OpenVerse and direct messages. Both accept an action dispatcher and a viewer object. Keep credentials outside the renderer and check authorization on every server action.
+React panels for the Community desktop experiment. They are separate from the Flutter release. Find players covers network totals, active games and live rooms. Conversation covers Community, OpenVerse and direct messages. Both accept an action dispatcher and a viewer object. Keep credentials outside the renderer and check authorization on every server action.
 
 Run `npm ci --ignore-scripts` followed by `npm run check` in this directory for strict type checking. There is no standalone launcher yet.
 
@@ -8,11 +8,11 @@ Run `npm ci --ignore-scripts` followed by `npm run check` in this directory for 
 
 Import the panels directly. Each imports the same scoped theme stylesheet. The host supplies the font and the Sharkord background, foreground, card, border, secondary, primary, primary-foreground, muted-foreground, accent, ring, destructive and radius CSS variables. Do not inject a separate palette into the page wrapper. Standalone previews use neutral dark defaults. Give each panel a parent with a definite height and room to shrink horizontally.
 
-In an isolated Sharkord 0.0.34 instance, check the server list, game picker, host form, expanded roster and OpenVerse feed at desktop width and in a 340 px wide content pane. Check the focus outline and keyboard navigation. Return to the group after switching pages and verify that the host can close it.
+In an isolated Sharkord 0.0.34 instance, check the network filters, friend matches, expanded roster and OpenVerse feed at desktop width and in a 340 px wide content pane. Check the focus outline and keyboard navigation. Verify anonymous private slots show only occupancy and never contribute to public spots.
 
 The preview has been tested with synthetic accounts. Console calls and a packaged desktop updater are pending. OpenVerse uploads and DM attachment downloads still require a transport implementation.
 
-## Sharkord plugin 0.5.0
+## Sharkord plugin 0.6.0
 
 The hosted pilot uses the official Sharkord app or browser at
 https://community.openpak.org. Sign in with an eligible OpenPak account.
@@ -23,16 +23,23 @@ exclusive. The page checks for updates every minute while visible. Use the
 back arrow to return to the day and month. Public channels and staff channels
 are managed in Sharkord itself.
 
+OpenPak Friends lists handles and permitted activity. Find players polls
+the authenticated server every ten seconds while visible. Network totals,
+catalogued games and room occupancy are independent. Switch rooms with
+sharing friends are matched by the website. Only public vacancies count
+toward Public spots. OpenVerse discussions are public. Community group
+creation, listing and membership actions have been removed from the plugin.
+
 ## Building the plugin
 
 Build from this folder using Node 22. Run `npm ci --ignore-scripts`, `npm run check`, `npm test` and `npm run plugin`. The build reads the public OpenPak title catalogue over HTTPS. Rebuild to refresh it. The generated client bundles only game names, IDs, platforms, artwork paths and OpenVerse links. Artwork loads from OpenPak when viewed.
 
-For a local Sharkord 0.0.34 trial, copy `dist/openpak` as a directory under the server's plugins folder. Enable plugins, enable OpenPak Community and grant the test member role permission to use plugins. Select OpenVerse in the sidebar, then search or filter by console. Unlinked users open the official community links externally. OpenPak Lobbies explains that an account connection is required. This preview registers no message hooks.
+For a local Sharkord 0.0.34 trial, copy `dist/openpak` as a directory under the server's plugins folder. Enable plugins, enable OpenPak Community and grant the test member role permission to use plugins. Select OpenVerse in the sidebar, then search or filter by console. Unlinked users open the official community links externally. Find players explains that an account connection is required. This preview registers no message hooks.
 
 ## Hosted automatic sign-in
 
 The hosted plugin uses the authenticated Sharkord caller's OpenPak identity
-for Calendar, OpenPak Lobbies and OpenVerse. No pairing code is needed.
+for Calendar, Find players and OpenVerse. No pairing code is needed.
 Set COMMUNITY_SHARKORD_AUTO=1 and COMMUNITY_SHARKORD_DB to the absolute path
 of the local Sharkord 0.0.34 database. The plugin reads only the sign-in
 subject for that user and checks the issuer and ban flag for every action.

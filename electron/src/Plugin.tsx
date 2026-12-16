@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { ArrowLeft, ChevronRight, ExternalLink, Gamepad2, Search } from 'lucide-react';
-import Lobbies from './Lobbies';
+import Lobbies, { Friends } from './Lobbies';
 import Calendar from './Calendar';
 import Conversation from './Conversation';
 import './theme.css';
@@ -174,7 +174,7 @@ function Directory({ account }: { account: string | null }) {
 }
 
 type Viewer = { account_id?: string; enabled?: boolean; code?: string };
-function Panel({ section = 'verse' }: { section?: 'calendar' | 'lobbies' | 'verse' }) {
+function Panel({ section = 'verse' }: { section?: 'friends' | 'calendar' | 'lobbies' | 'verse' }) {
   const [viewer, setViewer] = useState<Viewer>();
   const [failed, setFailed] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -271,6 +271,8 @@ function Panel({ section = 'verse' }: { section?: 'calendar' | 'lobbies' | 'vers
           )}
           {section === 'verse' ? (
             <Directory key={account ?? 'public'} account={account ?? null} />
+          ) : account && section === 'friends' ? (
+            <Friends key={account} api={api} />
           ) : account ? (
             <div className="opk-directory-body">
               {section === 'calendar' ? (
@@ -286,7 +288,7 @@ function Panel({ section = 'verse' }: { section?: 'calendar' | 'lobbies' | 'vers
               <p>
                 {section === 'calendar'
                   ? 'Connect to see your event schedule.'
-                  : 'Connect to see live rooms and groups.'}{' '}
+                  : 'Sign in to see players.'}{' '}
                 You can still browse game communities in OpenVerse.
               </p>
             </div>
@@ -298,7 +300,8 @@ function Panel({ section = 'verse' }: { section?: 'calendar' | 'lobbies' | 'vers
 }
 
 export const pages = [
+  { id: 'friends', label: 'OpenPak Friends', component: () => <Panel section="friends" /> },
   { id: 'calendar', label: 'Calendar', component: () => <Panel section="calendar" /> },
-  { id: 'lobbies', label: 'OpenPak Lobbies', component: () => <Panel section="lobbies" /> },
+  { id: 'lobbies', label: 'Find players', component: () => <Panel section="lobbies" /> },
   { id: 'verse', label: 'OpenVerse', component: () => <Panel /> },
 ];

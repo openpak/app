@@ -1,8 +1,8 @@
 {
   "id": "openpak",
   "name": "OpenPak Community",
-  "version": "0.5.0",
+  "version": "0.6.0",
   "sdkVersion": 2,
   "author": "OpenPak",
-  "description": "Event calendar, OpenPak lobbies and OpenVerse game communities"
+  "description": "Friends, network activity, calendar and OpenVerse game communities"
 }

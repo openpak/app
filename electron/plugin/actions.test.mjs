@@ -35,13 +35,10 @@ test('resolve each action from the invoking session, including after revocation'
   );
   const viewer = { userId: 3 };
   assert.deepEqual(await run(viewer, { command: 'viewer' }), { account_id: 'racer' });
-  assert.deepEqual(
-    await run(viewer, {
-      command: 'community',
-      data: { action: 'join', post: '123', channel: 'wii-u', account_id: 'other' },
-    }),
-    ['/me/community', { action: 'join', channel: 'wii-u', post: 123 }],
-  );
+  for (const action of ['lobbies', 'host_lobby', 'join', 'leave'])
+    await assert.rejects(
+      run(viewer, { command: 'community', data: { action, channel: 'wii-u', post: '123' } }),
+    );
   await assert.rejects(run({ userId: 4 }, { command: 'lobbies', userId: 3 }));
   linked = false;
   await assert.rejects(run(viewer, { command: 'lobbies' }));
