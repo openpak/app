@@ -268,6 +268,19 @@ void main() {
   });
 
   group('friendPresenceText', () {
+    test('only confirmed game membership shows a lobby', () {
+      for (final entry in {'connected': 'Connected', 'lobby': 'In lobby'}.entries) {
+        final friend = Friend.fromJson({
+          'online': true,
+          'game_activity': entry.key,
+          'title_name': 'Mario Kart 8 Deluxe',
+          'label': 'Switch',
+        });
+        expect(friendPresenceText(lookupAppLocalizations(const Locale('en')), friend),
+            '${entry.value} · Mario Kart 8 Deluxe · Switch');
+      }
+    });
+
     final en = lookupAppLocalizations(const Locale('en'));
     Friend f({
       bool online = true,

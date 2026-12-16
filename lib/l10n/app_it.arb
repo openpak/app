@@ -99,6 +99,8 @@
   "friendsUnblocked": "Blocco rimosso. Puoi aggiungere di nuovo questo account tramite codice amico.",
   "friendsOnline": "Online",
   "friendsOffline": "Offline",
+  "friendsConnected": "Connesso",
+  "friendsLobby": "Nella lobby",
   "friendsInAGame": "In a game",
   "friendsPlayingGameOn": "{game} su {label}",
   "friendsPlayingOn": "Gioca su {label}",

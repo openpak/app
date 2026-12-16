@@ -20,6 +20,14 @@ the same address under **Add another instance**. Existing Flutter chat, game
 voice, lobbies, support and OpenVerse remain available. Friend lists are still
 separate during the alpha.
 
+## Live game activity
+
+Friends and the desktop member list show **Connected** for a visible game
+session and **In lobby** when the API confirms public membership for that
+player and title. The optional `game_activity` field carries `connected` or
+`lobby`. A lobby can be waiting for players. Older servers provide no
+membership evidence, so the app never infers it from a title alone.
+
 ## What it does
 
 - Home shows the account, online friends, pending invitations, recent play,

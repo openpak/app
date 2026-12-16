@@ -280,7 +280,7 @@ void main() {
     expect(find.text('Updates'), findsWidgets);
     expect(find.text('ADMINS  ·  1'), findsOneWidget);
     expect(find.text('@pilot'), findsOneWidget);
-    expect(find.text('Playing Stardew Valley'), findsOneWidget);
+    expect(find.text('Connected · Stardew Valley'), findsOneWidget);
     expect(find.textContaining('Hidden'), findsNothing);
     expect(find.text('@secret'), findsNothing);
     expect(

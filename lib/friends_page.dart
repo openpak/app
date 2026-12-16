@@ -442,6 +442,13 @@ String friendPresenceText(AppLocalizations l, Friend f, {String? catalogName}) {
   final playing = (f.titleId?.isNotEmpty ?? false) || f.titleName != null;
   final game = f.titleName ?? catalogName;
   final label = f.label;
+  if (playing && (f.gameActivity == 'lobby' || f.gameActivity == 'connected')) {
+    return [
+      f.gameActivity == 'lobby' ? l.friendsLobby : l.friendsConnected,
+      if (game != null) game,
+      if (label != null) label,
+    ].join(' · ');
+  }
   if (label != null) {
     if (!playing) return l.friendsOnlineOn(label);
     return game != null ? l.friendsPlayingGameOn(game, label) : l.friendsPlayingOn(label);

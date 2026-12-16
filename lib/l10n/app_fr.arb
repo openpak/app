@@ -99,6 +99,8 @@
   "friendsUnblocked": "Compte débloqué. Ajoutez-le de nouveau avec son code ami.",
   "friendsOnline": "En ligne",
   "friendsOffline": "Hors ligne",
+  "friendsConnected": "En ligne",
+  "friendsLobby": "Dans le salon",
   "friendsInAGame": "In a game",
   "friendsPlayingGameOn": "{game} sur {label}",
   "friendsPlayingOn": "Joue sur {label}",

@@ -99,6 +99,8 @@
   "friendsUnblocked": "Blockierung aufgehoben. Per Freundescode kannst du die Person wieder hinzufügen.",
   "friendsOnline": "Online",
   "friendsOffline": "Offline",
+  "friendsConnected": "Verbunden",
+  "friendsLobby": "In der Lobby",
   "friendsInAGame": "In a game",
   "friendsPlayingGameOn": "{game} auf {label}",
   "friendsPlayingOn": "Spielt auf {label}",

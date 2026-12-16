@@ -129,7 +129,8 @@ class MemberPanel extends StatelessWidget {
     final game = m['status'] == 'online' ? m['game'] as String? : null;
     final handle =
         '@${(m['handle'] as String).replaceFirst(RegExp(r"^@"), "")}';
-    final detail = game == null ? status.$1 : 'Playing $game';
+    final activity = m['game_activity'] == 'lobby' ? 'In lobby' : 'Connected';
+    final detail = game == null ? status.$1 : '$activity · $game';
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 6),
       child: Row(

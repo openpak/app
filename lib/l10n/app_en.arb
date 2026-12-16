@@ -403,6 +403,8 @@
   "@friendsOffline": {
     "description": "Pill on a friend who is offline."
   },
+  "friendsConnected": "Connected",
+  "friendsLobby": "In lobby",
   "friendsInAGame": "In a game",
   "@friendsInAGame": {
     "description": "Shown for a friend who is online in a game the catalog has no name for. Paired with the platform name, e.g. 'Nintendo Switch · In a game'."

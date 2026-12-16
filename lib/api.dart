@@ -354,7 +354,9 @@ class Friend {
     this.client,
     this.label,
     this.titleName,
+    this.gameActivity,
   });
+  final String? gameActivity;
   final String accountId;
   final String displayName;
 
@@ -398,6 +400,7 @@ class Friend {
     client: _nonEmpty(j['client']),
     label: _nonEmpty(j['label']),
     titleName: _nonEmpty(j['title_name']),
+    gameActivity: _nonEmpty(j['game_activity']),
   );
 }
 
