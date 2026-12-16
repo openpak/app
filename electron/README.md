@@ -12,7 +12,18 @@ In an isolated Sharkord 0.0.34 instance, check the server list, game picker, hos
 
 The preview has been tested with synthetic accounts. Console calls and a packaged desktop updater are pending. OpenVerse uploads and DM attachment downloads still require a transport implementation.
 
-## Sharkord plugin preview
+## Sharkord plugin 0.4.0
+
+The hosted pilot uses the official Sharkord app or browser at
+https://community.openpak.org. Sign in with an eligible OpenPak account.
+Sharkord provides the plugin to members with USE_PLUGINS. The Calendar page
+opens a local-time month grid. Select a day for its agenda, then an event for
+artwork, schedule, description and any tournament code. Event boundaries are
+exclusive. The page checks for updates every minute while visible. Use the
+back arrow to return to the day and month. Public channels and staff channels
+are managed in Sharkord itself.
+
+## Building the plugin
 
 Build from this folder using Node 22. Run `npm ci --ignore-scripts`, `npm run check`, `npm test` and `npm run plugin`. The build reads the public OpenPak title catalogue over HTTPS. Rebuild to refresh it. The generated client bundles only game names, IDs, platforms, artwork paths and OpenVerse links. Artwork loads from OpenPak when viewed.
 
@@ -20,7 +31,7 @@ For a local Sharkord 0.0.34 trial, copy `dist/openpak` as a directory under the 
 
 ## Optional account connection
 
-Use one trusted test instance of Sharkord and one matching website process. Leave both unconfigured for public catalogue access only. To test with a local website, set `COMMUNITY_APPROVAL_ORIGIN` to its browser-visible origin when running `npm run plugin`. The default approval origin is https://openpak.org. The server process needs `COMMUNITY_SHARKORD_ORIGIN` pointing to the same website's private origin and `COMMUNITY_SHARKORD_KEY` matching the dedicated website key. Only HTTPS and local loopback HTTP origins are accepted. Keep the key out of build variables and client code. Use only audited plugins on this server.
+Use one trusted test instance of Sharkord and one matching website process. Leave both unconfigured for public catalogue access only. To test with a local website, set `COMMUNITY_APPROVAL_ORIGIN` to its browser-visible origin when running `npm run plugin`. The default approval origin is https://openpak.org. The server process needs `COMMUNITY_SHARKORD_ORIGIN` pointing to the same website's private origin and `COMMUNITY_SHARKORD_KEY` matching the dedicated website key. Use HTTPS or loopback HTTP. The hosted same-machine Podman network also permits the exact service origin http://openpak-website:20010. Keep it on a trusted host. Keep the key out of build variables and client code. Use only audited plugins on this server.
 
 Select **Connect**, open the OpenPak link and sign in with the normal website flow, including 2FA where enabled. Enter the five-minute code shown in your own window and choose **Allow access**. Never share a code. The plugin checks pending approvals every four seconds. The website checks the approving session and Community eligibility before every protected action. It accepts no general app token through this bridge.
 

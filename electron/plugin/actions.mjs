@@ -23,6 +23,8 @@ function route(command, data) {
       if (typeof peer === 'string' && /^[a-zA-Z0-9_-]{1,100}$/.test(peer))
         return ['/me/community/players/' + peer];
       break;
+    case 'calendar':
+      return ['/me/community/calendar', {}];
     case 'lobbies':
       return ['/me/community/lobbies', {}];
     case 'community':

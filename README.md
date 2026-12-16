@@ -11,14 +11,12 @@ header uses the website’s matching light or dark wordmark.
 | Download | [Releases](https://github.com/openpak/app/releases) (signed Android APKs and Community desktop ZIPs, `vX.Y.Z` tags) |
 | Licence | AGPL-3.0-only, see [LICENSE](LICENSE) |
 
-## Fluxer alpha
+## Sharkord pilot
 
-Open **Open sites → OpenPak Community → Open Fluxer** on mobile, or choose
-**Fluxer** in the desktop sidebar. This opens [OpenPak Community](https://community.openpak.org)
-externally. Choose **Sign in with OpenPak**. The official Fluxer apps accept
-the same address under **Add another instance**. Existing Flutter chat, game
-voice, lobbies, support and OpenVerse remain available. Friend lists are still
-separate during the alpha.
+Open [OpenPak Community](https://community.openpak.org) in the Sharkord
+desktop client or a browser. Use OpenPak sign-in. Calendar, OpenPak Lobbies
+and OpenVerse appear as plugin pages. See the [plugin guide](electron/README.md).
+Older companion builds may still label the external Community link Fluxer.
 
 ## Live game activity
 

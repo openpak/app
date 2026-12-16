@@ -1,0 +1,198 @@
+.opk-calendar {
+  height: 100%;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  padding: 16px;
+  overflow: auto;
+  gap: 12px;
+  container-type: inline-size;
+}
+.opk-calendar :is(button, select) {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  background: var(--opk-panel);
+  color: inherit;
+  border: 1px solid var(--opk-line);
+  border-radius: 8px;
+  padding: 7px 10px;
+  min-height: 32px;
+  font-size: 13px;
+}
+.opk-calendar button:hover {
+  background: var(--opk-hover);
+}
+.opk-calendar header {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.opk-calendar header select {
+  margin-left: auto;
+  max-width: min(100%, 210px);
+}
+.opk-calendar h2 {
+  font-size: 18px;
+  font-weight: 650;
+  line-height: 1.35;
+  margin-right: 8px;
+}
+.opk-calendar :is(small, footer) {
+  color: var(--opk-muted);
+  font-size: 12px;
+}
+.opk-calendar footer {
+  text-align: right;
+}
+.opk-month {
+  display: grid;
+  flex: 1;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  grid-template-rows: 24px;
+  grid-auto-rows: minmax(94px, 1fr);
+  gap: 1px;
+  background: var(--opk-line);
+  border: 1px solid var(--opk-line);
+  border-radius: 12px;
+  overflow: clip;
+  min-height: min-content;
+}
+.opk-month > * {
+  background: var(--opk-panel);
+}
+.opk-month > small {
+  line-height: 24px;
+  text-align: center;
+}
+.opk-month > div {
+  background: var(--opk-bg);
+}
+.opk-month button {
+  min-width: 0;
+  flex-direction: column;
+  align-items: stretch;
+  justify-content: flex-start;
+  border: none;
+  border-radius: 0;
+  padding: 5px;
+  gap: 3px;
+  text-align: left;
+}
+.opk-month button:focus-visible {
+  outline-offset: -3px;
+}
+.opk-month b {
+  font-weight: 500;
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+}
+.opk-month [aria-current] b {
+  background: var(--opk-accent);
+  color: var(--opk-on-primary);
+}
+.opk-month span {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  line-height: 17px;
+  font-size: 11px;
+  padding: 1px 5px;
+  border-radius: 4px;
+  background: color-mix(in srgb, #4795ff 21%, var(--opk-panel));
+  color: var(--opk-text);
+}
+.opk-month span + span {
+  background: color-mix(in srgb, #28bda3 20%, var(--opk-panel));
+}
+.opk-agenda {
+  display: grid;
+  gap: 8px;
+}
+.opk-agenda button,
+.opk-calendar article {
+  display: flex;
+  text-align: left;
+  gap: 16px;
+  padding: 16px;
+  justify-content: flex-start;
+}
+.opk-agenda button span {
+  display: grid;
+  gap: 3px;
+  flex: 1;
+  overflow-wrap: anywhere;
+}
+.opk-calendar img {
+  width: 64px;
+  aspect-ratio: 1;
+  border-radius: 10px;
+  object-fit: cover;
+}
+.opk-calendar article {
+  flex-wrap: wrap;
+  align-items: flex-start;
+  background: var(--opk-panel);
+  border: 1px solid var(--opk-line);
+  border-radius: 14px;
+}
+.opk-calendar article div {
+  flex: 1 1 270px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.opk-calendar article img {
+  width: min(230px, 100%);
+  border-radius: 12px;
+}
+.opk-calendar article h2 {
+  font-size: 23px;
+  margin-top: 6px;
+}
+.opk-calendar article p {
+  white-space: pre-line;
+  line-height: 1.7;
+  margin-top: 14px;
+}
+@container (max-width:620px) {
+  .opk-calendar header h2 {
+    font-size: 15px;
+  }
+  .opk-calendar header select {
+    margin-left: 0;
+    flex: 1 1 160px;
+  }
+  .opk-month {
+    grid-auto-rows: minmax(62px, 1fr);
+  }
+  .opk-month button {
+    align-items: center;
+    padding: 4px 1px;
+  }
+  .opk-month span {
+    font-size: 0;
+    width: 16px;
+    height: 4px;
+    padding: 0;
+    background: #4795ff;
+  }
+  .opk-month span + span {
+    background: #28bda3;
+  }
+  .opk-month button small {
+    font-size: 0;
+  }
+  .opk-agenda button {
+    padding: 10px;
+    gap: 10px;
+  }
+  .opk-agenda img {
+    width: 44px;
+  }
+}

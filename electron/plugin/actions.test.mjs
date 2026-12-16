@@ -66,3 +66,17 @@ test('reject unsupported operations and prevent upstream detail leaks', async ()
   }
   await assert.rejects(run(viewer, { command: 'lobbies' }), { message: 'OpenPak request failed' });
 });
+
+test('calendar is a scoped read and never forwards injected actions', async () => {
+  const run = createAction(async (id) =>
+    id === 8
+      ? {
+          accountId: 'player',
+          request: (path, body) => ({ path, body }),
+        }
+      : null,
+  );
+  const payload = { command: 'calendar', data: { action: 'send', channel: 'staff' } };
+  await assert.rejects(run({ userId: 7 }, payload));
+  assert.deepEqual(await run({ userId: 8 }, payload), { path: '/me/community/calendar', body: {} });
+});

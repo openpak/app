@@ -13,6 +13,7 @@ export function createBridge({ origin, key, fetcher = fetch }) {
       url.href !== url.origin + '/' ||
       !(
         url.protocol === 'https:' ||
+        url.origin === 'http://openpak-website:20010' ||
         (url.protocol === 'http:' && ['localhost', '127.0.0.1', '[::1]'].includes(url.hostname))
       )
     )
