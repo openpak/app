@@ -12,7 +12,7 @@ In an isolated Sharkord 0.0.34 instance, check the server list, game picker, hos
 
 The preview has been tested with synthetic accounts. Console calls and a packaged desktop updater are pending. OpenVerse uploads and DM attachment downloads still require a transport implementation.
 
-## Sharkord plugin 0.4.0
+## Sharkord plugin 0.5.0
 
 The hosted pilot uses the official Sharkord app or browser at
 https://community.openpak.org. Sign in with an eligible OpenPak account.
@@ -29,7 +29,24 @@ Build from this folder using Node 22. Run `npm ci --ignore-scripts`, `npm run ch
 
 For a local Sharkord 0.0.34 trial, copy `dist/openpak` as a directory under the server's plugins folder. Enable plugins, enable OpenPak Community and grant the test member role permission to use plugins. Select OpenVerse in the sidebar, then search or filter by console. Unlinked users open the official community links externally. OpenPak Lobbies explains that an account connection is required. This preview registers no message hooks.
 
-## Optional account connection
+## Hosted automatic sign-in
+
+The hosted plugin uses the authenticated Sharkord caller's OpenPak identity
+for Calendar, OpenPak Lobbies and OpenVerse. No pairing code is needed.
+Set COMMUNITY_SHARKORD_AUTO=1 and COMMUNITY_SHARKORD_DB to the absolute path
+of the local Sharkord 0.0.34 database. The plugin reads only the sign-in
+subject for that user and checks the issuer and ban flag for every action.
+It fails closed if the profile is missing or belongs to another issuer.
+The public profile SDK omits this information. Retest the database query
+before upgrading Sharkord. Never accept a subject from the client.
+
+Enable SHARKORD_AUTO_CONNECT=1 on the website, configure the dedicated
+shared key and origin below, and disable local sign-in at the server.
+Stop the pilot before changing identity providers. Existing plugin links
+are not used in automatic mode. Sign out of Sharkord to end access on a
+shared device. Sign-in to the OpenPak website is separate.
+
+## Optional account connection for local test servers
 
 Use one trusted test instance of Sharkord and one matching website process. Leave both unconfigured for public catalogue access only. To test with a local website, set `COMMUNITY_APPROVAL_ORIGIN` to its browser-visible origin when running `npm run plugin`. The default approval origin is https://openpak.org. The server process needs `COMMUNITY_SHARKORD_ORIGIN` pointing to the same website's private origin and `COMMUNITY_SHARKORD_KEY` matching the dedicated website key. Use HTTPS or loopback HTTP. The hosted same-machine Podman network also permits the exact service origin http://openpak-website:20010. Keep it on a trusted host. Keep the key out of build variables and client code. Use only audited plugins on this server.
 

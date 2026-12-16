@@ -56,7 +56,7 @@ export function createAction(resolveSession) {
       throw Error('OpenPak account connection unavailable');
     }
     if (command === 'viewer') return { account_id: session?.accountId || null };
-    if (!session?.accountId) throw Error('OpenPak account connection required');
+    if (!session?.accountId && !session?.authenticated) throw Error('OpenPak account connection required');
     const [path, payload] = route(command, data);
     try {
       return await session.request(path, payload);

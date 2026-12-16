@@ -26,6 +26,7 @@ await copyFile('plugin/manifest.json', dir + '/manifest.json');
 await build({
   entryPoints: ['plugin/server.js'],
   platform: 'node',
+  external: ['bun:sqlite'],
   format: 'esm',
   bundle: true,
   outfile: dir + '/server/index.js',

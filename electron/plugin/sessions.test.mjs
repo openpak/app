@@ -57,3 +57,29 @@ test('one grant per invoker, no browser credentials, explicit disconnect and rev
   await assert.rejects(invoke('lobbies'));
   assert.deepEqual(await invoke('viewer'), { enabled: true });
 });
+
+test('automatic mode ignores supplied identities and rechecks every action', async () => {
+  let active = true;
+  const calls = [];
+  const run = createBridge({
+    origin: 'http://openpak-website:20010', key: 'q'.repeat(50),
+    resolveSubject: id => active && id === 8 ? 'a'.repeat(43) : undefined,
+    fetcher: async (_, init) => {
+      const body = JSON.parse(init.body);
+      calls.push(body.path);
+      assert.equal(body.user, 8);
+      assert.equal(body.subject, 'a'.repeat(43));
+      assert.equal(body.device, undefined);
+      return Response.json(body.path === 'viewer' ? { account_id: 'me' } : { events: [] });
+    },
+  });
+  const caller = { userId: 8 };
+  const forged = { command: 'calendar', userId: 9, subject: 'z'.repeat(43), device: 'foreign' };
+  assert.deepEqual(await run(caller, { command:'viewer' }), { account_id:'me', enabled:false });
+  assert.deepEqual(await run(caller, forged), { events: [] });
+  await assert.rejects(run({ userId: 9 }, forged));
+  await assert.rejects(run(caller, {command:'connect'}));
+  active = false;
+  await assert.rejects(run(caller, forged));
+  assert.deepEqual(calls, ['viewer','/me/community/calendar']);
+});

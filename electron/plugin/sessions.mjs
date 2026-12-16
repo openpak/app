@@ -2,7 +2,7 @@ import { createAction } from './actions.mjs';
 
 // A single trusted server instance owns its grants. Neither service keys nor
 // device secrets are included in responses returned to the plugin UI.
-export function createBridge({ origin, key, fetcher = fetch }) {
+export function createBridge({ origin, key, resolveSubject, fetcher = fetch }) {
   const devices = new Map();
   const pending = new Map();
   const configured = Boolean(origin && key?.length >= 32);
@@ -20,13 +20,13 @@ export function createBridge({ origin, key, fetcher = fetch }) {
       throw Error('Invalid OpenPak server origin');
     endpoint = new URL('/internal/community/sharkord', url);
   }
-  async function send(user, path, payload, device) {
+  async function send(user, path, payload, device, subject) {
     const res = await fetcher(endpoint, {
       method: 'POST',
       redirect: 'error',
       signal: AbortSignal.timeout(15000),
       headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + key },
-      body: JSON.stringify({ user, path, payload, device }),
+      body: JSON.stringify({ user, path, payload, device, subject }),
     });
     if (res.status === 401 && device && devices.get(user)?.device === device) {
       devices.delete(user);
@@ -41,6 +41,20 @@ export function createBridge({ origin, key, fetcher = fetch }) {
     if (!configured) {
       if (command === 'viewer') return { account_id: null, enabled: false };
       throw Error('OpenPak connection is disabled');
+    }
+    if (resolveSubject) {
+      // The SDK supplies userId from its authenticated request context. No
+      // payload field, display name or old approval code can select a user.
+      if (command === 'connect' || command === 'disconnect') throw Error('Use Sharkord sign-in');
+      const sub = resolveSubject(user);
+      if (typeof sub !== 'string' || !/^[a-zA-Z0-9_-]{43}$/.test(sub)) throw Error('Invalid identity');
+      const request = (path, payload) => send(user, path, payload, undefined, sub);
+      if (command === 'viewer') {
+        const { account_id } = await request('viewer');
+        if (!account_id) throw Error('Account unavailable');
+        return { account_id, enabled: false };
+      }
+      return createAction(async () => ({ request, authenticated: true }))({ userId: user }, args);
     }
     let link = devices.get(user);
     if (link && Date.now() > link.until) {
