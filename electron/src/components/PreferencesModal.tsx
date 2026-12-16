@@ -1,0 +1,1895 @@
+import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react';
+import {
+  Baby,
+  Check,
+  Copy,
+  Download,
+  Eye,
+  KeyRound,
+  Lock,
+  LogOut,
+  Mic,
+  Palette,
+  RefreshCw,
+  Search,
+  Shield,
+  Trash2,
+  Upload,
+  User,
+  Volume2,
+  X,
+} from 'lucide-react';
+import { useApp } from '../state/AppContext';
+import { useVoice } from '../state/VoiceContext';
+import type { AvatarChoice, ConsolePasswordStatus, DiscordLinkStatus, GameAudience, ParentalDevice, PlayDay, WebSession } from '../api/types';
+import { LANGUAGE_OPTIONS, type AppLanguage } from '../i18n';
+import { platformBridge, type UpdateState } from '../platform/bridge';
+import { UserAvatar } from './BrandIcons';
+
+type PrefTabId =
+  | 'account'
+  | 'security'
+  | 'privacy'
+  | 'parental'
+  | 'appearance'
+  | 'voice'
+  | 'updates';
+
+const TABS: Array<{ id: PrefTabId; label: string; keywords: string; icon: ReactNode }> = [
+  { id: 'account', label: 'Account & Profile', keywords: 'profile display name motto bio country avatar email console wfc link sign out', icon: <User size={15} /> },
+  { id: 'security', label: 'Security & 2FA', keywords: 'password two factor 2fa totp recovery codes sessions revoke', icon: <Shield size={15} /> },
+  { id: 'privacy', label: 'Privacy & Presence', keywords: 'privacy presence audience friends community nobody blocked unblock', icon: <Eye size={15} /> },
+  { id: 'parental', label: 'Parental Controls', keywords: 'parental controls switch pairing pin play activity rename remove', icon: <Baby size={15} /> },
+  { id: 'appearance', label: 'Appearance & Notifications', keywords: 'theme dark light sidebar members notifications desktop mute', icon: <Palette size={15} /> },
+  { id: 'voice', label: 'Voice & Audio', keywords: 'voice audio microphone input output speaker push to talk ptt mic test', icon: <Volume2 size={15} /> },
+  { id: 'updates', label: 'App Updates', keywords: 'updates version download install restart release', icon: <Download size={15} /> },
+];
+
+export function PreferencesModal() {
+  const {
+    account,
+    client,
+    prefs,
+    updatePrefs,
+    channels,
+    blocked,
+    gameAudience,
+    setGameAudience,
+    preferencesOpen,
+    setPreferencesOpen,
+    refreshAll,
+    refreshCommunity,
+    refreshFriends,
+    signOut,
+  } = useApp();
+  const voice = useVoice();
+
+  const [tab, setTab] = useState<PrefTabId>('account');
+  const [search, setSearch] = useState('');
+  const [statusMsg, setStatusMsg] = useState<{ kind: 'ok' | 'err'; text: string } | null>(null);
+  const [freshAccount, setFreshAccount] = useState(account);
+  const activeAccount = freshAccount ?? account;
+
+  const reloadAccount = useCallback(async () => {
+    try {
+      const me = await client.getMe();
+      setFreshAccount(me);
+    } catch {
+      // keep existing account snapshot
+    }
+  }, [client]);
+
+  // Account & Profile state
+  const [displayName, setDisplayName] = useState('');
+  const [motto, setMotto] = useState('');
+  const [bio, setBio] = useState('');
+  const [country, setCountry] = useState('');
+  const [avatarPresets, setAvatarPresets] = useState<AvatarChoice[]>([]);
+  const [newEmail, setNewEmail] = useState('');
+  const [emailPassword, setEmailPassword] = useState('');
+  const [wfcCode, setWfcCode] = useState('');
+  const [wfcName, setWfcName] = useState('');
+  const [savingProfile, setSavingProfile] = useState(false);
+  const [discordLink, setDiscordLink] = useState<DiscordLinkStatus | null>(null);
+  const [consolePw, setConsolePw] = useState<ConsolePasswordStatus | null>(null);
+  const [consoleCurPw, setConsoleCurPw] = useState('');
+  const [consoleNewPw, setConsoleNewPw] = useState('');
+  const [savingConsolePw, setSavingConsolePw] = useState(false);
+
+  // Security & 2FA state
+  const [curPw, setCurPw] = useState('');
+  const [newPw, setNewPw] = useState('');
+  const [sessions, setSessions] = useState<WebSession[]>([]);
+  const [tfaPassword, setTfaPassword] = useState('');
+  const [tfaSetup, setTfaSetup] = useState<{ secret: string; otpauth_uri: string } | null>(null);
+  const [tfaCode, setTfaCode] = useState('');
+  const [recoveryCodes, setRecoveryCodes] = useState<string[] | null>(null);
+  const [disablePw, setDisablePw] = useState('');
+  const [disableCode, setDisableCode] = useState('');
+
+  // Parental Controls state
+  const [parentalUnlocked, setParentalUnlocked] = useState(false);
+  const [parentalPassword, setParentalPassword] = useState('');
+  const [parentalDevices, setParentalDevices] = useState<ParentalDevice[]>([]);
+  const [pairingInfo, setPairingInfo] = useState<{ pairing_code: string; expires_at?: string } | null>(null);
+  const [pinValues, setPinValues] = useState<Record<string, string>>({});
+  const [pinDrafts, setPinDrafts] = useState<Record<string, string>>({});
+  const [renameDrafts, setRenameDrafts] = useState<Record<string, string>>({});
+  const [activityByDevice, setActivityByDevice] = useState<Record<string, PlayDay[]>>({});
+  const [confirmRemoveMoon, setConfirmRemoveMoon] = useState<string | null>(null);
+  const [editingSettingMoon, setEditingSettingMoon] = useState<string | null>(null);
+  const [settingDraft, setSettingDraft] = useState<{
+    limitEnabled: boolean;
+    limitMinutes: number;
+    bedtimeEnabled: boolean;
+    bedtimeTime: string;
+    restrictionMode: 'ALARM' | 'FORCED_TERMINATION';
+    ageRestricted: boolean;
+    ratingAge: number;
+    ugcRestricted: boolean;
+    snsRestricted: boolean;
+    vrRestricted: boolean;
+  }>({
+    limitEnabled: false,
+    limitMinutes: 120,
+    bedtimeEnabled: false,
+    bedtimeTime: '21:00',
+    restrictionMode: 'ALARM',
+    ageRestricted: false,
+    ratingAge: 12,
+    ugcRestricted: false,
+    snsRestricted: false,
+    vrRestricted: false,
+  });
+  const [savingSetting, setSavingSetting] = useState(false);
+
+  // Voice & Audio state
+  const [audioInputs, setAudioInputs] = useState<MediaDeviceInfo[]>([]);
+  const [audioOutputs, setAudioOutputs] = useState<MediaDeviceInfo[]>([]);
+  const [micTesting, setMicTesting] = useState(false);
+  const [micLevel, setMicLevel] = useState(0);
+  const [micSecondsLeft, setMicSecondsLeft] = useState(0);
+  const micCleanupRef = useRef<(() => void) | null>(null);
+
+  // App Updates state
+  const [updateState, setUpdateState] = useState<UpdateState | null>(null);
+  const [checkingUpdate, setCheckingUpdate] = useState(false);
+
+  const stopMicCheck = useCallback(() => {
+    micCleanupRef.current?.();
+    micCleanupRef.current = null;
+    setMicTesting(false);
+    setMicLevel(0);
+    setMicSecondsLeft(0);
+  }, []);
+
+  useEffect(() => {
+    if (!preferencesOpen) {
+      stopMicCheck();
+      setStatusMsg(null);
+      return;
+    }
+    setFreshAccount(account);
+    void reloadAccount();
+    setDisplayName(account?.display_name || '');
+    setMotto(account?.motto || '');
+    setBio(account?.bio || '');
+    setCountry(account?.country || '');
+    setStatusMsg(null);
+  }, [account, preferencesOpen, reloadAccount, stopMicCheck]);
+
+  useEffect(() => () => stopMicCheck(), [stopMicCheck]);
+
+  // Load tab-specific data lazily
+  useEffect(() => {
+    if (!preferencesOpen) return;
+    if (tab === 'account') {
+      client
+        .getAvatarPresets()
+        .then((res) => setAvatarPresets(res.avatars ?? []))
+        .catch(() => {});
+      client
+        .getDiscordLink()
+        .then(setDiscordLink)
+        .catch(() => setDiscordLink(null));
+      client
+        .getConsolePassword()
+        .then(setConsolePw)
+        .catch(() => setConsolePw(null));
+    } else if (tab === 'security') {
+      client
+        .getSessions()
+        .then((res) => setSessions(res.sessions ?? []))
+        .catch(() => {});
+    } else if (tab === 'voice') {
+      if (navigator.mediaDevices?.enumerateDevices) {
+        navigator.mediaDevices
+          .enumerateDevices()
+          .then((list) => {
+            setAudioInputs(list.filter((d) => d.kind === 'audioinput'));
+            setAudioOutputs(list.filter((d) => d.kind === 'audiooutput'));
+          })
+          .catch(() => {});
+      }
+    } else if (tab === 'updates') {
+      platformBridge
+        .getUpdateState()
+        .then(setUpdateState)
+        .catch(() => {});
+    }
+  }, [client, preferencesOpen, tab]);
+
+  const filteredTabs = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    if (!q) return TABS;
+    return TABS.filter((t) => t.label.toLowerCase().includes(q) || t.keywords.includes(q));
+  }, [search]);
+
+  useEffect(() => {
+    if (filteredTabs.length > 0 && !filteredTabs.some((t) => t.id === tab)) {
+      setTab(filteredTabs[0].id);
+    }
+  }, [filteredTabs, tab]);
+
+  if (!preferencesOpen) return null;
+
+  const notifyOk = (text: string) => setStatusMsg({ kind: 'ok', text });
+  const notifyErr = (err: unknown, fallback = 'Operation failed') =>
+    setStatusMsg({ kind: 'err', text: err instanceof Error ? err.message : fallback });
+
+  const appMuted = channels.some((c) => c.app_muted);
+
+  const handleSaveProfile = async (e: FormEvent) => {
+    e.preventDefault();
+    setSavingProfile(true);
+    setStatusMsg(null);
+    try {
+      await client.updateProfile({
+        display_name: displayName.trim(),
+        motto: motto.trim(),
+        bio: bio.trim(),
+        country: country.trim().toUpperCase(),
+      });
+      await Promise.all([reloadAccount(), refreshAll()]);
+      notifyOk('Profile updated.');
+    } catch (err) {
+      notifyErr(err, 'Could not save profile.');
+    } finally {
+      setSavingProfile(false);
+    }
+  };
+
+  const handleAvatarUpload = async (file: File) => {
+    setStatusMsg(null);
+    try {
+      await client.uploadAvatar(file);
+      await Promise.all([reloadAccount(), refreshAll()]);
+      notifyOk('Avatar uploaded.');
+    } catch (err) {
+      notifyErr(err, 'Could not upload avatar.');
+    }
+  };
+
+  const handleChangeEmail = async (e: FormEvent) => {
+    e.preventDefault();
+    if (!newEmail.trim() || !emailPassword) return;
+    setStatusMsg(null);
+    try {
+      await client.changeEmail(newEmail.trim(), emailPassword);
+      setNewEmail('');
+      setEmailPassword('');
+      notifyOk('Verification sent to your new email address.');
+    } catch (err) {
+      notifyErr(err, 'Could not update email.');
+    }
+  };
+
+  const handleLinkWfc = async (e: FormEvent) => {
+    e.preventDefault();
+    if (!wfcCode.trim()) return;
+    setStatusMsg(null);
+    try {
+      await client.linkWfc(wfcCode.trim(), wfcName.trim() || undefined);
+      setWfcCode('');
+      setWfcName('');
+      await Promise.all([reloadAccount(), refreshAll()]);
+      notifyOk('Wii / DS WFC friend code linked.');
+    } catch (err) {
+      notifyErr(err, 'Could not link WFC friend code.');
+    }
+  };
+
+  const handleChangePassword = async (e: FormEvent) => {
+    e.preventDefault();
+    if (!curPw || !newPw) return;
+    setStatusMsg(null);
+    try {
+      await client.changePassword(curPw, newPw);
+      setCurPw('');
+      setNewPw('');
+      notifyOk('Password updated.');
+    } catch (err) {
+      notifyErr(err, 'Could not change password.');
+    }
+  };
+
+  const handleStart2faSetup = async (e: FormEvent) => {
+    e.preventDefault();
+    if (!tfaPassword) return;
+    setStatusMsg(null);
+    try {
+      const res = await client.setupTwoFactor(tfaPassword);
+      setTfaSetup(res);
+      setTfaPassword('');
+    } catch (err) {
+      notifyErr(err, 'Could not start 2FA setup.');
+    }
+  };
+
+  const handleEnable2fa = async (e: FormEvent) => {
+    e.preventDefault();
+    if (!tfaCode.trim()) return;
+    setStatusMsg(null);
+    try {
+      const res = await client.enableTwoFactor(tfaCode.trim());
+      setRecoveryCodes(res.recovery_codes ?? []);
+      setTfaSetup(null);
+      setTfaCode('');
+      await Promise.all([reloadAccount(), refreshAll()]);
+      notifyOk('Two-factor authentication enabled. Save your recovery codes.');
+    } catch (err) {
+      notifyErr(err, 'Invalid authenticator code.');
+    }
+  };
+
+  const handleDisable2fa = async (e: FormEvent) => {
+    e.preventDefault();
+    if (!disablePw || !disableCode.trim()) return;
+    setStatusMsg(null);
+    try {
+      await client.disableTwoFactor(disablePw, disableCode.trim());
+      setDisablePw('');
+      setDisableCode('');
+      setRecoveryCodes(null);
+      await Promise.all([reloadAccount(), refreshAll()]);
+      notifyOk('Two-factor authentication disabled.');
+    } catch (err) {
+      notifyErr(err, 'Could not disable 2FA.');
+    }
+  };
+
+  const handleUnlockParental = async (e: FormEvent) => {
+    e.preventDefault();
+    if (!parentalPassword) return;
+    setStatusMsg(null);
+    try {
+      await client.unlockParentalControls(parentalPassword);
+      setParentalPassword('');
+      setParentalUnlocked(true);
+      const res = await client.getParentalControls();
+      setParentalDevices(res.devices ?? []);
+    } catch (err) {
+      notifyErr(err, 'Could not unlock parental controls.');
+    }
+  };
+
+  const refreshParental = async () => {
+    const res = await client.getParentalControls();
+    setParentalDevices(res.devices ?? []);
+  };
+
+  const startMicCheck = async () => {
+    stopMicCheck();
+    setStatusMsg(null);
+    if (!navigator.mediaDevices?.getUserMedia) {
+      notifyErr(new Error('Microphone access is unavailable in this environment.'));
+      return;
+    }
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({
+        audio: prefs.audioInputId ? { deviceId: { exact: prefs.audioInputId } } : true,
+        video: false,
+      });
+      const AudioCtx = window.AudioContext || (window as any).webkitAudioContext;
+      const ctx = new AudioCtx();
+      const source = ctx.createMediaStreamSource(stream);
+      const analyser = ctx.createAnalyser();
+      analyser.fftSize = 256;
+      source.connect(analyser);
+
+      const data = new Uint8Array(analyser.frequencyBinCount);
+      let rafId = 0;
+      let alive = true;
+      const endAt = Date.now() + 15000;
+
+      setMicTesting(true);
+      setMicSecondsLeft(15);
+
+      const tick = () => {
+        if (!alive) return;
+        analyser.getByteTimeDomainData(data);
+        let sumSq = 0;
+        for (let i = 0; i < data.length; i++) {
+          const v = (data[i] - 128) / 128;
+          sumSq += v * v;
+        }
+        const rms = Math.sqrt(sumSq / data.length);
+        setMicLevel(Math.min(100, Math.round(rms * 280)));
+        rafId = requestAnimationFrame(tick);
+      };
+      rafId = requestAnimationFrame(tick);
+
+      const countdown = window.setInterval(() => {
+        const left = Math.max(0, Math.ceil((endAt - Date.now()) / 1000));
+        setMicSecondsLeft(left);
+        if (left <= 0) {
+          stopMicCheck();
+        }
+      }, 250);
+
+      micCleanupRef.current = () => {
+        alive = false;
+        cancelAnimationFrame(rafId);
+        window.clearInterval(countdown);
+        source.disconnect();
+        stream.getTracks().forEach((t) => t.stop());
+        void ctx.close().catch(() => {});
+      };
+    } catch (err) {
+      notifyErr(err, 'Could not access microphone.');
+    }
+  };
+
+  const handleToggleAppMute = async () => {
+    try {
+      await client.community({ action: appMuted ? 'unmute' : 'mute', scope: 'app' });
+      await refreshCommunity();
+      notifyOk(appMuted ? 'App notifications unmuted.' : 'App notifications muted.');
+    } catch (err) {
+      notifyErr(err, 'Could not update mute setting.');
+    }
+  };
+
+  return (
+    <div
+      className="modal-backdrop"
+      role="presentation"
+      onClick={(e) => {
+        if (e.target === e.currentTarget) setPreferencesOpen(false);
+      }}
+    >
+      <div
+        className="modal-dialog is-wide"
+        role="dialog"
+        aria-label="Preferences"
+        style={{ height: 'min(82vh, 680px)' }}
+      >
+        <div className="modal-head">
+          <h2>Preferences</h2>
+          <button
+            type="button"
+            className="icon-btn"
+            onClick={() => setPreferencesOpen(false)}
+            aria-label="Close preferences"
+          >
+            <X size={16} />
+          </button>
+        </div>
+
+        <div style={{ display: 'flex', flex: 1, minHeight: 0, overflow: 'hidden' }}>
+          {/* Left sidebar tabs */}
+          <nav
+            aria-label="Preference sections"
+            style={{
+              width: 218,
+              flexShrink: 0,
+              borderRight: '1px solid var(--border-subtle)',
+              background: 'var(--bg-sidebar)',
+              padding: 10,
+              display: 'flex',
+              flexDirection: 'column',
+              gap: 6,
+              overflowY: 'auto',
+            }}
+          >
+            <div style={{ position: 'relative', display: 'flex', alignItems: 'center' }}>
+              <Search size={13} style={{ position: 'absolute', left: 9, color: 'var(--text-muted)', pointerEvents: 'none' }} />
+              <input
+                type="text"
+                className="input"
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                placeholder="Search settings..."
+                style={{ padding: '5px 8px 5px 28px', fontSize: 12 }}
+              />
+            </div>
+
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
+              {filteredTabs.map((t) => (
+                <button
+                  key={t.id}
+                  type="button"
+                  className={`app-nav-item${tab === t.id ? ' is-active' : ''}`}
+                  onClick={() => {
+                    setTab(t.id);
+                    setStatusMsg(null);
+                  }}
+                >
+                  <span className="app-nav-item-icon">{t.icon}</span>
+                  <span className="app-nav-item-label">{t.label}</span>
+                </button>
+              ))}
+            </div>
+          </nav>
+
+          {/* Right pane */}
+          <div className="modal-body" style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+            {statusMsg && (
+              <div
+                role="status"
+                style={{
+                  padding: '8px 10px',
+                  borderRadius: 'var(--radius-sm)',
+                  fontSize: 12.5,
+                  background: statusMsg.kind === 'ok' ? 'var(--teal-soft)' : 'var(--danger-soft)',
+                  color: statusMsg.kind === 'ok' ? 'var(--teal)' : 'var(--danger)',
+                  border: `1px solid ${statusMsg.kind === 'ok' ? 'var(--teal-border)' : 'rgb(248 113 113 / 30%)'}`,
+                }}
+              >
+                {statusMsg.text}
+              </div>
+            )}
+
+            {/* 1. Account & Profile */}
+            {tab === 'account' && (
+              <>
+                <div className="surface-card" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10 }}>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+                      <UserAvatar
+                        label={activeAccount?.handle || 'player'}
+                        url={activeAccount?.avatar_url}
+                        size={44}
+                      />
+                      <div>
+                        <div style={{ fontWeight: 600 }}>{activeAccount?.display_name || activeAccount?.handle}</div>
+                        <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>@{activeAccount?.handle}</div>
+                      </div>
+                    </div>
+                    <label className="btn btn-sm" style={{ cursor: 'pointer' }}>
+                      <Upload size={13} />
+                      Upload avatar
+                      <input
+                        type="file"
+                        accept="image/*"
+                        style={{ display: 'none' }}
+                        onChange={(e) => {
+                          const f = e.target.files?.[0];
+                          if (f) void handleAvatarUpload(f);
+                          e.target.value = '';
+                        }}
+                      />
+                    </label>
+                  </div>
+
+                  {avatarPresets.length > 0 && (
+                    <div>
+                      <div style={{ fontSize: 11.5, color: 'var(--text-muted)', marginBottom: 6 }}>Avatar presets</div>
+                      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
+                        {avatarPresets.map((av) => (
+                          <button
+                            key={av.id}
+                            type="button"
+                            onClick={async () => {
+                              try {
+                                await client.setAvatarPreset(av.id);
+                                await Promise.all([reloadAccount(), refreshAll()]);
+                                notifyOk('Avatar updated.');
+                              } catch (err) {
+                                notifyErr(err);
+                              }
+                            }}
+                            style={{ borderRadius: '50%', padding: 2, border: '1px solid var(--border-subtle)' }}
+                            title={av.id}
+                          >
+                            <UserAvatar label={av.id} url={av.url} size={30} />
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+
+                  <form onSubmit={handleSaveProfile} style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+                    <div style={{ display: 'grid', gridTemplateColumns: '1fr 90px', gap: 8 }}>
+                      <label style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+                        <span style={{ fontSize: 12, color: 'var(--text-muted)' }}>Display name</span>
+                        <input
+                          type="text"
+                          className="input"
+                          value={displayName}
+                          onChange={(e) => setDisplayName(e.target.value)}
+                        />
+                      </label>
+                      <label style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+                        <span style={{ fontSize: 12, color: 'var(--text-muted)' }}>Country</span>
+                        <input
+                          type="text"
+                          className="input"
+                          maxLength={2}
+                          value={country}
+                          onChange={(e) => setCountry(e.target.value)}
+                          placeholder="IE"
+                        />
+                      </label>
+                    </div>
+
+                    <label style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+                      <span style={{ fontSize: 12, color: 'var(--text-muted)' }}>Motto</span>
+                      <input
+                        type="text"
+                        className="input"
+                        value={motto}
+                        onChange={(e) => setMotto(e.target.value)}
+                        placeholder="Short tagline"
+                      />
+                    </label>
+
+                    <label style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+                      <span style={{ fontSize: 12, color: 'var(--text-muted)' }}>Bio</span>
+                      <textarea
+                        className="textarea"
+                        rows={3}
+                        value={bio}
+                        onChange={(e) => setBio(e.target.value)}
+                        placeholder="About you"
+                      />
+                    </label>
+
+                    <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
+                      <button type="submit" className="btn btn-primary btn-sm" disabled={savingProfile}>
+                        {savingProfile ? 'Saving...' : 'Save profile'}
+                      </button>
+                    </div>
+                  </form>
+                </div>
+
+                <div className="surface-card" style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
+                    <div>
+                      <div style={{ fontWeight: 600, fontSize: 13 }}>Email address</div>
+                      <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>
+                        {activeAccount?.email || 'No email set'}{' '}
+                        {activeAccount?.email_verified ? (
+                          <span className="badge badge-teal">Verified</span>
+                        ) : (
+                          <span className="badge badge-warn">Unverified</span>
+                        )}
+                      </div>
+                    </div>
+                    {!activeAccount?.email_verified && (
+                      <button
+                        type="button"
+                        className="btn btn-sm"
+                        onClick={async () => {
+                          try {
+                            await client.resendVerification();
+                            notifyOk('Verification email sent.');
+                          } catch (err) {
+                            notifyErr(err);
+                          }
+                        }}
+                      >
+                        Resend verification
+                      </button>
+                    )}
+                  </div>
+
+                  <form onSubmit={handleChangeEmail} style={{ display: 'grid', gridTemplateColumns: '1fr 1fr auto', gap: 8 }}>
+                    <input
+                      type="email"
+                      className="input"
+                      value={newEmail}
+                      onChange={(e) => setNewEmail(e.target.value)}
+                      placeholder="New email"
+                    />
+                    <input
+                      type="password"
+                      className="input"
+                      value={emailPassword}
+                      onChange={(e) => setEmailPassword(e.target.value)}
+                      placeholder="Current password"
+                    />
+                    <button type="submit" className="btn btn-sm">
+                      Update email
+                    </button>
+                  </form>
+                </div>
+
+                <div className="surface-card" style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+                  <div style={{ fontWeight: 600, fontSize: 13 }}>Linked consoles</div>
+                  {(activeAccount?.linked_platforms ?? []).length === 0 ? (
+                    <div style={{ fontSize: 12.5, color: 'var(--text-muted)' }}>No linked consoles yet.</div>
+                  ) : (
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+                      {(activeAccount?.linked_platforms ?? []).map((lp, idx) => (
+                        <div
+                          key={`${lp.namespace}-${lp.link_id || idx}`}
+                          style={{
+                            display: 'flex',
+                            alignItems: 'center',
+                            justifyContent: 'space-between',
+                            gap: 8,
+                            padding: '6px 8px',
+                            borderRadius: 'var(--radius-sm)',
+                            background: 'var(--bg-surface)',
+                          }}
+                        >
+                          <div>
+                            <div style={{ fontSize: 13, fontWeight: 500 }}>{lp.label || lp.namespace}</div>
+                            <div style={{ fontSize: 11.5, color: 'var(--text-muted)' }}>
+                              {lp.username || lp.friend_code || lp.namespace}
+                            </div>
+                          </div>
+                          <button
+                            type="button"
+                            className="btn btn-danger btn-sm"
+                            onClick={async () => {
+                              try {
+                                await client.unlinkConsole(lp.namespace, lp.link_id);
+                                await Promise.all([reloadAccount(), refreshAll()]);
+                                notifyOk('Console unlinked.');
+                              } catch (err) {
+                                notifyErr(err);
+                              }
+                            }}
+                          >
+                            Unlink
+                          </button>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+
+                  <form onSubmit={handleLinkWfc} style={{ display: 'grid', gridTemplateColumns: '1fr 1fr auto', gap: 8, marginTop: 4 }}>
+                    <input
+                      type="text"
+                      className="input"
+                      value={wfcCode}
+                      onChange={(e) => setWfcCode(e.target.value)}
+                      placeholder="Wii / DS WFC friend code"
+                    />
+                    <input
+                      type="text"
+                      className="input"
+                      value={wfcName}
+                      onChange={(e) => setWfcName(e.target.value)}
+                      placeholder="Label (optional)"
+                    />
+                    <button type="submit" className="btn btn-sm">
+                      Link WFC
+                    </button>
+                  </form>
+                </div>
+
+                {/* Wii U / 3DS Console Password */}
+                {consolePw && consolePw.nnid && (
+                  <div className="surface-card" style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+                    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
+                      <div style={{ fontWeight: 600, fontSize: 13 }}>Wii U / 3DS console password</div>
+                      <span className="badge">NNID: {consolePw.nnid}</span>
+                    </div>
+                    <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>
+                      {consolePw.mode === 'custom'
+                        ? 'Using a separate console password for Wii U & 3DS.'
+                        : consolePw.mode === 'incompatible'
+                          ? 'Your OpenPak password is too long or uses characters Wii U cannot type. Set a separate console password below.'
+                          : 'Synced with your OpenPak password.'}
+                    </div>
+                    <form
+                      onSubmit={async (e) => {
+                        e.preventDefault();
+                        if (!consoleCurPw || !consoleNewPw || savingConsolePw) return;
+                        setSavingConsolePw(true);
+                        try {
+                          const updated = await client.setConsolePassword({
+                            current_password: consoleCurPw,
+                            console_password: consoleNewPw,
+                          });
+                          setConsolePw(updated);
+                          setConsoleCurPw('');
+                          setConsoleNewPw('');
+                          notifyOk('Console password updated.');
+                        } catch (err) {
+                          notifyErr(err);
+                        } finally {
+                          setSavingConsolePw(false);
+                        }
+                      }}
+                      style={{ display: 'grid', gridTemplateColumns: '1fr 1fr auto', gap: 8 }}
+                    >
+                      <input
+                        type="password"
+                        className="input"
+                        value={consoleCurPw}
+                        onChange={(e) => setConsoleCurPw(e.target.value)}
+                        placeholder="OpenPak password"
+                      />
+                      <input
+                        type="password"
+                        className="input"
+                        value={consoleNewPw}
+                        onChange={(e) => setConsoleNewPw(e.target.value)}
+                        placeholder={`Console password (${consolePw.min ?? 6}–${consolePw.max ?? 16} chars)`}
+                      />
+                      <button type="submit" className="btn btn-sm" disabled={savingConsolePw}>
+                        Save
+                      </button>
+                    </form>
+                  </div>
+                )}
+
+                {/* Discord Link */}
+                {discordLink && discordLink.configured && (
+                  <div className="surface-card" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10 }}>
+                    <div>
+                      <div style={{ fontWeight: 600, fontSize: 13 }}>Discord</div>
+                      <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>
+                        {discordLink.linked ? `Linked as ${discordLink.username || 'Discord user'}` : 'Not linked'}
+                      </div>
+                    </div>
+                    {discordLink.linked && (
+                      <button
+                        type="button"
+                        className="btn btn-danger btn-sm"
+                        onClick={async () => {
+                          try {
+                            await client.unlinkDiscord();
+                            setDiscordLink({ ...discordLink, linked: false, username: '' });
+                            notifyOk('Discord unlinked.');
+                          } catch (err) {
+                            notifyErr(err);
+                          }
+                        }}
+                      >
+                        Unlink
+                      </button>
+                    )}
+                  </div>
+                )}
+
+                <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
+                  <button type="button" className="btn btn-danger btn-sm" onClick={() => void signOut()}>
+                    <LogOut size={13} />
+                    Sign out
+                  </button>
+                </div>
+              </>
+            )}
+
+            {/* 2. Security & 2FA */}
+            {tab === 'security' && (
+              <>
+                <div className="surface-card" style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+                  <div style={{ fontWeight: 600, fontSize: 13 }}>Change password</div>
+                  <form onSubmit={handleChangePassword} style={{ display: 'grid', gridTemplateColumns: '1fr 1fr auto', gap: 8 }}>
+                    <input
+                      type="password"
+                      className="input"
+                      value={curPw}
+                      onChange={(e) => setCurPw(e.target.value)}
+                      placeholder="Current password"
+                    />
+                    <input
+                      type="password"
+                      className="input"
+                      value={newPw}
+                      onChange={(e) => setNewPw(e.target.value)}
+                      placeholder="New password"
+                    />
+                    <button type="submit" className="btn btn-primary btn-sm">
+                      Change
+                    </button>
+                  </form>
+                </div>
+
+                <div className="surface-card" style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+                    <div style={{ fontWeight: 600, fontSize: 13 }}>Two-factor authentication</div>
+                    <span className={`badge${activeAccount?.two_factor_enabled ? ' badge-teal' : ''}`}>
+                      {activeAccount?.two_factor_enabled ? 'Enabled' : 'Disabled'}
+                    </span>
+                  </div>
+
+                  {!activeAccount?.two_factor_enabled && !tfaSetup && (
+                    <form onSubmit={handleStart2faSetup} style={{ display: 'flex', gap: 8 }}>
+                      <input
+                        type="password"
+                        className="input"
+                        value={tfaPassword}
+                        onChange={(e) => setTfaPassword(e.target.value)}
+                        placeholder="Confirm password to set up 2FA"
+                      />
+                      <button type="submit" className="btn btn-primary btn-sm">
+                        <KeyRound size={13} />
+                        Set up 2FA
+                      </button>
+                    </form>
+                  )}
+
+                  {tfaSetup && (
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+                      <div style={{ fontSize: 12, color: 'var(--text-secondary)' }}>
+                        Add this secret to your authenticator app, then enter the generated 6-digit code:
+                      </div>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                        <code
+                          style={{
+                            flex: 1,
+                            padding: '6px 8px',
+                            borderRadius: 'var(--radius-sm)',
+                            background: 'var(--bg-input)',
+                            border: '1px solid var(--border-subtle)',
+                            fontSize: 12,
+                            wordBreak: 'break-all',
+                          }}
+                        >
+                          {tfaSetup.secret}
+                        </code>
+                        <button
+                          type="button"
+                          className="btn btn-sm"
+                          onClick={() => void navigator.clipboard?.writeText(tfaSetup.secret)}
+                        >
+                          <Copy size={13} />
+                          Copy
+                        </button>
+                      </div>
+                      <form onSubmit={handleEnable2fa} style={{ display: 'flex', gap: 8 }}>
+                        <input
+                          type="text"
+                          className="input"
+                          value={tfaCode}
+                          onChange={(e) => setTfaCode(e.target.value)}
+                          placeholder="6-digit code"
+                        />
+                        <button type="submit" className="btn btn-primary btn-sm">
+                          Enable 2FA
+                        </button>
+                      </form>
+                    </div>
+                  )}
+
+                  {recoveryCodes && recoveryCodes.length > 0 && (
+                    <div
+                      style={{
+                        padding: 10,
+                        borderRadius: 'var(--radius-sm)',
+                        background: 'var(--bg-input)',
+                        border: '1px solid var(--teal-border)',
+                        display: 'flex',
+                        flexDirection: 'column',
+                        gap: 8,
+                      }}
+                    >
+                      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+                        <strong style={{ fontSize: 12.5, color: 'var(--teal)' }}>
+                          One-time recovery codes ({recoveryCodes.length})
+                        </strong>
+                        <button
+                          type="button"
+                          className="btn btn-sm"
+                          onClick={() => void navigator.clipboard?.writeText(recoveryCodes.join('\n'))}
+                        >
+                          <Copy size={12} />
+                          Copy all
+                        </button>
+                      </div>
+                      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: 4, fontFamily: 'ui-monospace, monospace', fontSize: 12 }}>
+                        {recoveryCodes.map((rc) => (
+                          <span key={rc}>{rc}</span>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+
+                  {activeAccount?.two_factor_enabled && (
+                    <form onSubmit={handleDisable2fa} style={{ display: 'grid', gridTemplateColumns: '1fr 1fr auto', gap: 8 }}>
+                      <input
+                        type="password"
+                        className="input"
+                        value={disablePw}
+                        onChange={(e) => setDisablePw(e.target.value)}
+                        placeholder="Password"
+                      />
+                      <input
+                        type="text"
+                        className="input"
+                        value={disableCode}
+                        onChange={(e) => setDisableCode(e.target.value)}
+                        placeholder="6-digit code"
+                      />
+                      <button type="submit" className="btn btn-danger btn-sm">
+                        Disable 2FA
+                      </button>
+                    </form>
+                  )}
+                </div>
+
+                <div className="surface-card" style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+                  <div style={{ fontWeight: 600, fontSize: 13 }}>Active sessions</div>
+                  {sessions.length === 0 ? (
+                    <div style={{ fontSize: 12.5, color: 'var(--text-muted)' }}>No active sessions reported.</div>
+                  ) : (
+                    sessions.map((s) => (
+                      <div
+                        key={s.id}
+                        style={{
+                          display: 'flex',
+                          alignItems: 'center',
+                          justifyContent: 'space-between',
+                          gap: 8,
+                          padding: '6px 8px',
+                          borderRadius: 'var(--radius-sm)',
+                          background: 'var(--bg-surface)',
+                        }}
+                      >
+                        <div>
+                          <div style={{ fontSize: 12.5, fontWeight: 500, display: 'flex', alignItems: 'center', gap: 6 }}>
+                            <span>{s.id}</span>
+                            {s.current && <span className="badge badge-teal">Current</span>}
+                          </div>
+                          <div style={{ fontSize: 11.5, color: 'var(--text-muted)' }}>
+                            Created {new Date(s.created_at).toLocaleDateString()} · Expires {new Date(s.expires_at).toLocaleDateString()}
+                          </div>
+                        </div>
+                        {!s.current && (
+                          <button
+                            type="button"
+                            className="btn btn-danger btn-sm"
+                            onClick={async () => {
+                              try {
+                                await client.revokeSession(s.id);
+                                setSessions((prev) => prev.filter((item) => item.id !== s.id));
+                                notifyOk('Session revoked.');
+                              } catch (err) {
+                                notifyErr(err);
+                              }
+                            }}
+                          >
+                            Revoke
+                          </button>
+                        )}
+                      </div>
+                    ))
+                  )}
+                </div>
+              </>
+            )}
+
+            {/* 3. Privacy & Presence */}
+            {tab === 'privacy' && (
+              <>
+                <div className="surface-card" style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+                  <div>
+                    <div style={{ fontWeight: 600, fontSize: 13 }}>Game presence visibility</div>
+                    <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>
+                      Choose who can see the game and lobby you are currently playing.
+                    </div>
+                  </div>
+                  <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+                    {(
+                      [
+                        { id: 'friends', label: 'Friends' },
+                        { id: 'community', label: 'Community' },
+                        { id: 'nobody', label: 'Nobody' },
+                      ] as Array<{ id: GameAudience; label: string }>
+                    ).map((opt) => (
+                      <button
+                        key={opt.id}
+                        type="button"
+                        className={`chip${gameAudience === opt.id ? ' is-active' : ''}`}
+                        onClick={async () => {
+                          try {
+                            await setGameAudience(opt.id);
+                            notifyOk(`Game presence set to ${opt.label}.`);
+                          } catch (err) {
+                            notifyErr(err);
+                          }
+                        }}
+                      >
+                        {gameAudience === opt.id && <Check size={12} />}
+                        {opt.label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                <div className="surface-card" style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+                  <div style={{ fontWeight: 600, fontSize: 13 }}>Blocked accounts ({blocked.length})</div>
+                  {blocked.length === 0 ? (
+                    <div style={{ fontSize: 12.5, color: 'var(--text-muted)' }}>No blocked accounts.</div>
+                  ) : (
+                    blocked.map((b) => (
+                      <div
+                        key={b.account_id}
+                        style={{
+                          display: 'flex',
+                          alignItems: 'center',
+                          justifyContent: 'space-between',
+                          gap: 8,
+                          padding: '6px 8px',
+                          borderRadius: 'var(--radius-sm)',
+                          background: 'var(--bg-surface)',
+                        }}
+                      >
+                        <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                          <UserAvatar label={b.handle || b.account_id} url={b.avatar_url} size={26} />
+                          <span style={{ fontSize: 13 }}>@{b.handle || b.display_name || b.account_id}</span>
+                        </div>
+                        <button
+                          type="button"
+                          className="btn btn-sm"
+                          onClick={async () => {
+                            try {
+                              await client.unblockAccount(b.account_id);
+                              await refreshFriends();
+                              notifyOk(`Unblocked @${b.handle || b.account_id}.`);
+                            } catch (err) {
+                              notifyErr(err);
+                            }
+                          }}
+                        >
+                          Unblock
+                        </button>
+                      </div>
+                    ))
+                  )}
+                </div>
+              </>
+            )}
+
+            {/* 4. Parental Controls */}
+            {tab === 'parental' && (
+              <>
+                {!parentalUnlocked ? (
+                  <div className="surface-card" style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                      <Lock size={15} style={{ color: 'var(--teal)' }} />
+                      <strong style={{ fontSize: 13 }}>Unlock Parental Controls</strong>
+                    </div>
+                    <div style={{ fontSize: 12.5, color: 'var(--text-muted)' }}>
+                      Confirm your account password to manage paired Nintendo Switch devices, PINs, and play activity.
+                    </div>
+                    <form onSubmit={handleUnlockParental} style={{ display: 'flex', gap: 8 }}>
+                      <input
+                        type="password"
+                        className="input"
+                        value={parentalPassword}
+                        onChange={(e) => setParentalPassword(e.target.value)}
+                        placeholder="Account password"
+                      />
+                      <button type="submit" className="btn btn-primary btn-sm">
+                        Unlock
+                      </button>
+                    </form>
+                  </div>
+                ) : (
+                  <>
+                    <div className="surface-card" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10 }}>
+                      <div>
+                        <div style={{ fontWeight: 600, fontSize: 13 }}>Pair a Switch console</div>
+                        <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>
+                          Generate a temporary pairing code for Nintendo Switch Parental Controls.
+                        </div>
+                        {pairingInfo && (
+                          <div style={{ marginTop: 6, display: 'flex', alignItems: 'center', gap: 8 }}>
+                            <span className="badge badge-teal" style={{ fontFamily: 'ui-monospace, monospace', fontSize: 13 }}>
+                              {pairingInfo.pairing_code}
+                            </span>
+                            {pairingInfo.expires_at && (
+                              <span style={{ fontSize: 11.5, color: 'var(--text-muted)' }}>
+                                Expires {new Date(pairingInfo.expires_at).toLocaleTimeString()}
+                              </span>
+                            )}
+                          </div>
+                        )}
+                      </div>
+                      <button
+                        type="button"
+                        className="btn btn-primary btn-sm"
+                        onClick={async () => {
+                          try {
+                            const res = await client.createParentalPairing();
+                            setPairingInfo(res);
+                          } catch (err) {
+                            notifyErr(err);
+                          }
+                        }}
+                      >
+                        Mint pairing code
+                      </button>
+                    </div>
+
+                    {parentalDevices.length === 0 ? (
+                      <div className="surface-card" style={{ fontSize: 12.5, color: 'var(--text-muted)' }}>
+                        No paired consoles found.
+                      </div>
+                    ) : (
+                      parentalDevices.map((dev) => (
+                        <div key={dev.moon_id} className="surface-card" style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+                          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
+                            <div>
+                              <div style={{ fontWeight: 600, fontSize: 13.5 }}>{dev.nickname || dev.moon_id}</div>
+                              <div style={{ fontSize: 11.5, color: 'var(--text-muted)' }}>
+                                {dev.serial_number ? `Serial ${dev.serial_number}` : dev.moon_id}
+                                {dev.firmware ? ` · FW ${dev.firmware}` : ''}
+                              </div>
+                            </div>
+                            {confirmRemoveMoon === dev.moon_id ? (
+                              <div style={{ display: 'flex', gap: 4 }}>
+                                <button type="button" className="btn btn-sm" onClick={() => setConfirmRemoveMoon(null)}>
+                                  Cancel
+                                </button>
+                                <button
+                                  type="button"
+                                  className="btn btn-danger btn-sm"
+                                  onClick={async () => {
+                                    try {
+                                      await client.removeParentalDevice(dev.moon_id);
+                                      setConfirmRemoveMoon(null);
+                                      await refreshParental();
+                                      notifyOk('Device removed.');
+                                    } catch (err) {
+                                      notifyErr(err);
+                                    }
+                                  }}
+                                >
+                                  Confirm remove
+                                </button>
+                              </div>
+                            ) : (
+                              <button
+                                type="button"
+                                className="btn btn-danger btn-sm"
+                                onClick={() => setConfirmRemoveMoon(dev.moon_id)}
+                              >
+                                <Trash2 size={12} />
+                                Remove
+                              </button>
+                            )}
+                          </div>
+
+                          {/* Rename */}
+                          <div style={{ display: 'flex', gap: 6 }}>
+                            <input
+                              type="text"
+                              className="input"
+                              value={renameDrafts[dev.moon_id] ?? dev.nickname ?? ''}
+                              onChange={(e) =>
+                                setRenameDrafts((prev) => ({ ...prev, [dev.moon_id]: e.target.value }))
+                              }
+                              placeholder="Device nickname"
+                            />
+                            <button
+                              type="button"
+                              className="btn btn-sm"
+                              onClick={async () => {
+                                const name = (renameDrafts[dev.moon_id] ?? '').trim();
+                                if (!name) return;
+                                try {
+                                  await client.renameParentalDevice(dev.moon_id, name);
+                                  await refreshParental();
+                                  notifyOk('Device renamed.');
+                                } catch (err) {
+                                  notifyErr(err);
+                                }
+                              }}
+                            >
+                              Rename
+                            </button>
+                          </div>
+
+                          {/* PIN view / set */}
+                          <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+                            <button
+                              type="button"
+                              className="btn btn-sm"
+                              onClick={async () => {
+                                try {
+                                  const res = await client.getParentalPin(dev.moon_id);
+                                  setPinValues((prev) => ({ ...prev, [dev.moon_id]: res.unlock_code }));
+                                } catch (err) {
+                                  notifyErr(err);
+                                }
+                              }}
+                            >
+                              View PIN
+                            </button>
+                            {pinValues[dev.moon_id] && (
+                              <span className="badge badge-teal" style={{ fontFamily: 'ui-monospace, monospace' }}>
+                                PIN: {pinValues[dev.moon_id]}
+                              </span>
+                            )}
+                            <input
+                              type="text"
+                              className="input"
+                              style={{ width: 120 }}
+                              value={pinDrafts[dev.moon_id] ?? ''}
+                              onChange={(e) =>
+                                setPinDrafts((prev) => ({ ...prev, [dev.moon_id]: e.target.value }))
+                              }
+                              placeholder="New PIN"
+                            />
+                            <button
+                              type="button"
+                              className="btn btn-sm"
+                              onClick={async () => {
+                                const pin = (pinDrafts[dev.moon_id] ?? '').trim();
+                                if (!pin) return;
+                                try {
+                                  await client.setParentalPin(dev.moon_id, pin);
+                                  setPinValues((prev) => ({ ...prev, [dev.moon_id]: pin }));
+                                  setPinDrafts((prev) => ({ ...prev, [dev.moon_id]: '' }));
+                                  notifyOk('PIN updated.');
+                                } catch (err) {
+                                  notifyErr(err);
+                                }
+                              }}
+                            >
+                              Set PIN
+                            </button>
+                            <button
+                              type="button"
+                              className="btn btn-sm"
+                              onClick={() => {
+                                if (editingSettingMoon === dev.moon_id) {
+                                  setEditingSettingMoon(null);
+                                  return;
+                                }
+                                const doc = (dev.setting ?? {}) as Record<string, any>;
+                                const daily = doc.playTimerRegulations?.dailyRegulations ?? {};
+                                const lim = daily.timeToPlayInOneDay ?? {};
+                                const bed = daily.bedtime ?? {};
+                                const cs = doc.customSettings ?? {};
+                                const hh = String(bed.startingTime?.hour ?? 21).padStart(2, '0');
+                                const mm = String(bed.startingTime?.minute ?? 0).padStart(2, '0');
+                                setSettingDraft({
+                                  limitEnabled: Boolean(lim.enabled),
+                                  limitMinutes: Number(lim.limitTime ?? 120),
+                                  bedtimeEnabled: Boolean(bed.enabled),
+                                  bedtimeTime: `${hh}:${mm}`,
+                                  restrictionMode:
+                                    doc.playTimerRegulations?.restrictionMode === 'FORCED_TERMINATION'
+                                      ? 'FORCED_TERMINATION'
+                                      : 'ALARM',
+                                  ageRestricted: cs.ageRestriction?.restriction === 'RESTRICTED',
+                                  ratingAge: Number(cs.ageRestriction?.ratingAge ?? 12),
+                                  ugcRestricted: cs.ugcRestriction?.restriction === 'RESTRICTED',
+                                  snsRestricted: cs.snsPostRestriction === 'RESTRICTED',
+                                  vrRestricted: cs.vrRestriction === 'RESTRICTED',
+                                });
+                                setEditingSettingMoon(dev.moon_id);
+                              }}
+                            >
+                              Restrictions
+                            </button>
+                            <button
+                              type="button"
+                              className="btn btn-sm"
+                              style={{ marginLeft: 'auto' }}
+                              onClick={async () => {
+                                try {
+                                  const res = await client.getParentalActivity(dev.moon_id, 7);
+                                  setActivityByDevice((prev) => ({ ...prev, [dev.moon_id]: res.days ?? [] }));
+                                } catch (err) {
+                                  notifyErr(err);
+                                }
+                              }}
+                            >
+                              7-day activity
+                            </button>
+                          </div>
+
+                          {editingSettingMoon === dev.moon_id && (
+                            <div
+                              style={{
+                                display: 'flex',
+                                flexDirection: 'column',
+                                gap: 8,
+                                padding: 10,
+                                borderRadius: 'var(--radius-sm)',
+                                background: 'var(--bg-surface)',
+                                border: '1px solid var(--border-subtle)',
+                              }}
+                            >
+                              <div style={{ fontWeight: 600, fontSize: 12.5 }}>Play time &amp; restrictions</div>
+                              <label style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, fontSize: 12 }}>
+                                <span>Daily play limit</span>
+                                <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                                  <input
+                                    type="checkbox"
+                                    checked={settingDraft.limitEnabled}
+                                    onChange={(e) => setSettingDraft((s) => ({ ...s, limitEnabled: e.target.checked }))}
+                                  />
+                                  {settingDraft.limitEnabled && (
+                                    <input
+                                      type="number"
+                                      min={15}
+                                      max={360}
+                                      step={15}
+                                      className="input"
+                                      style={{ width: 84, padding: '3px 6px', fontSize: 12 }}
+                                      value={settingDraft.limitMinutes}
+                                      onChange={(e) =>
+                                        setSettingDraft((s) => ({
+                                          ...s,
+                                          limitMinutes: Math.max(15, Math.min(360, Number(e.target.value) || 60)),
+                                        }))
+                                      }
+                                    />
+                                  )}
+                                  {settingDraft.limitEnabled && <span style={{ color: 'var(--text-muted)' }}>min</span>}
+                                </div>
+                              </label>
+
+                              <label style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, fontSize: 12 }}>
+                                <span>Bedtime alarm</span>
+                                <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                                  <input
+                                    type="checkbox"
+                                    checked={settingDraft.bedtimeEnabled}
+                                    onChange={(e) => setSettingDraft((s) => ({ ...s, bedtimeEnabled: e.target.checked }))}
+                                  />
+                                  {settingDraft.bedtimeEnabled && (
+                                    <input
+                                      type="time"
+                                      className="input"
+                                      style={{ width: 110, padding: '3px 6px', fontSize: 12 }}
+                                      value={settingDraft.bedtimeTime}
+                                      onChange={(e) => setSettingDraft((s) => ({ ...s, bedtimeTime: e.target.value }))}
+                                    />
+                                  )}
+                                </div>
+                              </label>
+
+                              <label style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, fontSize: 12 }}>
+                                <span>When time is up</span>
+                                <select
+                                  className="select"
+                                  style={{ width: 'auto', padding: '3px 8px', fontSize: 12 }}
+                                  value={settingDraft.restrictionMode}
+                                  onChange={(e) =>
+                                    setSettingDraft((s) => ({
+                                      ...s,
+                                      restrictionMode: e.target.value as 'ALARM' | 'FORCED_TERMINATION',
+                                    }))
+                                  }
+                                >
+                                  <option value="ALARM">Show alarm</option>
+                                  <option value="FORCED_TERMINATION">Suspend software</option>
+                                </select>
+                              </label>
+
+                              <label style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, fontSize: 12 }}>
+                                <span>Age rating restriction</span>
+                                <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                                  <input
+                                    type="checkbox"
+                                    checked={settingDraft.ageRestricted}
+                                    onChange={(e) => setSettingDraft((s) => ({ ...s, ageRestricted: e.target.checked }))}
+                                  />
+                                  {settingDraft.ageRestricted && (
+                                    <input
+                                      type="number"
+                                      min={0}
+                                      max={21}
+                                      className="input"
+                                      style={{ width: 64, padding: '3px 6px', fontSize: 12 }}
+                                      value={settingDraft.ratingAge}
+                                      onChange={(e) =>
+                                        setSettingDraft((s) => ({
+                                          ...s,
+                                          ratingAge: Math.max(0, Math.min(21, Number(e.target.value) || 0)),
+                                        }))
+                                      }
+                                    />
+                                  )}
+                                </div>
+                              </label>
+
+                              <label style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, fontSize: 12 }}>
+                                <span>Restrict online communication</span>
+                                <input
+                                  type="checkbox"
+                                  checked={settingDraft.ugcRestricted}
+                                  onChange={(e) => setSettingDraft((s) => ({ ...s, ugcRestricted: e.target.checked }))}
+                                />
+                              </label>
+
+                              <label style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, fontSize: 12 }}>
+                                <span>Restrict social posting</span>
+                                <input
+                                  type="checkbox"
+                                  checked={settingDraft.snsRestricted}
+                                  onChange={(e) => setSettingDraft((s) => ({ ...s, snsRestricted: e.target.checked }))}
+                                />
+                              </label>
+
+                              <label style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, fontSize: 12 }}>
+                                <span>Restrict VR mode</span>
+                                <input
+                                  type="checkbox"
+                                  checked={settingDraft.vrRestricted}
+                                  onChange={(e) => setSettingDraft((s) => ({ ...s, vrRestricted: e.target.checked }))}
+                                />
+                              </label>
+
+                              <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 6, marginTop: 2 }}>
+                                <button type="button" className="btn btn-sm" onClick={() => setEditingSettingMoon(null)}>
+                                  Cancel
+                                </button>
+                                <button
+                                  type="button"
+                                  className="btn btn-primary btn-sm"
+                                  disabled={savingSetting}
+                                  onClick={async () => {
+                                    setSavingSetting(true);
+                                    try {
+                                      const base = structuredClone((dev.setting ?? {}) as Record<string, any>);
+                                      const [bh, bm] = settingDraft.bedtimeTime.split(':').map((n) => Number(n) || 0);
+                                      base.playTimerRegulations = {
+                                        ...(base.playTimerRegulations ?? {}),
+                                        restrictionMode: settingDraft.restrictionMode,
+                                        dailyRegulations: {
+                                          ...(base.playTimerRegulations?.dailyRegulations ?? {}),
+                                          timeToPlayInOneDay: {
+                                            enabled: settingDraft.limitEnabled,
+                                            limitTime: settingDraft.limitMinutes,
+                                          },
+                                          bedtime: {
+                                            enabled: settingDraft.bedtimeEnabled,
+                                            startingTime: { hour: bh, minute: bm },
+                                          },
+                                        },
+                                      };
+                                      base.customSettings = {
+                                        ...(base.customSettings ?? {}),
+                                        ageRestriction: {
+                                          ...(base.customSettings?.ageRestriction ?? {}),
+                                          restriction: settingDraft.ageRestricted ? 'RESTRICTED' : 'UNRESTRICTED',
+                                          ratingAge: settingDraft.ratingAge,
+                                        },
+                                        ugcRestriction: {
+                                          ...(base.customSettings?.ugcRestriction ?? {}),
+                                          restriction: settingDraft.ugcRestricted ? 'RESTRICTED' : 'UNRESTRICTED',
+                                        },
+                                        snsPostRestriction: settingDraft.snsRestricted ? 'RESTRICTED' : 'UNRESTRICTED',
+                                        vrRestriction: settingDraft.vrRestricted ? 'RESTRICTED' : 'UNRESTRICTED',
+                                      };
+                                      await client.updateParentalSetting(dev.moon_id, base);
+                                      await refreshParental();
+                                      setEditingSettingMoon(null);
+                                      notifyOk('Parental restrictions saved.');
+                                    } catch (err) {
+                                      notifyErr(err);
+                                    } finally {
+                                      setSavingSetting(false);
+                                    }
+                                  }}
+                                >
+                                  Save restrictions
+                                </button>
+                              </div>
+                            </div>
+                          )}
+
+                          {activityByDevice[dev.moon_id] && (
+                            <div style={{ display: 'flex', flexDirection: 'column', gap: 4, paddingTop: 4 }}>
+                              {activityByDevice[dev.moon_id].length === 0 ? (
+                                <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>No play activity in the last 7 days.</div>
+                              ) : (
+                                activityByDevice[dev.moon_id].map((day) => (
+                                  <div
+                                    key={day.date}
+                                    style={{
+                                      padding: '6px 8px',
+                                      borderRadius: 'var(--radius-sm)',
+                                      background: 'var(--bg-surface)',
+                                      fontSize: 12,
+                                    }}
+                                  >
+                                    <div style={{ display: 'flex', justifyContent: 'space-between', fontWeight: 550 }}>
+                                      <span>{day.date}</span>
+                                      <span>{day.total_minutes} min</span>
+                                    </div>
+                                    {day.titles.length > 0 && (
+                                      <div style={{ fontSize: 11.5, color: 'var(--text-muted)', marginTop: 2 }}>
+                                        {day.titles.map((t) => `${t.name} (${t.minutes}m)`).join(' · ')}
+                                      </div>
+                                    )}
+                                  </div>
+                                ))
+                              )}
+                            </div>
+                          )}
+                        </div>
+                      ))
+                    )}
+                  </>
+                )}
+              </>
+            )}
+
+            {/* 5. Appearance & Notifications */}
+            {tab === 'appearance' && (
+              <>
+                <div className="surface-card" style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+                  <div style={{ fontWeight: 600, fontSize: 13 }}>Theme</div>
+                  <div style={{ display: 'flex', gap: 8 }}>
+                    {(['dark', 'light'] as const).map((t) => (
+                      <button
+                        key={t}
+                        type="button"
+                        className={`chip${prefs.theme === t ? ' is-active' : ''}`}
+                        onClick={() => updatePrefs({ theme: t })}
+                        style={{ textTransform: 'capitalize' }}
+                      >
+                        {prefs.theme === t && <Check size={12} />}
+                        {t}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                <div className="surface-card" style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+                  <div style={{ fontWeight: 600, fontSize: 13 }}>Language</div>
+                  <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
+                    {LANGUAGE_OPTIONS.map((opt) => (
+                      <button
+                        key={opt.value}
+                        type="button"
+                        className={`chip${(prefs.language ?? 'auto') === opt.value ? ' is-active' : ''}`}
+                        onClick={() => updatePrefs({ language: opt.value as AppLanguage })}
+                      >
+                        {(prefs.language ?? 'auto') === opt.value && <Check size={12} />}
+                        {opt.label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                <div className="surface-card" style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+                  <div style={{ fontWeight: 600, fontSize: 13 }}>Layout defaults</div>
+                  <label style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10, cursor: 'pointer' }}>
+                    <span>Compact navigation rail</span>
+                    <input
+                      type="checkbox"
+                      checked={prefs.navCollapsed}
+                      onChange={(e) => updatePrefs({ navCollapsed: e.target.checked })}
+                    />
+                  </label>
+                  <label style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10, cursor: 'pointer' }}>
+                    <span>Show members sidebar</span>
+                    <input
+                      type="checkbox"
+                      checked={prefs.membersOpen}
+                      onChange={(e) => updatePrefs({ membersOpen: e.target.checked })}
+                    />
+                  </label>
+                </div>
+
+                <div className="surface-card" style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+                  <div style={{ fontWeight: 600, fontSize: 13 }}>Notifications</div>
+                  <label style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10, cursor: 'pointer' }}>
+                    <span>Desktop notifications</span>
+                    <input
+                      type="checkbox"
+                      checked={prefs.desktopNotifications}
+                      onChange={(e) => updatePrefs({ desktopNotifications: e.target.checked })}
+                    />
+                  </label>
+                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10 }}>
+                    <div>
+                      <div>App-wide mute</div>
+                      <div style={{ fontSize: 11.5, color: 'var(--text-muted)' }}>
+                        Silence unread badges and channel alerts across all channels.
+                      </div>
+                    </div>
+                    <button type="button" className={`btn btn-sm${appMuted ? ' btn-primary' : ''}`} onClick={() => void handleToggleAppMute()}>
+                      {appMuted ? 'Muted' : 'Mute all'}
+                    </button>
+                  </div>
+                </div>
+              </>
+            )}
+
+            {/* 6. Voice & Audio */}
+            {tab === 'voice' && (
+              <>
+                <div className="surface-card" style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+                  <label style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+                    <span style={{ fontSize: 12, color: 'var(--text-muted)' }}>Input device (microphone)</span>
+                    <select
+                      className="select"
+                      value={prefs.audioInputId}
+                      onChange={(e) => updatePrefs({ audioInputId: e.target.value })}
+                    >
+                      <option value="">System default</option>
+                      {audioInputs.map((d, i) => (
+                        <option key={d.deviceId || i} value={d.deviceId}>
+                          {d.label || `Microphone ${i + 1}`}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+
+                  <label style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+                    <span style={{ fontSize: 12, color: 'var(--text-muted)' }}>Output device (speakers / headset)</span>
+                    <select
+                      className="select"
+                      value={prefs.audioOutputId}
+                      onChange={(e) => updatePrefs({ audioOutputId: e.target.value })}
+                    >
+                      <option value="">System default</option>
+                      {audioOutputs.map((d, i) => (
+                        <option key={d.deviceId || i} value={d.deviceId}>
+                          {d.label || `Speaker ${i + 1}`}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+
+                  <div>
+                    <div style={{ fontSize: 12, color: 'var(--text-muted)', marginBottom: 6 }}>Push-to-Talk key</div>
+                    <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+                      {(['', 'F6', 'F7', 'F8', 'F9'] as const).map((k) => (
+                        <button
+                          key={k || 'off'}
+                          type="button"
+                          className={`chip${prefs.pttKey === k ? ' is-active' : ''}`}
+                          onClick={() => updatePrefs({ pttKey: k })}
+                        >
+                          {k || 'Off'}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                </div>
+
+                <div className="surface-card" style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
+                    <div>
+                      <div style={{ fontWeight: 600, fontSize: 13 }}>Local microphone check</div>
+                      <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>
+                        15-second local level meter — audio never leaves your device.
+                      </div>
+                    </div>
+                    {micTesting ? (
+                      <button type="button" className="btn btn-danger btn-sm" onClick={stopMicCheck}>
+                        Stop ({micSecondsLeft}s)
+                      </button>
+                    ) : (
+                      <button type="button" className="btn btn-primary btn-sm" onClick={() => void startMicCheck()}>
+                        <Mic size={13} />
+                        Test microphone
+                      </button>
+                    )}
+                  </div>
+
+                  <div
+                    style={{
+                      height: 10,
+                      borderRadius: 'var(--radius-pill)',
+                      background: 'var(--bg-input)',
+                      border: '1px solid var(--border-subtle)',
+                      overflow: 'hidden',
+                    }}
+                    role="progressbar"
+                    aria-label="Microphone input level"
+                    aria-valuemin={0}
+                    aria-valuemax={100}
+                    aria-valuenow={micLevel}
+                  >
+                    <div
+                      style={{
+                        width: `${micLevel}%`,
+                        height: '100%',
+                        background: micLevel > 82 ? 'var(--warn)' : 'var(--teal)',
+                        transition: 'width 60ms linear',
+                      }}
+                    />
+                  </div>
+                </div>
+              </>
+            )}
+
+            {/* 7. App Updates */}
+            {tab === 'updates' && (
+              <div className="surface-card" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
+                  <div>
+                    <div style={{ fontWeight: 600, fontSize: 13.5 }}>
+                      Version {updateState?.currentVersion || platformBridge.version()}
+                    </div>
+                    <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>
+                      Status: {updateState?.status || 'idle'}
+                      {updateState?.availableVersion ? ` · Available: ${updateState.availableVersion}` : ''}
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    className="btn btn-sm"
+                    disabled={checkingUpdate}
+                    onClick={async () => {
+                      setCheckingUpdate(true);
+                      try {
+                        const next = await platformBridge.checkForUpdates();
+                        setUpdateState(next);
+                      } finally {
+                        setCheckingUpdate(false);
+                      }
+                    }}
+                  >
+                    <RefreshCw size={13} />
+                    {checkingUpdate ? 'Checking...' : 'Check for updates'}
+                  </button>
+                </div>
+
+                {updateState?.error && (
+                  <div style={{ fontSize: 12, color: 'var(--danger)' }}>{updateState.error}</div>
+                )}
+
+                {updateState?.releaseNotes && (
+                  <div
+                    style={{
+                      padding: 10,
+                      borderRadius: 'var(--radius-sm)',
+                      background: 'var(--bg-surface)',
+                      fontSize: 12,
+                      whiteSpace: 'pre-wrap',
+                      color: 'var(--text-secondary)',
+                    }}
+                  >
+                    {updateState.releaseNotes}
+                  </div>
+                )}
+
+                {updateState?.managed && (
+                  <label style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10, cursor: 'pointer' }}>
+                    <span>Automatically download updates in the background</span>
+                    <input
+                      type="checkbox"
+                      checked={Boolean(updateState.autoDownload)}
+                      onChange={async (e) => {
+                        const next = await platformBridge.setAutoDownloadUpdates(e.target.checked);
+                        setUpdateState(next);
+                      }}
+                    />
+                  </label>
+                )}
+
+                {updateState?.status === 'staged' && (
+                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10 }}>
+                    <div style={{ fontSize: 12, color: voice.room ? 'var(--warn)' : 'var(--text-secondary)' }}>
+                      {voice.room
+                        ? 'Leave your active voice call before restarting to install the update.'
+                        : 'An update is staged and ready to install.'}
+                    </div>
+                    <button
+                      type="button"
+                      className="btn btn-primary btn-sm"
+                      disabled={Boolean(voice.room)}
+                      onClick={() => void platformBridge.installStagedUpdate()}
+                    >
+                      Restart to install
+                    </button>
+                  </div>
+                )}
+              </div>
+            )}
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}

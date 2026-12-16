@@ -11,6 +11,20 @@
 Generated from git history on 2026-09-15. `git log` stays the source
 of truth; this file is the readable summary.
 
+## v0.38.0 — 2026-12-16
+
+**OpenPak Community** desktop now ships as an independent Electron application with a shared web frontend, replacing the earlier Flutter desktop packages while keeping the signed Android companion APKs.
+
+- **Messaging and social**: Real-time channels, DMs, private groups, replies, threads, reactions, mentions, attachments, search overlay, and Friends (`All`, `Online`, `Pending`, `Invitations`, `Blocked`) with interactive profile popovers and rich game presence.
+- **Native OpenVerse**: Browse and subscribe to OpenVerse game communities inside the app with inline screenshots, drawings, videos, spoiler toggles, reactions, lightbox viewing, and media uploads.
+- **Lobbies, Games, Calendar and Updates**: Live console player counts and server-reported lobbies, compatibility directory with voting, full monthly Calendar with day/event details and reminders, official Pakka Updates feed, and live service Status.
+- **Account and companion parity**: Cloud saves with storage provider connections, Rewards, missions, shop, play activity, PS3 trophies, parental controls editor, console links, two-factor authentication, and six interface languages (English, Deutsch, Español, Français, Italiano, Português).
+- **Voice, Support and Staff**: WebRTC voice rooms with mute, deafen, device selection, push-to-talk, video and screen sharing; private support tickets, `#suggestions` forum, `#bugs` ticket reports, and role-gated Staff tools.
+- **Desktop packages**: Linux x64/ARM64 (`.AppImage`, `.deb`, `.tar.gz`), Windows x64/ARM64 (`.exe` installer, `.zip`), macOS Intel/Apple Silicon (`.dmg`, `.zip`), and the shared web bundle (`.tar.gz`), with SHA-256 verified automatic updates in **Preferences → App updates**.
+- **Android**: Signed split-ABI APKs (`arm64-v8a`, `armeabi-v7a`, `x86_64`) continue to update over earlier signed Android releases.
+
+[App guide](https://docs.openpak.org/players/app/) · [Desktop updates](https://docs.openpak.org/players/friends/#desktop-release-updates)
+
 ## v0.37.1 — 2026-12-15
 
 **OpenPak Community Alpha** · Lobbies

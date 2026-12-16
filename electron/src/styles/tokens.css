@@ -1,0 +1,222 @@
+/* OpenPak Community Design System — Sharkord neutral dark aesthetic + subtle OpenPak teal */
+
+:root,
+:root.dark {
+  color-scheme: dark;
+
+  /* Sharkord-inspired neutral surfaces */
+  --bg-base: #0a0a0b;
+  --bg-sidebar: #111113;
+  --bg-panel: #151517;
+  --bg-surface: #18181b;
+  --bg-raised: #202024;
+  --bg-hover: #242429;
+  --bg-active: #27272d;
+  --bg-input: #0e0e10;
+
+  /* Hairline borders */
+  --border-subtle: rgb(255 255 255 / 7%);
+  --border-default: rgb(255 255 255 / 11%);
+  --border-strong: rgb(255 255 255 / 18%);
+
+  /* Typography */
+  --text-primary: #f4f4f6;
+  --text-secondary: #c8c8d0;
+  --text-muted: #8b8b96;
+  --text-faint: #62626d;
+
+  /* Subtle OpenPak teal accents */
+  --teal: #53d3c4;
+  --teal-strong: #39bfb0;
+  --teal-soft: rgb(83 211 196 / 12%);
+  --teal-border: rgb(83 211 196 / 30%);
+  --teal-on: #06211e;
+
+  /* Semantic states */
+  --status-online: #34d399;
+  --status-away: #f59e0b;
+  --status-dnd: #f87171;
+  --status-offline: #64646f;
+  --danger: #f87171;
+  --danger-soft: rgb(248 113 113 / 13%);
+  --warn: #fbbf24;
+  --warn-soft: rgb(251 191 36 / 13%);
+
+  /* Role tints */
+  --role-admin: #f87171;
+  --role-moderator: #53d3c4;
+  --role-developer: #818cf8;
+  --role-member: #a1a1aa;
+
+  /* Metrics */
+  --header-h: 44px;
+  --sidebar-w: 244px;
+  --sidebar-rail-w: 56px;
+  --members-w: 236px;
+  --radius-xs: 4px;
+  --radius-sm: 6px;
+  --radius-md: 8px;
+  --radius-lg: 10px;
+  --radius-pill: 999px;
+
+  /* Bridge legacy Sharkord / OpenPak panel CSS tokens */
+  --background: var(--bg-base);
+  --foreground: var(--text-primary);
+  --card: var(--bg-panel);
+  --border: var(--border-subtle);
+  --secondary: var(--bg-raised);
+  --accent: var(--bg-hover);
+  --primary: var(--teal);
+  --primary-foreground: var(--teal-on);
+  --muted-foreground: var(--text-muted);
+  --destructive: var(--danger);
+  --ring: var(--teal);
+  --radius: var(--radius-md);
+
+  --opk-bg: var(--bg-base);
+  --opk-panel: var(--bg-panel);
+  --opk-raised: var(--bg-raised);
+  --opk-hover: var(--bg-hover);
+  --opk-line: var(--border-subtle);
+  --opk-text: var(--text-primary);
+  --opk-muted: var(--text-muted);
+  --opk-accent: var(--teal);
+  --opk-on-primary: var(--teal-on);
+  --opk-danger: var(--danger);
+  --opk-warn: var(--warn);
+  --opk-radius: var(--radius-md);
+}
+
+:root.light {
+  color-scheme: light;
+
+  --bg-base: #fafafa;
+  --bg-sidebar: #f3f4f6;
+  --bg-panel: #ffffff;
+  --bg-surface: #f7f7f9;
+  --bg-raised: #eceef2;
+  --bg-hover: #e6e8ed;
+  --bg-active: #dfe3ea;
+  --bg-input: #ffffff;
+
+  --border-subtle: rgb(15 23 42 / 8%);
+  --border-default: rgb(15 23 42 / 13%);
+  --border-strong: rgb(15 23 42 / 22%);
+
+  --text-primary: #111318;
+  --text-secondary: #374151;
+  --text-muted: #64748b;
+  --text-faint: #94a3b8;
+
+  --teal: #0f9b8c;
+  --teal-strong: #0c7e72;
+  --teal-soft: rgb(15 155 140 / 11%);
+  --teal-border: rgb(15 155 140 / 28%);
+  --teal-on: #ffffff;
+
+  --status-online: #16a34a;
+  --status-away: #d97706;
+  --status-dnd: #dc2626;
+  --status-offline: #94a3b8;
+  --danger: #dc2626;
+  --danger-soft: rgb(220 38 38 / 10%);
+  --warn: #d97706;
+  --warn-soft: rgb(217 119 6 / 10%);
+
+  --role-admin: #dc2626;
+  --role-moderator: #0f9b8c;
+  --role-developer: #4f46e5;
+  --role-member: #64748b;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#root {
+  margin: 0;
+  padding: 0;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background: var(--bg-base);
+  color: var(--text-primary);
+  font-family:
+    'Inter',
+    -apple-system,
+    BlinkMacSystemFont,
+    'Segoe UI',
+    Roboto,
+    'Noto Sans',
+    sans-serif;
+  font-size: 13.5px;
+  line-height: 1.42;
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+
+button,
+input,
+select,
+textarea {
+  font: inherit;
+  color: inherit;
+}
+
+button {
+  background: transparent;
+  border: 0;
+  padding: 0;
+  cursor: pointer;
+}
+
+a {
+  color: var(--teal);
+  text-decoration: none;
+}
+
+a:hover {
+  text-decoration: underline;
+}
+
+:focus-visible {
+  outline: 2px solid var(--teal);
+  outline-offset: 1px;
+}
+
+/* Thin subtle scrollbars */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: var(--border-default) transparent;
+}
+
+*::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+*::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+*::-webkit-scrollbar-thumb {
+  background: var(--border-default);
+  border-radius: 999px;
+}
+
+*::-webkit-scrollbar-thumb:hover {
+  background: var(--border-strong);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}

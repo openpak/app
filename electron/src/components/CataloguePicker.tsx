@@ -1,0 +1,256 @@
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { Check, Gamepad2, Monitor, Plus, Search, X } from 'lucide-react';
+import { useApp } from '../state/AppContext';
+import { GameArt, PLATFORM_CATALOGUE } from './BrandIcons';
+
+export function CataloguePicker() {
+  const {
+    cataloguePickerMode,
+    setCataloguePickerMode,
+    catalogue,
+    channels,
+    prefs,
+    toggleSubscribedGame,
+    toggleSubscribedPlatform,
+  } = useApp();
+
+  const [query, setQuery] = useState('');
+  const [consoleFilter, setConsoleFilter] = useState<string>('All');
+  const inputRef = useRef<HTMLInputElement | null>(null);
+
+  useEffect(() => {
+    if (cataloguePickerMode) {
+      setQuery('');
+      setConsoleFilter('All');
+      requestAnimationFrame(() => inputRef.current?.focus());
+    }
+  }, [cataloguePickerMode]);
+
+  const openVerseGames = useMemo(
+    () => catalogue.filter((g) => Boolean(g.verse_url)),
+    [catalogue],
+  );
+
+  const consoles = useMemo(() => {
+    const set = new Set<string>();
+    for (const g of openVerseGames) {
+      if (g.console) set.add(g.console);
+    }
+    return ['All', ...Array.from(set).sort((a, b) => a.localeCompare(b))];
+  }, [openVerseGames]);
+
+  const filteredGames = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    return openVerseGames.filter((g) => {
+      if (consoleFilter !== 'All' && g.console !== consoleFilter) return false;
+      if (!q) return true;
+      return g.name.toLowerCase().includes(q) || g.console.toLowerCase().includes(q);
+    });
+  }, [openVerseGames, consoleFilter, query]);
+
+  const filteredPlatforms = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    const metaBySlug = new Map(PLATFORM_CATALOGUE.map((p) => [p.slug, p]));
+    const serverPlatforms = channels.filter((c) => c.category === 'platforms' && !c.private);
+    const list =
+      serverPlatforms.length > 0
+        ? serverPlatforms.map((c) => {
+            const meta = metaBySlug.get(c.name);
+            return {
+              slug: c.name,
+              name: meta?.name || c.name.replace(/-/g, ' ').replace(/\b\w/g, (l) => l.toUpperCase()),
+              icon: meta?.icon || './consoles/generic-dark.svg',
+            };
+          })
+        : PLATFORM_CATALOGUE;
+    return list.filter((p) => {
+      if (!q) return true;
+      return p.name.toLowerCase().includes(q) || p.slug.toLowerCase().includes(q);
+    });
+  }, [channels, query]);
+
+  if (!cataloguePickerMode) return null;
+
+  const isGames = cataloguePickerMode === 'games';
+
+  return (
+    <div
+      className="modal-backdrop"
+      role="presentation"
+      onClick={(e) => {
+        if (e.target === e.currentTarget) setCataloguePickerMode(null);
+      }}
+    >
+      <div
+        className="modal-dialog"
+        role="dialog"
+        aria-label={isGames ? 'Add games to sidebar' : 'Add platforms to sidebar'}
+        style={{ width: 'min(620px, 100%)' }}
+      >
+        <div className="modal-head">
+          <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+            {isGames ? <Gamepad2 size={16} style={{ color: 'var(--teal)' }} /> : <Monitor size={16} style={{ color: 'var(--teal)' }} />}
+            <h2>{isGames ? 'Game communities' : 'Platform channels'}</h2>
+          </div>
+          <button
+            type="button"
+            className="icon-btn"
+            onClick={() => setCataloguePickerMode(null)}
+            aria-label="Close"
+          >
+            <X size={16} />
+          </button>
+        </div>
+
+        <div style={{ padding: '10px 16px', borderBottom: '1px solid var(--border-subtle)', display: 'flex', flexDirection: 'column', gap: 8 }}>
+          <div style={{ position: 'relative', display: 'flex', alignItems: 'center' }}>
+            <Search size={14} style={{ position: 'absolute', left: 10, color: 'var(--text-muted)', pointerEvents: 'none' }} />
+            <input
+              ref={inputRef}
+              type="text"
+              className="input"
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              placeholder={isGames ? 'Search OpenVerse games...' : 'Search platforms...'}
+              style={{ paddingLeft: 32 }}
+            />
+          </div>
+
+          {isGames && consoles.length > 2 && (
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 5 }}>
+              {consoles.map((c) => (
+                <button
+                  key={c}
+                  type="button"
+                  className={`chip${consoleFilter === c ? ' is-active' : ''}`}
+                  onClick={() => setConsoleFilter(c)}
+                >
+                  {c}
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
+
+        <div className="modal-body" style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+          {isGames ? (
+            filteredGames.length === 0 ? (
+              <div className="empty-state">
+                <strong>No games found</strong>
+                <p>Try another search term or console filter.</p>
+              </div>
+            ) : (
+              filteredGames.map((g) => {
+                const subscribed = prefs.subscribedGames.includes(g.id);
+                return (
+                  <div
+                    key={g.id}
+                    className="surface-card"
+                    style={{
+                      padding: '8px 10px',
+                      display: 'flex',
+                      alignItems: 'center',
+                      gap: 10,
+                      borderColor: subscribed ? 'var(--teal-border)' : 'var(--border-subtle)',
+                    }}
+                  >
+                    <GameArt src={g.art_url} size={34} radius={6} />
+                    <div style={{ flex: 1, minWidth: 0 }}>
+                      <div style={{ fontWeight: 550, fontSize: 13.5, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                        {g.name}
+                      </div>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginTop: 2 }}>
+                        <span style={{ fontSize: 11.5, color: 'var(--text-muted)' }}>{g.console}</span>
+                        {g.status && (
+                          <span className={`badge${g.status === 'live' ? ' badge-teal' : ''}`} style={{ textTransform: 'capitalize' }}>
+                            {g.status}
+                          </span>
+                        )}
+                      </div>
+                    </div>
+                    <button
+                      type="button"
+                      className={`btn btn-sm${subscribed ? ' btn-primary' : ''}`}
+                      onClick={() => toggleSubscribedGame(g.id)}
+                    >
+                      {subscribed ? <Check size={13} /> : <Plus size={13} />}
+                      {subscribed ? 'Added' : 'Add'}
+                    </button>
+                  </div>
+                );
+              })
+            )
+          ) : filteredPlatforms.length === 0 ? (
+            <div className="empty-state">
+              <strong>No platforms found</strong>
+              <p>Try searching for Switch, Wii U, 3DS, PlayStation, or Xbox.</p>
+            </div>
+          ) : (
+            filteredPlatforms.map((p) => {
+              const subscribed = prefs.subscribedPlatforms.includes(p.slug);
+              const ch = channels.find((c) => c.name === p.slug);
+              return (
+                <div
+                  key={p.slug}
+                  className="surface-card"
+                  style={{
+                    padding: '8px 10px',
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: 10,
+                    borderColor: subscribed ? 'var(--teal-border)' : 'var(--border-subtle)',
+                  }}
+                >
+                  <span
+                    style={{
+                      width: 32,
+                      height: 32,
+                      borderRadius: 'var(--radius-sm)',
+                      background: 'var(--bg-raised)',
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      flexShrink: 0,
+                      overflow: 'hidden',
+                    }}
+                  >
+                    <img
+                      src={p.icon}
+                      alt=""
+                      width={20}
+                      height={20}
+                      style={{ objectFit: 'contain' }}
+                      onError={(e) => {
+                        (e.currentTarget as HTMLImageElement).style.display = 'none';
+                      }}
+                    />
+                  </span>
+                  <div style={{ flex: 1, minWidth: 0 }}>
+                    <div style={{ fontWeight: 550, fontSize: 13.5 }}>{p.name}</div>
+                    <div style={{ fontSize: 11.5, color: 'var(--text-muted)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                      {ch?.description || `#${p.slug}`}
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    className={`btn btn-sm${subscribed ? ' btn-primary' : ''}`}
+                    onClick={() => toggleSubscribedPlatform(p.slug)}
+                  >
+                    {subscribed ? <Check size={13} /> : <Plus size={13} />}
+                    {subscribed ? 'Added' : 'Add'}
+                  </button>
+                </div>
+              );
+            })
+          )}
+        </div>
+
+        <div className="modal-foot">
+          <button type="button" className="btn btn-primary btn-sm" onClick={() => setCataloguePickerMode(null)}>
+            Done
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}

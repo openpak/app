@@ -1,7 +1,6 @@
-# Tag a release (vX.Y.Z) → build the split-ABI release APKs and attach them to a
-# GitHub Release. Signed with the stable OpenPak release key (from repo secrets),
-# so each version installs over the last. Sideload builds; a Play/TestFlight
-# upload can reuse the same key. This is the app's "ship on GitHub".
+# Tag a release (vX.Y.Z) → build the Electron desktop packages (Linux, Windows,
+# macOS x64/ARM64), the shared web bundle, and the signed split-ABI Android APKs,
+# then attach every verified asset plus SHA256SUMS.txt to a GitHub Release.
 name: release
 on:
   push:
@@ -9,23 +8,25 @@ on:
   workflow_dispatch:
     inputs:
       dry_run:
-        description: Build the APKs debug-signed, no signing and no release
+        description: Build packages without signing Android APKs or publishing a release
         type: boolean
         default: false
 
 permissions:
-  contents: write   # create the GitHub Release + upload the APKs
+  contents: write   # create the GitHub Release + upload release assets
 
 env:
   DRY_RUN: ${{ github.ref_type != 'tag' || inputs.dry_run }}
 
 jobs:
   desktop:
-    uses: ./.github/workflows/community.yml
+    uses: ./.github/workflows/electron-desktop.yml
     permissions:
       contents: read
+    secrets: inherit
     with:
-      desktop_only: true
+      expected_version: ${{ github.ref_type == 'tag' && !inputs.dry_run && github.ref_name || '' }}
+
   apk:
     permissions:
       contents: read
@@ -119,6 +120,7 @@ jobs:
           name: release-apks
           path: build/app/outputs/flutter-apk/app-*-release.apk
           if-no-files-found: error
+
   publish:
     needs: [apk, desktop]
     runs-on: ubuntu-24.04
@@ -130,10 +132,19 @@ jobs:
         with:
           name: release-apks
           path: android-assets
-      # The release body is this version's CHANGELOG section: the in-app updater
-      # shows it as the release notes. APK names (app-<abi>-release.apk) are what
-      # the updater looks for; GitHub publishes each asset's SHA-256 digest, which
-      # it checks the download against. Do not rename the assets.
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: openpak-community-web
+          path: web-assets
+      - name: Gather verified Electron desktop packages
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          pattern: openpak-community-electron-*
+          merge-multiple: true
+          path: desktop-assets
+
+      # The release body is this version's CHANGELOG section: the in-app updaters
+      # show it as the release notes.
       - name: Release notes
         if: env.DRY_RUN != 'true'
         run: |
@@ -146,23 +157,58 @@ jobs:
             exit 1
           fi
 
-      - name: Gather verified desktop packages
-        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
-        with:
-          pattern: Community-release-*
-          merge-multiple: true
-          path: desktop-assets
-      - name: Require all five desktop packages before publication
+      - name: Require all desktop, web and Android release assets
         run: |
-          for target in linux-x64 linux-arm64 windows-x64 windows-arm64 macos-universal; do
-            unzip -tq "desktop-assets/OpenPak-Community-$target.zip"
+          VER="$(node -p "require('./electron/package.json').version")"
+          mkdir -p release-upload
+
+          for arch in arm64-v8a armeabi-v7a x86_64; do
+            f="android-assets/app-${arch}-release.apk"
+            test -s "$f"
+            cp "$f" release-upload/
           done
+
+          web="web-assets/openpak-community-${VER}-web.tar.gz"
+          test -s "$web"
+          tar -tzf "$web" >/dev/null
+          cp "$web" release-upload/
+
+          expected_desktop=(
+            "openpak-community-${VER}-linux-x86_64.AppImage"
+            "openpak-community-${VER}-linux-amd64.deb"
+            "openpak-community-${VER}-linux-x64.tar.gz"
+            "openpak-community-${VER}-linux-arm64.AppImage"
+            "openpak-community-${VER}-linux-arm64.deb"
+            "openpak-community-${VER}-linux-arm64.tar.gz"
+            "openpak-community-${VER}-win-x64.exe"
+            "openpak-community-${VER}-win-x64.zip"
+            "openpak-community-${VER}-win-arm64.exe"
+            "openpak-community-${VER}-win-arm64.zip"
+            "openpak-community-${VER}-mac-x64.dmg"
+            "openpak-community-${VER}-mac-x64.zip"
+            "openpak-community-${VER}-mac-arm64.dmg"
+            "openpak-community-${VER}-mac-arm64.zip"
+          )
+          for name in "${expected_desktop[@]}"; do
+            f="desktop-assets/${name}"
+            if [ ! -s "$f" ]; then
+              echo "::error::Missing expected desktop release asset: $name"
+              ls -la desktop-assets
+              exit 1
+            fi
+            cp "$f" release-upload/
+          done
+
+          (cd release-upload && sha256sum * > ../SHA256SUMS.txt)
+          mv SHA256SUMS.txt release-upload/SHA256SUMS.txt
+          cat release-upload/SHA256SUMS.txt
+
       - name: Publish only after every asset has uploaded
         if: env.DRY_RUN != 'true'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          files=(android-assets/app-*-release.apk desktop-assets/OpenPak-Community-*.zip)
-          test "${#files[@]}" -eq 8
-          gh release create "$GITHUB_REF_NAME" --verify-tag --draft --title "OpenPak Community Alpha · $GITHUB_REF_NAME" --notes-file "$RUNNER_TEMP/notes.md" "${files[@]}"
+          files=(release-upload/*)
+          test "${#files[@]}" -eq 19
+          gh release create "$GITHUB_REF_NAME" --verify-tag --draft --title "OpenPak Community · $GITHUB_REF_NAME" --notes-file "$RUNNER_TEMP/notes.md" "${files[@]}"
           gh release edit "$GITHUB_REF_NAME" --draft=false --latest

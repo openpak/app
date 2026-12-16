@@ -1,0 +1,63 @@
+appId: org.openpak.community
+productName: OpenPak Community
+copyright: Copyright © OpenPak
+npmRebuild: false
+
+directories:
+  output: release
+  buildResources: public
+
+files:
+  - dist/web/**/*
+  - dist-electron/**/*
+  - package.json
+  - "!node_modules/**/*"
+
+artifactName: openpak-community-${version}-${os}-${arch}.${ext}
+
+linux:
+  executableName: openpak-community
+  icon: public/app-icon.png
+  maintainer: OpenPak <tobagin@users.noreply.github.com>
+  vendor: OpenPak
+  syncDesktopName: true
+  category: Network;Chat;Game;
+  desktop:
+    entry:
+      Name: OpenPak Community
+      GenericName: Community Chat & Voice
+      Comment: OpenPak Community chat, friends, lobbies, and voice
+      StartupWMClass: openpak-community
+      Categories: Network;Chat;Game;
+      Terminal: "false"
+  target:
+    - AppImage
+    - tar.gz
+    - deb
+
+win:
+  icon: public/app-icon.ico
+  target:
+    - nsis
+    - zip
+
+nsis:
+  oneClick: false
+  allowToChangeInstallationDirectory: true
+  perMachine: false
+  createDesktopShortcut: true
+  createStartMenuShortcut: true
+
+mac:
+  category: public.app-category.social-networking
+  icon: public/app-icon.png
+  hardenedRuntime: true
+  gatekeeperAssess: false
+  target:
+    - dmg
+    - zip
+
+publish:
+  provider: github
+  owner: openpak
+  repo: app

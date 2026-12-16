@@ -1,8 +1,43 @@
-# Community renderer preview
+# OpenPak Community — Electron Desktop & Web Application
 
-React panels for the Community desktop experiment. They are separate from the Flutter release. Find players covers network totals, active games and live rooms. Conversation covers Community, OpenVerse and direct messages. Both accept an action dispatcher and a viewer object. Keep credentials outside the renderer and check authorization on every server action.
+Native-feeling Electron desktop client and shared React + TypeScript + Vite web application for OpenPak Community, backed directly by the OpenPak Go services (`https://openpak.org/api/v1/*`, `/api/v1/me/live`, `/api/v1/me/voice/ws`).
 
-Run `npm ci --ignore-scripts` followed by `npm run check` in this directory for strict type checking. There is no standalone launcher yet.
+The Flutter mobile app (`../lib`) and the operational Sharkord SDK v2 plugin (`plugin/` + `src/Plugin.tsx`) remain intact in this repository.
+
+## Development & running
+
+Use Node 22 from this directory:
+
+```bash
+npm ci
+npm run check          # strict TypeScript check (renderer + Electron main/preload)
+npm test               # Sharkord plugin tests + Vitest UI/integration tests
+npm run dev:web        # shared web frontend on http://localhost:5173 (proxies /api to openpak.org)
+npm run start:electron # compile Electron main/preload + renderer and launch desktop window
+```
+
+- Point the web dev server at a local `website` process with `OPENPAK_API_ORIGIN=http://127.0.0.1:20010 npm run dev:web`.
+- Run offline UI verification against synthetic data with `http://localhost:5173/?demo=1` or `OPENPAK_DEMO=1 npm run start:electron`.
+- Run Electron against Vite HMR with `VITE_DEV_SERVER_URL=http://localhost:5173 npx electron .`.
+
+## Packaging & updates
+
+`electron-builder.yml` packages installable desktop builds for Linux (`x64`/`arm64` AppImage, `.tar.gz`, `.deb`), Windows (`x64`/`arm64` NSIS installer & ZIP), and macOS (`x64`/`arm64` DMG & ZIP):
+
+```bash
+npm run build:web      # production shared web SPA in dist/web/
+npm run build:electron # compiled Electron main/preload (dist-electron/) + renderer (dist/web/)
+npm run pack:dir       # unpacked local desktop directory bundle in release/
+npm run pack:linux     # Linux packages
+npm run pack:win       # Windows packages
+npm run pack:mac       # macOS packages
+```
+
+The desktop shell enforces `contextIsolation: true`, `nodeIntegration: false`, `sandbox: true`, `webviewTag: false`, strict CSP headers, encrypted token persistence via Electron `safeStorage`, single-instance window focus, a system tray with unread indicator and voice shortcuts (with graceful fallback on trayless Linux desktops), optional Push-to-Talk (`F6`–`F9`), and SHA-256 verified GitHub Releases updates. Install `org.openpak.community.desktop` in `~/.local/share/applications/` for Linux desktop integration.
+
+## Community renderer preview (Sharkord plugin)
+
+React panels (`Lobbies.tsx`, `Calendar.tsx`, `Conversation.tsx`, `Plugin.tsx`) continue to power the Sharkord plugin without modification. Find players covers network totals, active games and live rooms. Conversation covers Community, OpenVerse and direct messages. Both accept an action dispatcher and a viewer object. Keep credentials outside the renderer and check authorization on every server action.
 
 ## Appearance
 

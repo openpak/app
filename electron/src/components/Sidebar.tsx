@@ -1,0 +1,833 @@
+import { useEffect, useMemo, useRef, useState } from 'react';
+import {
+  Activity,
+  AlertTriangle,
+  Bell,
+  Bug,
+  Calendar,
+  ChevronDown,
+  ChevronRight,
+  ClipboardList,
+  Cloud,
+  Eye,
+  Gamepad2,
+  Gift,
+  Hash,
+  Headphones,
+  HeadphoneOff,
+  LifeBuoy,
+  Lightbulb,
+  Lock,
+  LogOut,
+  MessageSquare,
+  Mic,
+  MicOff,
+  Moon,
+  PhoneOff,
+  Plus,
+  Radar,
+  ScrollText,
+  Search,
+  Settings,
+  Shield,
+  Sun,
+  Ticket,
+  UserCog,
+  Users,
+  X,
+} from 'lucide-react';
+import { useApp } from '../state/AppContext';
+import { useVoice } from '../state/VoiceContext';
+import type { PresenceMode } from '../api/types';
+import { GameArt, PLATFORM_CATALOGUE, UserAvatar } from './BrandIcons';
+
+const PRESENCE_OPTIONS: Array<{ mode: PresenceMode; label: string; dotClass: string }> = [
+  { mode: 'online', label: 'Online', dotClass: 'is-online' },
+  { mode: 'away', label: 'Away', dotClass: 'is-away' },
+  { mode: 'dnd', label: 'Do not disturb', dotClass: 'is-dnd' },
+  { mode: 'invisible', label: 'Invisible', dotClass: 'is-invisible' },
+];
+
+const STAFF_ITEMS: Array<{
+  tool: 'staff-chat' | 'tickets' | 'alerts' | 'logs' | 'moderation' | 'roles';
+  labelKey: 'staff.chat' | 'staff.tickets' | 'staff.alerts' | 'staff.logs' | 'staff.moderation' | 'staff.roles';
+  channelKey?: string;
+}> = [
+  { tool: 'staff-chat', labelKey: 'staff.chat', channelKey: 'staff' },
+  { tool: 'tickets', labelKey: 'staff.tickets', channelKey: 'tickets' },
+  { tool: 'alerts', labelKey: 'staff.alerts', channelKey: 'alerts' },
+  { tool: 'logs', labelKey: 'staff.logs', channelKey: 'logs' },
+  { tool: 'moderation', labelKey: 'staff.moderation', channelKey: 'moderation' },
+  { tool: 'roles', labelKey: 'staff.roles' },
+];
+
+export function Sidebar() {
+  const {
+    account,
+    route,
+    setRoute,
+    prefs,
+    updatePrefs,
+    t,
+    channels,
+    catalogue,
+    incomingRequests,
+    invitations,
+    rewardsReadyCount,
+    dmUnreadTotal,
+    activeRoomCount,
+    isStaff,
+    presenceMode,
+    effectiveStatus,
+    isIdle,
+    gameAudience,
+    setPresence,
+    setQuickSwitcherOpen,
+    setCataloguePickerMode,
+    setPreferencesOpen,
+    toggleSubscribedGame,
+    toggleSubscribedPlatform,
+    signOut,
+  } = useApp();
+  const voice = useVoice();
+
+  const [presenceMenuOpen, setPresenceMenuOpen] = useState(false);
+  const presenceRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    if (!presenceMenuOpen) return;
+    const onDocDown = (e: MouseEvent) => {
+      if (presenceRef.current && !presenceRef.current.contains(e.target as Node)) {
+        setPresenceMenuOpen(false);
+      }
+    };
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setPresenceMenuOpen(false);
+    };
+    document.addEventListener('mousedown', onDocDown);
+    window.addEventListener('keydown', onKey);
+    return () => {
+      document.removeEventListener('mousedown', onDocDown);
+      window.removeEventListener('keydown', onKey);
+    };
+  }, [presenceMenuOpen]);
+
+  const updatesUnread = useMemo(
+    () => channels.some((c) => c.name === 'updates' && c.unread && !c.muted),
+    [channels],
+  );
+
+  const communityChannels = useMemo(() => {
+    const languageNames = new Set([
+      'english',
+      'deutsch',
+      'espanol',
+      'español',
+      'francais',
+      'français',
+      'italiano',
+      'portugues',
+      'português',
+      'general',
+    ]);
+    return channels.filter(
+      (c) =>
+        c.category === 'community' &&
+        !c.private &&
+        languageNames.has(c.name.toLowerCase()),
+    );
+  }, [channels]);
+
+  const subscribedGamesList = useMemo(() => {
+    const byId = new Map(catalogue.filter((g) => Boolean(g.verse_url)).map((g) => [g.id, g]));
+    return prefs.subscribedGames
+      .map((id) => byId.get(id))
+      .filter((g): g is NonNullable<typeof g> => Boolean(g));
+  }, [catalogue, prefs.subscribedGames]);
+
+  const subscribedPlatformsList = useMemo(() => {
+    const bySlug = new Map(PLATFORM_CATALOGUE.map((p) => [p.slug, p]));
+    const chByName = new Map(channels.map((c) => [c.name, c]));
+    return prefs.subscribedPlatforms
+      .map((raw) => (raw === 'wiiu' ? 'wii-u' : raw === 'xbox360' ? 'xbox-360' : raw))
+      .filter((slug, idx, arr) => arr.indexOf(slug) === idx && (chByName.size === 0 || chByName.has(slug)))
+      .map((slug) => ({
+        slug,
+        info: bySlug.get(slug),
+        channel: chByName.get(slug),
+      }));
+  }, [channels, prefs.subscribedPlatforms]);
+
+  const troubleshootingChannels = useMemo(
+    () =>
+      channels.filter(
+        (c) =>
+          c.category === 'troubleshooting' ||
+          ['help', 'ayuda', 'ajuda'].includes(c.name.toLowerCase()),
+      ),
+    [channels],
+  );
+
+  const developmentChannels = useMemo(() => {
+    const order: Record<string, number> = { development: 0, suggestions: 1, bugs: 2 };
+    return channels
+      .filter(
+        (c) =>
+          c.category === 'development' ||
+          ['development', 'bugs', 'suggestions'].includes(c.name.toLowerCase()),
+      )
+      .sort((a, b) => {
+        const oa = order[a.name.toLowerCase()] ?? 10;
+        const ob = order[b.name.toLowerCase()] ?? 10;
+        return oa !== ob ? oa - ob : a.name.localeCompare(b.name);
+      });
+  }, [channels]);
+
+  const staffChannelMap = useMemo(() => {
+    const map = new Map<string, (typeof channels)[number]>();
+    for (const c of channels) {
+      if (c.category === 'staff') map.set(c.name, c);
+    }
+    return map;
+  }, [channels]);
+
+  const statusText = useMemo(() => {
+    if (presenceMode === 'online' && isIdle) return t('presence.awayAuto');
+    if (presenceMode === 'online') return t('presence.online');
+    if (presenceMode === 'away') return t('presence.away');
+    if (presenceMode === 'dnd') return t('presence.dnd');
+    return t('presence.invisible');
+  }, [isIdle, presenceMode, t]);
+
+  const isMac = typeof navigator !== 'undefined' && /mac/i.test(navigator.platform || navigator.userAgent);
+  const collapsed = prefs.navCollapsed;
+
+  const staffIcon = (tool: (typeof STAFF_ITEMS)[number]['tool']) => {
+    switch (tool) {
+      case 'staff-chat':
+        return <Hash size={15} />;
+      case 'tickets':
+        return <Ticket size={15} />;
+      case 'alerts':
+        return <AlertTriangle size={15} />;
+      case 'logs':
+        return <ClipboardList size={15} />;
+      case 'moderation':
+        return <Shield size={15} />;
+      case 'roles':
+        return <UserCog size={15} />;
+    }
+  };
+
+  return (
+    <aside className="app-sidebar" aria-label="Primary navigation">
+      <div className="app-sidebar-scroll">
+        <button
+          type="button"
+          className="app-sidebar-search-trigger"
+          onClick={() => setQuickSwitcherOpen(true)}
+          title="Quick switcher (Ctrl+K)"
+        >
+          <Search size={14} style={{ flexShrink: 0 }} />
+          <span>{t('nav.jumpTo')}</span>
+          <kbd className="app-kbd">{isMac ? '⌘K' : 'Ctrl+K'}</kbd>
+        </button>
+
+        {/* Main navigation shortcuts */}
+        <section className="app-nav-section" aria-label="Main navigation">
+          <div className="app-nav-section-head">
+            <button
+              type="button"
+              className="app-nav-section-toggle"
+              onClick={() => updatePrefs({ shortcutsCollapsed: !prefs.shortcutsCollapsed })}
+              aria-expanded={!prefs.shortcutsCollapsed}
+            >
+              {prefs.shortcutsCollapsed ? <ChevronRight size={12} /> : <ChevronDown size={12} />}
+              <span>{t('nav.main')}</span>
+            </button>
+          </div>
+
+          {(!prefs.shortcutsCollapsed || collapsed) && (
+            <>
+              <button
+                type="button"
+                className={`app-nav-item${route.kind === 'friends' ? ' is-active' : ''}`}
+                onClick={() => setRoute({ kind: 'friends' })}
+                title={t('nav.friends')}
+              >
+                <span className="app-nav-item-icon"><Users size={15} /></span>
+                <span className="app-nav-item-label">{t('nav.friends')}</span>
+                {(incomingRequests.length + invitations.length) > 0 && (
+                  <span className="app-nav-badge">{incomingRequests.length + invitations.length}</span>
+                )}
+              </button>
+
+              <button
+                type="button"
+                className={`app-nav-item${route.kind === 'dms' ? ' is-active' : ''}${dmUnreadTotal > 0 ? ' is-unread' : ''}`}
+                onClick={() => setRoute({ kind: 'dms' })}
+                title={t('nav.dms')}
+              >
+                <span className="app-nav-item-icon"><MessageSquare size={15} /></span>
+                <span className="app-nav-item-label">{t('nav.dms')}</span>
+                {dmUnreadTotal > 0 && <span className="app-nav-badge">{dmUnreadTotal}</span>}
+              </button>
+
+              <button
+                type="button"
+                className={`app-nav-item${route.kind === 'rules' ? ' is-active' : ''}`}
+                onClick={() => setRoute({ kind: 'rules' })}
+                title={t('nav.rules')}
+              >
+                <span className="app-nav-item-icon"><ScrollText size={15} /></span>
+                <span className="app-nav-item-label">{t('nav.rules')}</span>
+              </button>
+
+              <button
+                type="button"
+                className={`app-nav-item${route.kind === 'calendar' ? ' is-active' : ''}`}
+                onClick={() => setRoute({ kind: 'calendar' })}
+                title={t('nav.calendar')}
+              >
+                <span className="app-nav-item-icon"><Calendar size={15} /></span>
+                <span className="app-nav-item-label">{t('nav.calendar')}</span>
+              </button>
+
+              <button
+                type="button"
+                className={`app-nav-item${route.kind === 'updates' ? ' is-active' : ''}${updatesUnread ? ' is-unread' : ''}`}
+                onClick={() => setRoute({ kind: 'updates' })}
+                title={t('nav.updates')}
+              >
+                <span className="app-nav-item-icon"><Bell size={15} /></span>
+                <span className="app-nav-item-label">{t('nav.updates')}</span>
+                {updatesUnread && <span className="app-nav-dot" aria-label="Unread updates" />}
+              </button>
+
+              <button
+                type="button"
+                className={`app-nav-item${route.kind === 'status' ? ' is-active' : ''}`}
+                onClick={() => setRoute({ kind: 'status' })}
+                title={t('nav.status')}
+              >
+                <span className="app-nav-item-icon"><Activity size={15} /></span>
+                <span className="app-nav-item-label">{t('nav.status')}</span>
+              </button>
+
+              <button
+                type="button"
+                className={`app-nav-item${route.kind === 'reports' ? ' is-active' : ''}`}
+                onClick={() => setRoute({ kind: 'reports' })}
+                title={t('nav.games')}
+              >
+                <span className="app-nav-item-icon"><Gamepad2 size={15} /></span>
+                <span className="app-nav-item-label">{t('nav.games')}</span>
+              </button>
+
+              <button
+                type="button"
+                className={`app-nav-item${route.kind === 'find-players' ? ' is-active' : ''}`}
+                onClick={() => setRoute({ kind: 'find-players' })}
+                title={t('nav.lobbies')}
+              >
+                <span className="app-nav-item-icon"><Radar size={15} /></span>
+                <span className="app-nav-item-label">{t('nav.lobbies')}</span>
+                {activeRoomCount > 0 && <span className="app-nav-badge">{activeRoomCount}</span>}
+              </button>
+
+              <button
+                type="button"
+                className={`app-nav-item${route.kind === 'saves' ? ' is-active' : ''}`}
+                onClick={() => setRoute({ kind: 'saves' })}
+                title={t('nav.saves')}
+              >
+                <span className="app-nav-item-icon"><Cloud size={15} /></span>
+                <span className="app-nav-item-label">{t('nav.saves')}</span>
+              </button>
+
+              <button
+                type="button"
+                className={`app-nav-item${route.kind === 'rewards' ? ' is-active' : ''}`}
+                onClick={() => setRoute({ kind: 'rewards' })}
+                title={t('nav.rewards')}
+              >
+                <span className="app-nav-item-icon"><Gift size={15} /></span>
+                <span className="app-nav-item-label">{t('nav.rewards')}</span>
+                {rewardsReadyCount > 0 && <span className="app-nav-badge">{rewardsReadyCount}</span>}
+              </button>
+            </>
+          )}
+        </section>
+
+        {/* 1. Community */}
+        <section className="app-nav-section" aria-label="Community channels">
+          <div className="app-nav-section-head">
+            <span style={{ flex: 1 }}>{t('cat.community')}</span>
+          </div>
+          {communityChannels.map((ch) => {
+            const active = route.kind === 'channel' && route.channel === ch.name;
+            const unread = Boolean(ch.unread && !ch.muted);
+            return (
+              <button
+                key={ch.name}
+                type="button"
+                className={`app-nav-item${active ? ' is-active' : ''}${unread ? ' is-unread' : ''}${ch.muted ? ' is-muted' : ''}`}
+                onClick={() => setRoute({ kind: 'channel', channel: ch.name })}
+                title={`#${ch.name}`}
+              >
+                <span className="app-nav-item-icon">
+                  {ch.private ? <Lock size={14} /> : <Hash size={15} />}
+                </span>
+                <span className="app-nav-item-label">{ch.name}</span>
+                {unread && <span className="app-nav-dot" />}
+              </button>
+            );
+          })}
+        </section>
+
+        {/* 2. Games */}
+        <section className="app-nav-section" aria-label="Games">
+          <div className="app-nav-section-head">
+            <span style={{ flex: 1 }}>{t('cat.games')}</span>
+            <button
+              type="button"
+              className="app-nav-section-add"
+              onClick={() => setCataloguePickerMode('games')}
+              title={t('sidebar.addGames')}
+              aria-label={t('sidebar.addGames')}
+            >
+              <Plus size={13} />
+            </button>
+          </div>
+          {subscribedGamesList.length === 0 ? (
+            <div className="app-nav-empty">{t('sidebar.noGames')}</div>
+          ) : (
+            subscribedGamesList.map((g) => {
+              const active = route.kind === 'game' && route.gameId === g.id;
+              return (
+                <div key={g.id} style={{ position: 'relative', display: 'flex', alignItems: 'center' }}>
+                  <button
+                    type="button"
+                    className={`app-nav-item${active ? ' is-active' : ''}`}
+                    onClick={() => setRoute({ kind: 'game', gameId: g.id })}
+                    title={`${g.name} (${g.console})`}
+                  >
+                    <span className="app-nav-item-icon">
+                      <GameArt src={g.art_url} size={18} radius={4} />
+                    </span>
+                    <span className="app-nav-item-label">{g.name}</span>
+                    {!collapsed && (
+                      <span
+                        role="button"
+                        tabIndex={0}
+                        className="app-nav-remove"
+                        title={`Remove ${g.name}`}
+                        aria-label={`Remove ${g.name}`}
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          toggleSubscribedGame(g.id);
+                        }}
+                        onKeyDown={(e) => {
+                          if (e.key === 'Enter' || e.key === ' ') {
+                            e.preventDefault();
+                            e.stopPropagation();
+                            toggleSubscribedGame(g.id);
+                          }
+                        }}
+                      >
+                        <X size={12} />
+                      </span>
+                    )}
+                  </button>
+                </div>
+              );
+            })
+          )}
+        </section>
+
+        {/* 3. Platforms */}
+        <section className="app-nav-section" aria-label="Platforms">
+          <div className="app-nav-section-head">
+            <span style={{ flex: 1 }}>{t('cat.platforms')}</span>
+            <button
+              type="button"
+              className="app-nav-section-add"
+              onClick={() => setCataloguePickerMode('platforms')}
+              title={t('sidebar.addPlatforms')}
+              aria-label={t('sidebar.addPlatforms')}
+            >
+              <Plus size={13} />
+            </button>
+          </div>
+          {subscribedPlatformsList.length === 0 ? (
+            <div className="app-nav-empty">{t('sidebar.noPlatforms')}</div>
+          ) : (
+            subscribedPlatformsList.map(({ slug, info, channel }) => {
+              const active = route.kind === 'channel' && route.channel === slug;
+              const unread = Boolean(channel?.unread && !channel?.muted);
+              return (
+                <button
+                  key={slug}
+                  type="button"
+                  className={`app-nav-item${active ? ' is-active' : ''}${unread ? ' is-unread' : ''}${channel?.muted ? ' is-muted' : ''}`}
+                  onClick={() => setRoute({ kind: 'channel', channel: slug })}
+                  title={info?.name || `#${slug}`}
+                >
+                  <span className="app-nav-item-icon">
+                    {info?.icon ? (
+                      <img
+                        src={info.icon}
+                        alt=""
+                        width={15}
+                        height={15}
+                        style={{ objectFit: 'contain' }}
+                        onError={(e) => {
+                          (e.currentTarget as HTMLImageElement).style.display = 'none';
+                        }}
+                      />
+                    ) : (
+                      <Hash size={15} />
+                    )}
+                  </span>
+                  <span className="app-nav-item-label">{info?.name || slug}</span>
+                  {unread && <span className="app-nav-dot" />}
+                  {!collapsed && (
+                    <span
+                      role="button"
+                      tabIndex={0}
+                      className="app-nav-remove"
+                      title={`Remove ${info?.name || slug}`}
+                      aria-label={`Remove ${info?.name || slug}`}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        toggleSubscribedPlatform(slug);
+                      }}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter' || e.key === ' ') {
+                          e.preventDefault();
+                          e.stopPropagation();
+                          toggleSubscribedPlatform(slug);
+                        }
+                      }}
+                    >
+                      <X size={12} />
+                    </span>
+                  )}
+                </button>
+              );
+            })
+          )}
+        </section>
+
+        {/* 4. Voice channels */}
+        <section className="app-nav-section" aria-label="Voice channels">
+          <div className="app-nav-section-head">
+            <span style={{ flex: 1 }}>{t('cat.voice')}</span>
+          </div>
+          <button
+            type="button"
+            className={`app-nav-item${route.kind === 'voice' ? ' is-active' : ''}`}
+            onClick={() => setRoute({ kind: 'voice' })}
+            title={t('cat.voice')}
+          >
+            <span className="app-nav-item-icon"><Headphones size={15} /></span>
+            <span className="app-nav-item-label">{t('sidebar.voiceLobby')}</span>
+            {voice.room && <span className="app-nav-badge">Live</span>}
+          </button>
+        </section>
+
+        {/* 5. Troubleshooting */}
+        <section className="app-nav-section" aria-label="Troubleshooting">
+          <div className="app-nav-section-head">
+            <span style={{ flex: 1 }}>{t('cat.troubleshooting')}</span>
+          </div>
+          {troubleshootingChannels.map((ch) => {
+            const active = route.kind === 'channel' && route.channel === ch.name;
+            const unread = Boolean(ch.unread && !ch.muted);
+            return (
+              <button
+                key={ch.name}
+                type="button"
+                className={`app-nav-item${active ? ' is-active' : ''}${unread ? ' is-unread' : ''}${ch.muted ? ' is-muted' : ''}`}
+                onClick={() => setRoute({ kind: 'channel', channel: ch.name })}
+                title={`#${ch.name}`}
+              >
+                <span className="app-nav-item-icon"><Hash size={15} /></span>
+                <span className="app-nav-item-label">{ch.name}</span>
+                {unread && <span className="app-nav-dot" />}
+              </button>
+            );
+          })}
+          <button
+            type="button"
+            className={`app-nav-item${route.kind === 'support' ? ' is-active' : ''}`}
+            onClick={() => setRoute({ kind: 'support' })}
+            title={t('sidebar.privateTickets')}
+          >
+            <span className="app-nav-item-icon"><LifeBuoy size={15} /></span>
+            <span className="app-nav-item-label">{t('sidebar.privateTickets')}</span>
+          </button>
+        </section>
+
+        {/* 6. Development */}
+        {developmentChannels.length > 0 && (
+          <section className="app-nav-section" aria-label="Development">
+            <div className="app-nav-section-head">
+              <span style={{ flex: 1 }}>{t('cat.development')}</span>
+            </div>
+            {developmentChannels.map((ch) => {
+              const active = route.kind === 'channel' && route.channel === ch.name;
+              const unread = Boolean(ch.unread && !ch.muted);
+              return (
+                <button
+                  key={ch.name}
+                  type="button"
+                  className={`app-nav-item${active ? ' is-active' : ''}${unread ? ' is-unread' : ''}${ch.muted ? ' is-muted' : ''}`}
+                  onClick={() => setRoute({ kind: 'channel', channel: ch.name })}
+                  title={`#${ch.name}`}
+                >
+                  <span className="app-nav-item-icon">
+                    {ch.name === 'suggestions' ? (
+                      <Lightbulb size={15} />
+                    ) : ch.name === 'bugs' ? (
+                      <Bug size={15} />
+                    ) : ch.private && ch.name !== 'development' ? (
+                      <Lock size={14} />
+                    ) : (
+                      <Hash size={15} />
+                    )}
+                  </span>
+                  <span className="app-nav-item-label">{ch.name}</span>
+                  {unread && <span className="app-nav-dot" />}
+                </button>
+              );
+            })}
+          </section>
+        )}
+
+        {/* 7. Staff (visible only when isStaff) */}
+        {isStaff && (
+          <section className="app-nav-section" aria-label="Staff">
+            <div className="app-nav-section-head">
+              <span style={{ flex: 1 }}>{t('cat.staff')}</span>
+            </div>
+            {STAFF_ITEMS.map((item) => {
+              const active = route.kind === 'staff' && route.tool === item.tool;
+              const ch = item.channelKey ? staffChannelMap.get(item.channelKey) : undefined;
+              const count =
+                item.tool === 'tickets'
+                  ? ch?.pending || 0
+                  : item.tool === 'alerts' || item.tool === 'moderation'
+                    ? ch?.reports || 0
+                    : 0;
+              const label = t(item.labelKey);
+              return (
+                <button
+                  key={item.tool}
+                  type="button"
+                  className={`app-nav-item${active ? ' is-active' : ''}`}
+                  onClick={() => setRoute({ kind: 'staff', tool: item.tool })}
+                  title={label}
+                >
+                  <span className="app-nav-item-icon">{staffIcon(item.tool)}</span>
+                  <span className="app-nav-item-label">{label}</span>
+                  {count > 0 && <span className="app-nav-badge is-alert">{count}</span>}
+                </button>
+              );
+            })}
+          </section>
+        )}
+      </div>
+
+      {/* Persistent Voice Dock */}
+      {voice.room && (
+        <div className="app-voice-dock" aria-label="Active voice session">
+          {collapsed ? (
+            <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 4 }}>
+              <button
+                type="button"
+                className="icon-btn is-active"
+                onClick={() => setRoute({ kind: 'voice' })}
+                title={`Return to ${voice.room.title || voice.room.code}`}
+              >
+                <Headphones size={15} />
+              </button>
+              <button
+                type="button"
+                className={`icon-btn${voice.muted ? ' is-danger' : ''}`}
+                onClick={voice.toggleMute}
+                title={voice.muted ? 'Unmute' : 'Mute'}
+              >
+                {voice.muted ? <MicOff size={15} /> : <Mic size={15} />}
+              </button>
+              <button
+                type="button"
+                className="icon-btn is-danger"
+                onClick={voice.leaveRoom}
+                title="Leave voice"
+              >
+                <PhoneOff size={15} />
+              </button>
+            </div>
+          ) : (
+            <>
+              <div className="app-voice-dock-top">
+                <button
+                  type="button"
+                  className="app-voice-dock-status"
+                  onClick={() => setRoute({ kind: 'voice' })}
+                  title="Return to voice"
+                >
+                  <strong>{voice.status === 'connecting' ? 'Connecting...' : 'Voice connected'}</strong>
+                  <small>
+                    {voice.room.title || voice.room.code} · {voice.peers.length + 1} in room
+                  </small>
+                </button>
+                <button
+                  type="button"
+                  className="btn btn-sm"
+                  onClick={() => setRoute({ kind: 'voice' })}
+                  style={{ padding: '3px 7px', fontSize: 11.5 }}
+                >
+                  Return
+                </button>
+              </div>
+              <div className="app-voice-dock-controls">
+                <button
+                  type="button"
+                  className={`icon-btn${voice.muted ? ' is-danger' : ''}`}
+                  onClick={voice.toggleMute}
+                  title={voice.muted ? 'Unmute microphone' : 'Mute microphone'}
+                  aria-label={voice.muted ? 'Unmute microphone' : 'Mute microphone'}
+                >
+                  {voice.muted ? <MicOff size={15} /> : <Mic size={15} />}
+                </button>
+                <button
+                  type="button"
+                  className={`icon-btn${voice.deafened ? ' is-danger' : ''}`}
+                  onClick={voice.toggleDeafen}
+                  title={voice.deafened ? 'Undeafen' : 'Deafen'}
+                  aria-label={voice.deafened ? 'Undeafen' : 'Deafen'}
+                >
+                  {voice.deafened ? <HeadphoneOff size={15} /> : <Headphones size={15} />}
+                </button>
+                <button
+                  type="button"
+                  className="icon-btn is-danger"
+                  onClick={voice.leaveRoom}
+                  title="Leave voice room"
+                  aria-label="Leave voice room"
+                  style={{ marginLeft: 'auto' }}
+                >
+                  <PhoneOff size={15} />
+                </button>
+              </div>
+            </>
+          )}
+        </div>
+      )}
+
+      {/* Current-User Presence Strip */}
+      <div className="app-user-strip" ref={presenceRef}>
+        {presenceMenuOpen && (
+          <div className="popover-menu" role="menu" aria-label="Presence options">
+            <div style={{ padding: '4px 8px', fontSize: 10.5, fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.04em', color: 'var(--text-faint)' }}>
+              Status
+            </div>
+            {PRESENCE_OPTIONS.map((opt) => (
+              <button
+                key={opt.mode}
+                type="button"
+                role="menuitemradio"
+                aria-checked={presenceMode === opt.mode}
+                className={`popover-item${presenceMode === opt.mode ? ' is-active' : ''}`}
+                onClick={() => {
+                  void setPresence(opt.mode);
+                  setPresenceMenuOpen(false);
+                }}
+              >
+                <span
+                  className={`avatar-status-dot ${opt.dotClass}`}
+                  style={{ position: 'static', border: 0, width: 8, height: 8 }}
+                />
+                <span>{opt.label}</span>
+              </button>
+            ))}
+
+            <div style={{ height: 1, background: 'var(--border-subtle)', margin: '4px 0' }} />
+
+            <button
+              type="button"
+              role="menuitem"
+              className="popover-item"
+              onClick={() => {
+                setPresenceMenuOpen(false);
+                setPreferencesOpen(true);
+              }}
+            >
+              <Eye size={14} />
+              <span style={{ flex: 1 }}>Game visibility</span>
+              <span className="badge" style={{ textTransform: 'capitalize' }}>
+                {gameAudience}
+              </span>
+            </button>
+
+            <button
+              type="button"
+              role="menuitem"
+              className="popover-item"
+              style={{ color: 'var(--danger)' }}
+              onClick={() => {
+                setPresenceMenuOpen(false);
+                void signOut();
+              }}
+            >
+              <LogOut size={14} />
+              <span>Sign out</span>
+            </button>
+          </div>
+        )}
+
+        <button
+          type="button"
+          className="app-user-trigger"
+          onClick={() => setPresenceMenuOpen((o) => !o)}
+          aria-expanded={presenceMenuOpen}
+          title={account ? `@${account.handle} — ${statusText}` : 'Status'}
+        >
+          <UserAvatar
+            label={account?.handle || account?.display_name || '?'}
+            url={account?.avatar_url}
+            size={30}
+            status={effectiveStatus}
+          />
+          <span className="app-user-meta">
+            <strong>@{account?.handle || 'player'}</strong>
+            <small>{statusText}</small>
+          </span>
+        </button>
+
+        <div style={{ display: 'flex', alignItems: 'center', gap: 2, flexDirection: collapsed ? 'column' : 'row' }}>
+          <button
+            type="button"
+            className="icon-btn"
+            onClick={() => updatePrefs({ theme: prefs.theme === 'dark' ? 'light' : 'dark' })}
+            title={prefs.theme === 'dark' ? 'Switch to light theme' : 'Switch to dark theme'}
+            aria-label={prefs.theme === 'dark' ? 'Switch to light theme' : 'Switch to dark theme'}
+          >
+            {prefs.theme === 'dark' ? <Sun size={15} /> : <Moon size={15} />}
+          </button>
+          <button
+            type="button"
+            className="icon-btn"
+            onClick={() => setPreferencesOpen(true)}
+            title="Preferences"
+            aria-label="Preferences"
+          >
+            <Settings size={15} />
+          </button>
+        </div>
+      </div>
+    </aside>
+  );
+}

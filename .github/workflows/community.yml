@@ -75,6 +75,7 @@ jobs:
       apple_silicon: ${{ inputs.apple_silicon || false }}
 
   desktop:
+    if: ${{ github.event_name == 'workflow_dispatch' || inputs.desktop_only }}
     strategy:
       fail-fast: false
       matrix:

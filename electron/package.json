@@ -1,11 +1,29 @@
 {
   "name": "openpak-community-desktop",
   "private": true,
-  "version": "0.37.1-preview.1",
+  "version": "0.38.0",
+  "description": "OpenPak Community desktop and web application",
+  "homepage": "https://openpak.org",
+  "desktopName": "org.openpak.community.desktop",
+  "author": "tobagin <tobagin@users.noreply.github.com>",
+  "license": "AGPL-3.0-only",
+  "main": "dist-electron/main.js",
   "scripts": {
-    "check": "tsc --noEmit",
+    "dev": "vite",
+    "dev:web": "vite --port 5173",
+    "build:web": "vite build",
+    "build:electron": "tsc -p tsconfig.electron.json && vite build --base=./",
+    "build": "npm run build:electron",
+    "start:electron": "npm run build:electron && electron .",
+    "check": "tsc --noEmit && tsc -p tsconfig.electron.json --noEmit",
     "plugin": "node plugin/build.mjs",
-    "test": "node --test plugin/*.test.mjs"
+    "test:plugin": "node --test plugin/*.test.mjs",
+    "test:ui": "vitest run",
+    "test": "node --test plugin/*.test.mjs && vitest run",
+    "pack:dir": "npm run build:electron && electron-builder --dir",
+    "pack:linux": "npm run build:electron && electron-builder --linux",
+    "pack:win": "npm run build:electron && electron-builder --win",
+    "pack:mac": "npm run build:electron && electron-builder --mac"
   },
   "dependencies": {
     "lucide-react": "1.92.0",
@@ -13,10 +31,19 @@
     "react-dom": "19.3.1"
   },
   "devDependencies": {
+    "@testing-library/jest-dom": "^6.9.1",
+    "@testing-library/react": "^16.3.2",
+    "@types/node": "^22.20.8",
     "@types/react": "19.3.4",
     "@types/react-dom": "19.3.0",
+    "@vitejs/plugin-react": "6.3.1",
+    "electron": "45.7.0",
+    "electron-builder": "26.18.0",
     "esbuild": "0.28.2",
+    "jsdom": "^29.0.2",
+    "playwright-core": "^1.59.1",
     "typescript": "7.0.2",
-    "vite": "8.4.4"
+    "vite": "8.4.4",
+    "vitest": "5.1.2"
   }
 }

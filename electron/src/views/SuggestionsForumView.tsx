@@ -1,0 +1,974 @@
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type KeyboardEvent,
+} from 'react';
+import {
+  AlertCircle,
+  ArrowLeft,
+  ArrowUp,
+  Clock,
+  Flame,
+  Lightbulb,
+  MessageSquare,
+  Plus,
+  RefreshCw,
+  Search,
+  Send,
+  Trash2,
+  X,
+} from 'lucide-react';
+import type { CommunityPost, VerseFeed, VersePost } from '../api/types';
+import { PakkaBadge, UserAvatar } from '../components/BrandIcons';
+import { FormattedText } from '../components/RichMessage';
+import { useApp } from '../state/AppContext';
+import './gaming.css';
+
+const SUGGESTION_TAGS = ['Feature', 'UI / UX', 'Game', 'Emulator', 'Network'] as const;
+
+interface SuggestionTopic {
+  id: string;
+  rawId: number | string;
+  tag: string | null;
+  title: string;
+  body: string;
+  author: string;
+  authorId: string;
+  avatarUrl: string | null;
+  official: boolean;
+  created: string;
+  votes: number;
+  voted: boolean;
+  replyCount: number;
+  canDelete: boolean;
+}
+
+interface SuggestionReply {
+  id: string;
+  author: string;
+  authorId: string;
+  avatarUrl: string | null;
+  official: boolean;
+  body: string;
+  created: string;
+}
+
+const VERSE_ORIGIN = 'https://verse.openpak.org';
+
+function makeNonce(): string {
+  if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
+    return crypto.randomUUID();
+  }
+  return `sug-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
+}
+
+function parseTopicText(raw: string): { tag: string | null; title: string; body: string } {
+  const cleaned = String(raw || '').trim();
+  if (!cleaned) return { tag: null, title: 'Untitled suggestion', body: '' };
+  const lines = cleaned.split(/\r?\n/);
+  const firstLine = lines[0].trim();
+  let title = firstLine
+    .replace(/^#{1,3}\s+/, '')
+    .replace(/^\*\*(.+)\*\*$/, '$1')
+    .trim();
+  let tag: string | null = null;
+  const tagMatch = title.match(/^\[([A-Za-z0-9 /_-]{2,20})\]\s*(.+)$/);
+  if (tagMatch) {
+    tag = tagMatch[1].trim();
+    title = tagMatch[2].trim();
+  }
+  const rest = lines.slice(1).join('\n').trim();
+  return {
+    tag,
+    title: title || 'Untitled suggestion',
+    body: rest,
+  };
+}
+
+function formatTime(iso?: string): string {
+  if (!iso) return '';
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return '';
+  return d.toLocaleString(undefined, {
+    month: 'short',
+    day: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
+  });
+}
+
+function resolveVerseAvatar(raw?: string | null): string | null {
+  if (!raw || typeof raw !== 'string') return null;
+  const trimmed = raw.trim();
+  if (!trimmed || /[\s\\]/.test(trimmed) || trimmed.startsWith('//')) return null;
+  if (/^\/(cdn|avatars|static)\//.test(trimmed)) return `${VERSE_ORIGIN}${trimmed}`;
+  if (trimmed.startsWith('/media/')) return `https://openpak.org${trimmed}`;
+  try {
+    const parsed = new URL(trimmed);
+    if (parsed.origin === VERSE_ORIGIN || parsed.origin === 'https://openpak.org') {
+      return parsed.toString();
+    }
+  } catch {
+    return null;
+  }
+  return null;
+}
+
+export function SuggestionsForumView() {
+  const {
+    client,
+    account,
+    channels,
+    members,
+    setProfilePopover,
+    subscribeLive,
+    refreshCommunity,
+  } = useApp();
+
+  const channelMeta = useMemo(
+    () => channels.find((c) => c.name === 'suggestions'),
+    [channels],
+  );
+  const isVerse = Boolean(channelMeta?.verse_url && channelMeta.history !== false);
+
+  const { memberMap, memberByHandle } = useMemo(() => {
+    const byId = new Map<string, { handle: string; avatar_url?: string }>();
+    const byHandle = new Map<string, { account_id: string; avatar_url?: string }>();
+    for (const m of members) {
+      byId.set(m.account_id, { handle: m.handle, avatar_url: m.avatar_url });
+      if (m.handle) {
+        byHandle.set(m.handle.replace(/^@+/, '').toLowerCase(), {
+          account_id: m.account_id,
+          avatar_url: m.avatar_url,
+        });
+      }
+    }
+    return { memberMap: byId, memberByHandle: byHandle };
+  }, [members]);
+
+  // Feed state
+  const [sort, setSort] = useState<'newest' | 'votes'>('newest');
+  const [tagFilter, setTagFilter] = useState<string>('all');
+  const [query, setQuery] = useState('');
+  const [chatPosts, setChatPosts] = useState<CommunityPost[]>([]);
+  const [verseFeed, setVerseFeed] = useState<VerseFeed | null>(null);
+  const [verseThreadPosts, setVerseThreadPosts] = useState<VersePost[] | null>(null);
+  const [activeTopicId, setActiveTopicId] = useState<string | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  // New suggestion modal
+  const [createOpen, setCreateOpen] = useState(false);
+  const [newTag, setNewTag] = useState<string>('Feature');
+  const [newTitle, setNewTitle] = useState('');
+  const [newBody, setNewBody] = useState('');
+  const [creating, setCreating] = useState(false);
+  const [createError, setCreateError] = useState<string | null>(null);
+
+  // Reply state
+  const [replyDraft, setReplyDraft] = useState('');
+  const [replying, setReplying] = useState(false);
+  const [replyError, setReplyError] = useState<string | null>(null);
+  const [votingId, setVotingId] = useState<string | null>(null);
+
+  const reqSeqRef = useRef(0);
+
+  const loadBoard = useCallback(
+    async (background = false) => {
+      const seq = ++reqSeqRef.current;
+      if (background) setRefreshing(true);
+      else setLoading(true);
+      setError(null);
+      try {
+        if (isVerse) {
+          const data = await client.verse({
+            channel: 'suggestions',
+            action: sort === 'votes' ? 'popular' : 'fresh',
+            page: 1,
+          });
+          if (seq !== reqSeqRef.current) return;
+          setVerseFeed(data);
+        } else {
+          const snap = await client.community({ action: 'list', channel: 'suggestions' });
+          if (seq !== reqSeqRef.current) return;
+          setChatPosts(snap.posts ?? []);
+          const ch = snap.channels?.find((c) => c.name === 'suggestions');
+          if (ch?.unread) {
+            const maxId = (snap.posts ?? []).reduce((m, p) => Math.max(m, p.id), 0);
+            if (maxId > 0) {
+              client
+                .community({ action: 'read', channel: 'suggestions', post: maxId })
+                .then(() => refreshCommunity())
+                .catch(() => {});
+            }
+          }
+        }
+      } catch (err: any) {
+        if (seq === reqSeqRef.current) {
+          setError(err?.message || 'Could not load suggestions.');
+        }
+      } finally {
+        if (seq === reqSeqRef.current) {
+          setLoading(false);
+          setRefreshing(false);
+        }
+      }
+    },
+    [client, isVerse, refreshCommunity, sort],
+  );
+
+  const loadVerseThread = useCallback(
+    async (topicId: string) => {
+      if (!isVerse) return;
+      try {
+        const data = await client.verse({
+          channel: 'suggestions',
+          action: 'thread',
+          post: topicId,
+          page: 1,
+        });
+        setVerseThreadPosts(data.posts ?? []);
+      } catch (err: any) {
+        setReplyError(err?.message || 'Could not load discussion thread.');
+      }
+    },
+    [client, isVerse],
+  );
+
+  useEffect(() => {
+    void loadBoard(false);
+  }, [loadBoard]);
+
+  useEffect(() => {
+    if (isVerse && activeTopicId) {
+      setVerseThreadPosts(null);
+      void loadVerseThread(activeTopicId);
+    }
+  }, [activeTopicId, isVerse, loadVerseThread]);
+
+  useEffect(() => {
+    return subscribeLive((ev) => {
+      if (ev.kind === 'channel' || ev.kind === 'verse') {
+        void loadBoard(true);
+        if (isVerse && activeTopicId) void loadVerseThread(activeTopicId);
+      }
+    });
+  }, [activeTopicId, isVerse, loadBoard, loadVerseThread, subscribeLive]);
+
+  const canWrite = isVerse
+    ? verseFeed?.writable !== false
+    : channelMeta?.write !== false;
+
+  const resolveAuthorAvatar = useCallback(
+    (rawAvatar: string | null | undefined, handleOrId: string): string | null => {
+      const direct = resolveVerseAvatar(rawAvatar);
+      if (direct) return direct;
+      const clean = handleOrId.replace(/^@+/, '').toLowerCase();
+      const byId = memberMap.get(handleOrId);
+      if (byId?.avatar_url) return client.mediaUrl(byId.avatar_url);
+      const byH = memberByHandle.get(clean);
+      if (byH?.avatar_url) return client.mediaUrl(byH.avatar_url);
+      if (
+        account &&
+        (account.account_id === handleOrId ||
+          (account.handle && account.handle.replace(/^@+/, '').toLowerCase() === clean))
+      ) {
+        return client.mediaUrl(account.avatar_url);
+      }
+      return null;
+    },
+    [account, client, memberByHandle, memberMap],
+  );
+
+  // Build normalized topics & reply maps
+  const { topics, chatRepliesByRoot } = useMemo(() => {
+    if (isVerse) {
+      const list: SuggestionTopic[] = (verseFeed?.posts ?? []).map((p) => {
+        const parsed = parseTopicText(p.body || '');
+        const cleanAuthor = String(p.author || '').replace(/^@+/, '');
+        return {
+          id: String(p.id),
+          rawId: p.id,
+          tag: parsed.tag,
+          title: parsed.title,
+          body: parsed.body,
+          author: p.official ? cleanAuthor || 'Pakka' : `@${cleanAuthor || 'member'}`,
+          authorId: memberByHandle.get(cleanAuthor.toLowerCase())?.account_id ?? cleanAuthor,
+          avatarUrl: resolveAuthorAvatar(p.avatar, cleanAuthor),
+          official: Boolean(p.official),
+          created: p.created || '',
+          votes: Number(p.yeahs ?? 0),
+          voted: Boolean(p.yeahed),
+          replyCount: Number(p.replies ?? 0),
+          canDelete: Boolean(p.canDelete),
+        };
+      });
+      return { topics: list, chatRepliesByRoot: new Map<string, SuggestionReply[]>() };
+    }
+
+    const byId = new Map<number, CommunityPost>();
+    for (const p of chatPosts) byId.set(p.id, p);
+
+    const repliesMap = new Map<string, SuggestionReply[]>();
+    const roots: CommunityPost[] = [];
+
+    for (const p of chatPosts) {
+      if (p.removed) continue;
+      const replyRef = Number(p.reply_to ?? (p as any).reply ?? 0);
+      if (replyRef > 0 && byId.has(replyRef)) {
+        // Walk up to root topic if reply targets another reply
+        let rootId = replyRef;
+        let guard = 0;
+        while (guard++ < 8) {
+          const parent = byId.get(rootId);
+          const parentRef = Number(parent?.reply_to ?? (parent as any)?.reply ?? 0);
+          if (parentRef > 0 && byId.has(parentRef)) rootId = parentRef;
+          else break;
+        }
+        const m = memberMap.get(p.author);
+        const handle = p.handle || m?.handle || '';
+        const list = repliesMap.get(String(rootId)) ?? [];
+        list.push({
+          id: String(p.id),
+          author: p.official ? 'Pakka' : handle ? `@${handle.replace(/^@+/, '')}` : 'Community member',
+          authorId: p.author,
+          avatarUrl: resolveAuthorAvatar(p.avatar_url || m?.avatar_url, handle || p.author),
+          official: Boolean(p.official),
+          body: p.body,
+          created: p.created || p.at || '',
+        });
+        repliesMap.set(String(rootId), list);
+      } else {
+        roots.push(p);
+      }
+    }
+
+    const list: SuggestionTopic[] = roots.map((p) => {
+      const parsed = parseTopicText(p.body || '');
+      const m = memberMap.get(p.author);
+      const handle = p.handle || m?.handle || '';
+      const replyList = repliesMap.get(String(p.id)) ?? [];
+      return {
+        id: String(p.id),
+        rawId: p.id,
+        tag: parsed.tag,
+        title: parsed.title,
+        body: parsed.body,
+        author: p.official ? 'Pakka' : handle ? `@${handle.replace(/^@+/, '')}` : 'Community member',
+        authorId: p.author,
+        avatarUrl: resolveAuthorAvatar(p.avatar_url || m?.avatar_url, handle || p.author),
+        official: Boolean(p.official),
+        created: p.created || p.at || '',
+        votes: Number(p.likes ?? 0),
+        voted: Boolean(p.liked),
+        replyCount: replyList.length,
+        canDelete: Boolean(account && (p.author === account.account_id || channelMeta?.manage)),
+      };
+    });
+
+    return { topics: list, chatRepliesByRoot: repliesMap };
+  }, [account, channelMeta?.manage, chatPosts, isVerse, memberByHandle, memberMap, resolveAuthorAvatar, verseFeed?.posts]);
+
+  const visibleTopics = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    const filtered = topics.filter((t) => {
+      if (tagFilter !== 'all' && (t.tag || '').toLowerCase() !== tagFilter.toLowerCase()) {
+        return false;
+      }
+      if (!q) return true;
+      return (
+        t.title.toLowerCase().includes(q) ||
+        t.body.toLowerCase().includes(q) ||
+        t.author.toLowerCase().includes(q) ||
+        (t.tag || '').toLowerCase().includes(q)
+      );
+    });
+
+    return [...filtered].sort((a, b) => {
+      if (sort === 'votes' && b.votes !== a.votes) return b.votes - a.votes;
+      const ta = new Date(a.created || 0).getTime();
+      const tb = new Date(b.created || 0).getTime();
+      return tb - ta;
+    });
+  }, [query, sort, tagFilter, topics]);
+
+  const activeTopic = useMemo(
+    () => (activeTopicId ? topics.find((t) => t.id === activeTopicId) ?? null : null),
+    [activeTopicId, topics],
+  );
+
+  const activeReplies = useMemo<SuggestionReply[]>(() => {
+    if (!activeTopicId) return [];
+    if (isVerse) {
+      return (verseThreadPosts ?? [])
+        .filter((p) => String(p.id) !== activeTopicId)
+        .map((p) => {
+          const clean = String(p.author || '').replace(/^@+/, '');
+          return {
+            id: String(p.id),
+            author: p.official ? clean || 'Pakka' : `@${clean || 'member'}`,
+            authorId: clean,
+            avatarUrl: resolveVerseAvatar(p.avatar),
+            official: Boolean(p.official),
+            body: p.body || '',
+            created: p.created || '',
+          };
+        });
+    }
+    return chatRepliesByRoot.get(activeTopicId) ?? [];
+  }, [activeTopicId, chatRepliesByRoot, isVerse, verseThreadPosts]);
+
+  const handleToggleVote = async (topic: SuggestionTopic) => {
+    if (votingId) return;
+    setVotingId(topic.id);
+    try {
+      if (isVerse) {
+        await client.verse({
+          channel: 'suggestions',
+          action: topic.voted ? 'unyeah' : 'yeah',
+          post: topic.id,
+        });
+      } else {
+        await client.community({
+          action: topic.voted ? 'unlike' : 'like',
+          channel: 'suggestions',
+          post: Number(topic.rawId),
+        });
+      }
+      await loadBoard(true);
+    } catch {
+      // ignore transient vote failure
+    } finally {
+      setVotingId(null);
+    }
+  };
+
+  const handleCreateSuggestion = async () => {
+    const title = newTitle.trim();
+    const details = newBody.trim();
+    if (!title || creating) return;
+
+    const heading = newTag ? `[${newTag}] ${title}` : title;
+    const combined = details ? `**${heading}**\n\n${details}` : `**${heading}**`;
+    const maxLen = isVerse ? 280 : 1000;
+    if (Array.from(combined).length > maxLen) {
+      setCreateError(`Suggestion must be ${maxLen} characters or shorter.`);
+      return;
+    }
+
+    setCreating(true);
+    setCreateError(null);
+    try {
+      if (isVerse) {
+        await client.verse({
+          channel: 'suggestions',
+          action: 'post',
+          body: combined,
+          spoiler: false,
+        });
+      } else {
+        await client.community({
+          action: 'send',
+          channel: 'suggestions',
+          body: combined,
+          nonce: makeNonce(),
+        });
+      }
+      setNewTitle('');
+      setNewBody('');
+      setCreateOpen(false);
+      await loadBoard(false);
+    } catch (err: any) {
+      setCreateError(err?.message || 'Could not post suggestion.');
+    } finally {
+      setCreating(false);
+    }
+  };
+
+  const handleSendReply = async () => {
+    if (!activeTopic || !replyDraft.trim() || replying) return;
+    setReplying(true);
+    setReplyError(null);
+    try {
+      if (isVerse) {
+        await client.verse({
+          channel: 'suggestions',
+          action: 'reply',
+          post: activeTopic.id,
+          body: replyDraft.trim(),
+          spoiler: false,
+        });
+        setReplyDraft('');
+        await Promise.all([loadVerseThread(activeTopic.id), loadBoard(true)]);
+      } else {
+        await client.community({
+          action: 'send',
+          channel: 'suggestions',
+          body: replyDraft.trim(),
+          post: Number(activeTopic.rawId),
+          nonce: makeNonce(),
+        });
+        setReplyDraft('');
+        await loadBoard(true);
+      }
+    } catch (err: any) {
+      setReplyError(err?.message || 'Could not post reply.');
+    } finally {
+      setReplying(false);
+    }
+  };
+
+  const handleDeleteTopic = async (topic: SuggestionTopic) => {
+    try {
+      if (isVerse) {
+        await client.verse({
+          channel: 'suggestions',
+          action: 'delete',
+          post: topic.id,
+        });
+      } else {
+        await client.community({
+          action: 'remove',
+          channel: 'suggestions',
+          post: Number(topic.rawId),
+        });
+      }
+      if (activeTopicId === topic.id) setActiveTopicId(null);
+      await loadBoard(true);
+    } catch (err: any) {
+      setError(err?.message || 'Could not delete suggestion.');
+    }
+  };
+
+  const handleReplyKeyDown = (e: KeyboardEvent<HTMLTextAreaElement>) => {
+    if (e.key === 'Enter' && !e.shiftKey) {
+      e.preventDefault();
+      void handleSendReply();
+    }
+  };
+
+  // Topic Thread Detail View
+  if (activeTopic) {
+    return (
+      <section className="gm-view" aria-label="Suggestion discussion">
+        <div className="gm-toolbar">
+          <button
+            type="button"
+            className="btn btn-sm btn-ghost"
+            onClick={() => {
+              setActiveTopicId(null);
+              setReplyDraft('');
+              setReplyError(null);
+            }}
+          >
+            <ArrowLeft size={13} /> Back to suggestions
+          </button>
+
+          <div className="gm-toolbar-spacer" />
+
+          <button
+            type="button"
+            className={`gm-vote-btn ${activeTopic.voted ? 'is-works-active' : ''}`}
+            disabled={votingId === activeTopic.id}
+            onClick={() => void handleToggleVote(activeTopic)}
+          >
+            <ArrowUp size={13} />
+            Upvote · {activeTopic.votes}
+          </button>
+
+          {activeTopic.canDelete && (
+            <button
+              type="button"
+              className="icon-btn"
+              title="Delete suggestion"
+              aria-label="Delete suggestion"
+              onClick={() => void handleDeleteTopic(activeTopic)}
+            >
+              <Trash2 size={14} />
+            </button>
+          )}
+        </div>
+
+        <div className="gm-scroll">
+          <div className="gm-inner">
+            <article className="gm-forum-hero">
+              <div className="gm-verse-post-head">
+                <UserAvatar
+                  label={activeTopic.author}
+                  url={activeTopic.avatarUrl}
+                  size={24}
+                  isPakka={activeTopic.official}
+                />
+                <strong style={{ fontSize: 13 }}>{activeTopic.author}</strong>
+                {activeTopic.official && <PakkaBadge />}
+                {activeTopic.created && (
+                  <span className="gm-verse-time">{formatTime(activeTopic.created)}</span>
+                )}
+              </div>
+              <h2 className="gm-forum-hero-title">{activeTopic.title}</h2>
+              {activeTopic.body && (
+                <div className="gm-verse-body">
+                  <FormattedText text={activeTopic.body} />
+                </div>
+              )}
+            </article>
+
+            <div className="gm-section-head">
+              <span>Discussion ({activeReplies.length})</span>
+            </div>
+
+            {activeReplies.length === 0 ? (
+              <div className="empty-state" style={{ minHeight: 140 }}>
+                <MessageSquare size={20} />
+                <strong>No replies yet</strong>
+                <p>Share feedback or build on this idea below.</p>
+              </div>
+            ) : (
+              <div className="gm-verse-feed">
+                {activeReplies.map((r) => (
+                  <article key={r.id} className="gm-verse-post">
+                    <UserAvatar
+                      label={r.author}
+                      url={r.avatarUrl}
+                      size={28}
+                      isPakka={r.official}
+                    />
+                    <div className="gm-verse-post-main">
+                      <div className="gm-verse-post-head">
+                        <strong style={{ fontSize: 13 }}>{r.author}</strong>
+                        {r.official && <PakkaBadge />}
+                        {r.created && <span className="gm-verse-time">{formatTime(r.created)}</span>}
+                      </div>
+                      <div className="gm-verse-body">
+                        <FormattedText text={r.body} />
+                      </div>
+                    </div>
+                  </article>
+                ))}
+              </div>
+            )}
+          </div>
+        </div>
+
+        {canWrite && (
+          <div className="gm-composer">
+            {replyError && (
+              <div className="gm-banner is-error" role="alert">
+                <AlertCircle size={14} />
+                <span className="gm-banner-text">{replyError}</span>
+              </div>
+            )}
+            <div className="gm-composer-box">
+              <textarea
+                rows={2}
+                value={replyDraft}
+                onChange={(e) => setReplyDraft(e.target.value)}
+                onKeyDown={handleReplyKeyDown}
+                placeholder="Add a reply to this suggestion…"
+              />
+              <div className="gm-composer-bar">
+                <span style={{ fontSize: 11.5, color: 'var(--text-faint)' }}>
+                  Enter to reply · Shift+Enter for newline
+                </span>
+                <button
+                  type="button"
+                  className="btn btn-primary btn-sm"
+                  disabled={replying || !replyDraft.trim()}
+                  onClick={() => void handleSendReply()}
+                >
+                  <Send size={13} />
+                  {replying ? 'Sending…' : 'Reply'}
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
+      </section>
+    );
+  }
+
+  // Forum Board View
+  return (
+    <section className="gm-view" aria-label="Suggestions forum">
+      <div className="gm-toolbar">
+        <div className="view-tabs" role="tablist" aria-label="Sort suggestions">
+          <button
+            type="button"
+            role="tab"
+            aria-selected={sort === 'newest'}
+            className={`view-tab ${sort === 'newest' ? 'is-active' : ''}`}
+            onClick={() => setSort('newest')}
+          >
+            <Clock size={13} /> Newest
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={sort === 'votes'}
+            className={`view-tab ${sort === 'votes' ? 'is-active' : ''}`}
+            onClick={() => setSort('votes')}
+          >
+            <Flame size={13} /> Top voted
+          </button>
+        </div>
+
+        <label className="gm-search-box">
+          <Search size={13} />
+          <input
+            type="text"
+            placeholder="Search suggestions…"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+          />
+          {query && (
+            <button
+              type="button"
+              className="icon-btn"
+              style={{ width: 20, height: 20 }}
+              aria-label="Clear search"
+              onClick={() => setQuery('')}
+            >
+              <X size={12} />
+            </button>
+          )}
+        </label>
+
+        <div className="gm-toolbar-spacer" />
+
+        {canWrite && (
+          <button
+            type="button"
+            className="btn btn-primary btn-sm"
+            onClick={() => {
+              setCreateError(null);
+              setCreateOpen(true);
+            }}
+          >
+            <Plus size={14} /> New suggestion
+          </button>
+        )}
+
+        <button
+          type="button"
+          className="icon-btn"
+          title="Refresh suggestions"
+          aria-label="Refresh suggestions"
+          disabled={loading || refreshing}
+          onClick={() => void loadBoard(true)}
+        >
+          <RefreshCw size={14} className={refreshing ? 'gm-spin' : ''} />
+        </button>
+      </div>
+
+      <div className="gm-scroll">
+        <div className="gm-inner gm-forum-inner">
+          {topics.some((t) => Boolean(t.tag)) && (
+            <div className="gm-forum-tags" role="group" aria-label="Filter by category">
+              <button
+                type="button"
+                className={`chip ${tagFilter === 'all' ? 'is-active' : ''}`}
+                onClick={() => setTagFilter('all')}
+              >
+                All
+              </button>
+              {SUGGESTION_TAGS.map((tag) => (
+                <button
+                  key={tag}
+                  type="button"
+                  className={`chip ${tagFilter === tag ? 'is-active' : ''}`}
+                  onClick={() => setTagFilter(tag)}
+                >
+                  {tag}
+                </button>
+              ))}
+            </div>
+          )}
+
+          {error && (
+            <div className="gm-banner is-error" role="alert">
+              <AlertCircle size={14} />
+              <span className="gm-banner-text">{error}</span>
+            </div>
+          )}
+
+          {loading && visibleTopics.length === 0 ? (
+            <div className="empty-state">
+              <RefreshCw size={20} className="gm-spin" />
+              <strong>Loading suggestions…</strong>
+            </div>
+          ) : visibleTopics.length === 0 ? (
+            <div className="empty-state" style={{ minHeight: 260 }}>
+              <Lightbulb size={24} style={{ color: 'var(--teal)' }} />
+              <strong>{query || tagFilter !== 'all' ? 'No matching suggestions' : 'No suggestions yet'}</strong>
+              <p>
+                {query || tagFilter !== 'all'
+                  ? 'Try clearing your filter or search term.'
+                  : 'Pitch a feature, game request, or quality-of-life improvement for OpenPak.'}
+              </p>
+              {canWrite && !query && tagFilter === 'all' && (
+                <button
+                  type="button"
+                  className="btn btn-primary btn-sm"
+                  onClick={() => setCreateOpen(true)}
+                >
+                  <Plus size={14} /> New suggestion
+                </button>
+              )}
+            </div>
+          ) : (
+            <div className="gm-forum-list">
+              {visibleTopics.map((topic) => (
+                <article key={topic.id} className="gm-forum-card">
+                  <button
+                    type="button"
+                    className="gm-forum-card-body"
+                    onClick={() => setActiveTopicId(topic.id)}
+                  >
+                    <div className="gm-forum-card-head">
+                      <span className="gm-forum-card-title">{topic.title}</span>
+                      {topic.tag && <span className="badge">{topic.tag}</span>}
+                    </div>
+                    {topic.body && <p className="gm-forum-card-preview">{topic.body}</p>}
+                    <div className="gm-forum-card-meta">
+                      <span
+                        className="gm-forum-author"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          setProfilePopover({
+                            accountId: topic.authorId,
+                            fallbackHandle: topic.author.replace(/^@+/, ''),
+                            fallbackAvatarUrl: topic.avatarUrl,
+                          });
+                        }}
+                      >
+                        <UserAvatar
+                          label={topic.author}
+                          url={topic.avatarUrl}
+                          size={18}
+                          isPakka={topic.official}
+                        />
+                        {topic.author}
+                      </span>
+                      {topic.created && <span>· {formatTime(topic.created)}</span>}
+                      <span className="gm-forum-replies">
+                        <MessageSquare size={12} /> {topic.replyCount}
+                      </span>
+                    </div>
+                  </button>
+
+                  <button
+                    type="button"
+                    className={`gm-forum-vote${topic.voted ? ' is-voted' : ''}`}
+                    disabled={votingId === topic.id}
+                    onClick={() => void handleToggleVote(topic)}
+                    aria-label={topic.voted ? `Remove upvote (${topic.votes})` : `Upvote (${topic.votes})`}
+                  >
+                    <ArrowUp size={13} />
+                    <span>{topic.votes}</span>
+                  </button>
+                </article>
+              ))}
+            </div>
+          )}
+        </div>
+      </div>
+
+      {/* New Suggestion Modal */}
+      {createOpen && (
+        <div
+          className="modal-backdrop"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="new-suggestion-title"
+          onClick={() => !creating && setCreateOpen(false)}
+        >
+          <div className="modal-dialog" onClick={(e) => e.stopPropagation()}>
+            <div className="modal-head">
+              <h3 id="new-suggestion-title">New suggestion</h3>
+              <button
+                type="button"
+                className="icon-btn"
+                aria-label="Close"
+                disabled={creating}
+                onClick={() => setCreateOpen(false)}
+              >
+                <X size={16} />
+              </button>
+            </div>
+            <div className="modal-body" style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 5, fontSize: 12 }}>
+                <span style={{ color: 'var(--text-secondary)', fontWeight: 500 }}>Category</span>
+                <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
+                  {SUGGESTION_TAGS.map((tag) => (
+                    <button
+                      key={tag}
+                      type="button"
+                      className={`chip ${newTag === tag ? 'is-active' : ''}`}
+                      onClick={() => setNewTag(tag)}
+                    >
+                      {tag}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              <label style={{ display: 'flex', flexDirection: 'column', gap: 5, fontSize: 12 }}>
+                <span style={{ color: 'var(--text-secondary)', fontWeight: 500 }}>Title</span>
+                <input
+                  type="text"
+                  className="input"
+                  value={newTitle}
+                  onChange={(e) => setNewTitle(e.target.value)}
+                  placeholder="Short, clear title for your idea…"
+                  autoFocus
+                />
+              </label>
+
+              <label style={{ display: 'flex', flexDirection: 'column', gap: 5, fontSize: 12 }}>
+                <span style={{ color: 'var(--text-secondary)', fontWeight: 500 }}>
+                  Details (optional)
+                </span>
+                <textarea
+                  className="textarea"
+                  rows={4}
+                  value={newBody}
+                  onChange={(e) => setNewBody(e.target.value)}
+                  placeholder="Explain the problem it solves or how it should work…"
+                />
+              </label>
+
+              {createError && (
+                <div className="gm-banner is-error" role="alert">
+                  <AlertCircle size={14} />
+                  <span className="gm-banner-text">{createError}</span>
+                </div>
+              )}
+            </div>
+            <div className="modal-foot">
+              <button
+                type="button"
+                className="btn btn-sm"
+                disabled={creating}
+                onClick={() => setCreateOpen(false)}
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                className="btn btn-primary btn-sm"
+                disabled={creating || !newTitle.trim()}
+                onClick={() => void handleCreateSuggestion()}
+              >
+                <Send size={13} /> {creating ? 'Posting…' : 'Post suggestion'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+    </section>
+  );
+}

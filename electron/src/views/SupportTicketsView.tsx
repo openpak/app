@@ -1,0 +1,734 @@
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import {
+  ArrowLeft,
+  ArrowUpRight,
+  Bug,
+  Inbox,
+  Paperclip,
+  Plus,
+  RefreshCw,
+  Send,
+  X,
+} from 'lucide-react';
+import { useApp } from '../state/AppContext';
+import type { PlayerTicket } from '../api/types';
+import { PakkaBadge, UserAvatar } from '../components/BrandIcons';
+import { FormattedText } from '../components/RichMessage';
+import { platformBridge } from '../platform/bridge';
+import './staff_voice.css';
+
+const MAX_ATTACHMENT_BYTES = 10 * 1024 * 1024; // 10 MiB
+const DEFAULT_CATEGORIES = ['app', 'network', 'switch', 'wiiu-3ds', 'emulator', 'account', 'other'];
+
+const CATEGORY_LABELS: Record<string, string> = {
+  account: 'Account & login',
+  network: 'Network & services',
+  'wii-ds': 'Wii / DS',
+  'wiiu-3ds': 'Wii U / 3DS',
+  switch: 'Nintendo Switch',
+  ps3: 'PlayStation 3',
+  ps4: 'PlayStation 4',
+  ps5: 'PlayStation 5',
+  xbox: 'Xbox',
+  xbox360: 'Xbox 360',
+  emulator: 'Emulators (Harbor / Quay / Marina)',
+  saves: 'Cloud saves',
+  app: 'Community app',
+  other: 'Other',
+};
+
+function labelCategory(cat: string): string {
+  return CATEGORY_LABELS[cat.toLowerCase()] ?? cat;
+}
+
+function formatTime(iso?: string): string {
+  if (!iso) return '';
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return iso;
+  return d.toLocaleString(undefined, {
+    month: 'short',
+    day: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
+  });
+}
+
+function formatSize(bytes: number): string {
+  if (bytes < 1024) return `${bytes} B`;
+  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KiB`;
+  return `${(bytes / (1024 * 1024)).toFixed(2)} MiB`;
+}
+
+function isBugTicket(t: PlayerTicket): boolean {
+  return /^\[bug\]/i.test(t.subject.trim()) || /bug/i.test(t.category);
+}
+
+export function SupportTicketsView({ mode = 'support' }: { mode?: 'support' | 'bugs' }) {
+  const { client, account } = useApp();
+  const isBugs = mode === 'bugs';
+
+  const [tickets, setTickets] = useState<PlayerTicket[]>([]);
+  const [categories, setCategories] = useState<string[]>(DEFAULT_CATEGORIES);
+  const [attachmentsAllowed, setAttachmentsAllowed] = useState(true);
+
+  const [statusFilter, setStatusFilter] = useState<'all' | 'open' | 'closed'>('all');
+  const [selectedId, setSelectedId] = useState<number | null>(null);
+  const [selectedTicket, setSelectedTicket] = useState<PlayerTicket | null>(null);
+  const [creatingNew, setCreatingNew] = useState<boolean>(isBugs);
+
+  const [loadingList, setLoadingList] = useState(true);
+  const [loadingThread, setLoadingThread] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  // New ticket form state
+  const [newCategory, setNewCategory] = useState(isBugs ? 'app' : DEFAULT_CATEGORIES[0]);
+  const [newSubject, setNewSubject] = useState('');
+  const [newBody, setNewBody] = useState('');
+  const [newFile, setNewFile] = useState<File | null>(null);
+  const [submittingNew, setSubmittingNew] = useState(false);
+  const newFileInputRef = useRef<HTMLInputElement | null>(null);
+
+  // Reply composer state
+  const [replyBody, setReplyBody] = useState('');
+  const [replyFile, setReplyFile] = useState<File | null>(null);
+  const [sendingReply, setSendingReply] = useState(false);
+  const replyFileInputRef = useRef<HTMLInputElement | null>(null);
+
+  useEffect(() => {
+    setSelectedId(null);
+    setSelectedTicket(null);
+    setCreatingNew(isBugs);
+    setError(null);
+  }, [isBugs]);
+
+  const loadTickets = useCallback(async () => {
+    setLoadingList(true);
+    setError(null);
+    try {
+      const res = await client.getPlayerTickets();
+      const list = res.tickets ?? [];
+      const cats = res.categories?.length ? res.categories : DEFAULT_CATEGORIES;
+      setTickets(list);
+      setCategories(cats);
+      setNewCategory((prev) => {
+        if (cats.includes(prev)) return prev;
+        if (isBugs) {
+          const preferred = cats.find((c) => /bug|app|emulator|network/i.test(c));
+          if (preferred) return preferred;
+        }
+        return cats[0];
+      });
+      setAttachmentsAllowed(res.attachments !== false);
+    } catch (err: any) {
+      setError(err?.message || 'Could not load your tickets.');
+    } finally {
+      setLoadingList(false);
+    }
+  }, [client, isBugs]);
+
+  const loadTicketDetail = useCallback(
+    async (id: number) => {
+      setLoadingThread(true);
+      setError(null);
+      try {
+        const t = await client.getPlayerTicket(id);
+        setSelectedTicket(t);
+      } catch (err: any) {
+        setError(err?.message || 'Could not load ticket conversation.');
+      } finally {
+        setLoadingThread(false);
+      }
+    },
+    [client],
+  );
+
+  useEffect(() => {
+    void loadTickets();
+  }, [loadTickets]);
+
+  useEffect(() => {
+    if (creatingNew || selectedId === null) {
+      if (selectedId === null) setSelectedTicket(null);
+      return;
+    }
+    void loadTicketDetail(selectedId);
+  }, [creatingNew, loadTicketDetail, selectedId]);
+
+  const scopedTickets = useMemo(() => {
+    const base = isBugs ? tickets.filter(isBugTicket) : tickets;
+    if (statusFilter === 'open') return base.filter((t) => t.status !== 'closed');
+    if (statusFilter === 'closed') return base.filter((t) => t.status === 'closed');
+    return base;
+  }, [isBugs, statusFilter, tickets]);
+
+  const counts = useMemo(() => {
+    const base = isBugs ? tickets.filter(isBugTicket) : tickets;
+    return {
+      all: base.length,
+      open: base.filter((t) => t.status !== 'closed').length,
+      closed: base.filter((t) => t.status === 'closed').length,
+    };
+  }, [isBugs, tickets]);
+
+  const validateFile = (file: File | null | undefined, onValid: (f: File | null) => void) => {
+    if (!file) {
+      onValid(null);
+      return;
+    }
+    if (file.size > MAX_ATTACHMENT_BYTES) {
+      setError('Attachments must be 10 MiB or smaller.');
+      onValid(null);
+      return;
+    }
+    setError(null);
+    onValid(file);
+  };
+
+  const handleCreateTicket = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const rawSubject = newSubject.trim();
+    const message = newBody.trim();
+    if (!rawSubject || !message || submittingNew) return;
+    const subject =
+      isBugs && !/^\[bug\]/i.test(rawSubject) ? `[Bug] ${rawSubject}` : rawSubject;
+
+    setSubmittingNew(true);
+    setError(null);
+    try {
+      const created = (await client.createPlayerTicket({
+        subject,
+        category: newCategory,
+        message,
+        file: newFile ?? undefined,
+      })) as PlayerTicket | { id?: number; ticket?: PlayerTicket };
+
+      setNewSubject('');
+      setNewBody('');
+      setNewFile(null);
+      if (newFileInputRef.current) newFileInputRef.current.value = '';
+      setCreatingNew(false);
+
+      const createdId =
+        typeof (created as PlayerTicket)?.id === 'number'
+          ? (created as PlayerTicket).id
+          : (created as { ticket?: PlayerTicket })?.ticket?.id ?? null;
+
+      await loadTickets();
+      if (createdId !== null) {
+        setSelectedId(createdId);
+        await loadTicketDetail(createdId);
+      }
+    } catch (err: any) {
+      setError(err?.message || 'Could not submit ticket.');
+    } finally {
+      setSubmittingNew(false);
+    }
+  };
+
+  const handleSendReply = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!selectedTicket || !replyBody.trim() || sendingReply) return;
+    setSendingReply(true);
+    setError(null);
+    try {
+      await client.replyPlayerTicket(selectedTicket.id, replyBody.trim(), replyFile ?? undefined);
+      setReplyBody('');
+      setReplyFile(null);
+      if (replyFileInputRef.current) replyFileInputRef.current.value = '';
+      await Promise.all([loadTicketDetail(selectedTicket.id), loadTickets()]);
+    } catch (err: any) {
+      setError(err?.message || 'Could not send reply.');
+    } finally {
+      setSendingReply(false);
+    }
+  };
+
+  const playerLabel = account?.handle ? `@${account.handle}` : account?.display_name || 'You';
+
+  // ── View 1: Ticket Thread Detail ────────────────────────────────────────────
+  if (selectedId !== null && !creatingNew) {
+    return (
+      <div className="view-page">
+        <section className="staff-detail-pane" style={{ flex: 1 }}>
+          <div className="staff-detail-header">
+            <button
+              type="button"
+              className="btn btn-sm btn-ghost"
+              onClick={() => {
+                setSelectedId(null);
+                setSelectedTicket(null);
+              }}
+            >
+              <ArrowLeft size={13} /> Back
+            </button>
+
+            <div style={{ minWidth: 0, flex: 1 }}>
+              <h2 className="staff-detail-title">
+                {selectedTicket ? `#${selectedTicket.id} · ${selectedTicket.subject}` : `Ticket #${selectedId}`}
+              </h2>
+              {selectedTicket && (
+                <div className="sv-row" style={{ fontSize: 12 }}>
+                  <span className="badge">{labelCategory(selectedTicket.category)}</span>
+                  <span
+                    className={`badge ${
+                      selectedTicket.status === 'open'
+                        ? 'badge-teal'
+                        : selectedTicket.status === 'waiting'
+                          ? 'badge-warn'
+                          : ''
+                    }`}
+                  >
+                    {selectedTicket.status}
+                  </span>
+                  <span className="sv-faint">Updated {formatTime(selectedTicket.updated_at)}</span>
+                </div>
+              )}
+            </div>
+
+            <button
+              type="button"
+              className="icon-btn"
+              onClick={() => void loadTicketDetail(selectedId)}
+              title="Refresh thread"
+              aria-label="Refresh thread"
+            >
+              <RefreshCw size={14} />
+            </button>
+          </div>
+
+          {error && (
+            <div style={{ padding: '10px 16px 0' }}>
+              <div className="sv-banner is-error">
+                <span>{error}</span>
+                <button type="button" className="icon-btn" onClick={() => setError(null)} aria-label="Dismiss">
+                  <X size={14} />
+                </button>
+              </div>
+            </div>
+          )}
+
+          {loadingThread && !selectedTicket ? (
+            <div className="empty-state">
+              <p>Loading ticket…</p>
+            </div>
+          ) : !selectedTicket ? (
+            <div className="empty-state">
+              <Inbox size={24} />
+              <strong>Ticket unavailable</strong>
+            </div>
+          ) : (
+            <>
+              <div className="staff-thread-scroll">
+                {(selectedTicket.thread ?? []).map((msg) => {
+                  const isStaffReply = msg.from !== 'player' && msg.from !== 'you';
+                  const attachmentHref = msg.attachment?.url ? client.mediaUrl(msg.attachment.url) : null;
+                  return (
+                    <article
+                      key={msg.id}
+                      className={`ticket-msg ${isStaffReply ? 'is-pakka' : ''}`}
+                    >
+                      <div className="ticket-msg-head">
+                        {isStaffReply ? (
+                          <>
+                            <UserAvatar label="Pakka" size={22} isPakka />
+                            <strong>Pakka</strong>
+                            <PakkaBadge />
+                          </>
+                        ) : (
+                          <>
+                            <UserAvatar label={playerLabel} url={account?.avatar_url} size={22} />
+                            <strong>{playerLabel}</strong>
+                          </>
+                        )}
+                        <span className="sv-spacer" />
+                        <span className="sv-faint" style={{ fontSize: 11.5 }}>
+                          {formatTime(msg.created_at)}
+                        </span>
+                      </div>
+
+                      <div className="ticket-msg-body">
+                        <FormattedText text={msg.body} />
+                      </div>
+
+                      {msg.attachment && (
+                        <div>
+                          {attachmentHref ? (
+                            <button
+                              type="button"
+                              className="support-file-pill"
+                              onClick={() => void platformBridge.openExternal(attachmentHref)}
+                            >
+                              <Paperclip size={12} />
+                              <span>{msg.attachment.name}</span>
+                              <ArrowUpRight size={12} />
+                            </button>
+                          ) : (
+                            <span className="support-file-pill">
+                              <Paperclip size={12} /> {msg.attachment.name}
+                            </span>
+                          )}
+                        </div>
+                      )}
+                    </article>
+                  );
+                })}
+              </div>
+
+              {selectedTicket.status === 'closed' ? (
+                <div className="ticket-composer">
+                  <span className="sv-muted" style={{ fontSize: 12.5 }}>
+                    This ticket is closed. Open a new ticket if you need further help.
+                  </span>
+                </div>
+              ) : (
+                <form className="ticket-composer" onSubmit={(e) => void handleSendReply(e)}>
+                  <textarea
+                    className="textarea"
+                    rows={3}
+                    placeholder="Reply to OpenPak support…"
+                    value={replyBody}
+                    onChange={(e) => setReplyBody(e.target.value)}
+                  />
+                  <div className="sv-row">
+                    {attachmentsAllowed && (
+                      <>
+                        <input
+                          ref={replyFileInputRef}
+                          type="file"
+                          onChange={(e) => validateFile(e.target.files?.[0], setReplyFile)}
+                          style={{ display: 'none' }}
+                        />
+                        <button
+                          type="button"
+                          className="btn btn-sm"
+                          onClick={() => replyFileInputRef.current?.click()}
+                        >
+                          <Paperclip size={13} /> Attach
+                        </button>
+                        {replyFile && (
+                          <span className="support-file-pill">
+                            <Paperclip size={12} />
+                            <span>
+                              {replyFile.name} ({formatSize(replyFile.size)})
+                            </span>
+                            <button
+                              type="button"
+                              className="icon-btn"
+                              style={{ width: 18, height: 18 }}
+                              onClick={() => {
+                                setReplyFile(null);
+                                if (replyFileInputRef.current) replyFileInputRef.current.value = '';
+                              }}
+                              aria-label="Remove attachment"
+                            >
+                              <X size={12} />
+                            </button>
+                          </span>
+                        )}
+                      </>
+                    )}
+                    <span className="sv-spacer" />
+                    <button
+                      type="submit"
+                      className="btn btn-primary btn-sm"
+                      disabled={!replyBody.trim() || sendingReply}
+                    >
+                      <Send size={13} /> {sendingReply ? 'Sending…' : 'Send reply'}
+                    </button>
+                  </div>
+                </form>
+              )}
+            </>
+          )}
+        </section>
+      </div>
+    );
+  }
+
+  // ── View 2 & 3: Layered Toolbar + (New Ticket Form OR Ticket Inbox List) ───
+  return (
+    <div className="view-page">
+      <div className="staff-detail-pane" style={{ flex: 1 }}>
+        <div className="view-toolbar">
+          {isBugs ? (
+            <div className="view-tabs" role="tablist" aria-label="Bug reports">
+              <button
+                type="button"
+                role="tab"
+                aria-selected={creatingNew}
+                className={`view-tab ${creatingNew ? 'is-active' : ''}`}
+                onClick={() => {
+                  setCreatingNew(true);
+                  setError(null);
+                }}
+              >
+                <Bug size={13} /> Report a bug
+              </button>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={!creatingNew}
+                className={`view-tab ${!creatingNew ? 'is-active' : ''}`}
+                onClick={() => {
+                  setCreatingNew(false);
+                  setError(null);
+                }}
+              >
+                My bug tickets
+                <span className="view-tab-count">{counts.all}</span>
+              </button>
+            </div>
+          ) : creatingNew ? (
+            <button
+              type="button"
+              className="btn btn-sm btn-ghost"
+              onClick={() => {
+                setCreatingNew(false);
+                setError(null);
+              }}
+            >
+              <ArrowLeft size={13} /> Back to tickets
+            </button>
+          ) : (
+            <div className="view-tabs" role="tablist" aria-label="Ticket filter">
+              {(['all', 'open', 'closed'] as const).map((st) => (
+                <button
+                  key={st}
+                  type="button"
+                  role="tab"
+                  aria-selected={statusFilter === st}
+                  className={`view-tab ${statusFilter === st ? 'is-active' : ''}`}
+                  onClick={() => setStatusFilter(st)}
+                >
+                  {st[0].toUpperCase() + st.slice(1)}
+                  <span className="view-tab-count">{counts[st]}</span>
+                </button>
+              ))}
+            </div>
+          )}
+
+          <span className="sv-spacer" />
+
+          {!isBugs && !creatingNew && (
+            <button
+              type="button"
+              className="btn btn-primary btn-sm"
+              onClick={() => {
+                setCreatingNew(true);
+                setError(null);
+              }}
+            >
+              <Plus size={13} /> New ticket
+            </button>
+          )}
+
+          <button
+            type="button"
+            className="icon-btn"
+            onClick={() => void loadTickets()}
+            disabled={loadingList}
+            title="Refresh"
+            aria-label="Refresh tickets"
+          >
+            <RefreshCw size={14} />
+          </button>
+        </div>
+
+        <div className="view-scroll">
+          <div className="view-narrow sv-stack">
+            {error && (
+              <div className="sv-banner is-error">
+                <span>{error}</span>
+                <button type="button" className="icon-btn" onClick={() => setError(null)} aria-label="Dismiss">
+                  <X size={14} />
+                </button>
+              </div>
+            )}
+
+            {creatingNew ? (
+              <form className="surface-card sv-stack" onSubmit={(e) => void handleCreateTicket(e)}>
+                <div className="sv-row">
+                  <div>
+                    <h2 className="staff-detail-title">
+                      {isBugs ? 'Report a bug' : 'New support ticket'}
+                    </h2>
+                    <p className="sv-muted" style={{ margin: '2px 0 0', fontSize: 12 }}>
+                      {isBugs
+                        ? 'Opens a private bug ticket with OpenPak staff. Updates arrive from Pakka.'
+                        : 'Private conversation with OpenPak staff. Replies arrive from Pakka.'}
+                    </p>
+                  </div>
+                </div>
+
+                <div className="voice-field">
+                  <label htmlFor="support-category">{isBugs ? 'Affected area' : 'Category'}</label>
+                  <select
+                    id="support-category"
+                    className="select"
+                    value={newCategory}
+                    onChange={(e) => setNewCategory(e.target.value)}
+                  >
+                    {categories.map((cat) => (
+                      <option key={cat} value={cat}>
+                        {labelCategory(cat)}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                <div className="voice-field">
+                  <label htmlFor="support-subject">{isBugs ? 'Bug summary' : 'Subject'}</label>
+                  <input
+                    id="support-subject"
+                    type="text"
+                    className="input"
+                    placeholder={
+                      isBugs
+                        ? 'e.g. Crash when joining a Splatoon 3 lobby on Harbor'
+                        : 'Short summary of your issue'
+                    }
+                    maxLength={140}
+                    required
+                    value={newSubject}
+                    onChange={(e) => setNewSubject(e.target.value)}
+                  />
+                </div>
+
+                <div className="voice-field">
+                  <label htmlFor="support-description">
+                    {isBugs ? 'Steps to reproduce & details' : 'Description'}
+                  </label>
+                  <textarea
+                    id="support-description"
+                    className="textarea"
+                    rows={6}
+                    placeholder={
+                      isBugs
+                        ? 'What happened, what you expected, console/emulator version, and error codes…'
+                        : 'Include your console or emulator, game title, error code, and steps to reproduce…'
+                    }
+                    required
+                    value={newBody}
+                    onChange={(e) => setNewBody(e.target.value)}
+                  />
+                </div>
+
+                {attachmentsAllowed && (
+                  <div className="voice-field">
+                    <label htmlFor="support-file">
+                      {isBugs ? 'Log or screenshot (optional, max 10 MiB)' : 'Attachment (optional, max 10 MiB)'}
+                    </label>
+                    <div className="sv-row">
+                      <input
+                        ref={newFileInputRef}
+                        id="support-file"
+                        type="file"
+                        onChange={(e) => validateFile(e.target.files?.[0], setNewFile)}
+                        style={{ display: 'none' }}
+                      />
+                      <button
+                        type="button"
+                        className="btn btn-sm"
+                        onClick={() => newFileInputRef.current?.click()}
+                      >
+                        <Paperclip size={13} /> Choose file
+                      </button>
+                      {newFile && (
+                        <span className="support-file-pill">
+                          <Paperclip size={12} />
+                          <span>
+                            {newFile.name} ({formatSize(newFile.size)})
+                          </span>
+                          <button
+                            type="button"
+                            className="icon-btn"
+                            style={{ width: 18, height: 18 }}
+                            onClick={() => {
+                              setNewFile(null);
+                              if (newFileInputRef.current) newFileInputRef.current.value = '';
+                            }}
+                            aria-label="Remove attachment"
+                          >
+                            <X size={12} />
+                          </button>
+                        </span>
+                      )}
+                    </div>
+                  </div>
+                )}
+
+                <div className="sv-row">
+                  <span className="sv-spacer" />
+                  <button
+                    type="submit"
+                    className="btn btn-primary"
+                    disabled={!newSubject.trim() || !newBody.trim() || submittingNew}
+                  >
+                    <Send size={14} />{' '}
+                    {submittingNew ? 'Submitting…' : isBugs ? 'Submit bug ticket' : 'Submit ticket'}
+                  </button>
+                </div>
+              </form>
+            ) : loadingList && scopedTickets.length === 0 ? (
+              <div className="empty-state" style={{ minHeight: 240 }}>
+                <p>Loading tickets…</p>
+              </div>
+            ) : scopedTickets.length === 0 ? (
+              <div className="empty-state" style={{ minHeight: 260 }}>
+                {isBugs ? <Bug size={24} style={{ color: 'var(--teal)' }} /> : <Inbox size={24} />}
+                <strong>{isBugs ? 'No bug tickets yet' : 'No support tickets yet'}</strong>
+                <p>
+                  {isBugs
+                    ? 'Submit a private bug ticket and track staff replies here.'
+                    : 'Open a private ticket whenever you need account or connection help.'}
+                </p>
+              </div>
+            ) : (
+              <div className="staff-ticket-list">
+                {scopedTickets.map((t) => (
+                  <button
+                    key={t.id}
+                    type="button"
+                    className="staff-ticket-row"
+                    onClick={() => {
+                      setCreatingNew(false);
+                      setSelectedId(t.id);
+                    }}
+                  >
+                    <div className="staff-ticket-row-main">
+                      <div className="sv-row" style={{ gap: 8 }}>
+                        <span className="sv-faint sv-mono" style={{ fontSize: 12 }}>
+                          #{t.id}
+                        </span>
+                        <strong className="truncate" style={{ fontSize: 13.5 }}>
+                          {t.subject}
+                        </strong>
+                      </div>
+                      <div className="sv-row" style={{ gap: 8, fontSize: 12 }}>
+                        <span
+                          className={`badge ${
+                            t.status === 'open'
+                              ? 'badge-teal'
+                              : t.status === 'waiting'
+                                ? 'badge-warn'
+                                : ''
+                          }`}
+                        >
+                          {t.status}
+                        </span>
+                        <span className="badge">{labelCategory(t.category)}</span>
+                      </div>
+                    </div>
+                    <span className="sv-faint" style={{ fontSize: 11.5, flexShrink: 0 }}>
+                      {formatTime(t.updated_at)}
+                    </span>
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}

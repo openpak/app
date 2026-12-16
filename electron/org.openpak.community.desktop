@@ -1,0 +1,12 @@
+[Desktop Entry]
+Type=Application
+Name=OpenPak Community
+GenericName=Community Chat & Voice
+Comment=OpenPak Community chat, friends, lobbies, and voice
+Exec=openpak-community %U
+Icon=org.openpak.community
+Terminal=false
+Categories=Network;Chat;Game;
+Keywords=openpak;chat;voice;gaming;community;
+StartupNotify=true
+StartupWMClass=openpak-community

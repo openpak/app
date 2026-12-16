@@ -1,0 +1,152 @@
+import { contextBridge, ipcRenderer, type IpcRendererEvent } from 'electron';
+import type { TraySyncPayload } from './tray';
+import type { UpdateState } from './updater';
+
+interface ScreenSourceInfo {
+  id: string;
+  name: string;
+  thumbnailDataUrl: string;
+}
+
+interface OpenPakDesktopBridge {
+  isElectron: true;
+  platform: string;
+  version: string;
+  getToken(): Promise<string | null>;
+  setToken(token: string): Promise<void>;
+  clearToken(): Promise<void>;
+  getPrefs<T>(key: string): Promise<T | null>;
+  setPrefs(key: string, value: unknown): Promise<void>;
+  openExternal(url: string): Promise<void>;
+  notify(title: string, body: string): Promise<void>;
+  syncTray(state: TraySyncPayload): Promise<void>;
+  getScreenSources(): Promise<ScreenSourceInfo[]>;
+  setPttKey(key: string): Promise<boolean>;
+  getUpdateState(): Promise<UpdateState>;
+  checkForUpdates(): Promise<UpdateState>;
+  setAutoDownloadUpdates(enabled: boolean): Promise<UpdateState>;
+  installStagedUpdate(): Promise<void>;
+  windowMinimize(): Promise<void>;
+  windowToggleMaximize(): Promise<void>;
+  windowClose(): Promise<void>;
+  onTrayAction(cb: (action: string) => void): () => void;
+  onPttState(cb: (pressed: boolean) => void): () => void;
+  onWindowHiddenToTray(cb: () => void): () => void;
+}
+
+function readAppVersion(): string {
+  const prefix = '--openpak-version=';
+  for (const arg of process.argv) {
+    if (arg.startsWith(prefix)) {
+      const value = arg.slice(prefix.length).trim();
+      if (value) return value;
+    }
+  }
+  return '0.38.0';
+}
+
+const desktopBridge: OpenPakDesktopBridge = {
+  isElectron: true,
+  platform: process.platform,
+  version: readAppVersion(),
+
+  getToken(): Promise<string | null> {
+    return ipcRenderer.invoke('openpak:auth:get-token');
+  },
+
+  setToken(token: string): Promise<void> {
+    return ipcRenderer.invoke('openpak:auth:set-token', token);
+  },
+
+  clearToken(): Promise<void> {
+    return ipcRenderer.invoke('openpak:auth:clear-token');
+  },
+
+  getPrefs<T>(key: string): Promise<T | null> {
+    return ipcRenderer.invoke('openpak:prefs:get', key);
+  },
+
+  setPrefs(key: string, value: unknown): Promise<void> {
+    return ipcRenderer.invoke('openpak:prefs:set', key, value);
+  },
+
+  openExternal(url: string): Promise<void> {
+    return ipcRenderer.invoke('openpak:open-external', url);
+  },
+
+  notify(title: string, body: string): Promise<void> {
+    return ipcRenderer.invoke('openpak:notify', title, body);
+  },
+
+  syncTray(state: TraySyncPayload): Promise<void> {
+    return ipcRenderer.invoke('openpak:tray:sync', state);
+  },
+
+  getScreenSources(): Promise<ScreenSourceInfo[]> {
+    return ipcRenderer.invoke('openpak:media:screen-sources');
+  },
+
+  setPttKey(key: string): Promise<boolean> {
+    return ipcRenderer.invoke('openpak:ptt:set-key', key);
+  },
+
+  getUpdateState(): Promise<UpdateState> {
+    return ipcRenderer.invoke('openpak:updater:get-state');
+  },
+
+  checkForUpdates(): Promise<UpdateState> {
+    return ipcRenderer.invoke('openpak:updater:check');
+  },
+
+  setAutoDownloadUpdates(enabled: boolean): Promise<UpdateState> {
+    return ipcRenderer.invoke('openpak:updater:set-auto-download', enabled);
+  },
+
+  installStagedUpdate(): Promise<void> {
+    return ipcRenderer.invoke('openpak:updater:install');
+  },
+
+  windowMinimize(): Promise<void> {
+    return ipcRenderer.invoke('openpak:window:minimize');
+  },
+
+  windowToggleMaximize(): Promise<void> {
+    return ipcRenderer.invoke('openpak:window:toggle-maximize');
+  },
+
+  windowClose(): Promise<void> {
+    return ipcRenderer.invoke('openpak:window:close');
+  },
+
+  onTrayAction(cb: (action: string) => void): () => void {
+    const listener = (_event: IpcRendererEvent, action: unknown) => {
+      if (typeof action === 'string') cb(action);
+    };
+    ipcRenderer.on('openpak:tray-action', listener);
+    return () => {
+      ipcRenderer.removeListener('openpak:tray-action', listener);
+    };
+  },
+
+  onPttState(cb: (pressed: boolean) => void): () => void {
+    const listener = (_event: IpcRendererEvent, pressed: unknown) => {
+      cb(Boolean(pressed));
+    };
+    ipcRenderer.on('openpak:ptt-state', listener);
+    return () => {
+      ipcRenderer.removeListener('openpak:ptt-state', listener);
+    };
+  },
+
+  onWindowHiddenToTray(cb: () => void): () => void {
+    const listener = () => {
+      cb();
+    };
+    ipcRenderer.on('openpak:window-hidden-to-tray', listener);
+    return () => {
+      ipcRenderer.removeListener('openpak:window-hidden-to-tray', listener);
+    };
+  },
+};
+
+contextBridge.exposeInMainWorld('openpakDesktop', desktopBridge);

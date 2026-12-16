@@ -8,8 +8,12 @@ header uses the website’s matching light or dark wordmark.
 | --- | --- |
 | Console | Android, iOS |
 | Kind | Flutter app (Dart), one codebase for both |
-| Download | [Releases](https://github.com/openpak/app/releases) (signed Android APKs and Community desktop ZIPs, `vX.Y.Z` tags) |
+| Download | [Releases](https://github.com/openpak/app/releases) (signed Android APKs, Electron desktop packages, and shared web bundle, `vX.Y.Z` tags) |
 | Licence | AGPL-3.0-only, see [LICENSE](LICENSE) |
+
+## Electron & Web Community application
+
+The standalone desktop and shared web Community application lives in [electron/](electron/README.md) (React, TypeScript, Vite, and Electron with Chromium). It connects directly to OpenPak's HTTP and WebSocket APIs with OpenPak sign-in and 2FA, unified frameless desktop chrome, system tray, native notifications, real-time messaging and private groups, native OpenVerse communities, Find players room matching, Calendar, Game reports, Network status, Voice & video calls, Parental Controls, and Staff tools. The Flutter mobile app (`lib/`) and the hosted Sharkord pilot remain intact.
 
 ## Sharkord pilot
 

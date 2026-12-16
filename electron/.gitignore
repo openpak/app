@@ -1,3 +1,6 @@
 node_modules/
 dist/
-out/
+dist-electron/
+release/
+release-web/
+*.log
