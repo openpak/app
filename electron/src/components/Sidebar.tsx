@@ -118,24 +118,29 @@ export function Sidebar() {
   );
 
   const communityChannels = useMemo(() => {
-    const languageNames = new Set([
-      'english',
-      'deutsch',
-      'espanol',
-      'español',
-      'francais',
-      'français',
-      'italiano',
-      'portugues',
-      'português',
-      'general',
+    const excluded = new Set([
+      'updates',
+      'development',
+      'staff',
+      'mario-kart',
+      'splatoon',
+      'minecraft',
+      'openmaker',
+      'bugs',
+      'suggestions',
     ]);
-    return channels.filter(
-      (c) =>
-        c.category === 'community' &&
-        !c.private &&
-        languageNames.has(c.name.toLowerCase()),
-    );
+    return channels
+      .filter(
+        (c) =>
+          c.category === 'community' &&
+          !c.private &&
+          !excluded.has(c.name.toLowerCase()),
+      )
+      .sort((a, b) => {
+        if (a.name === 'english') return -1;
+        if (b.name === 'english') return 1;
+        return a.name.localeCompare(b.name);
+      });
   }, [channels]);
 
   const subscribedGamesList = useMemo(() => {
@@ -160,11 +165,21 @@ export function Sidebar() {
 
   const troubleshootingChannels = useMemo(
     () =>
-      channels.filter(
-        (c) =>
-          c.category === 'troubleshooting' ||
-          ['help', 'ayuda', 'ajuda'].includes(c.name.toLowerCase()),
-      ),
+      channels
+        .filter((c) => {
+          const lower = c.name.toLowerCase();
+          if (lower === 'bugs' || lower === 'suggestions' || lower === 'development') return false;
+          return (
+            c.category === 'troubleshooting' ||
+            c.category === 'support' ||
+            ['help', 'ayuda', 'ajuda', 'aide', 'hilfe', 'aiuto', 'ヘルプ', '도움말', 'pomoc', 'hulp'].includes(lower)
+          );
+        })
+        .sort((a, b) => {
+          if (a.name.toLowerCase() === 'help') return -1;
+          if (b.name.toLowerCase() === 'help') return 1;
+          return a.name.localeCompare(b.name);
+        }),
     [channels],
   );
 
@@ -201,6 +216,21 @@ export function Sidebar() {
 
   const isMac = typeof navigator !== 'undefined' && /mac/i.test(navigator.platform || navigator.userAgent);
   const collapsed = prefs.navCollapsed;
+
+  const isSectionCollapsed = (key: string) =>
+    key === 'main'
+      ? Boolean(prefs.shortcutsCollapsed || prefs.collapsedSections?.main)
+      : Boolean(prefs.collapsedSections?.[key]);
+
+  const toggleSection = (key: string) => {
+    const next = !isSectionCollapsed(key);
+    const nextSections = { ...(prefs.collapsedSections ?? {}), [key]: next };
+    if (key === 'main') {
+      updatePrefs({ shortcutsCollapsed: next, collapsedSections: nextSections });
+    } else {
+      updatePrefs({ collapsedSections: nextSections });
+    }
+  };
 
   const staffIcon = (tool: (typeof STAFF_ITEMS)[number]['tool']) => {
     switch (tool) {
@@ -239,15 +269,15 @@ export function Sidebar() {
             <button
               type="button"
               className="app-nav-section-toggle"
-              onClick={() => updatePrefs({ shortcutsCollapsed: !prefs.shortcutsCollapsed })}
-              aria-expanded={!prefs.shortcutsCollapsed}
+              onClick={() => toggleSection('main')}
+              aria-expanded={!isSectionCollapsed('main')}
             >
-              {prefs.shortcutsCollapsed ? <ChevronRight size={12} /> : <ChevronDown size={12} />}
+              {isSectionCollapsed('main') ? <ChevronRight size={12} /> : <ChevronDown size={12} />}
               <span>{t('nav.main')}</span>
             </button>
           </div>
 
-          {(!prefs.shortcutsCollapsed || collapsed) && (
+          {(!isSectionCollapsed('main') || collapsed) && (
             <>
               <button
                 type="button"
@@ -362,220 +392,18 @@ export function Sidebar() {
         {/* 1. Community */}
         <section className="app-nav-section" aria-label="Community channels">
           <div className="app-nav-section-head">
-            <span style={{ flex: 1 }}>{t('cat.community')}</span>
-          </div>
-          {communityChannels.map((ch) => {
-            const active = route.kind === 'channel' && route.channel === ch.name;
-            const unread = Boolean(ch.unread && !ch.muted);
-            return (
-              <button
-                key={ch.name}
-                type="button"
-                className={`app-nav-item${active ? ' is-active' : ''}${unread ? ' is-unread' : ''}${ch.muted ? ' is-muted' : ''}`}
-                onClick={() => setRoute({ kind: 'channel', channel: ch.name })}
-                title={`#${ch.name}`}
-              >
-                <span className="app-nav-item-icon">
-                  {ch.private ? <Lock size={14} /> : <Hash size={15} />}
-                </span>
-                <span className="app-nav-item-label">{ch.name}</span>
-                {unread && <span className="app-nav-dot" />}
-              </button>
-            );
-          })}
-        </section>
-
-        {/* 2. Games */}
-        <section className="app-nav-section" aria-label="Games">
-          <div className="app-nav-section-head">
-            <span style={{ flex: 1 }}>{t('cat.games')}</span>
             <button
               type="button"
-              className="app-nav-section-add"
-              onClick={() => setCataloguePickerMode('games')}
-              title={t('sidebar.addGames')}
-              aria-label={t('sidebar.addGames')}
+              className="app-nav-section-toggle"
+              onClick={() => toggleSection('community')}
+              aria-expanded={!isSectionCollapsed('community')}
             >
-              <Plus size={13} />
+              {isSectionCollapsed('community') ? <ChevronRight size={12} /> : <ChevronDown size={12} />}
+              <span>{t('cat.community')}</span>
             </button>
           </div>
-          {subscribedGamesList.length === 0 ? (
-            <div className="app-nav-empty">{t('sidebar.noGames')}</div>
-          ) : (
-            subscribedGamesList.map((g) => {
-              const active = route.kind === 'game' && route.gameId === g.id;
-              return (
-                <div key={g.id} style={{ position: 'relative', display: 'flex', alignItems: 'center' }}>
-                  <button
-                    type="button"
-                    className={`app-nav-item${active ? ' is-active' : ''}`}
-                    onClick={() => setRoute({ kind: 'game', gameId: g.id })}
-                    title={`${g.name} (${g.console})`}
-                  >
-                    <span className="app-nav-item-icon">
-                      <GameArt src={g.art_url} size={18} radius={4} />
-                    </span>
-                    <span className="app-nav-item-label">{g.name}</span>
-                    {!collapsed && (
-                      <span
-                        role="button"
-                        tabIndex={0}
-                        className="app-nav-remove"
-                        title={`Remove ${g.name}`}
-                        aria-label={`Remove ${g.name}`}
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          toggleSubscribedGame(g.id);
-                        }}
-                        onKeyDown={(e) => {
-                          if (e.key === 'Enter' || e.key === ' ') {
-                            e.preventDefault();
-                            e.stopPropagation();
-                            toggleSubscribedGame(g.id);
-                          }
-                        }}
-                      >
-                        <X size={12} />
-                      </span>
-                    )}
-                  </button>
-                </div>
-              );
-            })
-          )}
-        </section>
-
-        {/* 3. Platforms */}
-        <section className="app-nav-section" aria-label="Platforms">
-          <div className="app-nav-section-head">
-            <span style={{ flex: 1 }}>{t('cat.platforms')}</span>
-            <button
-              type="button"
-              className="app-nav-section-add"
-              onClick={() => setCataloguePickerMode('platforms')}
-              title={t('sidebar.addPlatforms')}
-              aria-label={t('sidebar.addPlatforms')}
-            >
-              <Plus size={13} />
-            </button>
-          </div>
-          {subscribedPlatformsList.length === 0 ? (
-            <div className="app-nav-empty">{t('sidebar.noPlatforms')}</div>
-          ) : (
-            subscribedPlatformsList.map(({ slug, info, channel }) => {
-              const active = route.kind === 'channel' && route.channel === slug;
-              const unread = Boolean(channel?.unread && !channel?.muted);
-              return (
-                <button
-                  key={slug}
-                  type="button"
-                  className={`app-nav-item${active ? ' is-active' : ''}${unread ? ' is-unread' : ''}${channel?.muted ? ' is-muted' : ''}`}
-                  onClick={() => setRoute({ kind: 'channel', channel: slug })}
-                  title={info?.name || `#${slug}`}
-                >
-                  <span className="app-nav-item-icon">
-                    {info?.icon ? (
-                      <img
-                        src={info.icon}
-                        alt=""
-                        width={15}
-                        height={15}
-                        style={{ objectFit: 'contain' }}
-                        onError={(e) => {
-                          (e.currentTarget as HTMLImageElement).style.display = 'none';
-                        }}
-                      />
-                    ) : (
-                      <Hash size={15} />
-                    )}
-                  </span>
-                  <span className="app-nav-item-label">{info?.name || slug}</span>
-                  {unread && <span className="app-nav-dot" />}
-                  {!collapsed && (
-                    <span
-                      role="button"
-                      tabIndex={0}
-                      className="app-nav-remove"
-                      title={`Remove ${info?.name || slug}`}
-                      aria-label={`Remove ${info?.name || slug}`}
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        toggleSubscribedPlatform(slug);
-                      }}
-                      onKeyDown={(e) => {
-                        if (e.key === 'Enter' || e.key === ' ') {
-                          e.preventDefault();
-                          e.stopPropagation();
-                          toggleSubscribedPlatform(slug);
-                        }
-                      }}
-                    >
-                      <X size={12} />
-                    </span>
-                  )}
-                </button>
-              );
-            })
-          )}
-        </section>
-
-        {/* 4. Voice channels */}
-        <section className="app-nav-section" aria-label="Voice channels">
-          <div className="app-nav-section-head">
-            <span style={{ flex: 1 }}>{t('cat.voice')}</span>
-          </div>
-          <button
-            type="button"
-            className={`app-nav-item${route.kind === 'voice' ? ' is-active' : ''}`}
-            onClick={() => setRoute({ kind: 'voice' })}
-            title={t('cat.voice')}
-          >
-            <span className="app-nav-item-icon"><Headphones size={15} /></span>
-            <span className="app-nav-item-label">{t('sidebar.voiceLobby')}</span>
-            {voice.room && <span className="app-nav-badge">Live</span>}
-          </button>
-        </section>
-
-        {/* 5. Troubleshooting */}
-        <section className="app-nav-section" aria-label="Troubleshooting">
-          <div className="app-nav-section-head">
-            <span style={{ flex: 1 }}>{t('cat.troubleshooting')}</span>
-          </div>
-          {troubleshootingChannels.map((ch) => {
-            const active = route.kind === 'channel' && route.channel === ch.name;
-            const unread = Boolean(ch.unread && !ch.muted);
-            return (
-              <button
-                key={ch.name}
-                type="button"
-                className={`app-nav-item${active ? ' is-active' : ''}${unread ? ' is-unread' : ''}${ch.muted ? ' is-muted' : ''}`}
-                onClick={() => setRoute({ kind: 'channel', channel: ch.name })}
-                title={`#${ch.name}`}
-              >
-                <span className="app-nav-item-icon"><Hash size={15} /></span>
-                <span className="app-nav-item-label">{ch.name}</span>
-                {unread && <span className="app-nav-dot" />}
-              </button>
-            );
-          })}
-          <button
-            type="button"
-            className={`app-nav-item${route.kind === 'support' ? ' is-active' : ''}`}
-            onClick={() => setRoute({ kind: 'support' })}
-            title={t('sidebar.privateTickets')}
-          >
-            <span className="app-nav-item-icon"><LifeBuoy size={15} /></span>
-            <span className="app-nav-item-label">{t('sidebar.privateTickets')}</span>
-          </button>
-        </section>
-
-        {/* 6. Development */}
-        {developmentChannels.length > 0 && (
-          <section className="app-nav-section" aria-label="Development">
-            <div className="app-nav-section-head">
-              <span style={{ flex: 1 }}>{t('cat.development')}</span>
-            </div>
-            {developmentChannels.map((ch) => {
+          {(!isSectionCollapsed('community') || collapsed) &&
+            communityChannels.map((ch) => {
               const active = route.kind === 'channel' && route.channel === ch.name;
               const unread = Boolean(ch.unread && !ch.muted);
               return (
@@ -587,21 +415,261 @@ export function Sidebar() {
                   title={`#${ch.name}`}
                 >
                   <span className="app-nav-item-icon">
-                    {ch.name === 'suggestions' ? (
-                      <Lightbulb size={15} />
-                    ) : ch.name === 'bugs' ? (
-                      <Bug size={15} />
-                    ) : ch.private && ch.name !== 'development' ? (
-                      <Lock size={14} />
-                    ) : (
-                      <Hash size={15} />
-                    )}
+                    {ch.private ? <Lock size={14} /> : <Hash size={15} />}
                   </span>
                   <span className="app-nav-item-label">{ch.name}</span>
                   {unread && <span className="app-nav-dot" />}
                 </button>
               );
             })}
+        </section>
+
+        {/* 2. Games */}
+        <section className="app-nav-section" aria-label="Games">
+          <div className="app-nav-section-head">
+            <button
+              type="button"
+              className="app-nav-section-toggle"
+              onClick={() => toggleSection('games')}
+              aria-expanded={!isSectionCollapsed('games')}
+            >
+              {isSectionCollapsed('games') ? <ChevronRight size={12} /> : <ChevronDown size={12} />}
+              <span>{t('cat.games')}</span>
+            </button>
+            <button
+              type="button"
+              className="app-nav-section-add"
+              onClick={() => setCataloguePickerMode('games')}
+              title={t('sidebar.addGames')}
+              aria-label={t('sidebar.addGames')}
+            >
+              <Plus size={13} />
+            </button>
+          </div>
+          {(!isSectionCollapsed('games') || collapsed) &&
+            (subscribedGamesList.length === 0 ? (
+              <div className="app-nav-empty">{t('sidebar.noGames')}</div>
+            ) : (
+              subscribedGamesList.map((g) => {
+                const active = route.kind === 'game' && route.gameId === g.id;
+                return (
+                  <div key={g.id} className={`app-nav-row${active ? ' is-active' : ''}`}>
+                    <button
+                      type="button"
+                      className={`app-nav-item${active ? ' is-active' : ''}`}
+                      onClick={() => setRoute({ kind: 'game', gameId: g.id })}
+                      title={`${g.name} (${g.console})`}
+                    >
+                      <span className="app-nav-item-icon">
+                        <GameArt src={g.art_url} size={18} radius={4} />
+                      </span>
+                      <span className="app-nav-item-label">{g.name}</span>
+                    </button>
+                    {!collapsed && (
+                      <button
+                        type="button"
+                        className="app-nav-remove"
+                        title={`Remove ${g.name} from sidebar`}
+                        aria-label={`Remove ${g.name} from sidebar`}
+                        onClick={() => toggleSubscribedGame(g.id)}
+                      >
+                        <X size={12} />
+                      </button>
+                    )}
+                  </div>
+                );
+              })
+            ))}
+        </section>
+
+        {/* 3. Platforms */}
+        <section className="app-nav-section" aria-label="Platforms">
+          <div className="app-nav-section-head">
+            <button
+              type="button"
+              className="app-nav-section-toggle"
+              onClick={() => toggleSection('platforms')}
+              aria-expanded={!isSectionCollapsed('platforms')}
+            >
+              {isSectionCollapsed('platforms') ? <ChevronRight size={12} /> : <ChevronDown size={12} />}
+              <span>{t('cat.platforms')}</span>
+            </button>
+            <button
+              type="button"
+              className="app-nav-section-add"
+              onClick={() => setCataloguePickerMode('platforms')}
+              title={t('sidebar.addPlatforms')}
+              aria-label={t('sidebar.addPlatforms')}
+            >
+              <Plus size={13} />
+            </button>
+          </div>
+          {(!isSectionCollapsed('platforms') || collapsed) &&
+            (subscribedPlatformsList.length === 0 ? (
+              <div className="app-nav-empty">{t('sidebar.noPlatforms')}</div>
+            ) : (
+              subscribedPlatformsList.map(({ slug, info, channel }) => {
+                const active = route.kind === 'channel' && route.channel === slug;
+                const unread = Boolean(channel?.unread && !channel?.muted);
+                const label = info?.name || slug;
+                return (
+                  <div key={slug} className={`app-nav-row${active ? ' is-active' : ''}`}>
+                    <button
+                      type="button"
+                      className={`app-nav-item${active ? ' is-active' : ''}${unread ? ' is-unread' : ''}${channel?.muted ? ' is-muted' : ''}`}
+                      onClick={() => setRoute({ kind: 'channel', channel: slug })}
+                      title={info?.name || `#${slug}`}
+                    >
+                      <span className="app-nav-item-icon">
+                        {info?.icon ? (
+                          <img
+                            src={info.icon}
+                            alt=""
+                            width={15}
+                            height={15}
+                            style={{ objectFit: 'contain' }}
+                            onError={(e) => {
+                              (e.currentTarget as HTMLImageElement).style.display = 'none';
+                            }}
+                          />
+                        ) : (
+                          <Hash size={15} />
+                        )}
+                      </span>
+                      <span className="app-nav-item-label">{label}</span>
+                      {unread && <span className="app-nav-dot" />}
+                    </button>
+                    {!collapsed && (
+                      <button
+                        type="button"
+                        className="app-nav-remove"
+                        title={`Remove ${label} from sidebar`}
+                        aria-label={`Remove ${label} from sidebar`}
+                        onClick={() => toggleSubscribedPlatform(slug)}
+                      >
+                        <X size={12} />
+                      </button>
+                    )}
+                  </div>
+                );
+              })
+            ))}
+        </section>
+
+        {/* 4. Voice channels */}
+        <section className="app-nav-section" aria-label="Voice channels">
+          <div className="app-nav-section-head">
+            <button
+              type="button"
+              className="app-nav-section-toggle"
+              onClick={() => toggleSection('voice')}
+              aria-expanded={!isSectionCollapsed('voice')}
+            >
+              {isSectionCollapsed('voice') ? <ChevronRight size={12} /> : <ChevronDown size={12} />}
+              <span>{t('cat.voice')}</span>
+            </button>
+          </div>
+          {(!isSectionCollapsed('voice') || collapsed) && (
+            <button
+              type="button"
+              className={`app-nav-item${route.kind === 'voice' ? ' is-active' : ''}`}
+              onClick={() => setRoute({ kind: 'voice' })}
+              title={t('cat.voice')}
+            >
+              <span className="app-nav-item-icon"><Headphones size={15} /></span>
+              <span className="app-nav-item-label">{t('sidebar.voiceLobby')}</span>
+              {voice.room && <span className="app-nav-badge">Live</span>}
+            </button>
+          )}
+        </section>
+
+        {/* 5. Troubleshooting */}
+        <section className="app-nav-section" aria-label="Troubleshooting">
+          <div className="app-nav-section-head">
+            <button
+              type="button"
+              className="app-nav-section-toggle"
+              onClick={() => toggleSection('troubleshooting')}
+              aria-expanded={!isSectionCollapsed('troubleshooting')}
+            >
+              {isSectionCollapsed('troubleshooting') ? <ChevronRight size={12} /> : <ChevronDown size={12} />}
+              <span>{t('cat.troubleshooting')}</span>
+            </button>
+          </div>
+          {(!isSectionCollapsed('troubleshooting') || collapsed) && (
+            <>
+              {troubleshootingChannels.map((ch) => {
+                const active = route.kind === 'channel' && route.channel === ch.name;
+                const unread = Boolean(ch.unread && !ch.muted);
+                return (
+                  <button
+                    key={ch.name}
+                    type="button"
+                    className={`app-nav-item${active ? ' is-active' : ''}${unread ? ' is-unread' : ''}${ch.muted ? ' is-muted' : ''}`}
+                    onClick={() => setRoute({ kind: 'channel', channel: ch.name })}
+                    title={`#${ch.name}`}
+                  >
+                    <span className="app-nav-item-icon"><Hash size={15} /></span>
+                    <span className="app-nav-item-label">{ch.name}</span>
+                    {unread && <span className="app-nav-dot" />}
+                  </button>
+                );
+              })}
+              <button
+                type="button"
+                className={`app-nav-item${route.kind === 'support' ? ' is-active' : ''}`}
+                onClick={() => setRoute({ kind: 'support' })}
+                title={t('sidebar.supportTickets')}
+              >
+                <span className="app-nav-item-icon"><LifeBuoy size={15} /></span>
+                <span className="app-nav-item-label">{t('sidebar.supportTickets')}</span>
+              </button>
+            </>
+          )}
+        </section>
+
+        {/* 6. Development */}
+        {developmentChannels.length > 0 && (
+          <section className="app-nav-section" aria-label="Development">
+            <div className="app-nav-section-head">
+              <button
+                type="button"
+                className="app-nav-section-toggle"
+                onClick={() => toggleSection('development')}
+                aria-expanded={!isSectionCollapsed('development')}
+              >
+                {isSectionCollapsed('development') ? <ChevronRight size={12} /> : <ChevronDown size={12} />}
+                <span>{t('cat.development')}</span>
+              </button>
+            </div>
+            {(!isSectionCollapsed('development') || collapsed) &&
+              developmentChannels.map((ch) => {
+                const active = route.kind === 'channel' && route.channel === ch.name;
+                const unread = Boolean(ch.unread && !ch.muted);
+                return (
+                  <button
+                    key={ch.name}
+                    type="button"
+                    className={`app-nav-item${active ? ' is-active' : ''}${unread ? ' is-unread' : ''}${ch.muted ? ' is-muted' : ''}`}
+                    onClick={() => setRoute({ kind: 'channel', channel: ch.name })}
+                    title={`#${ch.name}`}
+                  >
+                    <span className="app-nav-item-icon">
+                      {ch.name === 'suggestions' ? (
+                        <Lightbulb size={15} />
+                      ) : ch.name === 'bugs' ? (
+                        <Bug size={15} />
+                      ) : ch.private && ch.name !== 'development' ? (
+                        <Lock size={14} />
+                      ) : (
+                        <Hash size={15} />
+                      )}
+                    </span>
+                    <span className="app-nav-item-label">{ch.name}</span>
+                    {unread && <span className="app-nav-dot" />}
+                  </button>
+                );
+              })}
           </section>
         )}
 
@@ -609,32 +677,41 @@ export function Sidebar() {
         {isStaff && (
           <section className="app-nav-section" aria-label="Staff">
             <div className="app-nav-section-head">
-              <span style={{ flex: 1 }}>{t('cat.staff')}</span>
+              <button
+                type="button"
+                className="app-nav-section-toggle"
+                onClick={() => toggleSection('staff')}
+                aria-expanded={!isSectionCollapsed('staff')}
+              >
+                {isSectionCollapsed('staff') ? <ChevronRight size={12} /> : <ChevronDown size={12} />}
+                <span>{t('cat.staff')}</span>
+              </button>
             </div>
-            {STAFF_ITEMS.map((item) => {
-              const active = route.kind === 'staff' && route.tool === item.tool;
-              const ch = item.channelKey ? staffChannelMap.get(item.channelKey) : undefined;
-              const count =
-                item.tool === 'tickets'
-                  ? ch?.pending || 0
-                  : item.tool === 'alerts' || item.tool === 'moderation'
-                    ? ch?.reports || 0
-                    : 0;
-              const label = t(item.labelKey);
-              return (
-                <button
-                  key={item.tool}
-                  type="button"
-                  className={`app-nav-item${active ? ' is-active' : ''}`}
-                  onClick={() => setRoute({ kind: 'staff', tool: item.tool })}
-                  title={label}
-                >
-                  <span className="app-nav-item-icon">{staffIcon(item.tool)}</span>
-                  <span className="app-nav-item-label">{label}</span>
-                  {count > 0 && <span className="app-nav-badge is-alert">{count}</span>}
-                </button>
-              );
-            })}
+            {(!isSectionCollapsed('staff') || collapsed) &&
+              STAFF_ITEMS.map((item) => {
+                const active = route.kind === 'staff' && route.tool === item.tool;
+                const ch = item.channelKey ? staffChannelMap.get(item.channelKey) : undefined;
+                const count =
+                  item.tool === 'tickets'
+                    ? ch?.pending || 0
+                    : item.tool === 'alerts' || item.tool === 'moderation'
+                      ? ch?.reports || 0
+                      : 0;
+                const label = t(item.labelKey);
+                return (
+                  <button
+                    key={item.tool}
+                    type="button"
+                    className={`app-nav-item${active ? ' is-active' : ''}`}
+                    onClick={() => setRoute({ kind: 'staff', tool: item.tool })}
+                    title={label}
+                  >
+                    <span className="app-nav-item-icon">{staffIcon(item.tool)}</span>
+                    <span className="app-nav-item-label">{label}</span>
+                    {count > 0 && <span className="app-nav-badge is-alert">{count}</span>}
+                  </button>
+                );
+              })}
           </section>
         )}
       </div>

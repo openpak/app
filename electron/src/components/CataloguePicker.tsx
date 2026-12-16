@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Check, Gamepad2, Monitor, Plus, Search, X } from 'lucide-react';
+import { Gamepad2, Monitor, Plus, Search, X } from 'lucide-react';
 import { useApp } from '../state/AppContext';
 import { GameArt, PLATFORM_CATALOGUE } from './BrandIcons';
 
@@ -26,9 +26,21 @@ export function CataloguePicker() {
     }
   }, [cataloguePickerMode]);
 
+  const subscribedGameSet = useMemo(() => new Set(prefs.subscribedGames), [prefs.subscribedGames]);
+
+  const subscribedPlatformSet = useMemo(
+    () =>
+      new Set(
+        prefs.subscribedPlatforms.map((raw) =>
+          raw === 'wiiu' ? 'wii-u' : raw === 'xbox360' ? 'xbox-360' : raw,
+        ),
+      ),
+    [prefs.subscribedPlatforms],
+  );
+
   const openVerseGames = useMemo(
-    () => catalogue.filter((g) => Boolean(g.verse_url)),
-    [catalogue],
+    () => catalogue.filter((g) => Boolean(g.verse_url) && !subscribedGameSet.has(g.id)),
+    [catalogue, subscribedGameSet],
   );
 
   const consoles = useMemo(() => {
@@ -48,8 +60,7 @@ export function CataloguePicker() {
     });
   }, [openVerseGames, consoleFilter, query]);
 
-  const filteredPlatforms = useMemo(() => {
-    const q = query.trim().toLowerCase();
+  const availablePlatforms = useMemo(() => {
     const metaBySlug = new Map(PLATFORM_CATALOGUE.map((p) => [p.slug, p]));
     const serverPlatforms = channels.filter((c) => c.category === 'platforms' && !c.private);
     const list =
@@ -63,11 +74,16 @@ export function CataloguePicker() {
             };
           })
         : PLATFORM_CATALOGUE;
-    return list.filter((p) => {
+    return list.filter((p) => !subscribedPlatformSet.has(p.slug));
+  }, [channels, subscribedPlatformSet]);
+
+  const filteredPlatforms = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    return availablePlatforms.filter((p) => {
       if (!q) return true;
       return p.name.toLowerCase().includes(q) || p.slug.toLowerCase().includes(q);
     });
-  }, [channels, query]);
+  }, [availablePlatforms, query]);
 
   if (!cataloguePickerMode) return null;
 
@@ -136,58 +152,66 @@ export function CataloguePicker() {
           {isGames ? (
             filteredGames.length === 0 ? (
               <div className="empty-state">
-                <strong>No games found</strong>
-                <p>Try another search term or console filter.</p>
+                <strong>
+                  {openVerseGames.length === 0 ? 'All games are already in your sidebar' : 'No games found'}
+                </strong>
+                <p>
+                  {openVerseGames.length === 0
+                    ? 'Remove a game from your sidebar or inside its channel to re-add it later.'
+                    : 'Try another search term or console filter.'}
+                </p>
               </div>
             ) : (
-              filteredGames.map((g) => {
-                const subscribed = prefs.subscribedGames.includes(g.id);
-                return (
-                  <div
-                    key={g.id}
-                    className="surface-card"
-                    style={{
-                      padding: '8px 10px',
-                      display: 'flex',
-                      alignItems: 'center',
-                      gap: 10,
-                      borderColor: subscribed ? 'var(--teal-border)' : 'var(--border-subtle)',
-                    }}
-                  >
-                    <GameArt src={g.art_url} size={34} radius={6} />
-                    <div style={{ flex: 1, minWidth: 0 }}>
-                      <div style={{ fontWeight: 550, fontSize: 13.5, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                        {g.name}
-                      </div>
-                      <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginTop: 2 }}>
-                        <span style={{ fontSize: 11.5, color: 'var(--text-muted)' }}>{g.console}</span>
-                        {g.status && (
-                          <span className={`badge${g.status === 'live' ? ' badge-teal' : ''}`} style={{ textTransform: 'capitalize' }}>
-                            {g.status}
-                          </span>
-                        )}
-                      </div>
+              filteredGames.map((g) => (
+                <div
+                  key={g.id}
+                  className="surface-card"
+                  style={{
+                    padding: '8px 10px',
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: 10,
+                    borderColor: 'var(--border-subtle)',
+                  }}
+                >
+                  <GameArt src={g.art_url} size={34} radius={6} />
+                  <div style={{ flex: 1, minWidth: 0 }}>
+                    <div style={{ fontWeight: 550, fontSize: 13.5, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                      {g.name}
                     </div>
-                    <button
-                      type="button"
-                      className={`btn btn-sm${subscribed ? ' btn-primary' : ''}`}
-                      onClick={() => toggleSubscribedGame(g.id)}
-                    >
-                      {subscribed ? <Check size={13} /> : <Plus size={13} />}
-                      {subscribed ? 'Added' : 'Add'}
-                    </button>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginTop: 2 }}>
+                      <span style={{ fontSize: 11.5, color: 'var(--text-muted)' }}>{g.console}</span>
+                      {g.status && (
+                        <span className={`badge${g.status === 'live' ? ' badge-teal' : ''}`} style={{ textTransform: 'capitalize' }}>
+                          {g.status}
+                        </span>
+                      )}
+                    </div>
                   </div>
-                );
-              })
+                  <button
+                    type="button"
+                    className="btn btn-sm btn-primary"
+                    onClick={() => toggleSubscribedGame(g.id)}
+                  >
+                    <Plus size={13} />
+                    Add
+                  </button>
+                </div>
+              ))
             )
           ) : filteredPlatforms.length === 0 ? (
             <div className="empty-state">
-              <strong>No platforms found</strong>
-              <p>Try searching for Switch, Wii U, 3DS, PlayStation, or Xbox.</p>
+              <strong>
+                {availablePlatforms.length === 0 ? 'All platforms are already in your sidebar' : 'No platforms found'}
+              </strong>
+              <p>
+                {availablePlatforms.length === 0
+                  ? 'Remove a platform from your sidebar or inside its channel to re-add it later.'
+                  : 'Try searching for Switch, Wii U, 3DS, PlayStation, or Xbox.'}
+              </p>
             </div>
           ) : (
             filteredPlatforms.map((p) => {
-              const subscribed = prefs.subscribedPlatforms.includes(p.slug);
               const ch = channels.find((c) => c.name === p.slug);
               return (
                 <div
@@ -198,7 +222,7 @@ export function CataloguePicker() {
                     display: 'flex',
                     alignItems: 'center',
                     gap: 10,
-                    borderColor: subscribed ? 'var(--teal-border)' : 'var(--border-subtle)',
+                    borderColor: 'var(--border-subtle)',
                   }}
                 >
                   <span
@@ -233,11 +257,11 @@ export function CataloguePicker() {
                   </div>
                   <button
                     type="button"
-                    className={`btn btn-sm${subscribed ? ' btn-primary' : ''}`}
+                    className="btn btn-sm btn-primary"
                     onClick={() => toggleSubscribedPlatform(p.slug)}
                   >
-                    {subscribed ? <Check size={13} /> : <Plus size={13} />}
-                    {subscribed ? 'Added' : 'Add'}
+                    <Plus size={13} />
+                    Add
                   </button>
                 </div>
               );

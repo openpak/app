@@ -20,6 +20,7 @@ import {
   Gamepad2,
   Heart,
   Image as ImageIcon,
+  Info,
   MessageSquare,
   Paperclip,
   Pin,
@@ -37,6 +38,7 @@ import {
 } from 'lucide-react';
 import type { GameReportOption, VerseFeed, VersePost } from '../api/types';
 import { GameArt, PakkaBadge, UserAvatar } from '../components/BrandIcons';
+import { GameHeroCard } from '../components/GameDetailCard';
 import { EmojiPicker, FormattedText } from '../components/RichMessage';
 import { useApp } from '../state/AppContext';
 import './gaming.css';
@@ -198,6 +200,7 @@ function InlineMedia({
 export function OpenVerseView({ gameId }: { gameId: number }) {
   const {
     client,
+    booting,
     catalogue,
     prefs,
     friends,
@@ -208,7 +211,10 @@ export function OpenVerseView({ gameId }: { gameId: number }) {
   } = useApp();
 
   const game = useMemo(() => catalogue.find((g) => g.id === gameId), [catalogue, gameId]);
+  const hasVerseCommunity = !game || Boolean(game.verse_url);
   const isPinned = prefs.subscribedGames.includes(gameId);
+  const [showDetails, setShowDetails] = useState(true);
+  const [liveOnlineCount, setLiveOnlineCount] = useState(0);
   const [lightbox, setLightbox] = useState<{ url: string; alt: string; isDrawing: boolean } | null>(null);
 
   // Compatibility voting strip state
@@ -349,10 +355,90 @@ export function OpenVerseView({ gameId }: { gameId: number }) {
     }
   };
 
+  // Load live online count for the current title
+  useEffect(() => {
+    if (!game) {
+      setLiveOnlineCount(0);
+      return;
+    }
+    let cancelled = false;
+    const normText = (s: string) => s.toLowerCase().replace(/[^a-z0-9]/g, '');
+    const tids = new Set(
+      [game.title_id, ...(game.title_ids ?? [])]
+        .filter((id): id is string => Boolean(id))
+        .map((id) => id.trim().toLowerCase()),
+    );
+    const gName = normText(game.name);
+    client
+      .getLobbies()
+      .then((snap) => {
+        if (cancelled) return;
+        let statusCount = 0;
+        for (const st of snap.status_titles ?? []) {
+          const stTid = (st.title_id || '').trim().toLowerCase();
+          if ((stTid && tids.has(stTid)) || (st.name && normText(st.name) === gName)) {
+            statusCount += st.players ?? 0;
+          }
+        }
+        let playingCount = 0;
+        for (const p of snap.playing ?? []) {
+          if (normText(p.title) === gName) playingCount += p.players ?? 0;
+        }
+        let roomCount = 0;
+        for (const entry of snap.games ?? []) {
+          if (!entry.available || normText(entry.title) !== gName) continue;
+          for (const r of entry.rooms ?? []) {
+            roomCount += r.members?.length ?? r.players?.length ?? 0;
+          }
+        }
+        const activeSet = new Set<string>();
+        for (const ap of snap.active_players ?? []) {
+          const apTid = (ap.title_id || '').trim().toLowerCase();
+          if ((apTid && tids.has(apTid)) || (ap.title && normText(ap.title) === gName)) {
+            activeSet.add(ap.account_id);
+          }
+        }
+        setLiveOnlineCount(Math.max(statusCount, playingCount, roomCount, activeSet.size));
+      })
+      .catch(() => {
+        if (!cancelled) setLiveOnlineCount(0);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [client, game]);
+
+  const friendOnlineCount = useMemo(() => {
+    if (!game) return 0;
+    const normText = (s: string) => s.toLowerCase().replace(/[^a-z0-9]/g, '');
+    const tids = new Set(
+      [game.title_id, ...(game.title_ids ?? [])]
+        .filter((id): id is string => Boolean(id))
+        .map((id) => id.trim().toLowerCase()),
+    );
+    const gName = normText(game.name);
+    return friends.filter((f) => {
+      if (!f.online) return false;
+      const ftid = (f.title_id || '').trim().toLowerCase();
+      if (ftid && tids.has(ftid)) return true;
+      return Boolean(f.title_name && normText(f.title_name) === gName);
+    }).length;
+  }, [friends, game]);
+
+  const onlineCount = Math.max(liveOnlineCount, friendOnlineCount);
+
   // Load OpenVerse feed
   const loadFeed = useCallback(
     async (background = false) => {
       const seq = ++reqSeqRef.current;
+      if (booting) return;
+      if (!hasVerseCommunity) {
+        setFeed(null);
+        setError(null);
+        setLoading(false);
+        setRefreshing(false);
+        return;
+      }
       if (background) setRefreshing(true);
       else setLoading(true);
       try {
@@ -382,7 +468,7 @@ export function OpenVerseView({ gameId }: { gameId: number }) {
         }
       }
     },
-    [client, gameId, page, sort, threadId],
+    [booting, client, gameId, hasVerseCommunity, page, sort, threadId],
   );
 
   useEffect(() => {
@@ -391,18 +477,19 @@ export function OpenVerseView({ gameId }: { gameId: number }) {
 
   // Periodic background refresh while visible
   useEffect(() => {
+    if (!hasVerseCommunity) return;
     const timer = window.setInterval(() => {
       if (document.visibilityState === 'visible') {
         void loadFeed(true);
       }
     }, 30000);
     return () => window.clearInterval(timer);
-  }, [loadFeed]);
+  }, [hasVerseCommunity, loadFeed]);
 
   // Ctrl/Cmd+F shortcut for in-feed search & Escape to dismiss overlays
   useEffect(() => {
     const onKeyDown = (e: globalThis.KeyboardEvent) => {
-      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'f') {
+      if (hasVerseCommunity && (e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'f') {
         e.preventDefault();
         setSearchOpen(true);
         requestAnimationFrame(() => searchInputRef.current?.focus());
@@ -730,7 +817,7 @@ export function OpenVerseView({ gameId }: { gameId: number }) {
     });
   };
 
-  const canWrite = feed?.writable === true;
+  const canWrite = hasVerseCommunity && feed?.writable === true;
   const canReact = feed?.canReact === true;
   const canReactEmoji = feed?.canReactEmoji === true;
   const hasMore = feed?.more === true && page < 10000;
@@ -799,7 +886,19 @@ export function OpenVerseView({ gameId }: { gameId: number }) {
       {/* Feed Controls Toolbar */}
       <div className="gm-toolbar">
         <GameArt src={game?.art_url} size={22} radius={5} />
-        {threadId ? (
+        {!hasVerseCommunity ? (
+          <>
+            <button
+              type="button"
+              className="btn btn-sm btn-ghost"
+              onClick={() => setRoute({ kind: 'reports' })}
+            >
+              <ArrowLeft size={13} />
+              All games
+            </button>
+            <strong style={{ fontSize: 13 }}>{game?.name}</strong>
+          </>
+        ) : threadId ? (
           <button
             type="button"
             className="btn btn-sm"
@@ -844,54 +943,71 @@ export function OpenVerseView({ gameId }: { gameId: number }) {
           </div>
         )}
 
-        {!threadId && page > 1 && <span className="badge">Page {page}</span>}
+        {hasVerseCommunity && !threadId && page > 1 && <span className="badge">Page {page}</span>}
 
         <div className="gm-toolbar-spacer" />
 
+        {game && hasVerseCommunity && (
+          <button
+            type="button"
+            className={`btn btn-sm ${showDetails ? 'btn-primary' : 'btn-ghost'}`}
+            onClick={() => setShowDetails((prev) => !prev)}
+            aria-expanded={showDetails}
+          >
+            <Info size={13} />
+            {showDetails ? 'Hide details' : 'Details'}
+            {showDetails ? <ChevronUp size={13} /> : <ChevronDown size={13} />}
+          </button>
+        )}
+
         <button
           type="button"
-          className={`btn btn-sm ${isPinned ? 'btn-primary' : 'btn-ghost'}`}
+          className={`btn btn-sm ${isPinned ? 'btn-ghost' : 'btn-primary'}`}
           onClick={() => toggleSubscribedGame(gameId)}
-          title={isPinned ? 'Unpin from sidebar' : 'Pin to sidebar'}
+          title={isPinned ? 'Remove from sidebar' : 'Add to sidebar'}
         >
           {isPinned ? <PinOff size={13} /> : <Pin size={13} />}
-          {isPinned ? 'Pinned' : 'Pin'}
+          {isPinned ? 'Remove from sidebar' : 'Add to sidebar'}
         </button>
 
-        <button
-          type="button"
-          className={`icon-btn ${searchOpen ? 'is-active' : ''}`}
-          title="Search feed (Ctrl+F)"
-          aria-label="Search feed"
-          onClick={() => {
-            setSearchOpen((open) => {
-              const next = !open;
-              if (next) requestAnimationFrame(() => searchInputRef.current?.focus());
-              else {
-                setSearchQuery('');
-                setHighlightId(null);
-              }
-              return next;
-            });
-          }}
-        >
-          <Search size={15} />
-        </button>
+        {hasVerseCommunity && (
+          <>
+            <button
+              type="button"
+              className={`icon-btn ${searchOpen ? 'is-active' : ''}`}
+              title="Search feed (Ctrl+F)"
+              aria-label="Search feed"
+              onClick={() => {
+                setSearchOpen((open) => {
+                  const next = !open;
+                  if (next) requestAnimationFrame(() => searchInputRef.current?.focus());
+                  else {
+                    setSearchQuery('');
+                    setHighlightId(null);
+                  }
+                  return next;
+                });
+              }}
+            >
+              <Search size={15} />
+            </button>
 
-        <button
-          type="button"
-          className="icon-btn"
-          title="Refresh feed"
-          aria-label="Refresh feed"
-          disabled={loading || refreshing}
-          onClick={() => void loadFeed(true)}
-        >
-          <RefreshCw size={14} className={refreshing ? 'gm-spin' : ''} />
-        </button>
+            <button
+              type="button"
+              className="icon-btn"
+              title="Refresh feed"
+              aria-label="Refresh feed"
+              disabled={loading || refreshing}
+              onClick={() => void loadFeed(true)}
+            >
+              <RefreshCw size={14} className={refreshing ? 'gm-spin' : ''} />
+            </button>
+          </>
+        )}
       </div>
 
       {/* Collapsible In-Feed Search */}
-      {searchOpen && (
+      {hasVerseCommunity && searchOpen && (
         <div className="gm-verse-searchbar">
           <label className="gm-search-box" style={{ maxWidth: 'none' }}>
             <Search size={13} />
@@ -966,7 +1082,22 @@ export function OpenVerseView({ gameId }: { gameId: number }) {
       {/* Main Feed Timeline */}
       <div className="gm-scroll" ref={feedScrollRef}>
         <div className="gm-inner">
-          {feed?.unavailable && (
+          {game && (showDetails || !hasVerseCommunity) && (
+            <div className="gm-verse-overview">
+              <GameHeroCard game={game} onlineCount={onlineCount} compact={hasVerseCommunity} />
+            </div>
+          )}
+
+          {!hasVerseCommunity ? (
+            <div className="gm-banner" role="status">
+              <MessageSquare size={15} />
+              <span className="gm-banner-text">
+                OpenVerse community posts open once a game reaches beta or live.
+              </span>
+            </div>
+          ) : (
+            <>
+              {Number(feed?.unavailable ?? 0) > 0 && (
             <div className="gm-banner is-warn" role="status">
               <AlertCircle size={15} />
               <span className="gm-banner-text">
@@ -1312,6 +1443,8 @@ export function OpenVerseView({ gameId }: { gameId: number }) {
                 </button>
               )}
             </div>
+          )}
+            </>
           )}
         </div>
       </div>

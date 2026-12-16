@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { BadgeCheck, Gamepad2 } from 'lucide-react';
 
 export function OpenPakMark({ size = 20 }: { size?: number }) {
@@ -48,11 +48,19 @@ export function UserAvatar({
   const safeSrc =
     isPakka
       ? './pakka.png'
-      : url && (url.startsWith('https://openpak.org/') || url.startsWith('/media/') || url.startsWith('./'))
-        ? url.startsWith('/media/')
+      : url &&
+          (url.startsWith('https://openpak.org/') ||
+            url.startsWith('/media/') ||
+            url.startsWith('/account/rewards/preview/') ||
+            url.startsWith('./'))
+        ? url.startsWith('/')
           ? `https://openpak.org${url}`
           : url
         : null;
+
+  useEffect(() => {
+    setBroken(false);
+  }, [safeSrc]);
 
   return (
     <span className="avatar-wrap" style={{ width: size, height: size }}>
@@ -92,6 +100,10 @@ export function GameArt({
       : src && src.startsWith('https://openpak.org/')
         ? src
         : null;
+
+  useEffect(() => {
+    setBroken(false);
+  }, [full]);
 
   return (
     <span

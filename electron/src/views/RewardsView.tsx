@@ -1,21 +1,31 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   Activity,
   AlertCircle,
   Award,
   Check,
+  Gamepad2,
   Gift,
   History,
+  Layers,
   RefreshCw,
   ShoppingBag,
   Sparkles,
   Trophy,
+  X,
 } from 'lucide-react';
-import type { CompanionCard, PlayActivityData, RewardsSnapshot } from '../api/types';
+import type {
+  CatalogueGame,
+  CompanionCard,
+  PlayActivityData,
+  RewardsItem,
+  RewardsSnapshot,
+  RewardsTile,
+} from '../api/types';
 import { useApp } from '../state/AppContext';
 import './gaming.css';
 
-type RewardsTab = 'missions' | 'shop' | 'activity' | 'trophies';
+type RewardsTab = 'missions' | 'shop' | 'mine' | 'activity' | 'trophies';
 
 function formatPlayDuration(seconds: number): string {
   const h = Math.floor(seconds / 3600);
@@ -29,9 +39,9 @@ function networkLabel(ns: string): string {
     case 'wfc': return 'Wii / DS';
     case 'xbox': return 'Xbox';
     case 'x360': return 'Xbox 360';
-    case 'np': return 'PlayStation 3';
-    case 'switch': return 'Nintendo Switch';
-    case '3ds': return 'Nintendo 3DS';
+    case 'np': return 'PS3';
+    case 'switch': return 'Switch';
+    case '3ds': return '3DS';
     case 'wiiu': return 'Wii U';
     default: return ns ? ns.toUpperCase() : '';
   }
@@ -44,10 +54,57 @@ function makeKey(prefix: string): string {
   return `${prefix}-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
 }
 
-export function RewardsView() {
+function RewardArtwork({
+  src,
+  alt,
+  wide,
+  fallbackText,
+  badge,
+}: {
+  src?: string;
+  alt: string;
+  wide?: boolean;
+  fallbackText?: string;
+  badge?: React.ReactNode;
+}) {
   const { client } = useApp();
+  const [failed, setFailed] = useState(false);
+  const url = src ? client.mediaUrl(src) ?? '' : '';
+  return (
+    <div className={`rw-art-box${wide ? ' is-wide' : ''}`}>
+      {url && !failed ? (
+        <img
+          src={url}
+          alt={alt}
+          className="rw-art-img"
+          loading="lazy"
+          onError={() => setFailed(true)}
+        />
+      ) : (
+        <div className="rw-art-fallback">
+          <Sparkles size={20} style={{ opacity: 0.7 }} />
+          {fallbackText && <span>{fallbackText}</span>}
+        </div>
+      )}
+      {badge && <div className="rw-art-badge">{badge}</div>}
+    </div>
+  );
+}
+
+export function RewardsView() {
+  const {
+    client,
+    catalogue,
+    previewTheme,
+    setPreviewTheme,
+    refreshTheme,
+    refreshAll,
+    syncRewardsSnapshot,
+  } = useApp();
+  const resolveMediaUrl = (p?: string | null) => client.mediaUrl(p) ?? '';
 
   const [tab, setTab] = useState<RewardsTab>('missions');
+  const [shopKind, setShopKind] = useState<string>('');
   const [rewards, setRewards] = useState<RewardsSnapshot | null>(null);
   const [activity, setActivity] = useState<PlayActivityData | null>(null);
   const [trophies, setTrophies] = useState<CompanionCard | null>(null);
@@ -55,6 +112,9 @@ export function RewardsView() {
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
+
+  const [selectedTile, setSelectedTile] = useState<{ tile: RewardsTile; mode: 'work' | 'done' | 'mine' } | null>(null);
+  const [selectedItem, setSelectedItem] = useState<RewardsItem | null>(null);
 
   const loadAll = useCallback(
     async (bg = false) => {
@@ -67,7 +127,10 @@ export function RewardsView() {
           client.getPlayActivity(),
           client.getTrophies(),
         ]);
-        if (rRes.status === 'fulfilled') setRewards(rRes.value);
+        if (rRes.status === 'fulfilled') {
+          setRewards(rRes.value);
+          syncRewardsSnapshot(rRes.value);
+        }
         if (aRes.status === 'fulfilled') setActivity(aRes.value);
         if (tRes.status === 'fulfilled') setTrophies(tRes.value);
         if (rRes.status === 'rejected' && aRes.status === 'rejected' && tRes.status === 'rejected') {
@@ -78,7 +141,7 @@ export function RewardsView() {
         setRefreshing(false);
       }
     },
-    [client],
+    [client, syncRewardsSnapshot],
   );
 
   useEffect(() => {
@@ -90,6 +153,7 @@ export function RewardsView() {
     setError(null);
     try {
       await client.claimReward(missionId, period);
+      setSelectedTile(null);
       await loadAll(true);
     } catch (err: any) {
       setError(err?.message || 'Could not claim mission reward.');
@@ -103,6 +167,7 @@ export function RewardsView() {
     setError(null);
     try {
       await client.redeemReward(itemId, makeKey(`redeem-${itemId}`));
+      setSelectedItem(null);
       await loadAll(true);
     } catch (err: any) {
       setError(err?.message || 'Could not redeem item.');
@@ -116,7 +181,16 @@ export function RewardsView() {
     setError(null);
     try {
       await client.equipReward(slot, itemId);
-      await loadAll(true);
+      if (slot === 'theme') {
+        setPreviewTheme(null);
+        await refreshTheme();
+      }
+      setSelectedTile(null);
+      setSelectedItem(null);
+      await Promise.all([
+        loadAll(true),
+        slot === 'profile_icon' ? refreshAll() : Promise.resolve(),
+      ]);
     } catch (err: any) {
       setError(err?.message || 'Could not update equipped item.');
     } finally {
@@ -124,7 +198,204 @@ export function RewardsView() {
     }
   };
 
+  const handleTogglePreview = async (item: RewardsItem) => {
+    if (previewTheme?.id === item.id) {
+      setPreviewTheme(null);
+      return;
+    }
+    setBusyId(`preview:${item.id}`);
+    setError(null);
+    try {
+      const tokens = await client.getShopTheme(item.id);
+      if (tokens) setPreviewTheme(tokens);
+      else setError('Could not load theme preview.');
+    } catch (err: any) {
+      setError(err?.message || 'Could not load theme preview.');
+    } finally {
+      setBusyId(null);
+    }
+  };
+
+  const catalogueLookup = useMemo(() => {
+    const byId = new Map<string, CatalogueGame>();
+    const byName = new Map<string, CatalogueGame>();
+    for (const g of catalogue) {
+      if (g.title_id) byId.set(g.title_id.toLowerCase(), g);
+      for (const tid of g.title_ids ?? []) byId.set(tid.toLowerCase(), g);
+      byName.set(g.name.toLowerCase(), g);
+    }
+    return { byId, byName };
+  }, [catalogue]);
+
+  const shopKinds = useMemo(() => {
+    if (!rewards) return [];
+    const seen = new Map<string, string>();
+    for (const g of rewards.shop ?? []) {
+      const key = g.kind || 'other';
+      if (!seen.has(key)) {
+        const firstLabel = g.items?.[0]?.kind_label || g.label;
+        seen.set(key, key === 'game' ? 'Game items' : firstLabel);
+      }
+    }
+    return Array.from(seen.entries());
+  }, [rewards]);
+
+  const filteredShop = useMemo(() => {
+    if (!rewards) return [];
+    if (!shopKind) return rewards.shop ?? [];
+    return (rewards.shop ?? []).filter((g) => (g.kind || 'other') === shopKind);
+  }, [rewards, shopKind]);
+
   const topPlaySeconds = Math.max(1, ...(activity?.titles ?? []).map((t) => t.seconds || 0));
+
+  const renderMissionTile = (tile: RewardsTile, mode: 'work' | 'done' | 'mine') => {
+    const isReady = mode === 'work' && tile.state === 'ready';
+    return (
+      <article key={tile.key} className={`rw-tile${isReady ? ' is-ready' : ''}`}>
+        <button
+          type="button"
+          className="rw-tile-click"
+          onClick={() => setSelectedTile({ tile, mode })}
+        >
+          <RewardArtwork
+            src={tile.img}
+            alt={tile.label || tile.name}
+            fallbackText={tile.name}
+            badge={
+              isReady ? (
+                <span className="badge badge-teal">Ready</span>
+              ) : tile.complete ? (
+                <span className="badge badge-teal">Max</span>
+              ) : tile.equipped ? (
+                <span className="badge badge-teal">Equipped</span>
+              ) : null
+            }
+          />
+          <div className="rw-tile-body">
+            <div className="rw-tile-title">{tile.label || tile.name}</div>
+            {tile.pips && tile.pips.length > 0 && (
+              <div className="rw-pips" aria-label={`${tile.earned ?? 0} of ${tile.pips.length} tiers earned`}>
+                {tile.pips.map((on, i) => (
+                  <span key={i} className={`rw-pip${on ? ' is-on' : ''}`} />
+                ))}
+              </div>
+            )}
+            {mode === 'work' && tile.state === 'progress' && (
+              <div className="rw-bar">
+                <div className="rw-bar-fill" style={{ width: `${Math.min(100, Math.max(3, tile.percent || 0))}%` }} />
+              </div>
+            )}
+            <div className="rw-tile-meta">
+              <span className="truncate">{tile.progress}</span>
+              {tile.reward && !isReady && <span className="rw-tile-reward">{tile.reward}</span>}
+            </div>
+          </div>
+        </button>
+
+        {isReady && (
+          <div className="rw-tile-foot">
+            <button
+              type="button"
+              className="btn btn-primary btn-sm"
+              disabled={busyId !== null || rewards?.frozen}
+              onClick={() => void handleClaim(tile.mission_id, tile.period)}
+            >
+              {tile.claim_text || `Claim${tile.reward ? ` ${tile.reward}` : ''}`}
+            </button>
+          </div>
+        )}
+
+        {mode === 'mine' && (
+          <div className="rw-tile-foot">
+            <button
+              type="button"
+              className={`btn btn-sm ${tile.equipped ? '' : 'btn-primary'}`}
+              disabled={busyId !== null || rewards?.frozen}
+              onClick={() => void handleEquip('badge', tile.equipped ? '' : tile.equip_item || '')}
+            >
+              {tile.equipped ? (
+                <>
+                  <Check size={12} /> Equipped
+                </>
+              ) : (
+                'Equip'
+              )}
+            </button>
+          </div>
+        )}
+      </article>
+    );
+  };
+
+  const renderShopItem = (item: RewardsItem, groupWide?: boolean) => {
+    const wide = Boolean(item.wide || groupWide);
+    return (
+      <article key={item.id} className={`rw-tile${item.soon ? ' is-soon' : ''}`}>
+        <button
+          type="button"
+          className="rw-tile-click"
+          onClick={() => !item.soon && setSelectedItem(item)}
+        >
+          <RewardArtwork
+            src={item.img}
+            alt={item.name}
+            wide={wide}
+            fallbackText={item.name}
+            badge={
+              item.equipped ? (
+                <span className="badge badge-teal">Equipped</span>
+              ) : item.owned ? (
+                <span className="badge">Owned</span>
+              ) : item.limited ? (
+                <span className="badge badge-warn">Limited</span>
+              ) : null
+            }
+          />
+          <div className="rw-tile-body">
+            <div className="rw-tile-title">{item.name}</div>
+            <div className="rw-tile-meta">
+              <span className="truncate">{item.soon && item.when ? item.when : item.kind_label || item.kind}</span>
+              {!item.owned && item.price != null && (
+                <span className={`badge ${item.affordable && !item.soon ? 'badge-teal' : ''}`}>
+                  {item.price.toLocaleString()} pts
+                </span>
+              )}
+            </div>
+          </div>
+        </button>
+
+        {!item.soon && (
+          <div className="rw-tile-foot">
+            {item.owned ? (
+              <button
+                type="button"
+                className={`btn btn-sm ${item.equipped ? '' : 'btn-primary'}`}
+                disabled={busyId !== null || rewards?.frozen}
+                onClick={() => void handleEquip(item.kind, item.equipped ? '' : item.id)}
+              >
+                {item.equipped ? (
+                  <>
+                    <Check size={12} /> Equipped
+                  </>
+                ) : (
+                  'Equip'
+                )}
+              </button>
+            ) : item.price != null ? (
+              <button
+                type="button"
+                className={`btn btn-sm ${item.affordable ? 'btn-primary' : ''}`}
+                disabled={!item.affordable || busyId !== null || rewards?.frozen}
+                onClick={() => setSelectedItem(item)}
+              >
+                {item.affordable ? `Redeem · ${item.price}` : `Need ${item.need ?? item.price} more`}
+              </button>
+            ) : null}
+          </div>
+        )}
+      </article>
+    );
+  };
 
   return (
     <section className="gm-view" aria-label="Rewards and activity">
@@ -147,7 +418,17 @@ export function RewardsView() {
             className={`view-tab ${tab === 'shop' ? 'is-active' : ''}`}
             onClick={() => setTab('shop')}
           >
-            <ShoppingBag size={13} /> Shop &amp; items
+            <ShoppingBag size={13} /> Shop
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={tab === 'mine'}
+            className={`view-tab ${tab === 'mine' ? 'is-active' : ''}`}
+            onClick={() => setTab('mine')}
+          >
+            <Layers size={13} /> My items
+            {(rewards?.owned ?? 0) > 0 && <span className="view-tab-count">{rewards!.owned}</span>}
           </button>
           <button
             type="button"
@@ -190,11 +471,64 @@ export function RewardsView() {
       </div>
 
       <div className="gm-scroll">
-        <div className="gm-inner gm-forum-inner">
+        <div className="gm-inner rw-inner">
           {error && (
             <div className="gm-banner is-error" role="alert">
               <AlertCircle size={14} />
               <span className="gm-banner-text">{error}</span>
+            </div>
+          )}
+
+          {rewards && (tab === 'missions' || tab === 'shop' || tab === 'mine') && (
+            <div className="rw-hero">
+              <div className="rw-hero-bal">
+                {rewards.badge?.img ? (
+                  <img
+                    src={resolveMediaUrl(rewards.badge.img)}
+                    alt={rewards.badge.name || 'Equipped badge'}
+                    className="rw-medal"
+                  />
+                ) : (
+                  <span className="rw-medal-blank" aria-hidden="true">
+                    <Sparkles size={20} />
+                  </span>
+                )}
+                <div>
+                  <div className="rw-bal-num">{rewards.balance.toLocaleString()}</div>
+                  <div className="rw-bal-sub">OpenPak Points</div>
+                </div>
+              </div>
+
+              {rewards.today_cap > 0 && (
+                <div className="rw-hero-today">
+                  <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 12 }}>
+                    <span style={{ fontWeight: 550 }}>Today&apos;s play points</span>
+                    <span style={{ color: 'var(--text-muted)', fontVariantNumeric: 'tabular-nums' }}>
+                      {rewards.today_points} / {rewards.today_cap} pts
+                    </span>
+                  </div>
+                  <div className="rw-bar">
+                    <div className="rw-bar-fill" style={{ width: `${Math.min(100, rewards.today_percent)}%` }} />
+                  </div>
+                </div>
+              )}
+
+              <div className="rw-hero-stats">
+                <div className="rw-stat-chip">
+                  <strong>{rewards.owned}</strong>
+                  <span>Owned</span>
+                </div>
+                {rewards.play_time && (
+                  <div className="rw-stat-chip">
+                    <strong>{rewards.play_time}</strong>
+                    <span>Play time</span>
+                  </div>
+                )}
+                <div className="rw-stat-chip">
+                  <strong>{rewards.ready}</strong>
+                  <span>Ready</span>
+                </div>
+              </div>
             </div>
           )}
 
@@ -212,91 +546,65 @@ export function RewardsView() {
               </div>
             ) : (
               <>
-                {/* Daily progress card */}
-                <div className="surface-card" style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10 }}>
-                    <strong style={{ fontSize: 13 }}>Daily points</strong>
-                    <span style={{ fontSize: 12, color: 'var(--text-muted)', fontVariantNumeric: 'tabular-nums' }}>
-                      {rewards.today_points} / {rewards.today_cap} pts
-                      {rewards.play_time ? ` · ${rewards.play_time}` : ''}
-                    </span>
-                  </div>
-                  <div style={{ height: 5, borderRadius: 999, background: 'var(--bg-raised)', overflow: 'hidden' }}>
-                    <div style={{ width: `${Math.min(100, rewards.today_percent)}%`, height: '100%', background: 'var(--teal)' }} />
-                  </div>
-                </div>
-
-                {/* Claimable missions */}
                 {rewards.ready_tiles.length > 0 && (
                   <>
-                    <div className="gm-section-head">
-                      <span>Ready to claim ({rewards.ready_tiles.length})</span>
+                    <div className="rw-shelf-head">
+                      <span className="rw-shelf-title">Ready to claim · {rewards.ready_tiles.length}</span>
                     </div>
-                    <div className="gm-forum-list">
-                      {rewards.ready_tiles.map((tile) => (
-                        <div key={tile.key} className="gm-forum-card" style={{ borderColor: 'var(--teal-border)' }}>
-                          <div className="gm-forum-card-body">
-                            <div className="gm-forum-card-head">
-                              <span className="gm-forum-card-title">{tile.name}</span>
-                              {tile.reward && <span className="badge badge-teal">{tile.reward}</span>}
-                            </div>
-                            <p className="gm-forum-card-preview">{tile.description || tile.label}</p>
-                          </div>
-                          <button
-                            type="button"
-                            className="btn btn-primary btn-sm"
-                            disabled={busyId !== null}
-                            onClick={() => void handleClaim(tile.mission_id, tile.period)}
-                          >
-                            {tile.claim_text || 'Claim'}
-                          </button>
-                        </div>
-                      ))}
+                    <div className="rw-grid">
+                      {rewards.ready_tiles.map((tile) => renderMissionTile(tile, 'work'))}
                     </div>
                   </>
                 )}
 
-                {/* Active missions */}
                 {rewards.tiles.length > 0 && (
                   <>
-                    <div className="gm-section-head">
-                      <span>In progress ({rewards.tiles.length})</span>
+                    <div className="rw-shelf-head">
+                      <span className="rw-shelf-title">In progress · {rewards.tiles.length}</span>
                     </div>
-                    <div className="gm-forum-list">
-                      {rewards.tiles.map((tile) => (
-                        <div key={tile.key} className="gm-forum-card" style={{ flexDirection: 'column', alignItems: 'stretch', gap: 6 }}>
-                          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
-                            <strong style={{ fontSize: 13.5 }}>{tile.name}</strong>
-                            <span style={{ fontSize: 12, color: 'var(--text-muted)' }}>
-                              {tile.progress} {tile.reward ? `· ${tile.reward}` : ''}
-                            </span>
-                          </div>
-                          {tile.description && (
-                            <span style={{ fontSize: 12, color: 'var(--text-secondary)' }}>{tile.description}</span>
-                          )}
-                          <div style={{ height: 4, borderRadius: 999, background: 'var(--bg-raised)', overflow: 'hidden' }}>
-                            <div style={{ width: `${Math.min(100, tile.percent)}%`, height: '100%', background: 'var(--teal)' }} />
-                          </div>
-                        </div>
-                      ))}
+                    <div className="rw-grid">
+                      {rewards.tiles.map((tile) => renderMissionTile(tile, 'work'))}
                     </div>
                   </>
                 )}
 
-                {/* Points history */}
+                {(rewards.done ?? []).length > 0 && (
+                  <>
+                    <div className="rw-shelf-head">
+                      <span className="rw-shelf-title">Completed · {rewards.done.length}</span>
+                    </div>
+                    <div className="rw-grid">
+                      {rewards.done.map((tile) => renderMissionTile(tile, 'done'))}
+                    </div>
+                  </>
+                )}
+
                 {rewards.ledger.length > 0 && (
                   <>
-                    <div className="gm-section-head">
-                      <span><History size={12} style={{ verticalAlign: -1, marginRight: 4 }} />Recent points</span>
+                    <div className="rw-shelf-head">
+                      <History size={13} style={{ color: 'var(--text-muted)' }} />
+                      <span className="rw-shelf-title">Recent points</span>
                     </div>
-                    <div style={{ display: 'flex', flexDirection: 'column', gap: 5 }}>
-                      {rewards.ledger.slice(0, 10).map((entry, idx) => (
-                        <div key={`${entry.title}-${idx}`} className="surface-card" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '8px 12px' }}>
-                          <div>
-                            <div style={{ fontSize: 13, fontWeight: 550 }}>{entry.title}</div>
-                            {entry.sub && <div style={{ fontSize: 11.5, color: 'var(--text-muted)' }}>{entry.sub}</div>}
+                    <div className="rw-ledger-grid">
+                      {rewards.ledger.slice(0, 12).map((entry, idx) => (
+                        <div key={`${entry.title}-${idx}`} className="rw-ledger-card">
+                          {entry.img ? (
+                            <img
+                              src={resolveMediaUrl(entry.img)}
+                              alt=""
+                              className="rw-ledger-img"
+                              loading="lazy"
+                            />
+                          ) : (
+                            <span className="rw-ledger-img" style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'center' }}>
+                              <Sparkles size={14} style={{ color: 'var(--teal)' }} />
+                            </span>
+                          )}
+                          <div style={{ flex: 1, minWidth: 0 }}>
+                            <div className="truncate" style={{ fontSize: 12.5, fontWeight: 550 }}>{entry.title}</div>
+                            {entry.sub && <div className="truncate" style={{ fontSize: 11, color: 'var(--text-muted)' }}>{entry.sub}</div>}
                           </div>
-                          <span className={`badge ${entry.delta >= 0 ? 'badge-teal' : ''}`} style={{ fontVariantNumeric: 'tabular-nums' }}>
+                          <span className={`badge ${entry.delta >= 0 ? 'badge-teal' : ''}`} style={{ fontVariantNumeric: 'tabular-nums', flexShrink: 0 }}>
                             {entry.points || (entry.delta >= 0 ? `+${entry.delta}` : `${entry.delta}`)}
                           </span>
                         </div>
@@ -314,47 +622,78 @@ export function RewardsView() {
               </div>
             ) : (
               <>
-                {rewards.shop.map((group) => (
-                  <section key={group.kind + (group.game || '')} style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-                    <div className="gm-section-head">
-                      <span>{group.label}</span>
+                {shopKinds.length > 1 && (
+                  <div className="gm-filter-row" style={{ gap: 6, flexWrap: 'wrap' }}>
+                    <button
+                      type="button"
+                      className={`rw-chip${shopKind === '' ? ' is-active' : ''}`}
+                      onClick={() => setShopKind('')}
+                    >
+                      All
+                    </button>
+                    {shopKinds.map(([k, label]) => (
+                      <button
+                        key={k}
+                        type="button"
+                        className={`rw-chip${shopKind === k ? ' is-active' : ''}`}
+                        onClick={() => setShopKind(k)}
+                      >
+                        {label}
+                      </button>
+                    ))}
+                  </div>
+                )}
+
+                {filteredShop.map((group) => (
+                  <section key={group.kind + (group.game || '') + group.label} style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+                    <div className="rw-shelf-head">
+                      {group.game_img && (
+                        <img src={resolveMediaUrl(group.game_img)} alt="" className="rw-shelf-icon" loading="lazy" />
+                      )}
+                      <span className="rw-shelf-title">
+                        {group.label} · {(group.items ?? []).length}
+                      </span>
                     </div>
-                    <div className="gm-reports-grid">
-                      {(group.items ?? []).map((item) => (
-                        <article key={item.id} className="gm-report-tile">
-                          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
-                            <strong className="truncate" style={{ fontSize: 13 }}>{item.name}</strong>
-                            <span className="badge">{item.kind_label || item.kind}</span>
-                          </div>
-                          <p style={{ margin: 0, fontSize: 12, color: 'var(--text-muted)', flex: 1 }}>
-                            {item.description}
-                          </p>
-                          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, marginTop: 4 }}>
-                            <span style={{ fontSize: 12, fontWeight: 600, color: 'var(--teal)' }}>
-                              {item.owned ? 'Owned' : item.price != null ? `${item.price} pts` : 'Milestone'}
-                            </span>
-                            {item.owned ? (
-                              <button
-                                type="button"
-                                className={`btn btn-sm ${item.equipped ? 'btn-primary' : ''}`}
-                                disabled={busyId !== null}
-                                onClick={() => void handleEquip(item.kind, item.equipped ? '' : item.id)}
-                              >
-                                {item.equipped ? <><Check size={12} /> Equipped</> : 'Equip'}
-                              </button>
-                            ) : item.price != null ? (
-                              <button
-                                type="button"
-                                className="btn btn-sm btn-primary"
-                                disabled={!item.affordable || busyId !== null}
-                                onClick={() => void handleRedeem(item.id)}
-                              >
-                                Redeem
-                              </button>
-                            ) : null}
-                          </div>
-                        </article>
-                      ))}
+                    <div className={`rw-grid${group.wide ? ' is-wide' : ''}`}>
+                      {(group.items ?? []).map((item) => renderShopItem(item, group.wide))}
+                    </div>
+                  </section>
+                ))}
+
+                {(rewards.upcoming ?? []).length > 0 && !shopKind && (
+                  <section style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+                    <div className="rw-shelf-head">
+                      <span className="rw-shelf-title">Coming soon · {rewards.upcoming.length}</span>
+                    </div>
+                    <div className="rw-grid">
+                      {rewards.upcoming.map((item) => renderShopItem({ ...item, soon: true }))}
+                    </div>
+                  </section>
+                )}
+              </>
+            )
+          ) : tab === 'mine' ? (
+            !rewards || (rewards.mine ?? []).length === 0 ? (
+              <div className="empty-state" style={{ minHeight: 240 }}>
+                <Layers size={24} />
+                <strong>No items collected yet</strong>
+                <p>Badges from missions and items redeemed from the shop appear here.</p>
+              </div>
+            ) : (
+              <>
+                {rewards.mine.map((group) => (
+                  <section key={group.kind + (group.game || '') + group.label} style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+                    <div className="rw-shelf-head">
+                      {group.game_img && (
+                        <img src={resolveMediaUrl(group.game_img)} alt="" className="rw-shelf-icon" loading="lazy" />
+                      )}
+                      <span className="rw-shelf-title">
+                        {group.label} · {(group.tiles?.length ?? 0) + (group.items?.length ?? 0)}
+                      </span>
+                    </div>
+                    <div className={`rw-grid${group.wide ? ' is-wide' : ''}`}>
+                      {(group.tiles ?? []).map((tile) => renderMissionTile(tile, 'mine'))}
+                      {(group.items ?? []).map((item) => renderShopItem({ ...item, owned: true }, group.wide))}
                     </div>
                   </section>
                 ))}
@@ -369,39 +708,49 @@ export function RewardsView() {
               </div>
             ) : (
               <>
-                <div className="gm-network-grid" style={{ gridTemplateColumns: 'repeat(3, minmax(0, 1fr))' }}>
+                <div className="gm-net-grid" style={{ gridTemplateColumns: 'repeat(3, minmax(0, 1fr))' }}>
                   <div className="gm-net-tile">
-                    <span className="gm-net-label">Total play time</span>
-                    <span className="gm-net-count">{formatPlayDuration(activity.total_seconds)}</span>
+                    <span className="gm-net-tile-label">Total play time</span>
+                    <span className="gm-net-tile-count">{formatPlayDuration(activity.total_seconds)}</span>
                   </div>
                   <div className="gm-net-tile">
-                    <span className="gm-net-label">Games played</span>
-                    <span className="gm-net-count">{activity.titles.length}</span>
+                    <span className="gm-net-tile-label">Games played</span>
+                    <span className="gm-net-tile-count">{activity.titles.length}</span>
                   </div>
                   <div className="gm-net-tile">
-                    <span className="gm-net-label">Sessions</span>
-                    <span className="gm-net-count">{activity.sessions}</span>
+                    <span className="gm-net-tile-label">Sessions</span>
+                    <span className="gm-net-tile-count">{activity.sessions}</span>
                   </div>
                 </div>
 
-                <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+                <div className="rw-activity-grid">
                   {[...activity.titles]
                     .sort((a, b) => (b.seconds || 0) - (a.seconds || 0))
                     .map((t) => {
                       const pct = Math.max(4, Math.round(((t.seconds || 0) / topPlaySeconds) * 100));
+                      const cat =
+                        catalogueLookup.byId.get((t.title_id || '').toLowerCase()) ??
+                        catalogueLookup.byName.get((t.title || '').toLowerCase());
                       return (
-                        <div key={`${t.network}-${t.title_id}`} className="surface-card" style={{ display: 'flex', flexDirection: 'column', gap: 6, padding: '10px 12px' }}>
-                          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
-                            <div style={{ display: 'flex', alignItems: 'center', gap: 8, minWidth: 0 }}>
-                              <strong className="truncate" style={{ fontSize: 13 }}>{t.title || t.title_id}</strong>
+                        <div key={`${t.network}-${t.title_id}`} className="rw-activity-card">
+                          {cat?.art_url ? (
+                            <img src={resolveMediaUrl(cat.art_url)} alt="" className="rw-activity-art" loading="lazy" />
+                          ) : (
+                            <span className="rw-activity-art-fallback">
+                              <Gamepad2 size={18} />
+                            </span>
+                          )}
+                          <div style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', gap: 5 }}>
+                            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 6 }}>
+                              <strong className="truncate" style={{ fontSize: 12.5 }}>{t.title || cat?.name || t.title_id}</strong>
                               <span className="badge">{networkLabel(t.network)}</span>
                             </div>
-                            <span style={{ fontSize: 12, color: 'var(--text-secondary)', fontVariantNumeric: 'tabular-nums', flexShrink: 0 }}>
+                            <div className="rw-bar">
+                              <div className="rw-bar-fill" style={{ width: `${pct}%` }} />
+                            </div>
+                            <div style={{ fontSize: 11, color: 'var(--text-muted)', fontVariantNumeric: 'tabular-nums' }}>
                               {formatPlayDuration(t.seconds)} · {t.sessions} session{t.sessions === 1 ? '' : 's'}
-                            </span>
-                          </div>
-                          <div style={{ height: 4, borderRadius: 999, background: 'var(--bg-raised)', overflow: 'hidden' }}>
-                            <div style={{ width: `${pct}%`, height: '100%', background: 'var(--teal)' }} />
+                            </div>
                           </div>
                         </div>
                       );
@@ -418,33 +767,33 @@ export function RewardsView() {
           ) : (
             <>
               {trophies.heading && (
-                <div className="gm-section-head">
-                  <span>PSN · {trophies.heading}</span>
+                <div className="rw-shelf-head">
+                  <span className="rw-shelf-title">PSN · {trophies.heading}</span>
                 </div>
               )}
               {trophies.stats.length > 0 && (
-                <div className="gm-network-grid" style={{ gridTemplateColumns: `repeat(${Math.min(4, trophies.stats.length)}, minmax(0, 1fr))` }}>
+                <div className="gm-net-grid" style={{ gridTemplateColumns: `repeat(${Math.min(4, trophies.stats.length)}, minmax(0, 1fr))` }}>
                   {trophies.stats.map((st) => (
                     <div key={st.key} className="gm-net-tile">
-                      <span className="gm-net-label">{st.key.split('.').pop()}</span>
-                      <span className="gm-net-count">{st.value}</span>
+                      <span className="gm-net-tile-label">{st.key.split('.').pop()}</span>
+                      <span className="gm-net-tile-count">{st.value}</span>
                     </div>
                   ))}
                 </div>
               )}
-              <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+              <div className="rw-activity-grid">
                 {trophies.rows.map((row, i) => (
                   <div key={`${row.title}-${i}`} className="surface-card" style={{ display: 'flex', flexDirection: 'column', gap: 6, padding: '10px 12px' }}>
                     <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
-                      <div>
-                        <strong style={{ fontSize: 13 }}>{row.title}</strong>
+                      <div style={{ minWidth: 0 }}>
+                        <strong className="truncate" style={{ fontSize: 13, display: 'block' }}>{row.title}</strong>
                         {row.sub && <div style={{ fontSize: 11.5, color: 'var(--text-muted)' }}>{row.sub}</div>}
                       </div>
-                      <span style={{ fontSize: 12, fontWeight: 600, color: 'var(--teal)' }}>{row.value}</span>
+                      <span style={{ fontSize: 12, fontWeight: 600, color: 'var(--teal)', flexShrink: 0 }}>{row.value}</span>
                     </div>
                     {typeof row.percent === 'number' && row.percent >= 0 && (
-                      <div style={{ height: 4, borderRadius: 999, background: 'var(--bg-raised)', overflow: 'hidden' }}>
-                        <div style={{ width: `${Math.min(100, row.percent)}%`, height: '100%', background: 'var(--teal)' }} />
+                      <div className="rw-bar">
+                        <div className="rw-bar-fill" style={{ width: `${Math.min(100, row.percent)}%` }} />
                       </div>
                     )}
                   </div>
@@ -454,6 +803,160 @@ export function RewardsView() {
           )}
         </div>
       </div>
+
+      {/* Mission / Badge Ladder Detail Modal */}
+      {selectedTile && (
+        <div className="modal-backdrop" role="dialog" aria-modal="true" onClick={() => setSelectedTile(null)}>
+          <div className="modal-dialog" style={{ maxWidth: 460 }} onClick={(e) => e.stopPropagation()}>
+            <div className="modal-head">
+              <div style={{ display: 'flex', alignItems: 'center', gap: 10, minWidth: 0 }}>
+                {selectedTile.tile.img && (
+                  <img
+                    src={resolveMediaUrl(selectedTile.tile.img)}
+                    alt=""
+                    style={{ width: 34, height: 34, objectFit: 'contain', borderRadius: 6, background: 'var(--bg-raised)', padding: 2 }}
+                  />
+                )}
+                <h3 className="truncate">{selectedTile.tile.name}</h3>
+              </div>
+              <button type="button" className="icon-btn" onClick={() => setSelectedTile(null)} aria-label="Close">
+                <X size={16} />
+              </button>
+            </div>
+            <div className="modal-body" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+              {selectedTile.tile.description && (
+                <p style={{ margin: 0, fontSize: 13, color: 'var(--text-secondary)' }}>
+                  {selectedTile.tile.description}
+                </p>
+              )}
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', fontSize: 12, color: 'var(--text-muted)' }}>
+                <span>{selectedTile.tile.progress}</span>
+                {selectedTile.tile.reward && <span className="badge badge-teal">{selectedTile.tile.reward}</span>}
+              </div>
+              {selectedTile.tile.tiers && selectedTile.tile.tiers.length > 0 && (
+                <div className="rw-tiers-list">
+                  {selectedTile.tile.tiers.map((tier, idx) => (
+                    <div key={idx} className={`rw-tier-row${tier.state === 'locked' ? ' is-locked' : ''}`}>
+                      {tier.img ? (
+                        <img src={resolveMediaUrl(tier.img)} alt="" className="rw-tier-img" />
+                      ) : (
+                        <span className="rw-tier-img" style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'center' }}>
+                          <Award size={16} />
+                        </span>
+                      )}
+                      <div style={{ flex: 1, minWidth: 0 }}>
+                        <div style={{ fontSize: 12.5, fontWeight: 600 }}>{tier.finish}</div>
+                        <div style={{ fontSize: 11.5, color: 'var(--text-muted)' }}>
+                          {tier.target}{tier.points ? ` · ${tier.points}` : ''}
+                        </div>
+                      </div>
+                      <span className={`badge ${tier.state === 'earned' || tier.ready ? 'badge-teal' : ''}`}>
+                        {tier.state === 'earned' ? 'Earned' : tier.ready ? 'Ready' : tier.state === 'current' ? 'In progress' : 'Locked'}
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+            <div className="modal-foot">
+              <button type="button" className="btn" onClick={() => setSelectedTile(null)}>
+                Close
+              </button>
+              {selectedTile.mode === 'work' && selectedTile.tile.state === 'ready' && (
+                <button
+                  type="button"
+                  className="btn btn-primary"
+                  disabled={busyId !== null || rewards?.frozen}
+                  onClick={() => void handleClaim(selectedTile.tile.mission_id, selectedTile.tile.period)}
+                >
+                  {selectedTile.tile.claim_text || 'Claim'}
+                </button>
+              )}
+              {selectedTile.mode === 'mine' && (
+                <button
+                  type="button"
+                  className={`btn ${selectedTile.tile.equipped ? '' : 'btn-primary'}`}
+                  disabled={busyId !== null || rewards?.frozen}
+                  onClick={() =>
+                    void handleEquip('badge', selectedTile.tile.equipped ? '' : selectedTile.tile.equip_item || '')
+                  }
+                >
+                  {selectedTile.tile.equipped ? 'Unequip' : 'Equip badge'}
+                </button>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Shop Item Detail & Confirm Modal */}
+      {selectedItem && (
+        <div className="modal-backdrop" role="dialog" aria-modal="true" onClick={() => setSelectedItem(null)}>
+          <div className="modal-dialog" style={{ maxWidth: 440 }} onClick={(e) => e.stopPropagation()}>
+            <div className="modal-head">
+              <h3 className="truncate">{selectedItem.name}</h3>
+              <button type="button" className="icon-btn" onClick={() => setSelectedItem(null)} aria-label="Close">
+                <X size={16} />
+              </button>
+            </div>
+            <div className="modal-body" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+              <RewardArtwork src={selectedItem.img} alt={selectedItem.name} wide={selectedItem.wide} fallbackText={selectedItem.name} />
+              {selectedItem.description && (
+                <p style={{ margin: 0, fontSize: 13, color: 'var(--text-secondary)' }}>{selectedItem.description}</p>
+              )}
+              <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, fontSize: 12, color: 'var(--text-muted)' }}>
+                <span className="badge">{selectedItem.kind_label || selectedItem.kind}</span>
+                {selectedItem.price != null && !selectedItem.owned && (
+                  <span className="badge badge-teal">{selectedItem.price.toLocaleString()} pts</span>
+                )}
+                {selectedItem.where && <span>Used on: {selectedItem.where}</span>}
+              </div>
+              {!selectedItem.owned && selectedItem.need ? (
+                <div className="gm-banner is-warn">
+                  <AlertCircle size={14} />
+                  <span className="gm-banner-text">
+                    You need {selectedItem.need.toLocaleString()} more points to redeem this item.
+                  </span>
+                </div>
+              ) : null}
+            </div>
+            <div className="modal-foot">
+              <button type="button" className="btn" onClick={() => setSelectedItem(null)}>
+                Cancel
+              </button>
+              {selectedItem.kind === 'theme' && (
+                <button
+                  type="button"
+                  className="btn"
+                  disabled={busyId !== null}
+                  onClick={() => void handleTogglePreview(selectedItem)}
+                >
+                  {previewTheme?.id === selectedItem.id ? 'Stop preview' : 'Preview theme'}
+                </button>
+              )}
+              {selectedItem.owned ? (
+                <button
+                  type="button"
+                  className={`btn ${selectedItem.equipped ? '' : 'btn-primary'}`}
+                  disabled={busyId !== null || rewards?.frozen}
+                  onClick={() => void handleEquip(selectedItem.kind, selectedItem.equipped ? '' : selectedItem.id)}
+                >
+                  {selectedItem.equipped ? 'Unequip' : 'Equip'}
+                </button>
+              ) : selectedItem.price != null ? (
+                <button
+                  type="button"
+                  className="btn btn-primary"
+                  disabled={!selectedItem.affordable || busyId !== null || rewards?.frozen}
+                  onClick={() => void handleRedeem(selectedItem.id)}
+                >
+                  Redeem for {selectedItem.price.toLocaleString()} pts
+                </button>
+              ) : null}
+            </div>
+          </div>
+        </div>
+      )}
     </section>
   );
 }

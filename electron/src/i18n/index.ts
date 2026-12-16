@@ -46,6 +46,7 @@ const en = {
   'nav.lobbies': 'Lobbies',
   'nav.saves': 'Saves',
   'nav.rewards': 'Rewards',
+  'nav.more': 'Menu',
   'nav.jumpTo': 'Jump to...',
 
   // Categories
@@ -124,6 +125,7 @@ const de: TranslationTable = {
   'nav.lobbies': 'Lobbys',
   'nav.saves': 'Spielstände',
   'nav.rewards': 'Belohnungen',
+  'nav.more': 'Menü',
   'nav.jumpTo': 'Springen zu...',
 
   'cat.community': 'Community',
@@ -192,6 +194,7 @@ const es: TranslationTable = {
   'nav.lobbies': 'Salas',
   'nav.saves': 'Partidas',
   'nav.rewards': 'Recompensas',
+  'nav.more': 'Menú',
   'nav.jumpTo': 'Ir a...',
 
   'cat.community': 'Comunidad',
@@ -260,6 +263,7 @@ const fr: TranslationTable = {
   'nav.lobbies': 'Salons',
   'nav.saves': 'Sauvegardes',
   'nav.rewards': 'Récompenses',
+  'nav.more': 'Menu',
   'nav.jumpTo': 'Aller à...',
 
   'cat.community': 'Communauté',
@@ -328,6 +332,7 @@ const it: TranslationTable = {
   'nav.lobbies': 'Lobby',
   'nav.saves': 'Salvataggi',
   'nav.rewards': 'Ricompense',
+  'nav.more': 'Menu',
   'nav.jumpTo': 'Vai a...',
 
   'cat.community': 'Community',
@@ -396,6 +401,7 @@ const pt: TranslationTable = {
   'nav.lobbies': 'Salas',
   'nav.saves': 'Saves',
   'nav.rewards': 'Recompensas',
+  'nav.more': 'Menú',
   'nav.jumpTo': 'Ir para...',
 
   'cat.community': 'Comunidade',

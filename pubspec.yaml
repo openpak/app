@@ -1,7 +1,7 @@
 name: openpak
 description: OpenPak companion app — your account, friends and invitations.
 publish_to: none
-version: 0.38.0+65
+version: 0.39.0+66
 
 environment:
   sdk: ^3.12.0

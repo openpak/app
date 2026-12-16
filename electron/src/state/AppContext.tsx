@@ -28,9 +28,12 @@ import type {
   MentionItem,
   PresenceMode,
   PrivateGroup,
+  RewardsSnapshot,
+  ShopThemeTokens,
 } from '../api/types';
 import { resolveLanguage, translate, type ResolvedLanguage, type TranslationKey } from '../i18n';
 import { platformBridge } from '../platform/bridge';
+import { applyShopTheme } from '../styles/shopTheme';
 
 const DEFAULT_PREFS: LayoutPreferences = {
   theme: 'dark',
@@ -38,6 +41,7 @@ const DEFAULT_PREFS: LayoutPreferences = {
   navCollapsed: false,
   membersOpen: true,
   shortcutsCollapsed: false,
+  collapsedSections: {},
   subscribedGames: [],
   subscribedPlatforms: [],
   desktopNotifications: true,
@@ -61,6 +65,8 @@ export interface ProfilePopoverTarget {
   role?: string;
   status?: string;
   game?: string;
+  gameActivity?: string;
+  console?: string;
 }
 
 export interface AppContextValue {
@@ -86,6 +92,13 @@ export interface AppContextValue {
   blocked: BlockedAccount[];
   invitations: GameInvitation[];
   rewardsReadyCount: number;
+  equippedBadge: { id?: string; name?: string; img?: string } | null;
+  refreshRewards: () => Promise<void>;
+  syncRewardsSnapshot: (snap: Pick<RewardsSnapshot, 'ready' | 'badge'>) => void;
+  equippedTheme: ShopThemeTokens | null;
+  previewTheme: ShopThemeTokens | null;
+  setPreviewTheme: (theme: ShopThemeTokens | null) => void;
+  refreshTheme: () => Promise<void>;
   dmConversations: DmConversation[];
   groups: PrivateGroup[];
   mentions: MentionItem[];
@@ -157,6 +170,18 @@ export function AppProvider({
   const [blocked, setBlocked] = useState<BlockedAccount[]>([]);
   const [invitations, setInvitations] = useState<GameInvitation[]>([]);
   const [rewardsReadyCount, setRewardsReadyCount] = useState(0);
+  const [equippedBadge, setEquippedBadge] = useState<{ id?: string; name?: string; img?: string } | null>(null);
+  const [equippedTheme, setEquippedTheme] = useState<ShopThemeTokens | null>(() => {
+    try {
+      const raw = localStorage.getItem('openpak.equippedTheme');
+      if (!raw) return null;
+      const parsed = JSON.parse(raw);
+      return parsed && typeof parsed.id === 'string' ? parsed : null;
+    } catch {
+      return null;
+    }
+  });
+  const [previewTheme, setPreviewTheme] = useState<ShopThemeTokens | null>(null);
   const [dmConversations, setDmConversations] = useState<DmConversation[]>([]);
   const [groups, setGroups] = useState<PrivateGroup[]>([]);
   const [mentions, setMentions] = useState<MentionItem[]>([]);
@@ -195,6 +220,10 @@ export function AppProvider({
     setDmConversations([]);
     setGroups([]);
     setMembers([]);
+    setEquippedTheme(null);
+    setPreviewTheme(null);
+    setEquippedBadge(null);
+    try { localStorage.removeItem('openpak.equippedTheme'); } catch {}
     void platformBridge.clearToken();
   }, []);
 
@@ -221,13 +250,14 @@ export function AppProvider({
   const lang = useMemo(() => resolveLanguage(prefs.language), [prefs.language]);
   const t = useCallback((key: TranslationKey) => translate(lang, key), [lang]);
 
-  // Apply theme class & document lang on root
+  // Apply theme class, active shop theme tokens, & document lang on root
   useEffect(() => {
     const root = document.documentElement;
     root.classList.toggle('dark', prefs.theme === 'dark');
     root.classList.toggle('light', prefs.theme === 'light');
     root.lang = lang;
-  }, [lang, prefs.theme]);
+    applyShopTheme(previewTheme ?? equippedTheme, prefs.theme);
+  }, [equippedTheme, lang, prefs.theme, previewTheme]);
 
   const updatePrefs = useCallback((patch: Partial<LayoutPreferences>) => {
     setPrefs((prev) => {
@@ -343,33 +373,74 @@ export function AppProvider({
     }
   }, [client]);
 
-  const refreshAll = useCallback(async () => {
-    await Promise.all([
-      refreshCommunity(),
-      refreshFriends(),
-      refreshInvitations(),
-      refreshDmsAndGroups(),
-      refreshMentions(),
-      refreshPresence(),
-      refreshLobbyCount(),
-      client
-        .getRewards()
-        .then((r) => setRewardsReadyCount(Number(r?.ready ?? 0)))
-        .catch(() => {}),
-      client
-        .getCatalogue()
-        .then((res) => setCatalogue(res.items ?? []))
-        .catch(() => {}),
-    ]);
-  }, [
-    client,
-    refreshCommunity,
-    refreshDmsAndGroups,
-    refreshFriends,
-    refreshLobbyCount,
-    refreshMentions,
-    refreshPresence,
-  ]);
+  const refreshTheme = useCallback(async () => {
+    try {
+      const t = await client.getEquippedTheme();
+      setEquippedTheme(t);
+      try {
+        if (t) localStorage.setItem('openpak.equippedTheme', JSON.stringify(t));
+        else localStorage.removeItem('openpak.equippedTheme');
+      } catch {}
+    } catch {
+      // ignore if rewards service is unreachable
+    }
+  }, [client]);
+
+  const syncRewardsSnapshot = useCallback((r: Pick<RewardsSnapshot, 'ready' | 'badge'>) => {
+    setRewardsReadyCount(Number(r?.ready ?? 0));
+    setEquippedBadge(r?.badge ?? null);
+  }, []);
+
+  const refreshRewards = useCallback(async () => {
+    try {
+      const r = await client.getRewards();
+      syncRewardsSnapshot(r);
+    } catch {
+      // ignore if rewards service is unreachable
+    }
+  }, [client, syncRewardsSnapshot]);
+
+  const refreshAllInternal = useCallback(
+    async (includeMe: boolean) => {
+      await Promise.all([
+        includeMe && client.token
+          ? client
+              .getMe()
+              .then((me) => {
+                if (client.token) setAccount(me);
+              })
+              .catch(() => {})
+          : Promise.resolve(),
+        refreshCommunity(),
+        refreshFriends(),
+        refreshInvitations(),
+        refreshDmsAndGroups(),
+        refreshMentions(),
+        refreshPresence(),
+        refreshLobbyCount(),
+        refreshTheme(),
+        refreshRewards(),
+        client
+          .getCatalogue()
+          .then((res) => setCatalogue(res.items ?? []))
+          .catch(() => {}),
+      ]);
+    },
+    [
+      client,
+      refreshCommunity,
+      refreshDmsAndGroups,
+      refreshFriends,
+      refreshInvitations,
+      refreshLobbyCount,
+      refreshMentions,
+      refreshPresence,
+      refreshRewards,
+      refreshTheme,
+    ],
+  );
+
+  const refreshAll = useCallback(() => refreshAllInternal(true), [refreshAllInternal]);
 
   const hydrateSession = useCallback(
     async (token: string) => {
@@ -377,9 +448,9 @@ export function AppProvider({
       const me = await client.getMe();
       setAccount(me);
       await loadAccountPrefs(me.account_id);
-      await refreshAll();
+      await refreshAllInternal(false);
     },
-    [client, loadAccountPrefs, refreshAll],
+    [client, loadAccountPrefs, refreshAllInternal],
   );
 
   // Initial boot
@@ -410,9 +481,11 @@ export function AppProvider({
     };
   }, [hydrateSession, isDemo]);
 
+  const accountId = account?.account_id ?? null;
+
   // Live WebSocket connection when authenticated (skip real WS in demo mode)
   useEffect(() => {
-    if (!account || !client.token) {
+    if (!accountId || !client.token) {
       liveRef.current?.stop();
       setLiveConnected(false);
       return;
@@ -460,7 +533,7 @@ export function AppProvider({
       socket.stop();
     };
   }, [
-    account,
+    accountId,
     client,
     isDemo,
     refreshAll,
@@ -489,7 +562,7 @@ export function AppProvider({
 
   // Automatic 5-minute AFK idle detection + 35s presence heartbeat
   useEffect(() => {
-    if (!account) return;
+    if (!accountId) return;
     let idleTimer: number | null = null;
 
     const resetIdle = () => {
@@ -511,6 +584,7 @@ export function AppProvider({
     for (const ev of events) window.addEventListener(ev, resetIdle, { passive: true });
     const heartbeat = window.setInterval(() => {
       void refreshPresence();
+      if (document.visibilityState === 'visible') void refreshFriends();
     }, 35000);
     const lobbyPulse = window.setInterval(() => {
       if (document.visibilityState === 'visible') void refreshLobbyCount();
@@ -522,7 +596,7 @@ export function AppProvider({
       window.clearInterval(heartbeat);
       window.clearInterval(lobbyPulse);
     };
-  }, [account, refreshLobbyCount, refreshPresence]);
+  }, [accountId, refreshFriends, refreshLobbyCount, refreshPresence]);
 
   // Global keyboard shortcuts (Ctrl/Cmd+K quick switcher, Escape modals)
   useEffect(() => {
@@ -562,7 +636,7 @@ export function AppProvider({
 
   useEffect(() => {
     if (
-      account &&
+      accountId &&
       prefs.desktopNotifications &&
       presenceMode !== 'dnd' &&
       unreadTotal > prevUnreadRef.current &&
@@ -571,7 +645,7 @@ export function AppProvider({
       void platformBridge.notify('OpenPak Community', 'New Community activity');
     }
     prevUnreadRef.current = unreadTotal;
-  }, [account, prefs.desktopNotifications, presenceMode, unreadTotal]);
+  }, [accountId, prefs.desktopNotifications, presenceMode, unreadTotal]);
 
   // Tray actions from Electron main process
   const markAllRead = useCallback(async () => {
@@ -679,10 +753,14 @@ export function AppProvider({
 
   const toggleSubscribedPlatform = useCallback(
     (slug: string) => {
+      const canonical = slug === 'wiiu' ? 'wii-u' : slug === 'xbox360' ? 'xbox-360' : slug;
+      const normalized = prefs.subscribedPlatforms
+        .map((s) => (s === 'wiiu' ? 'wii-u' : s === 'xbox360' ? 'xbox-360' : s))
+        .filter((s, idx, arr) => arr.indexOf(s) === idx);
       updatePrefs({
-        subscribedPlatforms: prefs.subscribedPlatforms.includes(slug)
-          ? prefs.subscribedPlatforms.filter((s) => s !== slug)
-          : [...prefs.subscribedPlatforms, slug],
+        subscribedPlatforms: normalized.includes(canonical)
+          ? normalized.filter((s) => s !== canonical)
+          : [...normalized, canonical],
       });
     },
     [prefs.subscribedPlatforms, updatePrefs],
@@ -730,6 +808,13 @@ export function AppProvider({
     blocked,
     invitations,
     rewardsReadyCount,
+    equippedBadge,
+    refreshRewards,
+    syncRewardsSnapshot,
+    equippedTheme,
+    previewTheme,
+    setPreviewTheme,
+    refreshTheme,
     dmConversations,
     groups,
     mentions,

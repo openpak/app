@@ -45,6 +45,110 @@ const TABS: Array<{ id: PrefTabId; label: string; keywords: string; icon: ReactN
   { id: 'updates', label: 'App Updates', keywords: 'updates version download install restart release', icon: <Download size={15} /> },
 ];
 
+function AvatarChoiceTile({
+  choice,
+  imgUrl,
+  active,
+  equipped,
+  disabled,
+  onSelect,
+}: {
+  choice: AvatarChoice;
+  imgUrl: string | null;
+  active: boolean;
+  equipped?: boolean;
+  disabled?: boolean;
+  onSelect: () => void;
+}) {
+  const [failed, setFailed] = useState(false);
+  useEffect(() => {
+    setFailed(false);
+  }, [imgUrl]);
+
+  const label = choice.name || choice.id;
+  const initial = (label.replace(/^@+/, '').trim()[0] || '?').toUpperCase();
+  const highlighted = Boolean(equipped || active);
+
+  return (
+    <button
+      type="button"
+      onClick={onSelect}
+      disabled={disabled}
+      title={label}
+      aria-label={equipped ? `${label} (Equipped)` : label}
+      aria-pressed={highlighted}
+      style={{
+        position: 'relative',
+        width: 40,
+        height: 40,
+        padding: 2,
+        borderRadius: 10,
+        border: highlighted ? '2px solid var(--teal)' : '1px solid var(--border-subtle)',
+        boxShadow: equipped ? '0 0 0 2px var(--teal-soft)' : undefined,
+        background: 'var(--bg-raised)',
+        display: 'inline-flex',
+        alignItems: 'center',
+        justifyContent: 'center',
+        cursor: disabled ? 'wait' : 'pointer',
+        flexShrink: 0,
+      }}
+    >
+      {imgUrl && !failed ? (
+        <img
+          src={imgUrl}
+          alt={label}
+          loading="lazy"
+          onError={() => setFailed(true)}
+          style={{
+            width: '100%',
+            height: '100%',
+            objectFit: 'cover',
+            borderRadius: 7,
+            display: 'block',
+          }}
+        />
+      ) : (
+        <span
+          style={{
+            width: '100%',
+            height: '100%',
+            borderRadius: 7,
+            display: 'inline-flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            fontSize: 13,
+            fontWeight: 600,
+            color: 'var(--text-primary)',
+          }}
+        >
+          {initial}
+        </span>
+      )}
+      {equipped && (
+        <span
+          aria-hidden="true"
+          style={{
+            position: 'absolute',
+            right: -4,
+            bottom: -4,
+            width: 15,
+            height: 15,
+            borderRadius: '50%',
+            background: 'var(--teal)',
+            color: 'var(--teal-on)',
+            border: '2px solid var(--bg-panel)',
+            display: 'inline-flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+          }}
+        >
+          <Check size={9} strokeWidth={3} />
+        </span>
+      )}
+    </button>
+  );
+}
+
 export function PreferencesModal() {
   const {
     account,
@@ -57,6 +161,10 @@ export function PreferencesModal() {
     setGameAudience,
     preferencesOpen,
     setPreferencesOpen,
+    setRoute,
+    equippedTheme,
+    refreshTheme,
+    setPreviewTheme,
     refreshAll,
     refreshCommunity,
     refreshFriends,
@@ -85,6 +193,8 @@ export function PreferencesModal() {
   const [bio, setBio] = useState('');
   const [country, setCountry] = useState('');
   const [avatarPresets, setAvatarPresets] = useState<AvatarChoice[]>([]);
+  const [selectedAvatarKey, setSelectedAvatarKey] = useState<string | null>(null);
+  const [savingAvatar, setSavingAvatar] = useState(false);
   const [newEmail, setNewEmail] = useState('');
   const [emailPassword, setEmailPassword] = useState('');
   const [wfcCode, setWfcCode] = useState('');
@@ -155,6 +265,47 @@ export function PreferencesModal() {
   const [updateState, setUpdateState] = useState<UpdateState | null>(null);
   const [checkingUpdate, setCheckingUpdate] = useState(false);
 
+  // Owned shop themes (for Appearance tab)
+  const [ownedThemes, setOwnedThemes] = useState<Array<{ id: string; name: string; equipped?: boolean }>>([]);
+  const [switchingTheme, setSwitchingTheme] = useState(false);
+
+  useEffect(() => {
+    if (!preferencesOpen || tab !== 'appearance') return;
+    let alive = true;
+    client
+      .getRewards()
+      .then((snap) => {
+        if (!alive) return;
+        const list: Array<{ id: string; name: string; equipped?: boolean }> = [];
+        for (const grp of snap.mine ?? []) {
+          for (const it of grp.items ?? []) {
+            if (it.kind === 'theme') list.push({ id: it.id, name: it.name, equipped: it.equipped });
+          }
+        }
+        setOwnedThemes(list);
+      })
+      .catch(() => {});
+    return () => {
+      alive = false;
+    };
+  }, [client, preferencesOpen, tab]);
+
+  const handleSelectShopTheme = async (themeId: string) => {
+    setSwitchingTheme(true);
+    setStatusMsg(null);
+    try {
+      await client.equipReward('theme', themeId);
+      setPreviewTheme(null);
+      await refreshTheme();
+      setOwnedThemes((prev) => prev.map((it) => ({ ...it, equipped: it.id === themeId })));
+      setStatusMsg({ kind: 'ok', text: themeId ? 'Shop theme applied.' : 'Reverted to default OpenPak theme.' });
+    } catch (err: any) {
+      setStatusMsg({ kind: 'err', text: err?.message || 'Could not update shop theme.' });
+    } finally {
+      setSwitchingTheme(false);
+    }
+  };
+
   const stopMicCheck = useCallback(() => {
     micCleanupRef.current?.();
     micCleanupRef.current = null;
@@ -184,18 +335,68 @@ export function PreferencesModal() {
   useEffect(() => {
     if (!preferencesOpen) return;
     if (tab === 'account') {
-      client
-        .getAvatarPresets()
-        .then((res) => setAvatarPresets(res.avatars ?? []))
-        .catch(() => {});
+      let alive = true;
+      setSelectedAvatarKey(null);
+      Promise.allSettled([client.getAvatarPresets(), client.getRewards()]).then(
+        ([presetsRes, rewardsRes]) => {
+          if (!alive) return;
+          const base: AvatarChoice[] =
+            presetsRes.status === 'fulfilled'
+              ? (presetsRes.value.avatars ?? []).map((av) => ({ ...av }))
+              : [];
+          const byId = new Map<string, AvatarChoice>();
+          for (const item of base) {
+            if (item.kind === 'profile_icon') byId.set(item.id, item);
+          }
+          if (rewardsRes.status === 'fulfilled' && rewardsRes.value) {
+            for (const grp of rewardsRes.value.mine ?? []) {
+              for (const it of grp.items ?? []) {
+                if (it.kind !== 'profile_icon') continue;
+                const existing = byId.get(it.id);
+                if (existing) {
+                  if (existing.equipped === undefined && it.equipped !== undefined) {
+                    existing.equipped = Boolean(it.equipped);
+                  }
+                  if (!existing.name && it.name) {
+                    existing.name = it.name;
+                  }
+                  continue;
+                }
+                const previewPath = `/account/rewards/preview/${encodeURIComponent(it.id)}`;
+                const choice: AvatarChoice = {
+                  id: it.id,
+                  url: client.mediaUrl(previewPath) ?? previewPath,
+                  name: it.name,
+                  kind: 'profile_icon',
+                  equipped: Boolean(it.equipped),
+                };
+                byId.set(it.id, choice);
+                base.push(choice);
+              }
+            }
+          }
+          setAvatarPresets(base);
+        },
+      );
       client
         .getDiscordLink()
-        .then(setDiscordLink)
-        .catch(() => setDiscordLink(null));
+        .then((res) => {
+          if (alive) setDiscordLink(res);
+        })
+        .catch(() => {
+          if (alive) setDiscordLink(null);
+        });
       client
         .getConsolePassword()
-        .then(setConsolePw)
-        .catch(() => setConsolePw(null));
+        .then((res) => {
+          if (alive) setConsolePw(res);
+        })
+        .catch(() => {
+          if (alive) setConsolePw(null);
+        });
+      return () => {
+        alive = false;
+      };
     } else if (tab === 'security') {
       client
         .getSessions()
@@ -231,6 +432,15 @@ export function PreferencesModal() {
     }
   }, [filteredTabs, tab]);
 
+  const standardAvatars = useMemo(
+    () => avatarPresets.filter((av) => av.kind !== 'profile_icon'),
+    [avatarPresets],
+  );
+  const shopIcons = useMemo(
+    () => avatarPresets.filter((av) => av.kind === 'profile_icon'),
+    [avatarPresets],
+  );
+
   if (!preferencesOpen) return null;
 
   const notifyOk = (text: string) => setStatusMsg({ kind: 'ok', text });
@@ -263,10 +473,36 @@ export function PreferencesModal() {
     setStatusMsg(null);
     try {
       await client.uploadAvatar(file);
+      setSelectedAvatarKey(null);
+      setAvatarPresets((prev) =>
+        prev.map((item) => (item.kind === 'profile_icon' ? { ...item, equipped: false } : item)),
+      );
       await Promise.all([reloadAccount(), refreshAll()]);
       notifyOk('Avatar uploaded.');
     } catch (err) {
       notifyErr(err, 'Could not upload avatar.');
+    }
+  };
+
+  const handleSelectAvatar = async (av: AvatarChoice) => {
+    setSavingAvatar(true);
+    setStatusMsg(null);
+    try {
+      const kind = av.kind ?? 'preset';
+      await client.setAvatarPreset(av.id, kind);
+      setSelectedAvatarKey(`${kind}:${av.id}`);
+      setAvatarPresets((prev) =>
+        prev.map((item) => ({
+          ...item,
+          equipped: kind === 'profile_icon' && item.kind === 'profile_icon' && item.id === av.id,
+        })),
+      );
+      await Promise.all([reloadAccount(), refreshAll()]);
+      notifyOk('Avatar updated.');
+    } catch (err) {
+      notifyErr(err, 'Could not update avatar.');
+    } finally {
+      setSavingAvatar(false);
     }
   };
 
@@ -572,32 +808,83 @@ export function PreferencesModal() {
                     </label>
                   </div>
 
-                  {avatarPresets.length > 0 && (
+                  {standardAvatars.length > 0 && (
                     <div>
-                      <div style={{ fontSize: 11.5, color: 'var(--text-muted)', marginBottom: 6 }}>Avatar presets</div>
-                      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
-                        {avatarPresets.map((av) => (
-                          <button
-                            key={av.id}
-                            type="button"
-                            onClick={async () => {
-                              try {
-                                await client.setAvatarPreset(av.id);
-                                await Promise.all([reloadAccount(), refreshAll()]);
-                                notifyOk('Avatar updated.');
-                              } catch (err) {
-                                notifyErr(err);
-                              }
-                            }}
-                            style={{ borderRadius: '50%', padding: 2, border: '1px solid var(--border-subtle)' }}
-                            title={av.id}
-                          >
-                            <UserAvatar label={av.id} url={av.url} size={30} />
-                          </button>
-                        ))}
+                      <div style={{ fontSize: 11.5, color: 'var(--text-muted)', marginBottom: 6 }}>Standard avatars</div>
+                      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
+                        {standardAvatars.map((av) => {
+                          const imgUrl = client.mediaUrl(av.url) ?? av.url;
+                          const isChosen = selectedAvatarKey
+                            ? selectedAvatarKey === `preset:${av.id}`
+                            : !shopIcons.some((ic) => ic.equipped) &&
+                              Boolean(activeAccount?.avatar_url) &&
+                              (activeAccount?.avatar_url === av.url || activeAccount?.avatar_url === imgUrl);
+                          return (
+                            <AvatarChoiceTile
+                              key={av.id}
+                              choice={av}
+                              imgUrl={imgUrl}
+                              active={isChosen}
+                              disabled={savingAvatar}
+                              onSelect={() => void handleSelectAvatar(av)}
+                            />
+                          );
+                        })}
                       </div>
                     </div>
                   )}
+
+                  <div>
+                    <div
+                      style={{
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'space-between',
+                        gap: 8,
+                        marginBottom: 6,
+                      }}
+                    >
+                      <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                        <span style={{ fontSize: 11.5, color: 'var(--text-muted)' }}>Purchased shop icons</span>
+                        {shopIcons.some((ic) => ic.equipped) && (
+                          <span className="badge badge-teal">Equipped</span>
+                        )}
+                      </div>
+                      <button
+                        type="button"
+                        className="btn btn-sm"
+                        onClick={() => {
+                          setPreferencesOpen(false);
+                          setRoute({ kind: 'rewards' });
+                        }}
+                      >
+                        Browse shop
+                      </button>
+                    </div>
+                    {shopIcons.length > 0 ? (
+                      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
+                        {shopIcons.map((av) => {
+                          const imgUrl = client.mediaUrl(av.url) ?? av.url;
+                          const isEquipped = Boolean(av.equipped);
+                          return (
+                            <AvatarChoiceTile
+                              key={av.id}
+                              choice={av}
+                              imgUrl={imgUrl}
+                              active={selectedAvatarKey === `profile_icon:${av.id}`}
+                              equipped={isEquipped}
+                              disabled={savingAvatar}
+                              onSelect={() => void handleSelectAvatar(av)}
+                            />
+                          );
+                        })}
+                      </div>
+                    ) : (
+                      <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>
+                        No shop icons owned yet — unlock icons in the Rewards Shop.
+                      </div>
+                    )}
+                  </div>
 
                   <form onSubmit={handleSaveProfile} style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
                     <div style={{ display: 'grid', gridTemplateColumns: '1fr 90px', gap: 8 }}>
@@ -1624,7 +1911,7 @@ export function PreferencesModal() {
             {tab === 'appearance' && (
               <>
                 <div className="surface-card" style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-                  <div style={{ fontWeight: 600, fontSize: 13 }}>Theme</div>
+                  <div style={{ fontWeight: 600, fontSize: 13 }}>Theme mode</div>
                   <div style={{ display: 'flex', gap: 8 }}>
                     {(['dark', 'light'] as const).map((t) => (
                       <button
@@ -1638,6 +1925,53 @@ export function PreferencesModal() {
                         {t}
                       </button>
                     ))}
+                  </div>
+                </div>
+
+                <div className="surface-card" style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
+                    <div>
+                      <div style={{ fontWeight: 600, fontSize: 13 }}>Rewards shop theme</div>
+                      <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>
+                        Active: <strong>{equippedTheme ? equippedTheme.name : 'Default (OpenPak)'}</strong>
+                      </div>
+                    </div>
+                    <button
+                      type="button"
+                      className="btn btn-sm"
+                      onClick={() => {
+                        setPreferencesOpen(false);
+                        setRoute({ kind: 'rewards' });
+                      }}
+                    >
+                      Browse shop
+                    </button>
+                  </div>
+                  <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
+                    <button
+                      type="button"
+                      className={`chip${!equippedTheme ? ' is-active' : ''}`}
+                      disabled={switchingTheme}
+                      onClick={() => void handleSelectShopTheme('')}
+                    >
+                      {!equippedTheme && <Check size={12} />}
+                      Default
+                    </button>
+                    {ownedThemes.map((th) => {
+                      const active = equippedTheme?.id === th.id;
+                      return (
+                        <button
+                          key={th.id}
+                          type="button"
+                          className={`chip${active ? ' is-active' : ''}`}
+                          disabled={switchingTheme}
+                          onClick={() => void handleSelectShopTheme(th.id)}
+                        >
+                          {active && <Check size={12} />}
+                          {th.name}
+                        </button>
+                      );
+                    })}
                   </div>
                 </div>
 

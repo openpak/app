@@ -1,0 +1,22 @@
+{
+  "name": "OpenPak Community",
+  "short_name": "OpenPak",
+  "description": "OpenPak Community chat, friends, lobbies, OpenVerse, saves, and voice",
+  "start_url": "./",
+  "display": "standalone",
+  "background_color": "#0a0a0b",
+  "theme_color": "#0a0a0b",
+  "icons": [
+    {
+      "src": "./app-icon.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "./openpak.png",
+      "sizes": "160x160",
+      "type": "image/png"
+    }
+  ]
+}

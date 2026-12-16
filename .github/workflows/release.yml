@@ -1,6 +1,7 @@
 # Tag a release (vX.Y.Z) → build the Electron desktop packages (Linux, Windows,
-# macOS x64/ARM64), the shared web bundle, and the signed split-ABI Android APKs,
-# then attach every verified asset plus SHA256SUMS.txt to a GitHub Release.
+# macOS x64/ARM64), the shared web bundle, the signed Capacitor Android APK
+# (replacing Flutter Android with the same package ID and signing key), and the
+# unsigned Capacitor iOS .ipa, then publish every verified asset + SHA256SUMS.txt.
 name: release
 on:
   push:
@@ -27,45 +28,53 @@ jobs:
     with:
       expected_version: ${{ github.ref_type == 'tag' && !inputs.dry_run && github.ref_name || '' }}
 
-  apk:
+  ios:
+    uses: ./.github/workflows/ios.yml
+    permissions:
+      contents: read
+    with:
+      apple_silicon: true
+
+  android:
     permissions:
       contents: read
     runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    defaults:
+      run:
+        working-directory: electron
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: electron/package-lock.json
       - uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3 # v4
         with:
           distribution: temurin
-          java-version: '21'        # the AGP jlink step fails on newer JDKs
+          java-version: '21'
           cache: gradle
-
-      # Only platform-tools: the action's default also asks for the legacy 'tools' package,
-      # which current cmdline-tools no longer ship.
       - uses: android-actions/setup-android@9fc6c4e9069bf8d3d10b2204b1fb8f6ef7065407 # v3
         with:
           packages: platform-tools
-      - name: Android SDK packages (match the project)
-        run: sdkmanager "platform-tools" "platforms;android-36" "build-tools;36.0.0"
+      - name: Android SDK packages
+        run: sdkmanager "platform-tools" "platforms;android-35" "build-tools;35.0.0"
 
-      - uses: subosito/flutter-action@65e5822761c45b7f5db6a348c78e39e77e3ff2dc # v2
-        with:
-          flutter-version: '3.47.2'
-          channel: stable
-          cache: true
+      - run: npm ci
+      - run: npm run check
+      - run: npm test
 
-      - run: flutter pub get
-      - run: flutter test
-      # Ensure the tagged version matches pubspec.yaml so release APKs report the
-      # right versionName to the in-app updater and never loop on the same tag.
       - name: Verify version matches tag
         if: env.DRY_RUN != 'true'
         run: |
           TAG_VER="${GITHUB_REF_NAME#v}"
-          PUB_VER="$(awk '/^version:/ { sub(/\+.*/, "", $2); print $2; exit }' pubspec.yaml)"
-          if [ "$PUB_VER" != "$TAG_VER" ]; then
-            echo "::error::pubspec.yaml version ($PUB_VER) does not match tag ($TAG_VER)"
+          PKG_VER="$(node -p "require('./package.json').version")"
+          if [ "$PKG_VER" != "$TAG_VER" ]; then
+            echo "::error::electron/package.json version ($PKG_VER) does not match tag ($TAG_VER)"
             exit 1
           fi
+
       # A real release refuses to fall back to the debug key; only a dry run (which
       # publishes nothing) builds debug-signed.
       - name: Set up release signing
@@ -88,41 +97,41 @@ jobs:
           keyPassword=$KEY_PASSWORD
           EOF
 
-      # One APK per ABI: armeabi-v7a (ARM 32-bit), arm64-v8a (ARM 64-bit), x86_64. Named so a
-      # change in Flutter's defaults can't drop one. 32-bit x86 has no release engine.
-      - name: Configure Maven Central mirror for plugin builds
+      - name: Build Capacitor Android APK
         run: |
-          mkdir -p "$HOME/.gradle/init.d"
-          cp android/ci-mirror.gradle "$HOME/.gradle/init.d/openpak-mirror.gradle"
-      - name: Build Android packages
-        env:
-          FCM_APP_ID: ${{ vars.FCM_ANDROID_APP_ID }}
-          FCM_API_KEY: ${{ vars.FCM_ANDROID_API_KEY }}
-          FCM_PROJECT_ID: ${{ vars.FCM_PROJECT_ID }}
-          FCM_SENDER_ID: ${{ vars.FCM_SENDER_ID }}
-        run: |
-          flutter build apk --release --split-per-abi --target-platform android-arm,android-arm64,android-x64 \
-            --dart-define="FCM_APP_ID=$FCM_APP_ID" --dart-define="FCM_API_KEY=$FCM_API_KEY" \
-            --dart-define="FCM_PROJECT_ID=$FCM_PROJECT_ID" --dart-define="FCM_SENDER_ID=$FCM_SENDER_ID"
+          npm run mobile:android
+          cd android
+          ./gradlew assembleRelease
 
       # The keystore must not outlive the job.
       - name: Remove signing material
         if: always()
         run: rm -f android/app/openpak-release.jks android/key.properties
 
-      - name: Verify APK set
+      - name: Verify signed APK and prepare release filenames
         run: |
+          VER="$(node -p "require('./package.json').version")"
+          APK="android/app/build/outputs/apk/release/app-release.apk"
+          test -s "$APK"
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify "$APK"
+          BADGING="$("$ANDROID_HOME/build-tools/35.0.0/aapt2" dump badging "$APK" | head -n 1)"
+          echo "$BADGING"
+          echo "$BADGING" | grep -q "name='org.openpak.openpak'"
+          mkdir -p release-android
+          cp "$APK" "release-android/openpak-community-${VER}-android.apk"
+          # Preserve ABI release names so existing Flutter Android installs upgrade in place.
           for arch in arm64-v8a armeabi-v7a x86_64; do
-            "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify "build/app/outputs/flutter-apk/app-$arch-release.apk"
+            cp "$APK" "release-android/app-${arch}-release.apk"
           done
+
       - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
         with:
           name: release-apks
-          path: build/app/outputs/flutter-apk/app-*-release.apk
+          path: electron/release-android/*.apk
           if-no-files-found: error
 
   publish:
-    needs: [apk, desktop]
+    needs: [android, ios, desktop]
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
@@ -132,6 +141,10 @@ jobs:
         with:
           name: release-apks
           path: android-assets
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: openpak-community-ios
+          path: ios-assets
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
         with:
           name: openpak-community-web
@@ -157,16 +170,24 @@ jobs:
             exit 1
           fi
 
-      - name: Require all desktop, web and Android release assets
+      - name: Require all desktop, mobile and web release assets
         run: |
           VER="$(node -p "require('./electron/package.json').version")"
           mkdir -p release-upload
 
-          for arch in arm64-v8a armeabi-v7a x86_64; do
-            f="android-assets/app-${arch}-release.apk"
+          for f in \
+            "android-assets/openpak-community-${VER}-android.apk" \
+            "android-assets/app-arm64-v8a-release.apk" \
+            "android-assets/app-armeabi-v7a-release.apk" \
+            "android-assets/app-x86_64-release.apk"; do
             test -s "$f"
             cp "$f" release-upload/
           done
+
+          ipa="ios-assets/openpak-community-${VER}-ios-unsigned.ipa"
+          test -s "$ipa"
+          unzip -tq "$ipa"
+          cp "$ipa" release-upload/
 
           web="web-assets/openpak-community-${VER}-web.tar.gz"
           test -s "$web"
@@ -209,6 +230,6 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           files=(release-upload/*)
-          test "${#files[@]}" -eq 19
+          test "${#files[@]}" -eq 21
           gh release create "$GITHUB_REF_NAME" --verify-tag --draft --title "OpenPak Community · $GITHUB_REF_NAME" --notes-file "$RUNNER_TEMP/notes.md" "${files[@]}"
           gh release edit "$GITHUB_REF_NAME" --draft=false --latest

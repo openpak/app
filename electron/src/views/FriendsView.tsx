@@ -47,6 +47,41 @@ function presenceStatusOf(friend: Friend): string {
   return 'online';
 }
 
+function friendDeviceLabel(f: Friend): string {
+  const explicit = (f.label || '').trim();
+  if (explicit) return explicit;
+  const raw = (f.client || f.platform || f.namespace || '').trim().toLowerCase();
+  switch (raw) {
+    case 'switch':
+      return 'Switch';
+    case 'harbor':
+      return 'Harbor';
+    case 'wiiu':
+      return 'Wii U';
+    case '3ds':
+      return '3DS';
+    case 'wii':
+      return 'Wii';
+    case 'ds':
+    case 'nds':
+      return 'NDS';
+    case 'ps3':
+    case 'np':
+      return 'PS3';
+    case 'ps4':
+      return 'PS4';
+    case 'ps5':
+      return 'PS5';
+    case 'xbox':
+      return 'Xbox';
+    case 'xbox360':
+    case 'xbox-360':
+      return 'Xbox 360';
+    default:
+      return raw ? raw.charAt(0).toUpperCase() + raw.slice(1) : '';
+  }
+}
+
 function presenceLabel(status: string): string {
   switch (status) {
     case 'online':
@@ -202,12 +237,15 @@ export function FriendsView() {
   };
 
   const openProfile = (f: Friend) => {
+    const deviceLabel = f.online ? friendDeviceLabel(f) : '';
     setProfilePopover({
       accountId: f.account_id,
       fallbackHandle: f.handle || f.display_name,
       fallbackAvatarUrl: f.avatar_url ?? null,
       status: presenceStatusOf(f),
-      game: f.title_name,
+      game: f.online ? f.title_name : undefined,
+      gameActivity: f.online ? f.game_activity : undefined,
+      console: deviceLabel || undefined,
     });
   };
 
@@ -410,6 +448,7 @@ export function FriendsView() {
                   const handle = friendHandle(f);
                   const isBusy = busyIds.has(f.account_id);
                   const isLobby = f.game_activity === 'lobby';
+                  const deviceLabel = f.online ? friendDeviceLabel(f) : '';
                   const isConfirming = confirming?.id === f.account_id;
 
                   return (
@@ -454,7 +493,13 @@ export function FriendsView() {
                                 {isLobby ? 'In lobby' : 'Connected'}
                               </span>
                               <span className="msg-friend-game">{f.title_name}</span>
+                              {deviceLabel && <span className="msg-friend-device">on {deviceLabel}</span>}
                             </>
+                          ) : f.online && deviceLabel ? (
+                            <span className="msg-activity-pill is-connected">
+                              <Gamepad2 size={11} />
+                              Online on {deviceLabel}
+                            </span>
                           ) : (
                             <span>{presenceLabel(status)}</span>
                           )}

@@ -3,4 +3,14 @@ dist/
 dist-electron/
 release/
 release-web/
+android/key.properties
+android/app/*.jks
+android/app/build/
+android/build/
+android/.gradle/
+android/local.properties
+android/app/src/main/assets/public/
+ios/App/Pods/
+ios/App/build/
+ios/App/App/public/
 *.log

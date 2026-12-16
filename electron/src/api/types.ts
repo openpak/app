@@ -37,6 +37,9 @@ export interface WebSession {
 export interface AvatarChoice {
   id: string;
   url: string;
+  name?: string;
+  kind?: 'preset' | 'profile_icon';
+  equipped?: boolean;
 }
 
 export interface Friend {
@@ -80,6 +83,9 @@ export interface CommunityMember {
   status: 'online' | 'away' | 'dnd' | 'invisible' | string;
   game?: string;
   game_activity?: 'connected' | 'lobby' | string;
+  platform?: string;
+  client?: string;
+  console?: string;
 }
 
 export interface PresenceSnapshot {
@@ -310,8 +316,13 @@ export interface VerseFeed {
   canReactEmoji?: boolean;
   rules?: string;
   more?: boolean;
-  unavailable?: boolean;
+  unavailable?: number | boolean;
   posts: VersePost[];
+}
+
+export interface TitleFeature {
+  label: string;
+  supported: boolean;
 }
 
 export interface CatalogueGame {
@@ -322,22 +333,71 @@ export interface CatalogueGame {
   art_url: string;
   verse_url: string;
   status?: string;
+  backend?: string;
   category?: string;
   notes?: string;
   title_id?: string;
+  title_ids?: string[];
+  votable?: boolean;
+  features?: TitleFeature[];
+  features_done?: number;
+  features_total?: number;
+  progress?: number;
+  last_updated?: string;
   votes?: number;
   voted?: boolean;
 }
 
+export interface FindPlayersRoomMember {
+  account_id: string;
+  handle?: string;
+  avatar_url?: string | null;
+  is_host?: boolean;
+}
+
 export interface FindPlayersRoom {
+  gid?: number;
+  host?: string;
+  open?: boolean;
+  code?: string;
+  has_password?: boolean;
+  password?: string;
+  game_mode?: number;
+  policy?: number;
+  description?: string;
+  members?: FindPlayersRoomMember[];
   private?: boolean;
   capacity: number;
   players: string[];
 }
 
+export interface StatusTitleEntry {
+  title_id: string;
+  namespace: string;
+  players: number;
+  name?: string;
+}
+
+export interface FindPlayersActivePlayer {
+  account_id: string;
+  handle?: string;
+  avatar_url?: string | null;
+  namespace: string;
+  title_id?: string;
+  title?: string;
+  client?: string;
+  os?: string;
+  node_id?: string;
+  idle?: boolean;
+  since_unix?: number;
+}
+
 export interface FindPlayersSnapshot {
+  staff_view?: boolean;
   games: Array<{ title: string; available: boolean; rooms: FindPlayersRoom[] }>;
   playing?: Array<{ title: string; console: string; network: string; players: number }>;
+  status_titles?: StatusTitleEntry[];
+  active_players?: FindPlayersActivePlayer[];
   networks?: Record<string, number>;
   online?: number;
 }
@@ -611,6 +671,13 @@ export interface RewardsEntry {
   points: string;
 }
 
+export interface ShopThemeTokens {
+  id: string;
+  name: string;
+  light: Record<string, string>;
+  dark: Record<string, string>;
+}
+
 export interface RewardsSnapshot {
   balance: number;
   frozen?: boolean;
@@ -750,6 +817,7 @@ export interface LayoutPreferences {
   navCollapsed: boolean;
   membersOpen: boolean;
   shortcutsCollapsed: boolean;
+  collapsedSections?: Record<string, boolean>;
   subscribedGames: number[];
   subscribedPlatforms: string[];
   desktopNotifications: boolean;

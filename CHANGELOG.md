@@ -11,6 +11,22 @@
 Generated from git history on 2026-09-15. `git log` stays the source
 of truth; this file is the readable summary.
 
+## v0.39.0 — 2026-12-16
+
+**OpenPak Community** now unifies desktop, web, **Android**, and **iOS** on one React and TypeScript frontend via Electron and Capacitor, replacing the Flutter Android release while preserving in-place upgrades.
+
+- **Unified mobile app (Android & iOS):** Capacitor wraps the shared React/TypeScript frontend with native dark status bars, safe-area insets, a 5-tab mobile bottom bar (`Friends`, `DMs`, `Lobbies`, `Saves`, `Menu`), horizontally scrollable filter tabs, tactile haptics, `openpak://` deep links, Android hardware back navigation, native HTTP bridging, and WebRTC mic/camera voice permissions.
+- **Seamless Android upgrade:** Signed with the existing OpenPak release key under `org.openpak.openpak` with `versionCode` `13900`, so installed Flutter Android builds update cleanly in place.
+- **Sideloadable iOS build:** Unsigned arm64 `.ipa` (`openpak-community-0.39.0-ios-unsigned.ipa`) is now included in releases alongside the PWA manifest (`manifest.webmanifest`) for Safari Home Screen install.
+- **Desktop & Web:** Continues shipping Linux x64/ARM64 (`.AppImage`, `.deb`, `.tar.gz`), Windows x64/ARM64 (`.exe`, `.zip`), macOS Intel/Apple Silicon (`.dmg`, `.zip`), and the shared web bundle.
+- **Members sidebar & live console/emulator presence:** Role-grouped online and offline members (`Admin`, `Developer`, `Moderator`, `Online`, `Offline`), an `Activity` section for live players on OpenPak, Discord-style profile popovers, a topbar toggle for the members list, and live console/emulator presence across Switch, Harbor, Wii U/Quay, 3DS/Azahar, Wii/Marina, DS, PS3/Pier, PS4, PS5, Xbox, and Xbox 360.
+- **Lobbies & game theming:** Pure-CSS game-themed lobby cards with seat-occupancy bars, clean emulator tags (`Harbor · linux`) without conflicting hardware badges, console-menu presence, and staff full-room inspection (preserving regular-member privacy).
+- **Detailed Games & sidebar controls:** Feature-progress cards with completion rings and checklists in `Games` and OpenVerse communities, non-multiplayer titles hidden from voting, collapsible sidebar sections beyond `Main`, non-duplicate game/platform add pickers, and one-click removal from the sidebar or open channel.
+- **Rewards, badges, avatars & shop themes:** Multi-column visual Rewards shop layout, immediate equipped-badge synchronization, live app integration for purchasable shop themes, and a unified avatar picker combining refreshed standard avatars with purchased shop profile icons.
+- **Cloud Saves & Support:** Redesigned Saves screen with provider buttons including pCloud and Nextcloud, hiding the connect button once Google Drive is linked, masking Google account email behind `Google Drive connected`, Support Tickets naming, and expanded multilingual OpenVerse/help channels.
+
+[App guide](https://docs.openpak.org/players/app/) · [Desktop updates](https://docs.openpak.org/players/friends/#desktop-release-updates)
+
 ## v0.38.0 — 2026-12-16
 
 **OpenPak Community** desktop now ships as an independent Electron application with a shared web frontend, replacing the earlier Flutter desktop packages while keeping the signed Android companion APKs.

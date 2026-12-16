@@ -1,7 +1,7 @@
 {
   "name": "openpak-community-desktop",
   "private": true,
-  "version": "0.38.0",
+  "version": "0.39.0",
   "description": "OpenPak Community desktop and web application",
   "homepage": "https://openpak.org",
   "desktopName": "org.openpak.community.desktop",
@@ -23,14 +23,29 @@
     "pack:dir": "npm run build:electron && electron-builder --dir",
     "pack:linux": "npm run build:electron && electron-builder --linux",
     "pack:win": "npm run build:electron && electron-builder --win",
-    "pack:mac": "npm run build:electron && electron-builder --mac"
+    "pack:mac": "npm run build:electron && electron-builder --mac",
+    "mobile:sync": "vite build --base=./ && cap sync",
+    "mobile:android": "vite build --base=./ && cap sync android",
+    "mobile:ios": "vite build --base=./ && cap sync ios"
   },
   "dependencies": {
+    "@capacitor/app": "^7.1.2",
+    "@capacitor/browser": "^7.0.5",
+    "@capacitor/core": "^7.6.11",
+    "@capacitor/haptics": "^7.0.5",
+    "@capacitor/keyboard": "^7.0.6",
+    "@capacitor/local-notifications": "^7.0.7",
+    "@capacitor/preferences": "^7.0.4",
+    "@capacitor/share": "^7.0.4",
+    "@capacitor/status-bar": "^7.0.6",
     "lucide-react": "1.92.0",
     "react": "19.3.1",
     "react-dom": "19.3.1"
   },
   "devDependencies": {
+    "@capacitor/android": "^7.6.11",
+    "@capacitor/cli": "^7.6.11",
+    "@capacitor/ios": "^7.6.11",
     "@testing-library/jest-dom": "^6.9.1",
     "@testing-library/react": "^16.3.2",
     "@types/node": "^22.20.8",

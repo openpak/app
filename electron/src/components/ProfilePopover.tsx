@@ -1,11 +1,14 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useState, type FormEvent } from 'react';
 import {
   Ban,
   Check,
   Clock,
   Gamepad2,
+  Lock,
   MessageSquare,
+  MoreHorizontal,
   Phone,
+  Send,
   ShieldAlert,
   UserCheck,
   UserMinus,
@@ -25,10 +28,29 @@ function formatPlaytime(minutes: number): string {
   return m === 0 ? `${h}h` : `${h}h ${m}m`;
 }
 
+function bannerGradient(role?: string, isOfficial?: boolean): string {
+  const lower = (role || '').toLowerCase();
+  if (isOfficial) return 'linear-gradient(135deg, #1b7f79 0%, #37c9b8 100%)';
+  if (lower === 'admin') return 'linear-gradient(135deg, #7f1d1d 0%, #dc2626 100%)';
+  if (lower === 'developer' || lower === 'dev') return 'linear-gradient(135deg, #3730a3 0%, #6366f1 100%)';
+  if (lower === 'moderator' || lower === 'mod') return 'linear-gradient(135deg, #115e59 0%, #14b8a6 100%)';
+  return 'linear-gradient(135deg, color-mix(in srgb, var(--teal) 52%, #1d2233) 0%, color-mix(in srgb, var(--teal) 26%, #2c2f59) 100%)';
+}
+
+function roleDotColor(role?: string): string {
+  const lower = (role || '').toLowerCase();
+  if (lower === 'admin') return 'var(--role-admin)';
+  if (lower === 'developer' || lower === 'dev') return 'var(--role-developer)';
+  if (lower === 'moderator' || lower === 'mod') return 'var(--role-moderator)';
+  return 'var(--teal)';
+}
+
 export function ProfilePopover() {
   const {
     account,
     client,
+    catalogue,
+    equippedBadge,
     friends,
     incomingRequests,
     outgoingRequests,
@@ -37,6 +59,8 @@ export function ProfilePopover() {
     setProfilePopover,
     setRoute,
     refreshFriends,
+    refreshDmsAndGroups,
+    refreshRewards,
   } = useApp();
   const voice = useVoice();
 
@@ -45,18 +69,27 @@ export function ProfilePopover() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [confirmAction, setConfirmAction] = useState<'remove' | 'block' | null>(null);
+  const [moreOpen, setMoreOpen] = useState(false);
+  const [quickMsg, setQuickMsg] = useState('');
 
   useEffect(() => {
     if (!profilePopover) {
       setCard(null);
       setError(null);
       setConfirmAction(null);
+      setMoreOpen(false);
+      setQuickMsg('');
       return;
     }
     let alive = true;
     setLoading(true);
     setError(null);
     setConfirmAction(null);
+    setMoreOpen(false);
+    setQuickMsg('');
+    if (profilePopover.accountId === account?.account_id) {
+      void refreshRewards();
+    }
     client
       .getPlayerCard(profilePopover.accountId)
       .then((res) => {
@@ -71,7 +104,15 @@ export function ProfilePopover() {
     return () => {
       alive = false;
     };
-  }, [client, profilePopover]);
+  }, [account?.account_id, client, profilePopover, refreshRewards]);
+
+  const catalogueByName = useMemo(() => {
+    const map = new Map<string, (typeof catalogue)[number]>();
+    for (const item of catalogue) {
+      map.set(item.name.toLowerCase(), item);
+    }
+    return map;
+  }, [catalogue]);
 
   const derivedRelationship = useMemo(() => {
     if (!profilePopover) return 'none';
@@ -92,11 +133,22 @@ export function ProfilePopover() {
   const avatarUrl = card?.avatar_url ?? profilePopover.fallbackAvatarUrl;
   const isSelf = derivedRelationship === 'self';
   const isOfficial = derivedRelationship === 'official';
-  const recentGames = (card?.recent ?? []).slice(0, 5);
+  const isFriend = derivedRelationship === 'friends';
+  const isPrivateProfile = !isSelf && !isOfficial && !isFriend && derivedRelationship !== 'blocked';
+  const recentGames = (card?.recent ?? []).slice(0, 4);
+  const activeGame = profilePopover.game;
+  const activeCat = activeGame ? catalogueByName.get(activeGame.toLowerCase()) : undefined;
+  const consoleLabel = profilePopover.console || activeCat?.console;
+  const isLobby = profilePopover.gameActivity === 'lobby';
+  const roleLabel =
+    profilePopover.role && profilePopover.role !== 'member' && profilePopover.role !== 'online'
+      ? profilePopover.role.charAt(0).toUpperCase() + profilePopover.role.slice(1)
+      : null;
 
   const runAction = async (fn: () => Promise<void>, nextRelationship?: string) => {
     setBusy(true);
     setError(null);
+    setMoreOpen(false);
     try {
       await fn();
       await refreshFriends();
@@ -115,14 +167,37 @@ export function ProfilePopover() {
     }
   };
 
-  const handleMessage = () => {
+  const handleOpenDm = () => {
     setProfilePopover(null);
     setRoute({ kind: 'dms', peer: accountId });
+  };
+
+  const handleQuickSend = async (e: FormEvent) => {
+    e.preventDefault();
+    const text = quickMsg.trim();
+    if (!text) {
+      handleOpenDm();
+      return;
+    }
+    setBusy(true);
+    setError(null);
+    try {
+      await client.sendDm(accountId, { body: text });
+      void refreshDmsAndGroups();
+      setQuickMsg('');
+      setProfilePopover(null);
+      setRoute({ kind: 'dms', peer: accountId });
+    } catch (err: any) {
+      setError(err?.message || 'Could not send message. Add them as a friend first.');
+    } finally {
+      setBusy(false);
+    }
   };
 
   const handleVoiceCall = async () => {
     setBusy(true);
     setError(null);
+    setMoreOpen(false);
     try {
       const res = await client.startConversationCall({ peer: accountId, start: true });
       await voice.joinRoom(res.room.code, { title: `@${handle}` });
@@ -143,86 +218,154 @@ export function ProfilePopover() {
         if (e.target === e.currentTarget) setProfilePopover(null);
       }}
     >
-      <div className="modal-dialog" role="dialog" aria-label={`Player profile for @${handle}`} style={{ width: 'min(420px, 100%)' }}>
-        <div className="modal-head">
-          <div style={{ display: 'flex', alignItems: 'center', gap: 10, minWidth: 0 }}>
+      <div className="profile-card" role="dialog" aria-label={`Player profile for @${handle}`}>
+        {isPrivateProfile && (
+          <div className="profile-card-privacy-strip">
+            <Lock size={11} />
+            <span>Private Profile</span>
+          </div>
+        )}
+
+        <div className="profile-card-banner" style={{ background: bannerGradient(profilePopover.role, isOfficial) }}>
+          <div className="profile-card-banner-actions">
+            {!isSelf && !isOfficial && derivedRelationship === 'none' && (
+              <button
+                type="button"
+                className="profile-banner-btn"
+                title="Add friend"
+                aria-label="Add friend"
+                disabled={busy}
+                onClick={() => runAction(() => client.sendFriendRequest(handle, 'handle'), 'outgoing')}
+              >
+                <UserPlus size={14} />
+              </button>
+            )}
+            {!isSelf && !isOfficial && isFriend && (
+              <button
+                type="button"
+                className="profile-banner-btn"
+                title="Start voice call"
+                aria-label="Start voice call"
+                disabled={busy}
+                onClick={() => void handleVoiceCall()}
+              >
+                <Phone size={14} />
+              </button>
+            )}
+            {!isSelf && !isOfficial && (
+              <div style={{ position: 'relative' }}>
+                <button
+                  type="button"
+                  className="profile-banner-btn"
+                  title="More actions"
+                  aria-label="More actions"
+                  onClick={() => setMoreOpen((v) => !v)}
+                >
+                  <MoreHorizontal size={14} />
+                </button>
+                {moreOpen && (
+                  <div className="profile-more-menu">
+                    {derivedRelationship !== 'blocked' && (
+                      <button type="button" className="popover-item" onClick={handleOpenDm}>
+                        <MessageSquare size={13} />
+                        Open DM
+                      </button>
+                    )}
+                    {isFriend && (
+                      <button
+                        type="button"
+                        className="popover-item"
+                        onClick={() => {
+                          setMoreOpen(false);
+                          setConfirmAction('remove');
+                        }}
+                      >
+                        <UserMinus size={13} />
+                        Remove friend
+                      </button>
+                    )}
+                    {derivedRelationship === 'blocked' ? (
+                      <button
+                        type="button"
+                        className="popover-item"
+                        onClick={() => runAction(() => client.unblockAccount(accountId), 'none')}
+                      >
+                        <UserCheck size={13} />
+                        Unblock
+                      </button>
+                    ) : (
+                      <button
+                        type="button"
+                        className="popover-item"
+                        style={{ color: 'var(--danger)' }}
+                        onClick={() => {
+                          setMoreOpen(false);
+                          setConfirmAction('block');
+                        }}
+                      >
+                        <Ban size={13} />
+                        Block
+                      </button>
+                    )}
+                  </div>
+                )}
+              </div>
+            )}
+            <button
+              type="button"
+              className="profile-banner-btn"
+              onClick={() => setProfilePopover(null)}
+              aria-label="Close profile"
+            >
+              <X size={14} />
+            </button>
+          </div>
+        </div>
+
+        <div className="profile-card-avatar-row">
+          <div className="profile-card-avatar-ring">
             <UserAvatar
               label={handle}
               url={avatarUrl}
-              size={40}
+              size={72}
               status={profilePopover.status}
               isPakka={isOfficial}
             />
-            <div style={{ minWidth: 0 }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-                <h3 style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>@{handle}</h3>
-                {isOfficial && <PakkaBadge />}
-                {profilePopover.role && profilePopover.role !== 'member' && (
-                  <span className="badge" style={{ textTransform: 'capitalize' }}>
-                    {profilePopover.role}
-                  </span>
-                )}
-              </div>
-              {profilePopover.game && (
-                <div style={{ fontSize: 12, color: 'var(--text-muted)', display: 'flex', alignItems: 'center', gap: 4 }}>
-                  <Gamepad2 size={12} />
-                  <span>Playing {profilePopover.game}</span>
-                </div>
-              )}
-            </div>
           </div>
-          <button
-            type="button"
-            className="icon-btn"
-            onClick={() => setProfilePopover(null)}
-            aria-label="Close profile"
-          >
-            <X size={16} />
-          </button>
+
+          <div className="profile-card-badges">
+            {isOfficial && <PakkaBadge />}
+            {isSelf && equippedBadge?.img && (
+              <img
+                src={client.mediaUrl(equippedBadge.img) ?? ''}
+                alt={equippedBadge.name || 'Equipped badge'}
+                title={equippedBadge.name || 'Equipped badge'}
+                className="profile-card-medal"
+              />
+            )}
+            {roleLabel && (
+              <span className="profile-role-pill">
+                <span className="profile-role-dot" style={{ background: roleDotColor(profilePopover.role) }} />
+                {roleLabel}
+              </span>
+            )}
+          </div>
         </div>
 
-        <div className="modal-body" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+        <div className="profile-card-body">
+          <div className="profile-card-identity">
+            <h3 className="profile-card-display">{handle}</h3>
+            <div className="profile-card-handle">@{handle}</div>
+          </div>
+
           {error && (
-            <div
-              style={{
-                padding: '8px 10px',
-                borderRadius: 'var(--radius-sm)',
-                background: 'var(--danger-soft)',
-                color: 'var(--danger)',
-                fontSize: 12,
-              }}
-            >
+            <div className="profile-card-error" role="alert">
               {error}
             </div>
           )}
 
-          {!isSelf && !isOfficial && (
-            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
-              {derivedRelationship !== 'blocked' && (
-                <>
-                  <button type="button" className="btn btn-primary btn-sm" onClick={handleMessage} disabled={busy}>
-                    <MessageSquare size={13} />
-                    Message
-                  </button>
-                  <button type="button" className="btn btn-sm" onClick={handleVoiceCall} disabled={busy}>
-                    <Phone size={13} />
-                    Voice call
-                  </button>
-                </>
-              )}
-
-              {derivedRelationship === 'none' && (
-                <button
-                  type="button"
-                  className="btn btn-sm"
-                  disabled={busy}
-                  onClick={() => runAction(() => client.sendFriendRequest(handle, 'handle'), 'outgoing')}
-                >
-                  <UserPlus size={13} />
-                  Add friend
-                </button>
-              )}
-
+          {!isSelf && !isOfficial && (derivedRelationship === 'incoming' || derivedRelationship === 'outgoing' || derivedRelationship === 'blocked') && (
+            <div className="profile-card-rel-actions">
               {derivedRelationship === 'incoming' && (
                 <>
                   <button
@@ -232,7 +375,7 @@ export function ProfilePopover() {
                     onClick={() => runAction(() => client.acceptFriendRequest(accountId), 'friends')}
                   >
                     <Check size={13} />
-                    Accept
+                    Accept friend request
                   </button>
                   <button
                     type="button"
@@ -240,12 +383,10 @@ export function ProfilePopover() {
                     disabled={busy}
                     onClick={() => runAction(() => client.declineFriendRequest(accountId), 'none')}
                   >
-                    <X size={13} />
                     Decline
                   </button>
                 </>
               )}
-
               {derivedRelationship === 'outgoing' && (
                 <button
                   type="button"
@@ -254,23 +395,10 @@ export function ProfilePopover() {
                   onClick={() => runAction(() => client.declineFriendRequest(accountId), 'none')}
                 >
                   <X size={13} />
-                  Cancel request
+                  Cancel friend request
                 </button>
               )}
-
-              {derivedRelationship === 'friends' && (
-                <button
-                  type="button"
-                  className="btn btn-sm"
-                  disabled={busy}
-                  onClick={() => setConfirmAction('remove')}
-                >
-                  <UserMinus size={13} />
-                  Remove friend
-                </button>
-              )}
-
-              {derivedRelationship === 'blocked' ? (
+              {derivedRelationship === 'blocked' && (
                 <button
                   type="button"
                   className="btn btn-sm"
@@ -278,34 +406,15 @@ export function ProfilePopover() {
                   onClick={() => runAction(() => client.unblockAccount(accountId), 'none')}
                 >
                   <UserCheck size={13} />
-                  Unblock
-                </button>
-              ) : (
-                <button
-                  type="button"
-                  className="btn btn-danger btn-sm"
-                  disabled={busy}
-                  onClick={() => setConfirmAction('block')}
-                >
-                  <Ban size={13} />
-                  Block
+                  Unblock @{handle}
                 </button>
               )}
             </div>
           )}
 
           {confirmAction && (
-            <div
-              className="surface-card"
-              style={{
-                borderColor: 'rgb(248 113 113 / 35%)',
-                background: 'var(--danger-soft)',
-                display: 'flex',
-                flexDirection: 'column',
-                gap: 8,
-              }}
-            >
-              <div style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 12.5, color: 'var(--text-primary)' }}>
+            <div className="profile-card-confirm">
+              <div style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 12 }}>
                 <ShieldAlert size={14} style={{ color: 'var(--danger)', flexShrink: 0 }} />
                 <span>
                   {confirmAction === 'remove'
@@ -327,64 +436,124 @@ export function ProfilePopover() {
                       : runAction(() => client.blockAccount(accountId), 'blocked')
                   }
                 >
-                  {confirmAction === 'remove' ? 'Confirm remove' : 'Confirm block'}
+                  {confirmAction === 'remove' ? 'Remove' : 'Block'}
                 </button>
               </div>
             </div>
           )}
 
-          <div>
-            <div
-              style={{
-                fontSize: 11,
-                fontWeight: 600,
-                textTransform: 'uppercase',
-                letterSpacing: '0.04em',
-                color: 'var(--text-faint)',
-                marginBottom: 6,
-              }}
-            >
-              Recent games
+          {isPrivateProfile && (
+            <div className="profile-card-box profile-card-private-note">
+              <strong>@{handle}&apos;s</strong> profile is private, so some info is hidden. Add them as a friend to see more.
             </div>
-            {loading ? (
-              <div style={{ fontSize: 12.5, color: 'var(--text-muted)', padding: '6px 0' }}>Loading activity...</div>
-            ) : recentGames.length === 0 ? (
-              <div style={{ fontSize: 12.5, color: 'var(--text-muted)', padding: '6px 0' }}>
-                No recent game activity shared.
+          )}
+
+          {activeGame && (
+            <div className="profile-card-box">
+              <div className="profile-card-box-label">
+                {isLobby ? 'In a Lobby' : 'Playing'}
               </div>
-            ) : (
-              <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-                {recentGames.map((entry, idx) => (
-                  <div
-                    key={`${entry.game}-${idx}`}
-                    className="surface-card"
-                    style={{
-                      padding: '8px 10px',
-                      display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'space-between',
-                      gap: 8,
-                    }}
-                  >
-                    <div style={{ minWidth: 0 }}>
-                      <div style={{ fontSize: 13, fontWeight: 500, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                        {entry.game}
-                      </div>
-                      {entry.network && (
-                        <div style={{ fontSize: 11, color: 'var(--text-muted)', textTransform: 'uppercase' }}>
-                          {entry.network}
-                        </div>
-                      )}
-                    </div>
-                    <span className="badge" style={{ flexShrink: 0 }}>
-                      <Clock size={11} />
-                      {formatPlaytime(entry.minutes)}
-                    </span>
+              <div className="profile-playing-row">
+                {activeCat?.art_url ? (
+                  <img
+                    src={client.mediaUrl(activeCat.art_url) ?? activeCat.art_url}
+                    alt=""
+                    className="profile-playing-art"
+                  />
+                ) : (
+                  <span className="profile-playing-art-fallback">
+                    <Gamepad2 size={18} />
+                  </span>
+                )}
+                <div className="profile-playing-info">
+                  <div className="profile-playing-title">{activeGame}</div>
+                  {consoleLabel && <div className="profile-playing-sub">{consoleLabel}</div>}
+                  <div className="profile-playing-live">
+                    <Gamepad2 size={12} />
+                    <span>{isLobby ? 'Open lobby' : 'Online on OpenPak'}</span>
                   </div>
-                ))}
+                </div>
+              </div>
+            </div>
+          )}
+
+          {!activeGame &&
+            consoleLabel &&
+            ['online', 'away', 'dnd'].includes((profilePopover.status || '').toLowerCase()) && (
+              <div className="profile-card-box">
+                <div className="profile-card-box-label">Online</div>
+                <div className="profile-playing-live">
+                  <Gamepad2 size={14} />
+                  <span>Online on {consoleLabel}</span>
+                </div>
               </div>
             )}
-          </div>
+
+          {(isFriend || isSelf) && (
+            <div className="profile-card-box">
+              <div className="profile-card-box-label">Recent Games</div>
+              {loading ? (
+                <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>Loading activity…</div>
+              ) : recentGames.length === 0 ? (
+                <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>No recent game activity shared.</div>
+              ) : (
+                <div className="profile-recent-list">
+                  {recentGames.map((entry, idx) => {
+                    const cat = catalogueByName.get(entry.game.toLowerCase());
+                    return (
+                      <div key={`${entry.game}-${idx}`} className="profile-recent-row">
+                        {cat?.art_url ? (
+                          <img
+                            src={client.mediaUrl(cat.art_url) ?? cat.art_url}
+                            alt=""
+                            className="profile-recent-art"
+                          />
+                        ) : (
+                          <span className="profile-recent-art-fallback">
+                            <Gamepad2 size={12} />
+                          </span>
+                        )}
+                        <div style={{ flex: 1, minWidth: 0 }}>
+                          <div className="truncate" style={{ fontSize: 12.5, fontWeight: 550 }}>{entry.game}</div>
+                          {entry.network && (
+                            <div style={{ fontSize: 10.5, color: 'var(--text-muted)', textTransform: 'uppercase' }}>
+                              {entry.network}
+                            </div>
+                          )}
+                        </div>
+                        <span className="badge" style={{ flexShrink: 0, fontSize: 10.5 }}>
+                          <Clock size={10} />
+                          {formatPlaytime(entry.minutes)}
+                        </span>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+          )}
+
+          {!isSelf && !isOfficial && derivedRelationship !== 'blocked' && (
+            <form className="profile-quick-msg" onSubmit={(e) => void handleQuickSend(e)}>
+              <input
+                type="text"
+                className="profile-quick-input"
+                placeholder={`Message @${handle}`}
+                value={quickMsg}
+                disabled={busy}
+                onChange={(e) => setQuickMsg(e.target.value)}
+              />
+              <button
+                type="submit"
+                className="icon-btn"
+                title={quickMsg.trim() ? `Send to @${handle}` : `Open DM with @${handle}`}
+                aria-label={quickMsg.trim() ? `Send to @${handle}` : `Open DM with @${handle}`}
+                disabled={busy}
+              >
+                <Send size={13} />
+              </button>
+            </form>
+          )}
         </div>
       </div>
     </div>

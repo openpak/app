@@ -2,12 +2,19 @@
 <html lang="en" class="dark">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <meta name="theme-color" content="#0a0a0b" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta name="apple-mobile-web-app-title" content="OpenPak" />
     <meta
       http-equiv="Content-Security-Policy"
-      content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://openpak.org https://verse.openpak.org; media-src 'self' blob: https://openpak.org https://verse.openpak.org; connect-src 'self' https://openpak.org wss://openpak.org https://status.openpak.org https://verse.openpak.org https://api.github.com http://127.0.0.1:* ws://127.0.0.1:* http://localhost:* ws://localhost:*; font-src 'self' data:; object-src 'none'; base-uri 'self';"
+      content="default-src 'self' capacitor:; script-src 'self' capacitor:; style-src 'self' capacitor: 'unsafe-inline'; img-src 'self' capacitor: data: blob: https://openpak.org https://verse.openpak.org; media-src 'self' capacitor: blob: https://openpak.org https://verse.openpak.org; connect-src 'self' capacitor: https://openpak.org wss://openpak.org https://status.openpak.org https://verse.openpak.org https://api.github.com http://127.0.0.1:* ws://127.0.0.1:* http://localhost:* ws://localhost:*; font-src 'self' capacitor: data:; object-src 'none'; base-uri 'self';"
     />
+    <link rel="manifest" href="./manifest.webmanifest" />
     <link rel="icon" type="image/svg+xml" href="./icon-dark.svg" />
+    <link rel="apple-touch-icon" href="./app-icon.png" />
     <title>OpenPak Community</title>
   </head>
   <body>

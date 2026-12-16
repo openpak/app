@@ -265,8 +265,10 @@ export class OpenPakClient {
     return this.request('GET', '/api/v1/avatars');
   }
 
-  async setAvatarPreset(preset: string) {
-    return this.request('POST', '/api/v1/me/avatar', { body: { preset } });
+  async setAvatarPreset(preset: string, kind: 'preset' | 'profile_icon' = 'preset') {
+    return this.request('POST', '/api/v1/me/avatar', {
+      body: kind === 'profile_icon' ? { reward_item: preset } : { preset },
+    });
   }
 
   async uploadAvatar(file: File) {
@@ -415,10 +417,13 @@ export class OpenPakClient {
   async updatePresence(payload: {
     idle: boolean;
     roster: boolean;
+    include_offline?: boolean;
     mode?: PresenceMode;
     audience?: GameAudience;
   }): Promise<PresenceSnapshot> {
-    return this.request<PresenceSnapshot>('POST', '/api/v1/me/community/presence', { body: payload });
+    return this.request<PresenceSnapshot>('POST', '/api/v1/me/community/presence', {
+      body: { ...payload, include_offline: payload.include_offline ?? payload.roster },
+    });
   }
 
   // ── Community Channels, News, Mentions, Lobbies, Reports ──────────────────
@@ -470,6 +475,9 @@ export class OpenPakClient {
         }
         data.networks = nets;
       }
+      if (Array.isArray(status.value.titles)) {
+        data.status_titles = status.value.titles;
+      }
     }
     if (lobbies.status === 'rejected' && status.status === 'rejected') {
       throw lobbies.reason;
@@ -491,9 +499,21 @@ export class OpenPakClient {
         art_url: typeof r.art_url === 'string' ? r.art_url : '',
         verse_url: typeof r.verse_url === 'string' ? r.verse_url : '',
         status: typeof r.status === 'string' ? r.status : undefined,
+        backend: typeof r.backend === 'string' ? r.backend : undefined,
         category: typeof r.category === 'string' ? r.category : undefined,
         notes: typeof r.notes === 'string' ? r.notes : undefined,
         title_id: typeof r.title_id === 'string' ? r.title_id : undefined,
+        title_ids: Array.isArray(r.title_ids) ? r.title_ids.map(String) : undefined,
+        votable: typeof r.votable === 'boolean' ? r.votable : undefined,
+        features: Array.isArray(r.features)
+          ? r.features
+              .filter((f: any) => f && typeof f.label === 'string')
+              .map((f: any) => ({ label: f.label, supported: Boolean(f.supported) }))
+          : undefined,
+        features_done: typeof r.features_done === 'number' ? r.features_done : undefined,
+        features_total: typeof r.features_total === 'number' ? r.features_total : undefined,
+        progress: typeof r.progress === 'number' ? r.progress : undefined,
+        last_updated: typeof r.last_updated === 'string' ? r.last_updated : undefined,
         votes: typeof r.votes === 'number' ? r.votes : 0,
         voted: Boolean(r.voted),
       }));
@@ -814,6 +834,24 @@ export class OpenPakClient {
 
   async equipReward(slot: string, item: string): Promise<void> {
     await this.request('POST', '/api/v1/me/rewards/equip', { body: { slot, item } });
+  }
+
+  async getEquippedTheme(): Promise<import('./types').ShopThemeTokens | null> {
+    const res = await this.request<{ theme?: import('./types').ShopThemeTokens | null }>(
+      'GET',
+      '/api/v1/me/rewards/theme',
+      { signOutOn401: false },
+    );
+    return res?.theme ?? null;
+  }
+
+  async getShopTheme(id: string): Promise<import('./types').ShopThemeTokens | null> {
+    const res = await this.request<import('./types').ShopThemeTokens>(
+      'GET',
+      `/themes/${encodeURIComponent(id)}`,
+      { auth: false, signOutOn401: false },
+    );
+    return res && res.id ? res : null;
   }
 
   async saveRewardsSettings(payload: { showcase: boolean; paused: boolean }): Promise<void> {

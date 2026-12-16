@@ -277,6 +277,13 @@
   white-space: nowrap;
 }
 
+.msg-friend-device {
+  font-size: 11px;
+  color: var(--text-muted);
+  flex-shrink: 0;
+  white-space: nowrap;
+}
+
 .msg-friend-actions {
   display: flex;
   align-items: center;

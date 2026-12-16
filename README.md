@@ -6,9 +6,9 @@ header uses the website’s matching light or dark wordmark.
 
 | | |
 | --- | --- |
-| Console | Android, iOS |
-| Kind | Flutter app (Dart), one codebase for both |
-| Download | [Releases](https://github.com/openpak/app/releases) (signed Android APKs, Electron desktop packages, and shared web bundle, `vX.Y.Z` tags) |
+| Console | Desktop (Linux, Windows, macOS), Web, Android, iOS |
+| Kind | React + TypeScript frontend packaged with Electron (desktop) and Capacitor (Android/iOS) |
+| Download | [Releases](https://github.com/openpak/app/releases) (signed Android APKs, unsigned iOS `.ipa`, Electron desktop packages, and shared web bundle, `vX.Y.Z` tags) |
 | Licence | AGPL-3.0-only, see [LICENSE](LICENSE) |
 
 ## Electron & Web Community application
@@ -78,7 +78,7 @@ The app checks for a newer release once when it starts and offers to install it
 you must allow "install unknown apps" for OpenPak). To try it from a current
 build: `flutter run --dart-define=UPDATE_CURRENT_VERSION=0.1.0`.
 
-There is no iOS build on Releases; see [notes](docs/notes.md).
+Unsigned arm64 iOS `.ipa` builds (`openpak-community-<version>-ios-unsigned.ipa`) are attached to [Releases](https://github.com/openpak/app/releases) alongside Android APKs, desktop packages, and the web bundle; see [notes](docs/notes.md).
 
 ## Build
 

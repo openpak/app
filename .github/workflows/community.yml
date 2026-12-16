@@ -22,9 +22,17 @@ jobs:
   android:
     if: ${{ !inputs.desktop_only }}
     runs-on: ubuntu-24.04
-    timeout-minutes: 50
+    timeout-minutes: 25
+    defaults:
+      run:
+        working-directory: electron
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: electron/package-lock.json
       - uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3
         with:
           distribution: temurin
@@ -33,46 +41,26 @@ jobs:
       - uses: android-actions/setup-android@9fc6c4e9069bf8d3d10b2204b1fb8f6ef7065407
         with:
           packages: platform-tools
-      - run: sdkmanager "platforms;android-36" "build-tools;36.0.0"
-      - uses: subosito/flutter-action@65e5822761c45b7f5db6a348c78e39e77e3ff2dc
-        with:
-          flutter-version: '3.47.2'
-          channel: stable
-          cache: true
-      - run: flutter pub get
-      - run: flutter analyze
-      - run: flutter test
-      - name: Configure Maven Central mirror for plugin builds
+      - run: sdkmanager "platform-tools" "platforms;android-35" "build-tools;35.0.0"
+      - run: npm ci
+      - run: npm run check
+      - run: npm test
+      - name: Build Capacitor Android test APK
         run: |
-          mkdir -p "$HOME/.gradle/init.d"
-          cp android/ci-mirror.gradle "$HOME/.gradle/init.d/openpak-mirror.gradle"
-      - name: Build test APKs without release credentials
-        env:
-          FCM_APP_ID: ${{ vars.FCM_ANDROID_APP_ID }}
-          FCM_API_KEY: ${{ vars.FCM_ANDROID_API_KEY }}
-          FCM_PROJECT_ID: ${{ vars.FCM_PROJECT_ID }}
-          FCM_SENDER_ID: ${{ vars.FCM_SENDER_ID }}
-        run: |
-          flutter build apk --release --split-per-abi --target-platform android-arm,android-arm64,android-x64 \
-            --dart-define="FCM_APP_ID=$FCM_APP_ID" \
-            --dart-define="FCM_API_KEY=$FCM_API_KEY" \
-            --dart-define="FCM_PROJECT_ID=$FCM_PROJECT_ID" \
-            --dart-define="FCM_SENDER_ID=$FCM_SENDER_ID"
-          for abi in armeabi-v7a arm64-v8a x86_64; do
-            apk="build/app/outputs/flutter-apk/app-$abi-release.apk"
-            test -s "$apk"
-            unzip -Z1 "$apk" | grep -Fx "lib/$abi/libapp.so"
-          done
+          npm run mobile:android
+          cd android
+          ./gradlew assembleRelease
+          test -s app/build/outputs/apk/release/app-release.apk
       - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
         with:
-          name: OpenPak-android-test-apks
-          path: build/app/outputs/flutter-apk/app-*-release.apk
+          name: OpenPak-android-test-apk
+          path: electron/android/app/build/outputs/apk/release/app-release.apk
           if-no-files-found: error
   ios:
     if: ${{ !inputs.desktop_only }}
     uses: ./.github/workflows/ios.yml
     with:
-      apple_silicon: ${{ inputs.apple_silicon || false }}
+      apple_silicon: ${{ inputs.apple_silicon || true }}
 
   desktop:
     if: ${{ github.event_name == 'workflow_dispatch' || inputs.desktop_only }}

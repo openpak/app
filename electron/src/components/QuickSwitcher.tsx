@@ -107,7 +107,7 @@ export function QuickSwitcher() {
       { id: 'p-saves', title: 'Saves', subtitle: 'Cloud save backups & storage', keywords: 'cloud saves backups google drive nextcloud s3', icon: <Cloud size={15} />, route: { kind: 'saves' } },
       { id: 'p-rewards', title: 'Rewards', subtitle: 'Missions, shop, activity & trophies', keywords: 'rewards points missions shop activity trophies', icon: <Gift size={15} />, route: { kind: 'rewards' } },
       { id: 'p-mentions', title: 'Mentions', subtitle: 'Mentions inbox', keywords: 'mentions inbox notifications', icon: <AtSign size={15} />, route: { kind: 'mentions' } },
-      { id: 'p-support', title: 'Private support tickets', subtitle: 'Get private help from staff', keywords: 'support tickets help', icon: <LifeBuoy size={15} />, route: { kind: 'support' } },
+      { id: 'p-support', title: 'Support tickets', subtitle: 'Get private help from staff', keywords: 'support tickets help', icon: <LifeBuoy size={15} />, route: { kind: 'support' } },
       { id: 'p-voice', title: 'Voice channels', subtitle: 'Voice & video rooms', keywords: 'voice calls audio rooms', icon: <Headphones size={15} />, route: { kind: 'voice' } },
     ];
 

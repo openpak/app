@@ -5,50 +5,59 @@ on:
       apple_silicon:
         description: Use an Apple Silicon host instead of Intel for Apple builds
         type: boolean
-        default: false
+        default: true
   workflow_call:
     inputs:
       apple_silicon:
         type: boolean
-        default: false
+        default: true
+
 permissions:
   contents: read
+
 jobs:
   ios:
-    runs-on: ${{ inputs.apple_silicon && 'macos-15' || 'macos-15-intel' }}
-    timeout-minutes: 45
+    runs-on: ${{ inputs.apple_silicon == false && 'macos-15-intel' || 'macos-15' }}
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: electron
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
-      - uses: subosito/flutter-action@65e5822761c45b7f5db6a348c78e39e77e3ff2dc
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
         with:
-          flutter-version: '3.47.2'
-          channel: stable
-      - name: Select installed Xcode 26
+          node-version: 22
+          cache: npm
+          cache-dependency-path: electron/package-lock.json
+      - run: npm ci
+      - run: npm run mobile:ios
+      - name: Build unsigned Capacitor iPhone app (.ipa)
         run: |
-          xcode=$(find /Applications -maxdepth 1 -name "Xcode_26*.app" | sort -V | tail -1)
-          test -n "$xcode"
-          sudo xcode-select --switch "$xcode/Contents/Developer"
-          xcodebuild -version
-      - run: flutter pub get
-      - name: Build unsigned iPhone app
-        env:
-          FCM_APP_ID: ${{ vars.FCM_IOS_APP_ID }}
-          FCM_API_KEY: ${{ vars.FCM_IOS_API_KEY }}
-          FCM_PROJECT_ID: ${{ vars.FCM_PROJECT_ID }}
-          FCM_SENDER_ID: ${{ vars.FCM_SENDER_ID }}
-        run: |
-          flutter build ios --release --no-codesign \
-            --dart-define="FCM_APP_ID=$FCM_APP_ID" \
-            --dart-define="FCM_API_KEY=$FCM_API_KEY" \
-            --dart-define="FCM_PROJECT_ID=$FCM_PROJECT_ID" \
-            --dart-define="FCM_SENDER_ID=$FCM_SENDER_ID"
-      - name: Verify iPhone binary and preserve the app bundle
-        run: |
-          app=build/ios/iphoneos/Runner.app
-          lipo "$app/Runner" -verify_arch arm64
-          ditto -c -k --keepParent "$app" OpenPak-ios-arm64-unsigned.zip
+          VER="$(node -p "require('./package.json').version")"
+          CODE="$(node -p "const p=require('./package.json').version.split('.').map(n=>parseInt(n,10)||0); 10000+p[0]*10000+p[1]*100+p[2]")"
+          cd ios/App
+          pod install --repo-update
+          xcodebuild \
+            -workspace App.xcworkspace \
+            -scheme App \
+            -configuration Release \
+            -sdk iphoneos \
+            -derivedDataPath build/DerivedData \
+            MARKETING_VERSION="$VER" \
+            CURRENT_PROJECT_VERSION="$CODE" \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" \
+            build
+          APP="build/DerivedData/Build/Products/Release-iphoneos/App.app"
+          test -d "$APP"
+          lipo "$APP/App" -verify_arch arm64
+          mkdir -p build/ipa/Payload
+          cp -R "$APP" build/ipa/Payload/App.app
+          (cd build/ipa && zip -r -y "../openpak-community-${VER}-ios-unsigned.ipa" Payload)
+          test -s "build/openpak-community-${VER}-ios-unsigned.ipa"
       - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
         with:
-          name: OpenPak-ios-arm64-unsigned
-          path: OpenPak-ios-arm64-unsigned.zip
+          name: openpak-community-ios
+          path: electron/ios/App/build/openpak-community-*-ios-unsigned.ipa
           if-no-files-found: error

@@ -54,7 +54,7 @@ import {
   ZoomOut,
 } from 'lucide-react';
 import { useApp } from '../state/AppContext';
-import { PakkaBadge, UserAvatar } from '../components/BrandIcons';
+import { PakkaBadge, PLATFORM_CATALOGUE, UserAvatar } from '../components/BrandIcons';
 import {
   EmojiPicker,
   FormattedText,
@@ -466,14 +466,25 @@ export function ChannelView({ channelName }: ChannelViewProps) {
     channels,
     members,
     friends,
+    prefs,
     setProfilePopover,
     refreshCommunity,
+    toggleSubscribedPlatform,
     subscribeLive,
   } = useApp();
 
   const channelMeta: CommunityChannel | undefined = useMemo(
     () => channels.find((c) => c.name === channelName),
     [channels, channelName],
+  );
+
+  const platformSlug =
+    channelName === 'wiiu' ? 'wii-u' : channelName === 'xbox360' ? 'xbox-360' : channelName;
+  const isPlatformChannel =
+    channelMeta?.category === 'platforms' ||
+    PLATFORM_CATALOGUE.some((p) => p.slug === platformSlug);
+  const isPlatformPinned = prefs.subscribedPlatforms.some(
+    (raw) => (raw === 'wiiu' ? 'wii-u' : raw === 'xbox360' ? 'xbox-360' : raw) === platformSlug,
   );
 
   const isUpdates = channelName === 'updates';
@@ -2347,6 +2358,18 @@ export function ChannelView({ channelName }: ChannelViewProps) {
         <div className="msg-toolbar-spacer" />
 
         <div className="msg-toolbar-group" style={{ position: 'relative' }} ref={muteMenuRef}>
+          {isPlatformChannel && (
+            <button
+              type="button"
+              className={`btn btn-sm ${isPlatformPinned ? 'btn-ghost' : 'btn-primary'}`}
+              title={isPlatformPinned ? 'Remove from sidebar' : 'Add to sidebar'}
+              onClick={() => toggleSubscribedPlatform(platformSlug)}
+            >
+              {isPlatformPinned ? <PinOff size={13} /> : <Pin size={13} />}
+              {isPlatformPinned ? 'Remove from sidebar' : 'Add to sidebar'}
+            </button>
+          )}
+
           <button
             type="button"
             className={`icon-btn ${searchOpen ? 'is-active' : ''}`}

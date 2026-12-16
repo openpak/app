@@ -845,8 +845,74 @@ export class DemoOpenPakClient extends OpenPakClient {
     return { ok: true };
   }
 
+  private setDemoAccountAvatar(avatarUrl?: string) {
+    this.account = { ...this.account, avatar_url: avatarUrl };
+    this.members = this.members.map((m) =>
+      m.account_id === this.account.account_id ? { ...m, avatar_url: avatarUrl } : m,
+    );
+  }
+
+  private syncEquippedSlot(slot: string, itemId: string) {
+    let matched: { id: string; name: string; img: string; kind_label?: string } | null = null;
+    for (const grp of this.demoRewards.mine) {
+      for (const it of grp.items ?? []) {
+        if (it.kind !== slot) continue;
+        it.equipped = Boolean(itemId) && it.id === itemId;
+        if (it.equipped) matched = it;
+      }
+    }
+    for (const grp of this.demoRewards.shop) {
+      for (const it of grp.items ?? []) {
+        if (it.kind !== slot) continue;
+        it.equipped = Boolean(itemId) && it.id === itemId;
+        if (!matched && it.equipped) matched = it;
+      }
+    }
+    const slots = this.demoRewards.slots.filter((s) => s.kind !== slot);
+    if (matched) {
+      slots.push({
+        kind: slot,
+        label: matched.kind_label || (slot === 'profile_icon' ? 'Profile icon' : slot),
+        id: matched.id,
+        name: matched.name,
+        img: matched.img,
+      });
+    }
+    this.demoRewards.slots = slots;
+    return matched;
+  }
+
   override async getAvatarPresets(): Promise<{ avatars: AvatarChoice[] }> {
-    return { avatars: [] };
+    const presets: AvatarChoice[] = [
+      { id: 'teal', name: 'Teal', url: '/media/avatars/preset/teal', kind: 'preset' },
+      { id: 'cobalt', name: 'Cobalt', url: '/media/avatars/preset/cobalt', kind: 'preset' },
+      { id: 'amber', name: 'Amber', url: '/media/avatars/preset/amber', kind: 'preset' },
+    ];
+    const icons: AvatarChoice[] = [];
+    for (const grp of this.demoRewards.mine) {
+      for (const it of grp.items ?? []) {
+        if (it.kind !== 'profile_icon') continue;
+        icons.push({
+          id: it.id,
+          name: it.name,
+          url: it.img || `/account/rewards/preview/${encodeURIComponent(it.id)}`,
+          kind: 'profile_icon',
+          equipped: Boolean(it.equipped),
+        });
+      }
+    }
+    return { avatars: [...presets, ...icons] };
+  }
+
+  override async setAvatarPreset(preset: string, kind: 'preset' | 'profile_icon' = 'preset') {
+    if (kind === 'profile_icon') {
+      const matched = this.syncEquippedSlot('profile_icon', preset);
+      this.setDemoAccountAvatar(matched?.img || `/account/rewards/preview/${encodeURIComponent(preset)}`);
+    } else {
+      this.syncEquippedSlot('profile_icon', '');
+      this.setDemoAccountAvatar(`/media/avatars/preset/${encodeURIComponent(preset)}`);
+    }
+    return { saved: true };
   }
 
   override async getSessions(): Promise<{ sessions: WebSession[] }> {
@@ -1771,6 +1837,54 @@ export class DemoOpenPakClient extends OpenPakClient {
           },
         ],
       },
+      {
+        kind: 'profile_icon',
+        label: 'Profile Icons',
+        items: [
+          {
+            id: 'ico-pak-pixel',
+            kind: 'profile_icon',
+            kind_label: 'Profile icon',
+            name: 'Pixel Pak',
+            description: 'Retro pixel Pak mascot icon for your community profile.',
+            img: '/account/rewards/preview/ico-pak-pixel',
+            price: 300,
+            need: 0,
+            after: 1150,
+            affordable: true,
+            owned: true,
+            equipped: false,
+          },
+          {
+            id: 'ico-star-pilot',
+            kind: 'profile_icon',
+            kind_label: 'Profile icon',
+            name: 'Star Pilot',
+            description: 'Celestial racer emblem for your community avatar.',
+            img: '/account/rewards/preview/ico-star-pilot',
+            price: 450,
+            need: 0,
+            after: 1000,
+            affordable: true,
+            owned: true,
+            equipped: false,
+          },
+          {
+            id: 'ico-crown',
+            kind: 'profile_icon',
+            kind_label: 'Profile icon',
+            name: 'Weekend Cup Crown',
+            description: 'Gold trophy icon unlocked from the Rewards Shop.',
+            img: '/account/rewards/preview/ico-crown',
+            price: 600,
+            need: 0,
+            after: 850,
+            affordable: true,
+            owned: false,
+            equipped: false,
+          },
+        ],
+      },
     ],
     upcoming: [],
     mine: [
@@ -1787,6 +1901,32 @@ export class DemoOpenPakClient extends OpenPakClient {
             img: '',
             owned: true,
             equipped: true,
+          },
+        ],
+      },
+      {
+        kind: 'profile_icon',
+        label: 'Profile Icons',
+        items: [
+          {
+            id: 'ico-pak-pixel',
+            kind: 'profile_icon',
+            kind_label: 'Profile icon',
+            name: 'Pixel Pak',
+            description: 'Retro pixel Pak mascot icon for your community profile.',
+            img: '/account/rewards/preview/ico-pak-pixel',
+            owned: true,
+            equipped: false,
+          },
+          {
+            id: 'ico-star-pilot',
+            kind: 'profile_icon',
+            kind_label: 'Profile icon',
+            name: 'Star Pilot',
+            description: 'Celestial racer emblem for your community avatar.',
+            img: '/account/rewards/preview/ico-star-pilot',
+            owned: true,
+            equipped: false,
           },
         ],
       },
@@ -1837,7 +1977,7 @@ export class DemoOpenPakClient extends OpenPakClient {
   }
 
   override async getSavesStorageKinds(): Promise<Record<string, boolean>> {
-    return { gdrive: true, nextcloud: true, webdav: true, s3: true };
+    return { gdrive: true, onedrive: true, dropbox: true, pcloud: true, nextcloud: true, webdav: true, s3: true };
   }
 
   override async getSavesStorageOAuthUrl(provider: string): Promise<{ url: string }> {
@@ -1875,16 +2015,34 @@ export class DemoOpenPakClient extends OpenPakClient {
         found.owned = true;
         this.demoRewards.balance = Math.max(0, this.demoRewards.balance - found.price);
         this.demoRewards.owned += 1;
+        let mineGrp = this.demoRewards.mine.find((g) => g.kind === found.kind);
+        if (!mineGrp) {
+          mineGrp = { kind: found.kind, label: grp.label, items: [] };
+          this.demoRewards.mine.push(mineGrp);
+        }
+        mineGrp.items = mineGrp.items ?? [];
+        if (!mineGrp.items.some((m) => m.id === found.id)) {
+          mineGrp.items.push({ ...found, owned: true, equipped: false });
+        }
       }
     }
   }
 
   override async equipReward(slot: string, item: string): Promise<void> {
-    for (const grp of this.demoRewards.mine) {
-      for (const it of grp.items ?? []) {
-        if (it.kind === slot) it.equipped = it.id === item;
-      }
+    const matched = this.syncEquippedSlot(slot, item);
+    if (slot === 'profile_icon') {
+      this.setDemoAccountAvatar(
+        item ? matched?.img || `/account/rewards/preview/${encodeURIComponent(item)}` : undefined,
+      );
     }
+  }
+
+  override async getEquippedTheme(): Promise<import('./types').ShopThemeTokens | null> {
+    return null;
+  }
+
+  override async getShopTheme(_id: string): Promise<import('./types').ShopThemeTokens | null> {
+    return null;
   }
 
   override async saveRewardsSettings(payload: { showcase: boolean; paused: boolean }): Promise<void> {

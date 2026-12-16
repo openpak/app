@@ -50,12 +50,21 @@ export function AppShell({ children }: { children: ReactNode }) {
     channels,
     catalogue,
     friends,
+    incomingRequests,
     dmConversations,
     groups,
-    members,
     mentionUnreadTotal,
+    dmUnreadTotal,
     mobileDrawerOpen,
     setMobileDrawerOpen,
+    setPreferencesOpen,
+    previewTheme,
+    setPreviewTheme,
+    quickSwitcherOpen,
+    setQuickSwitcherOpen,
+    cataloguePickerMode,
+    setCataloguePickerMode,
+    preferencesOpen,
     incomingRing,
     clearIncomingRing,
   } = useApp();
@@ -164,6 +173,95 @@ export function AppShell({ children }: { children: ReactNode }) {
     return () => window.removeEventListener('resize', onResize);
   }, []);
 
+  // Mobile deep links (openpak://friends, openpak://saves, openpak://titles/29, etc.)
+  useEffect(() => {
+    return platformBridge.onDeepLink((rawUrl) => {
+      try {
+        const parsed = new URL(rawUrl);
+        if (parsed.protocol !== 'openpak:') return;
+        const host = parsed.hostname.toLowerCase();
+        const seg = parsed.pathname.replace(/^\/+/, '').split('/')[0] || '';
+        setMobileDrawerOpen(false);
+        switch (host) {
+          case 'friends':
+          case 'invitations':
+            setRoute({ kind: 'friends' });
+            break;
+          case 'saves':
+            setRoute({ kind: 'saves' });
+            break;
+          case 'profile':
+            setPreferencesOpen(true);
+            break;
+          case 'titles': {
+            const id = Number.parseInt(seg, 10);
+            if (Number.isFinite(id) && id > 0) {
+              setRoute({ kind: 'game', gameId: id });
+            } else {
+              setRoute({ kind: 'reports' });
+            }
+            break;
+          }
+          case 'home':
+          default:
+            setRoute({ kind: 'updates' });
+            break;
+        }
+      } catch {
+        // ignore malformed deep link
+      }
+    });
+  }, [setMobileDrawerOpen, setPreferencesOpen, setRoute]);
+
+  // Android hardware back button closes overlays/drawers/sub-views before minimizing
+  useEffect(() => {
+    return platformBridge.onAndroidBack(() => {
+      if (preferencesOpen) {
+        setPreferencesOpen(false);
+        return true;
+      }
+      if (quickSwitcherOpen) {
+        setQuickSwitcherOpen(false);
+        return true;
+      }
+      if (cataloguePickerMode) {
+        setCataloguePickerMode(null);
+        return true;
+      }
+      if (narrowMembersOpen) {
+        setNarrowMembersOpen(false);
+        return true;
+      }
+      if (mobileDrawerOpen) {
+        setMobileDrawerOpen(false);
+        return true;
+      }
+      if (route.kind === 'dms' && (route.peer || route.groupId)) {
+        setRoute({ kind: 'dms' });
+        return true;
+      }
+      if (route.kind !== 'friends') {
+        setRoute({ kind: 'friends' });
+        return true;
+      }
+      return false;
+    });
+  }, [
+    cataloguePickerMode,
+    mobileDrawerOpen,
+    narrowMembersOpen,
+    preferencesOpen,
+    quickSwitcherOpen,
+    route,
+    setCataloguePickerMode,
+    setMobileDrawerOpen,
+    setPreferencesOpen,
+    setQuickSwitcherOpen,
+    setRoute,
+  ]);
+
+  const friendsPendingCount = incomingRequests.length;
+
   const showMembers = isNarrow ? narrowMembersOpen : prefs.membersOpen;
   const toggleMembers = () => {
     if (isNarrow) setNarrowMembersOpen((o) => !o);
@@ -241,6 +339,7 @@ export function AppShell({ children }: { children: ReactNode }) {
               type="button"
               className={`icon-btn${route.kind === 'mentions' ? ' is-active' : ''}`}
               onClick={() => setRoute({ kind: 'mentions' })}
+              onMouseUp={(e) => e.currentTarget.blur()}
               title="Mentions"
               aria-label="Mentions"
               style={{ position: 'relative' }}
@@ -275,6 +374,7 @@ export function AppShell({ children }: { children: ReactNode }) {
               type="button"
               className={`icon-btn${showMembers ? ' is-active' : ''}`}
               onClick={toggleMembers}
+              onMouseUp={(e) => e.currentTarget.blur()}
               title={showMembers ? 'Hide members' : 'Show members'}
               aria-label={showMembers ? 'Hide members' : 'Show members'}
             >
@@ -282,13 +382,6 @@ export function AppShell({ children }: { children: ReactNode }) {
             </button>
           </div>
         </div>
-
-        {showMembers && !isNarrow && (
-          <div className="app-header-members-cap">
-            <span>{t('header.members')}</span>
-            <span className="app-nav-badge is-neutral">{members.length}</span>
-          </div>
-        )}
 
         {isElectron && (
           <div className="app-win-controls">
@@ -319,6 +412,19 @@ export function AppShell({ children }: { children: ReactNode }) {
           </div>
         )}
       </header>
+
+      {previewTheme && (
+        <div className="call-ring-banner" role="status" style={{ justifyContent: 'space-between' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 8, minWidth: 0 }}>
+            <Gift size={15} style={{ color: 'var(--teal)', flexShrink: 0 }} />
+            <span style={{ fontWeight: 550 }}>Previewing theme: {previewTheme.name}</span>
+          </div>
+          <button type="button" className="btn btn-sm" onClick={() => setPreviewTheme(null)}>
+            <X size={13} />
+            Stop preview
+          </button>
+        </div>
+      )}
 
       {incomingRing && (
         <div className="call-ring-banner" role="alert">
@@ -353,6 +459,89 @@ export function AppShell({ children }: { children: ReactNode }) {
         <main className="app-content">{children}</main>
         {showMembers && <MembersSidebar />}
       </div>
+
+      <nav className="app-mobile-tabbar" aria-label="Primary mobile navigation">
+        <button
+          type="button"
+          className={`app-mobile-tab${route.kind === 'friends' && !mobileDrawerOpen ? ' is-active' : ''}`}
+          onClick={() => {
+            void platformBridge.hapticTap();
+            setMobileDrawerOpen(false);
+            setRoute({ kind: 'friends' });
+          }}
+        >
+          <span className="app-mobile-tab-icon">
+            <Users size={18} />
+            {friendsPendingCount > 0 && (
+              <span className="app-mobile-tab-badge">{friendsPendingCount > 99 ? '99+' : friendsPendingCount}</span>
+            )}
+          </span>
+          <span className="app-mobile-tab-label">{t('nav.friends')}</span>
+        </button>
+
+        <button
+          type="button"
+          className={`app-mobile-tab${route.kind === 'dms' && !mobileDrawerOpen ? ' is-active' : ''}`}
+          onClick={() => {
+            void platformBridge.hapticTap();
+            setMobileDrawerOpen(false);
+            setRoute({ kind: 'dms' });
+          }}
+        >
+          <span className="app-mobile-tab-icon">
+            <MessageSquare size={18} />
+            {dmUnreadTotal > 0 && (
+              <span className="app-mobile-tab-badge">{dmUnreadTotal > 99 ? '99+' : dmUnreadTotal}</span>
+            )}
+          </span>
+          <span className="app-mobile-tab-label">{t('nav.dms')}</span>
+        </button>
+
+        <button
+          type="button"
+          className={`app-mobile-tab${route.kind === 'find-players' && !mobileDrawerOpen ? ' is-active' : ''}`}
+          onClick={() => {
+            void platformBridge.hapticTap();
+            setMobileDrawerOpen(false);
+            setRoute({ kind: 'find-players' });
+          }}
+        >
+          <span className="app-mobile-tab-icon">
+            <Radar size={18} />
+          </span>
+          <span className="app-mobile-tab-label">{t('nav.lobbies')}</span>
+        </button>
+
+        <button
+          type="button"
+          className={`app-mobile-tab${route.kind === 'saves' && !mobileDrawerOpen ? ' is-active' : ''}`}
+          onClick={() => {
+            void platformBridge.hapticTap();
+            setMobileDrawerOpen(false);
+            setRoute({ kind: 'saves' });
+          }}
+        >
+          <span className="app-mobile-tab-icon">
+            <Cloud size={18} />
+          </span>
+          <span className="app-mobile-tab-label">{t('nav.saves')}</span>
+        </button>
+
+        <button
+          type="button"
+          className={`app-mobile-tab${mobileDrawerOpen ? ' is-active' : ''}`}
+          onClick={() => {
+            void platformBridge.hapticTap();
+            setMobileDrawerOpen(!mobileDrawerOpen);
+          }}
+          aria-expanded={mobileDrawerOpen}
+        >
+          <span className="app-mobile-tab-icon">
+            <Menu size={18} />
+          </span>
+          <span className="app-mobile-tab-label">{t('nav.more') || 'Menu'}</span>
+        </button>
+      </nav>
 
       <ProfilePopover />
       <QuickSwitcher />
