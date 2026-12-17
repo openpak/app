@@ -7,6 +7,7 @@ import type {
   CatalogueGame,
   CloudSaveGame,
   CommunityChannel,
+  CommunityChannelPrefs,
   CommunityMember,
   CommunityPost,
   CommunitySnapshot,
@@ -52,13 +53,19 @@ export function isDemoMode(): boolean {
 
 export class DemoOpenPakClient extends OpenPakClient {
   private presenceMode: PresenceMode = 'online';
-  private gameAudience: GameAudience = 'friends';
+  private gameAudience: GameAudience = 'community';
+  private channelPrefs: CommunityChannelPrefs = {
+    games: [29, 42],
+    platforms: ['switch', 'wii-u'],
+    saved: true,
+  };
   private welcomeVisible = true;
   private nextPostId = 300;
   private nextDmId = 500;
   private nextGroupMsgId = 700;
   private nextTicketId = 1042;
   private remindedEvents = new Set<string>(['ev-cup-1']);
+  private gameUnreads: Record<string, number> = { '42': 3 };
 
   private account: Account = {
     account_id: 'acc-tobagin',
@@ -139,6 +146,13 @@ export class DemoOpenPakClient extends OpenPakClient {
 
   private blocked: BlockedAccount[] = [];
 
+  private demoMemberChannelPrefs: Record<string, { games: number[]; platforms: string[] }> = {
+    'acc-marta': { games: [42], platforms: ['switch'] },
+    'acc-kenji': { games: [73], platforms: ['switch', 'ps3'] },
+    'acc-lucas': { games: [42, 55], platforms: ['wii-u'] },
+    'acc-nora': { games: [71], platforms: ['switch'] },
+  };
+
   private members: CommunityMember[] = [
     {
       account_id: 'acc-tobagin',
@@ -199,6 +213,7 @@ export class DemoOpenPakClient extends OpenPakClient {
       manage: true,
       following: true,
       unread: true,
+      unread_count: 2,
     },
     {
       name: 'rules',
@@ -219,6 +234,7 @@ export class DemoOpenPakClient extends OpenPakClient {
       manage: true,
       following: true,
       unread: true,
+      unread_count: 4,
       verse_url: 'https://verse.openpak.org/communities/1',
     },
     {
@@ -1094,6 +1110,66 @@ export class DemoOpenPakClient extends OpenPakClient {
     ];
   }
 
+  override async getChannelPrefs(): Promise<CommunityChannelPrefs> {
+    return {
+      games: [...this.channelPrefs.games],
+      platforms: [...this.channelPrefs.platforms],
+      saved: this.channelPrefs.saved,
+      updated_at: this.channelPrefs.updated_at,
+    };
+  }
+
+  override async saveChannelPrefs(payload: {
+    games: number[];
+    platforms: string[];
+  }): Promise<CommunityChannelPrefs> {
+    const games: number[] = [];
+    for (const id of payload.games ?? []) {
+      if (Number.isInteger(id) && id > 0 && !games.includes(id)) {
+        games.push(id);
+      }
+    }
+    const platforms: string[] = [];
+    for (const raw of payload.platforms ?? []) {
+      const slug = raw === 'wiiu' ? 'wii-u' : raw === 'xbox360' || raw === 'x360' ? 'xbox-360' : raw.trim().toLowerCase();
+      if (slug && !platforms.includes(slug)) {
+        platforms.push(slug);
+      }
+    }
+    this.channelPrefs = {
+      games,
+      platforms,
+      saved: true,
+      updated_at: new Date().toISOString(),
+    };
+    return this.getChannelPrefs();
+  }
+
+  override async getChannelSubscribers(scope: { game?: number; platform?: string }): Promise<{ account_ids: string[] }> {
+    const normPlat = (raw?: string) => {
+      const s = (raw || '').trim().toLowerCase();
+      if (s === 'wiiu') return 'wii-u';
+      if (s === 'xbox360' || s === 'x360') return 'xbox-360';
+      return s;
+    };
+    const ids = new Set<string>();
+    const targetGame = typeof scope.game === 'number' && scope.game > 0 ? scope.game : null;
+    const targetPlatform = scope.platform ? normPlat(scope.platform) : '';
+
+    const check = (acctId: string, games: number[], platforms: string[]) => {
+      if (targetGame !== null && games.includes(targetGame)) ids.add(acctId);
+      if (targetPlatform && platforms.map(normPlat).includes(targetPlatform)) ids.add(acctId);
+    };
+
+    check(this.account.account_id, this.channelPrefs.games, this.channelPrefs.platforms);
+    for (const [acctId, prefs] of Object.entries(this.demoMemberChannelPrefs)) {
+      if (acctId !== this.account.account_id) {
+        check(acctId, prefs.games, prefs.platforms);
+      }
+    }
+    return { account_ids: Array.from(ids).sort() };
+  }
+
   override async community(cmd: Record<string, unknown>): Promise<CommunitySnapshot> {
     const action = String(cmd.action || 'list');
     const channel = String(cmd.channel || 'updates');
@@ -1103,10 +1179,17 @@ export class DemoOpenPakClient extends OpenPakClient {
     if (action === 'forget' && typeof cmd.event === 'string') this.remindedEvents.delete(cmd.event);
     if (action === 'read') {
       const ch = this.channels.find((c) => c.name === channel);
-      if (ch) ch.unread = false;
+      if (ch) {
+        ch.unread = false;
+        ch.unread_count = 0;
+      }
     }
     if (action === 'read_all') {
-      for (const ch of this.channels) ch.unread = false;
+      for (const ch of this.channels) {
+        ch.unread = false;
+        ch.unread_count = 0;
+      }
+      this.gameUnreads = {};
     }
     if (action === 'mute' || action === 'unmute') {
       const muted = action === 'mute';
@@ -1151,6 +1234,7 @@ export class DemoOpenPakClient extends OpenPakClient {
       channel,
       roles: ['admin', 'moderator', 'developer', 'member'],
       channels: this.channels.map((c) => ({ ...c })),
+      game_unreads: { ...this.gameUnreads },
       posts: [...(this.channelPosts[channel] ?? [])],
       announcements: [
         {
@@ -1498,6 +1582,18 @@ export class DemoOpenPakClient extends OpenPakClient {
   override async verse(cmd: Record<string, unknown>) {
     const key = cmd.game ? `game:${cmd.game}` : `channel:${cmd.channel}`;
     const action = String(cmd.action || 'fresh');
+    if ((action === 'fresh' || action === 'popular' || action === 'thread') && Number(cmd.page || 1) <= 1) {
+      if (cmd.game) {
+        delete this.gameUnreads[String(cmd.game)];
+      }
+      if (cmd.channel) {
+        const ch = this.channels.find((c) => c.name === String(cmd.channel));
+        if (ch) {
+          ch.unread = false;
+          ch.unread_count = 0;
+        }
+      }
+    }
     if (!this.verseFeeds[key]) {
       const game = this.catalogue.find((g) => g.id === Number(cmd.game));
       this.verseFeeds[key] = {

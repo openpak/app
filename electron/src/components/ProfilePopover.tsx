@@ -37,6 +37,10 @@ function bannerGradient(role?: string, isOfficial?: boolean): string {
   return 'linear-gradient(135deg, color-mix(in srgb, var(--teal) 52%, #1d2233) 0%, color-mix(in srgb, var(--teal) 26%, #2c2f59) 100%)';
 }
 
+function normalizeTitleKey(name: string): string {
+  return name.toLowerCase().replace(/[™®©]/g, '').replace(/\s+/g, ' ').trim();
+}
+
 function roleDotColor(role?: string): string {
   const lower = (role || '').toLowerCase();
   if (lower === 'admin') return 'var(--role-admin)';
@@ -109,7 +113,7 @@ export function ProfilePopover() {
   const catalogueByName = useMemo(() => {
     const map = new Map<string, (typeof catalogue)[number]>();
     for (const item of catalogue) {
-      map.set(item.name.toLowerCase(), item);
+      map.set(normalizeTitleKey(item.name), item);
     }
     return map;
   }, [catalogue]);
@@ -137,7 +141,7 @@ export function ProfilePopover() {
   const isPrivateProfile = !isSelf && !isOfficial && !isFriend && derivedRelationship !== 'blocked';
   const recentGames = (card?.recent ?? []).slice(0, 4);
   const activeGame = profilePopover.game;
-  const activeCat = activeGame ? catalogueByName.get(activeGame.toLowerCase()) : undefined;
+  const activeCat = activeGame ? catalogueByName.get(normalizeTitleKey(activeGame)) : undefined;
   const consoleLabel = profilePopover.console || activeCat?.console;
   const isLobby = profilePopover.gameActivity === 'lobby';
   const roleLabel =
@@ -466,7 +470,20 @@ export function ProfilePopover() {
                   </span>
                 )}
                 <div className="profile-playing-info">
-                  <div className="profile-playing-title">{activeGame}</div>
+                  {activeCat?.verse_url ? (
+                    <button
+                      type="button"
+                      className="profile-playing-title profile-playing-link"
+                      onClick={() => {
+                        setProfilePopover(null);
+                        setRoute({ kind: 'game', gameId: activeCat.id });
+                      }}
+                    >
+                      {activeGame}
+                    </button>
+                  ) : (
+                    <div className="profile-playing-title">{activeGame}</div>
+                  )}
                   {consoleLabel && <div className="profile-playing-sub">{consoleLabel}</div>}
                   <div className="profile-playing-live">
                     <Gamepad2 size={12} />
@@ -499,7 +516,7 @@ export function ProfilePopover() {
               ) : (
                 <div className="profile-recent-list">
                   {recentGames.map((entry, idx) => {
-                    const cat = catalogueByName.get(entry.game.toLowerCase());
+                    const cat = catalogueByName.get(normalizeTitleKey(entry.game));
                     return (
                       <div key={`${entry.game}-${idx}`} className="profile-recent-row">
                         {cat?.art_url ? (

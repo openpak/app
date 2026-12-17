@@ -5,6 +5,7 @@ import type {
   CallHistoryEntry,
   CatalogueGame,
   CloudSaveGame,
+  CommunityChannelPrefs,
   CommunitySnapshot,
   CompanionCard,
   ConsolePasswordStatus,
@@ -424,6 +425,29 @@ export class OpenPakClient {
     return this.request<PresenceSnapshot>('POST', '/api/v1/me/community/presence', {
       body: { ...payload, include_offline: payload.include_offline ?? payload.roster },
     });
+  }
+
+  async getChannelPrefs(): Promise<CommunityChannelPrefs> {
+    return this.request<CommunityChannelPrefs>('GET', '/api/v1/me/community/channels');
+  }
+
+  async saveChannelPrefs(payload: { games: number[]; platforms: string[] }): Promise<CommunityChannelPrefs> {
+    return this.request<CommunityChannelPrefs>('PUT', '/api/v1/me/community/channels', {
+      body: payload,
+    });
+  }
+
+  async getChannelSubscribers(scope: { game?: number; platform?: string }): Promise<{ account_ids: string[] }> {
+    const params = new URLSearchParams();
+    if (typeof scope.game === 'number' && scope.game > 0) {
+      params.set('game', String(scope.game));
+    } else if (scope.platform) {
+      params.set('platform', scope.platform);
+    }
+    return this.request<{ account_ids: string[] }>(
+      'GET',
+      `/api/v1/me/community/channels/subscribers?${params.toString()}`,
+    );
   }
 
   // ── Community Channels, News, Mentions, Lobbies, Reports ──────────────────

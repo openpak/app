@@ -126,12 +126,15 @@ export function SuggestionsForumView() {
     setProfilePopover,
     subscribeLive,
     refreshCommunity,
+    clearChannelUnread,
   } = useApp();
 
   const channelMeta = useMemo(
     () => channels.find((c) => c.name === 'suggestions'),
     [channels],
   );
+  const channelMetaRef = useRef(channelMeta);
+  channelMetaRef.current = channelMeta;
   const isVerse = Boolean(channelMeta?.verse_url && channelMeta.history !== false);
 
   const { memberMap, memberByHandle } = useMemo(() => {
@@ -192,19 +195,25 @@ export function SuggestionsForumView() {
           });
           if (seq !== reqSeqRef.current) return;
           setVerseFeed(data);
+          if (!background) {
+            const cur = channelMetaRef.current;
+            if (cur?.unread || (cur?.unread_count ?? 0) > 0) {
+              clearChannelUnread('suggestions');
+              void refreshCommunity();
+            }
+          }
         } else {
           const snap = await client.community({ action: 'list', channel: 'suggestions' });
           if (seq !== reqSeqRef.current) return;
           setChatPosts(snap.posts ?? []);
           const ch = snap.channels?.find((c) => c.name === 'suggestions');
-          if (ch?.unread) {
+          if (ch?.unread || (ch?.unread_count ?? 0) > 0) {
             const maxId = (snap.posts ?? []).reduce((m, p) => Math.max(m, p.id), 0);
-            if (maxId > 0) {
-              client
-                .community({ action: 'read', channel: 'suggestions', post: maxId })
-                .then(() => refreshCommunity())
-                .catch(() => {});
-            }
+            clearChannelUnread('suggestions');
+            client
+              .community({ action: 'read', channel: 'suggestions', post: maxId })
+              .then(() => refreshCommunity())
+              .catch(() => {});
           }
         }
       } catch (err: any) {
@@ -218,7 +227,7 @@ export function SuggestionsForumView() {
         }
       }
     },
-    [client, isVerse, refreshCommunity, sort],
+    [clearChannelUnread, client, isVerse, refreshCommunity, sort],
   );
 
   const loadVerseThread = useCallback(

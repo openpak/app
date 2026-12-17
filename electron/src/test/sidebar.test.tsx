@@ -1,7 +1,12 @@
-import { describe, expect, it } from 'vitest';
-import { fireEvent, render, screen, within } from '@testing-library/react';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import App from '../App';
 import { DemoOpenPakClient } from '../api/mock';
+import { platformBridge } from '../platform/bridge';
+
+beforeEach(() => {
+  localStorage.clear();
+});
 
 describe('Sidebar collapsing, non-duplicate pickers, and removal flows', () => {
   it('collapses and expands all non-MAIN sidebar sections', async () => {
@@ -96,5 +101,220 @@ describe('Sidebar collapsing, non-duplicate pickers, and removal flows', () => {
     fireEvent.click(removeGameBtn);
     expect(within(nav).queryByText('Mario Kart 8 Deluxe')).not.toBeInTheDocument();
     expect(await screen.findByRole('button', { name: /Add to sidebar/i })).toBeInTheDocument();
+  });
+
+  it('hydrates sidebar games and platforms from server preferences across devices', async () => {
+    const demo = new DemoOpenPakClient();
+    const getPrefs = vi.spyOn(demo, 'getChannelPrefs').mockResolvedValue({
+      games: [55],
+      platforms: ['3ds', 'ps3'],
+      saved: true,
+    });
+    const savePrefs = vi.spyOn(demo, 'saveChannelPrefs');
+
+    render(<App clientOverride={demo} />);
+
+    const nav = await screen.findByRole('complementary', { name: 'Primary navigation' });
+    await waitFor(() => {
+      expect(within(nav).getByText('Super Smash Bros. Ultimate')).toBeInTheDocument();
+      expect(within(nav).getByText('Nintendo 3DS')).toBeInTheDocument();
+      expect(within(nav).getByText('PlayStation 3')).toBeInTheDocument();
+    });
+    expect(within(nav).queryByText('Mario Kart 8 Deluxe')).not.toBeInTheDocument();
+    expect(within(nav).queryByText('Nintendo Switch')).not.toBeInTheDocument();
+    expect(getPrefs).toHaveBeenCalledTimes(1);
+    expect(savePrefs).not.toHaveBeenCalled();
+  });
+
+  it('seeds server preferences once when server has none and device has local subscriptions', async () => {
+    await platformBridge.setPrefs('layout.acc-tobagin', {
+      subscribedGames: [71],
+      subscribedPlatforms: ['ps3'],
+    });
+    const demo = new DemoOpenPakClient();
+    vi.spyOn(demo, 'getChannelPrefs').mockResolvedValue({
+      games: [],
+      platforms: [],
+      saved: false,
+    });
+    const savePrefs = vi.spyOn(demo, 'saveChannelPrefs').mockResolvedValue({
+      games: [71],
+      platforms: ['ps3'],
+      saved: true,
+    });
+
+    render(<App clientOverride={demo} />);
+
+    const nav = await screen.findByRole('complementary', { name: 'Primary navigation' });
+    await waitFor(() => {
+      expect(within(nav).getByText('Animal Crossing: New Horizons')).toBeInTheDocument();
+      expect(within(nav).getByText('PlayStation 3')).toBeInTheDocument();
+      expect(savePrefs).toHaveBeenCalledWith({
+        games: [71],
+        platforms: ['ps3'],
+      });
+    });
+  });
+
+  it('clears stale local channels when server explicitly saved empty subscriptions', async () => {
+    await platformBridge.setPrefs('layout.acc-tobagin', {
+      subscribedGames: [71],
+      subscribedPlatforms: ['ps3'],
+    });
+    const demo = new DemoOpenPakClient();
+    vi.spyOn(demo, 'getChannelPrefs').mockResolvedValue({
+      games: [],
+      platforms: [],
+      saved: true,
+    });
+    const savePrefs = vi.spyOn(demo, 'saveChannelPrefs');
+
+    render(<App clientOverride={demo} />);
+
+    const nav = await screen.findByRole('complementary', { name: 'Primary navigation' });
+    await waitFor(() => {
+      expect(within(nav).getByText('No games pinned')).toBeInTheDocument();
+      expect(within(nav).getByText('No platforms pinned')).toBeInTheDocument();
+    });
+    expect(within(nav).queryByText('Animal Crossing: New Horizons')).not.toBeInTheDocument();
+    expect(within(nav).queryByText('PlayStation 3')).not.toBeInTheDocument();
+    expect(savePrefs).not.toHaveBeenCalled();
+  });
+
+  it('persists canonical game and platform lists to the server when channels are toggled', async () => {
+    const demo = new DemoOpenPakClient();
+    const savePrefs = vi.spyOn(demo, 'saveChannelPrefs');
+
+    render(<App clientOverride={demo} />);
+
+    const nav = await screen.findByRole('complementary', { name: 'Primary navigation' });
+    await within(nav).findByText('Wii U');
+
+    fireEvent.click(within(nav).getByRole('button', { name: 'Remove Wii U from sidebar' }));
+    await waitFor(() => {
+      expect(savePrefs).toHaveBeenCalledWith({
+        games: [29, 42],
+        platforms: ['switch'],
+      });
+    });
+
+    fireEvent.click(within(nav).getByRole('button', { name: 'Add game communities' }));
+    const gameDialog = await screen.findByRole('dialog', { name: 'Add games to sidebar' });
+    const smashRow = within(gameDialog).getByText('Super Smash Bros. Ultimate').closest('.surface-card') as HTMLElement;
+    fireEvent.click(within(smashRow).getByRole('button', { name: /^Add$/i }));
+
+    await waitFor(() => {
+      expect(savePrefs).toHaveBeenLastCalledWith({
+        games: [29, 42, 55],
+        platforms: ['switch'],
+      });
+    });
+  });
+
+  it('highlights unread channels across sections with numeric badges (capped at 99+) and clears on open', async () => {
+    const demo = new DemoOpenPakClient();
+    const origCommunity = demo.community.bind(demo);
+    let wiiuUnread = true;
+    let staffUnread = true;
+    let updatesFollowupUnread = false;
+
+    vi.spyOn(demo, 'getDmConversations').mockResolvedValue({
+      conversations: [
+        {
+          peer: 'acc-marta',
+          handle: 'marta',
+          display_name: 'Marta',
+          unread: 105,
+        },
+      ],
+    });
+
+    vi.spyOn(demo, 'community').mockImplementation(async (cmd) => {
+      if (cmd.action === 'read') {
+        if (cmd.channel === 'wii-u') wiiuUnread = false;
+        if (cmd.channel === 'staff') staffUnread = false;
+        if (cmd.channel === 'updates') updatesFollowupUnread = false;
+      }
+      if (cmd.action === 'read_all') {
+        wiiuUnread = false;
+        staffUnread = false;
+        updatesFollowupUnread = false;
+      }
+      const snap = await origCommunity(cmd);
+      return {
+        ...snap,
+        channels: snap.channels.map((c) => {
+          if (c.name === 'wii-u' && wiiuUnread) {
+            return { ...c, unread: true, unread_count: 7 };
+          }
+          if (c.name === 'staff' && staffUnread) {
+            return { ...c, unread: true, unread_count: 5 };
+          }
+          if (c.name === 'updates' && updatesFollowupUnread) {
+            return { ...c, unread: true, unread_count: 2 };
+          }
+          return c;
+        }),
+      };
+    });
+
+    render(<App clientOverride={demo} />);
+
+    const nav = await screen.findByRole('complementary', { name: 'Primary navigation' });
+    await within(nav).findByText('general');
+
+    const dmBtn = within(nav).getByText('DMs').closest('button')!;
+    expect(dmBtn).toHaveClass('is-unread');
+    const dmBadge = within(dmBtn).getByText('99+');
+    expect(dmBadge).toHaveClass('app-nav-badge', 'is-unread');
+
+    const communityRegion = within(nav).getByRole('region', { name: 'Community channels' });
+    const generalBtn = within(communityRegion).getByText('general').closest('button')!;
+    expect(generalBtn).toHaveClass('is-unread');
+    expect(within(generalBtn).getByText('4')).toHaveClass('app-nav-badge', 'is-unread');
+
+    const platformsRegion = within(nav).getByRole('region', { name: 'Platforms' });
+    const wiiuBtn = within(platformsRegion).getByText('Wii U').closest('button')!;
+    expect(wiiuBtn).toHaveClass('is-unread');
+    expect(within(wiiuBtn).getByText('7')).toHaveClass('app-nav-badge', 'is-unread');
+
+    const gamesRegion = within(nav).getByRole('region', { name: 'Games' });
+    const splatBtn = within(gamesRegion).getByText('Splatoon 3').closest('button')!;
+    expect(splatBtn).toHaveClass('is-unread');
+    expect(within(splatBtn).getByText('3')).toHaveClass('app-nav-badge', 'is-unread');
+
+    const staffRegion = within(nav).getByRole('region', { name: 'Staff' });
+    const staffChatBtn = within(staffRegion).getByText('chat').closest('button')!;
+    expect(staffChatBtn).toHaveClass('is-unread');
+    expect(within(staffChatBtn).getByText('5')).toHaveClass('app-nav-badge', 'is-unread');
+
+    // Open unread subscribed game (Splatoon 3) and simulate new Updates arrival while away from Updates
+    updatesFollowupUnread = true;
+    fireEvent.click(splatBtn);
+
+    await waitFor(() => {
+      expect(splatBtn).not.toHaveClass('is-unread');
+      expect(within(splatBtn).queryByText('3')).toBeNull();
+    });
+
+    const updatesBtn = within(nav).getByText('Updates').closest('button')!;
+    await waitFor(() => {
+      expect(updatesBtn).toHaveClass('is-unread');
+      expect(within(updatesBtn).getByText('2')).toHaveClass('app-nav-badge', 'is-unread');
+    });
+
+    // Open unread #general and confirm its unread state & badge clear
+    fireEvent.click(generalBtn);
+    await waitFor(() => {
+      expect(generalBtn).not.toHaveClass('is-unread');
+      expect(within(generalBtn).queryByText('4')).toBeNull();
+    });
+
+    // Open unread Staff #chat and confirm its unread state & badge clear
+    fireEvent.click(staffChatBtn);
+    await waitFor(() => {
+      expect(staffChatBtn).not.toHaveClass('is-unread');
+      expect(within(staffChatBtn).queryByText('5')).toBeNull();
+    });
   });
 });

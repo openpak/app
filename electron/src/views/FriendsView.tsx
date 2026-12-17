@@ -56,6 +56,8 @@ function friendDeviceLabel(f: Friend): string {
       return 'Switch';
     case 'harbor':
       return 'Harbor';
+    case 'lemonx':
+      return 'LemoNX';
     case 'wiiu':
       return 'Wii U';
     case '3ds':

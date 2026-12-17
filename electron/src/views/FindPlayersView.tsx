@@ -69,6 +69,7 @@ const SYSTEM_LABELS: Record<string, string> = {
 
 const EMULATOR_LABELS: Record<string, string> = {
   harbor: 'Harbor',
+  lemonx: 'LemoNX',
   ryujinx: 'Ryujinx',
   eden: 'Eden',
   citron: 'Citron',

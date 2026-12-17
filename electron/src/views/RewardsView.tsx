@@ -1,14 +1,17 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Activity,
   AlertCircle,
+  ArrowLeft,
   Award,
   Check,
+  ChevronRight,
   Gamepad2,
   Gift,
   History,
   Layers,
   RefreshCw,
+  Search,
   ShoppingBag,
   Sparkles,
   Trophy,
@@ -23,6 +26,19 @@ import type {
   RewardsTile,
 } from '../api/types';
 import { useApp } from '../state/AppContext';
+import {
+  SHOP_PAGE_SIZE,
+  buildShopCategories,
+  buildShopSubCategories,
+  collectRarities,
+  filterShopItems,
+  formatPriceRange,
+  formatRarityLabel,
+  formatSlotLabel,
+  itemMatchesSubCategory,
+  paginateItems,
+  shouldDrillIntoSubCategories,
+} from './rewardsShop';
 import './gaming.css';
 
 type RewardsTab = 'missions' | 'shop' | 'mine' | 'activity' | 'trophies';
@@ -104,7 +120,14 @@ export function RewardsView() {
   const resolveMediaUrl = (p?: string | null) => client.mediaUrl(p) ?? '';
 
   const [tab, setTab] = useState<RewardsTab>('missions');
-  const [shopKind, setShopKind] = useState<string>('');
+  const [shopCategory, setShopCategory] = useState<string>('');
+  const [shopSub, setShopSub] = useState<string>('');
+  const [shopSlot, setShopSlot] = useState<string>('');
+  const [shopRarity, setShopRarity] = useState<string>('');
+  const [shopQuery, setShopQuery] = useState<string>('');
+  const [shopAffordableOnly, setShopAffordableOnly] = useState<boolean>(false);
+  const [shopPage, setShopPage] = useState<number>(1);
+  const scrollRef = useRef<HTMLDivElement | null>(null);
   const [rewards, setRewards] = useState<RewardsSnapshot | null>(null);
   const [activity, setActivity] = useState<PlayActivityData | null>(null);
   const [trophies, setTrophies] = useState<CompanionCard | null>(null);
@@ -227,24 +250,178 @@ export function RewardsView() {
     return { byId, byName };
   }, [catalogue]);
 
-  const shopKinds = useMemo(() => {
+  const scrollShopTop = useCallback(() => {
+    scrollRef.current?.scrollTo({ top: 0, behavior: 'smooth' });
+  }, []);
+
+  const shopCategories = useMemo(
+    () => buildShopCategories(rewards?.shop ?? [], (p) => client.mediaUrl(p) ?? ''),
+    [rewards, client],
+  );
+
+  const coreShopCategories = useMemo(
+    () => shopCategories.filter((c) => c.section === 'core'),
+    [shopCategories],
+  );
+
+  const gameShopCategories = useMemo(
+    () => shopCategories.filter((c) => c.section === 'game'),
+    [shopCategories],
+  );
+
+  const activeShopCategory = useMemo(
+    () => shopCategories.find((c) => c.key === shopCategory) ?? null,
+    [shopCategories, shopCategory],
+  );
+
+  const shopSubCategories = useMemo(
+    () => (activeShopCategory ? buildShopSubCategories(activeShopCategory, (p) => client.mediaUrl(p) ?? '') : []),
+    [activeShopCategory, client],
+  );
+
+  const drillIntoSubCategories = useMemo(
+    () => (activeShopCategory ? shouldDrillIntoSubCategories(activeShopCategory, shopSubCategories) : false),
+    [activeShopCategory, shopSubCategories],
+  );
+
+  const activeShopSub = useMemo(() => {
+    if (!shopSub || shopSub === 'all') return null;
+    return shopSubCategories.find((s) => s.key === shopSub) ?? null;
+  }, [shopSubCategories, shopSub]);
+
+  const trimmedShopQuery = shopQuery.trim();
+  const hasShopFilter = Boolean(trimmedShopQuery || shopAffordableOnly || shopSlot || shopRarity);
+
+  const shopScreenMode: 'categories' | 'subcategories' | 'items' = useMemo(() => {
+    if (!activeShopCategory && !trimmedShopQuery && !shopAffordableOnly) return 'categories';
+    if (
+      activeShopCategory &&
+      drillIntoSubCategories &&
+      !shopSub &&
+      !trimmedShopQuery &&
+      !shopAffordableOnly
+    ) {
+      return 'subcategories';
+    }
+    return 'items';
+  }, [activeShopCategory, drillIntoSubCategories, shopSub, trimmedShopQuery, shopAffordableOnly]);
+
+  const shopScopedItems = useMemo(() => {
     if (!rewards) return [];
-    const seen = new Map<string, string>();
-    for (const g of rewards.shop ?? []) {
-      const key = g.kind || 'other';
-      if (!seen.has(key)) {
-        const firstLabel = g.items?.[0]?.kind_label || g.label;
-        seen.set(key, key === 'game' ? 'Game items' : firstLabel);
+    if (!activeShopCategory) {
+      return (rewards.shop ?? []).flatMap((g) => g.items ?? []);
+    }
+    if (activeShopSub) {
+      return activeShopCategory.items.filter((it) =>
+        itemMatchesSubCategory(it, activeShopSub, activeShopCategory.gameId),
+      );
+    }
+    return activeShopCategory.items;
+  }, [rewards, activeShopCategory, activeShopSub]);
+
+  const availableRarities = useMemo(
+    () => (activeShopCategory?.isGame ? collectRarities(shopScopedItems) : []),
+    [activeShopCategory?.isGame, shopScopedItems],
+  );
+
+  const shopFilteredItems = useMemo(
+    () => filterShopItems(shopScopedItems, shopQuery, shopAffordableOnly, shopSlot, shopRarity),
+    [shopScopedItems, shopQuery, shopAffordableOnly, shopSlot, shopRarity],
+  );
+
+  const shopPageSlice = useMemo(
+    () => paginateItems(shopFilteredItems, shopPage, SHOP_PAGE_SIZE),
+    [shopFilteredItems, shopPage],
+  );
+
+  const shopDisplayGroups = useMemo(() => {
+    const visible = shopPageSlice.items;
+    if (visible.length === 0) return [];
+    if (activeShopCategory) {
+      return [
+        {
+          key: `${activeShopCategory.key}:${activeShopSub?.key || 'all'}`,
+          label: activeShopSub ? activeShopSub.label : activeShopCategory.label,
+          gameImg: activeShopCategory.gameImg,
+          wide: Boolean(activeShopCategory.wide),
+          items: visible,
+          totalCount: shopFilteredItems.length,
+        },
+      ];
+    }
+    const grouped = new Map<string, { label: string; gameImg?: string; wide: boolean; items: RewardsItem[] }>();
+    for (const it of visible) {
+      const k = it.kind || 'other';
+      const gameCat =
+        k === 'game_cosmetic'
+          ? gameShopCategories.find(
+              (c) => it.where === c.label || it.where?.startsWith(`${c.label},`),
+            )
+          : undefined;
+      const gKey = gameCat ? gameCat.key : `kind:${k}`;
+      const entry = grouped.get(gKey);
+      if (entry) {
+        entry.items.push(it);
+      } else {
+        const coreCat = coreShopCategories.find((c) => c.kind === k);
+        grouped.set(gKey, {
+          label: gameCat?.label || coreCat?.label || it.kind_label || k,
+          gameImg: gameCat?.gameImg,
+          wide: Boolean(coreCat?.wide || it.wide),
+          items: [it],
+        });
       }
     }
-    return Array.from(seen.entries());
-  }, [rewards]);
+    return Array.from(grouped.entries()).map(([k, v]) => ({
+      key: k,
+      label: v.label,
+      gameImg: v.gameImg,
+      wide: v.wide,
+      items: v.items,
+      totalCount: v.items.length,
+    }));
+  }, [
+    shopPageSlice.items,
+    activeShopCategory,
+    activeShopSub,
+    coreShopCategories,
+    gameShopCategories,
+    shopFilteredItems.length,
+  ]);
 
-  const filteredShop = useMemo(() => {
-    if (!rewards) return [];
-    if (!shopKind) return rewards.shop ?? [];
-    return (rewards.shop ?? []).filter((g) => (g.kind || 'other') === shopKind);
-  }, [rewards, shopKind]);
+  const openShopRoot = () => {
+    setShopCategory('');
+    setShopSub('');
+    setShopSlot('');
+    setShopRarity('');
+    setShopQuery('');
+    setShopAffordableOnly(false);
+    setShopPage(1);
+    scrollShopTop();
+  };
+
+  const openShopCategory = (key: string) => {
+    setShopCategory(key);
+    setShopSub('');
+    setShopSlot('');
+    setShopRarity('');
+    setShopPage(1);
+    scrollShopTop();
+  };
+
+  const openShopSubCategory = (key: string) => {
+    setShopSub(key);
+    setShopSlot('');
+    setShopRarity('');
+    setShopPage(1);
+    scrollShopTop();
+  };
+
+  const shopSearchPlaceholder = activeShopSub
+    ? `Search ${activeShopSub.label}...`
+    : activeShopCategory
+      ? `Search ${activeShopCategory.label}...`
+      : 'Search shop items, packs, or games...';
 
   const topPlaySeconds = Math.max(1, ...(activity?.titles ?? []).map((t) => t.seconds || 0));
 
@@ -470,7 +647,7 @@ export function RewardsView() {
         </button>
       </div>
 
-      <div className="gm-scroll">
+      <div className="gm-scroll" ref={scrollRef}>
         <div className="gm-inner rw-inner">
           {error && (
             <div className="gm-banner is-error" role="alert">
@@ -622,54 +799,502 @@ export function RewardsView() {
               </div>
             ) : (
               <>
-                {shopKinds.length > 1 && (
-                  <div className="gm-filter-row" style={{ gap: 6, flexWrap: 'wrap' }}>
+                {(shopScreenMode !== 'categories' || trimmedShopQuery || shopAffordableOnly) && (
+                  <nav className="rw-shop-nav" aria-label="Shop categories breadcrumb">
                     <button
                       type="button"
-                      className={`rw-chip${shopKind === '' ? ' is-active' : ''}`}
-                      onClick={() => setShopKind('')}
+                      className="btn btn-sm"
+                      onClick={openShopRoot}
                     >
-                      All
+                      <ArrowLeft size={13} /> All categories
                     </button>
-                    {shopKinds.map(([k, label]) => (
-                      <button
-                        key={k}
-                        type="button"
-                        className={`rw-chip${shopKind === k ? ' is-active' : ''}`}
-                        onClick={() => setShopKind(k)}
-                      >
-                        {label}
+                    <div className="rw-crumbs">
+                      <button type="button" className="rw-crumb" onClick={openShopRoot}>
+                        Shop
                       </button>
-                    ))}
-                  </div>
-                )}
-
-                {filteredShop.map((group) => (
-                  <section key={group.kind + (group.game || '') + group.label} style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-                    <div className="rw-shelf-head">
-                      {group.game_img && (
-                        <img src={resolveMediaUrl(group.game_img)} alt="" className="rw-shelf-icon" loading="lazy" />
+                      {activeShopCategory && (
+                        <>
+                          <ChevronRight size={12} style={{ color: 'var(--text-muted)', flexShrink: 0 }} />
+                          {shopSub ? (
+                            <button
+                              type="button"
+                              className="rw-crumb"
+                              onClick={() => openShopCategory(activeShopCategory.key)}
+                            >
+                              {activeShopCategory.label}
+                            </button>
+                          ) : (
+                            <span className="rw-crumb is-current">{activeShopCategory.label}</span>
+                          )}
+                        </>
                       )}
-                      <span className="rw-shelf-title">
-                        {group.label} · {(group.items ?? []).length}
-                      </span>
+                      {activeShopCategory && shopSub && (
+                        <>
+                          <ChevronRight size={12} style={{ color: 'var(--text-muted)', flexShrink: 0 }} />
+                          <span className="rw-crumb is-current">
+                            {shopSub === 'all' ? 'All' : activeShopSub?.label || shopSub}
+                          </span>
+                        </>
+                      )}
+                      {!activeShopCategory && (trimmedShopQuery || shopAffordableOnly) && (
+                        <>
+                          <ChevronRight size={12} style={{ color: 'var(--text-muted)', flexShrink: 0 }} />
+                          <span className="rw-crumb is-current">
+                            {trimmedShopQuery ? `Search: ${trimmedShopQuery}` : 'Affordable'}
+                          </span>
+                        </>
+                      )}
                     </div>
-                    <div className={`rw-grid${group.wide ? ' is-wide' : ''}`}>
-                      {(group.items ?? []).map((item) => renderShopItem(item, group.wide))}
-                    </div>
-                  </section>
-                ))}
-
-                {(rewards.upcoming ?? []).length > 0 && !shopKind && (
-                  <section style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-                    <div className="rw-shelf-head">
-                      <span className="rw-shelf-title">Coming soon · {rewards.upcoming.length}</span>
-                    </div>
-                    <div className="rw-grid">
-                      {rewards.upcoming.map((item) => renderShopItem({ ...item, soon: true }))}
-                    </div>
-                  </section>
+                  </nav>
                 )}
+
+                <div className="rw-shop-tools">
+                  <div className="rw-search-wrap">
+                    <Search size={14} className="rw-search-icon" />
+                    <input
+                      type="search"
+                      className="gm-search rw-search-input"
+                      value={shopQuery}
+                      onChange={(e) => {
+                        setShopQuery(e.target.value);
+                        setShopPage(1);
+                      }}
+                      placeholder={shopSearchPlaceholder}
+                      aria-label={shopSearchPlaceholder}
+                    />
+                    {shopQuery && (
+                      <button
+                        type="button"
+                        className="icon-btn"
+                        aria-label="Clear search"
+                        onClick={() => {
+                          setShopQuery('');
+                          setShopPage(1);
+                        }}
+                      >
+                        <X size={13} />
+                      </button>
+                    )}
+                  </div>
+
+                  <button
+                    type="button"
+                    className={`rw-chip${shopAffordableOnly ? ' is-active' : ''}`}
+                    aria-pressed={shopAffordableOnly}
+                    onClick={() => {
+                      setShopAffordableOnly((v) => !v);
+                      setShopPage(1);
+                    }}
+                  >
+                    Affordable only
+                  </button>
+
+                  {hasShopFilter && (
+                    <button
+                      type="button"
+                      className="btn btn-sm"
+                      onClick={() => {
+                        setShopQuery('');
+                        setShopAffordableOnly(false);
+                        setShopSlot('');
+                        setShopRarity('');
+                        setShopPage(1);
+                      }}
+                    >
+                      Clear
+                    </button>
+                  )}
+
+                  {shopScreenMode === 'subcategories' && activeShopCategory && (
+                    <button
+                      type="button"
+                      className="btn btn-sm"
+                      onClick={() => openShopSubCategory('all')}
+                    >
+                      View all {activeShopCategory.items.length}
+                    </button>
+                  )}
+                </div>
+
+                {shopScreenMode === 'categories' ? (
+                  <div aria-label="Shop categories" style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
+                    {coreShopCategories.length > 0 && gameShopCategories.length > 0 ? (
+                      <>
+                        <section style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+                          <div className="rw-shelf-head">
+                            <span className="rw-shelf-title">Profile &amp; App · {coreShopCategories.length}</span>
+                          </div>
+                          <div className="rw-cat-grid">
+                            {coreShopCategories.map((cat) => {
+                              const priceText = formatPriceRange(cat.minPrice, cat.maxPrice);
+                              return (
+                                <button
+                                  key={cat.key}
+                                  type="button"
+                                  className="rw-cat-card"
+                                  onClick={() => openShopCategory(cat.key)}
+                                >
+                                  <div
+                                    className={`rw-cat-art${cat.wide ? ' is-wide' : ' is-mosaic'}${cat.previews.length <= 1 ? ' is-single' : ''}`}
+                                  >
+                                    {cat.previews.length > 0 ? (
+                                      cat.previews.map((src) => <img key={src} src={src} alt="" loading="lazy" />)
+                                    ) : (
+                                      <span className="rw-art-fallback">
+                                        <ShoppingBag size={22} />
+                                      </span>
+                                    )}
+                                  </div>
+                                  <div className="rw-cat-body">
+                                    <div className="rw-cat-head">
+                                      <span className="rw-cat-title">{cat.label}</span>
+                                      {cat.affordable > 0 && (
+                                        <span className="badge badge-teal">{cat.affordable} affordable</span>
+                                      )}
+                                    </div>
+                                    {cat.subLabel && <div className="rw-cat-sub">{cat.subLabel}</div>}
+                                    <div className="rw-cat-foot">
+                                      <span>
+                                        {cat.items.length} {cat.items.length === 1 ? 'item' : 'items'}
+                                        {priceText ? ` · ${priceText}` : ''}
+                                      </span>
+                                      <ChevronRight size={14} />
+                                    </div>
+                                  </div>
+                                </button>
+                              );
+                            })}
+                          </div>
+                        </section>
+
+                        <section style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+                          <div className="rw-shelf-head">
+                            <span className="rw-shelf-title">Games · {gameShopCategories.length}</span>
+                          </div>
+                          <div className="rw-cat-grid">
+                            {gameShopCategories.map((cat) => {
+                              const priceText = formatPriceRange(cat.minPrice, cat.maxPrice);
+                              return (
+                                <button
+                                  key={cat.key}
+                                  type="button"
+                                  className="rw-cat-card"
+                                  onClick={() => openShopCategory(cat.key)}
+                                >
+                                  <div
+                                    className={`rw-cat-art is-mosaic is-game${cat.previews.length <= 1 ? ' is-single' : ''}`}
+                                  >
+                                    {cat.previews.length > 0 ? (
+                                      cat.previews.map((src) => <img key={src} src={src} alt="" loading="lazy" />)
+                                    ) : (
+                                      <span className="rw-art-fallback">
+                                        <Gamepad2 size={22} />
+                                      </span>
+                                    )}
+                                  </div>
+                                  <div className="rw-cat-body">
+                                    <div className="rw-cat-head">
+                                      <span className="rw-cat-title">{cat.label}</span>
+                                      {cat.affordable > 0 && (
+                                        <span className="badge badge-teal">{cat.affordable} affordable</span>
+                                      )}
+                                    </div>
+                                    {cat.subLabel && <div className="rw-cat-sub">{cat.subLabel}</div>}
+                                    <div className="rw-cat-foot">
+                                      <span>
+                                        {cat.items.length} {cat.items.length === 1 ? 'item' : 'items'}
+                                        {priceText ? ` · ${priceText}` : ''}
+                                      </span>
+                                      <ChevronRight size={14} />
+                                    </div>
+                                  </div>
+                                </button>
+                              );
+                            })}
+                          </div>
+                        </section>
+                      </>
+                    ) : (
+                      <div className="rw-cat-grid">
+                        {shopCategories.map((cat) => {
+                          const priceText = formatPriceRange(cat.minPrice, cat.maxPrice);
+                          return (
+                            <button
+                              key={cat.key}
+                              type="button"
+                              className="rw-cat-card"
+                              onClick={() => openShopCategory(cat.key)}
+                            >
+                              <div
+                                className={`rw-cat-art${cat.wide ? ' is-wide' : ' is-mosaic'}${cat.isGame ? ' is-game' : ''}${cat.previews.length <= 1 ? ' is-single' : ''}`}
+                              >
+                                {cat.previews.length > 0 ? (
+                                  cat.previews.map((src) => <img key={src} src={src} alt="" loading="lazy" />)
+                                ) : (
+                                  <span className="rw-art-fallback">
+                                    {cat.isGame ? <Gamepad2 size={22} /> : <ShoppingBag size={22} />}
+                                  </span>
+                                )}
+                              </div>
+                              <div className="rw-cat-body">
+                                <div className="rw-cat-head">
+                                  <span className="rw-cat-title">{cat.label}</span>
+                                  {cat.affordable > 0 && (
+                                    <span className="badge badge-teal">{cat.affordable} affordable</span>
+                                  )}
+                                </div>
+                                {cat.subLabel && <div className="rw-cat-sub">{cat.subLabel}</div>}
+                                <div className="rw-cat-foot">
+                                  <span>
+                                    {cat.items.length} {cat.items.length === 1 ? 'item' : 'items'}
+                                    {priceText ? ` · ${priceText}` : ''}
+                                  </span>
+                                  <ChevronRight size={14} />
+                                </div>
+                              </div>
+                            </button>
+                          );
+                        })}
+                      </div>
+                    )}
+                  </div>
+                ) : shopScreenMode === 'subcategories' ? (
+                  <div className="rw-cat-grid" aria-label={`${activeShopCategory?.label || 'Shop'} subcategories`}>
+                    {shopSubCategories.map((sub) => {
+                      const priceText = formatPriceRange(sub.minPrice, sub.maxPrice);
+                      return (
+                        <button
+                          key={sub.key}
+                          type="button"
+                          className="rw-cat-card"
+                          onClick={() => openShopSubCategory(sub.key)}
+                        >
+                          <div
+                            className={`rw-cat-art${sub.wide ? ' is-wide' : ' is-mosaic'}${sub.isGame ? ' is-game' : ''}${sub.previews.length <= 1 ? ' is-single' : ''}`}
+                          >
+                            {sub.previews.length > 0 ? (
+                              sub.previews.map((src) => <img key={src} src={src} alt="" loading="lazy" />)
+                            ) : (
+                              <span className="rw-art-fallback">
+                                {sub.isGame ? <Gamepad2 size={22} /> : <ShoppingBag size={22} />}
+                              </span>
+                            )}
+                          </div>
+                          <div className="rw-cat-body">
+                            <div className="rw-cat-head">
+                              <span className="rw-cat-title">{sub.label}</span>
+                              {sub.affordable > 0 && (
+                                <span className="badge badge-teal">{sub.affordable} affordable</span>
+                              )}
+                            </div>
+                            {sub.subLabel && <div className="rw-cat-sub">{sub.subLabel}</div>}
+                            <div className="rw-cat-foot">
+                              <span>
+                                {sub.items.length} {sub.items.length === 1 ? 'item' : 'items'}
+                                {priceText ? ` · ${priceText}` : ''}
+                              </span>
+                              <ChevronRight size={14} />
+                            </div>
+                          </div>
+                        </button>
+                      );
+                    })}
+                  </div>
+                ) : (
+                  <>
+                    {activeShopCategory &&
+                      shopSubCategories.length >= 2 &&
+                      shopSubCategories.length <= 8 &&
+                      !trimmedShopQuery &&
+                      !shopAffordableOnly && (
+                        <div className="gm-filter-row" style={{ gap: 6, flexWrap: 'wrap' }}>
+                          <button
+                            type="button"
+                            className={`rw-chip${!shopSub || shopSub === 'all' ? ' is-active' : ''}`}
+                            onClick={() => openShopSubCategory('all')}
+                          >
+                            All
+                          </button>
+                          {shopSubCategories.map((sub) => (
+                            <button
+                              key={sub.key}
+                              type="button"
+                              className={`rw-chip${shopSub === sub.key ? ' is-active' : ''}`}
+                              onClick={() => openShopSubCategory(sub.key)}
+                            >
+                              {sub.label}
+                            </button>
+                          ))}
+                        </div>
+                      )}
+
+                    {activeShopCategory?.isGame &&
+                      availableRarities.length >= 2 &&
+                      activeShopSub?.filterBy !== 'rarity' &&
+                      !trimmedShopQuery &&
+                      !shopAffordableOnly && (
+                        <div className="gm-filter-row" style={{ gap: 6, flexWrap: 'wrap' }}>
+                          <button
+                            type="button"
+                            className={`rw-chip${shopRarity === '' ? ' is-active' : ''}`}
+                            onClick={() => {
+                              setShopRarity('');
+                              setShopPage(1);
+                            }}
+                          >
+                            All rarities
+                          </button>
+                          {availableRarities.map((r) => (
+                            <button
+                              key={r}
+                              type="button"
+                              className={`rw-chip${shopRarity === r ? ' is-active' : ''}`}
+                              onClick={() => {
+                                setShopRarity(r);
+                                setShopPage(1);
+                              }}
+                            >
+                              {formatRarityLabel(r)}
+                            </button>
+                          ))}
+                        </div>
+                      )}
+
+                    {activeShopSub &&
+                      activeShopSub.filterBy !== 'slot' &&
+                      activeShopSub.slots.length >= 2 &&
+                      !trimmedShopQuery &&
+                      !shopAffordableOnly && (
+                        <div className="gm-filter-row" style={{ gap: 6, flexWrap: 'wrap' }}>
+                          <button
+                            type="button"
+                            className={`rw-chip${shopSlot === '' ? ' is-active' : ''}`}
+                            onClick={() => {
+                              setShopSlot('');
+                              setShopPage(1);
+                            }}
+                          >
+                            All slots
+                          </button>
+                          {activeShopSub.slots.map((sl) => (
+                            <button
+                              key={sl}
+                              type="button"
+                              className={`rw-chip${shopSlot === sl ? ' is-active' : ''}`}
+                              onClick={() => {
+                                setShopSlot(sl);
+                                setShopPage(1);
+                              }}
+                            >
+                              {formatSlotLabel(sl)}
+                            </button>
+                          ))}
+                        </div>
+                      )}
+
+                    {shopFilteredItems.length === 0 ? (
+                      <div className="empty-state" style={{ minHeight: 200 }}>
+                        <ShoppingBag size={24} />
+                        <strong>No items match your filter</strong>
+                        <p>Try clearing the search query or turning off Affordable only.</p>
+                        {hasShopFilter && (
+                          <button
+                            type="button"
+                            className="btn btn-sm"
+                            onClick={() => {
+                              setShopQuery('');
+                              setShopAffordableOnly(false);
+                              setShopSlot('');
+                              setShopRarity('');
+                              setShopPage(1);
+                            }}
+                          >
+                            Clear filters
+                          </button>
+                        )}
+                      </div>
+                    ) : (
+                      <>
+                        {shopDisplayGroups.map((group) => (
+                          <section key={group.key} style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+                            <div className="rw-shelf-head">
+                              {group.gameImg && (
+                                <img src={resolveMediaUrl(group.gameImg)} alt="" className="rw-shelf-icon" loading="lazy" />
+                              )}
+                              <span className="rw-shelf-title">
+                                {group.label} · {group.totalCount}
+                              </span>
+                            </div>
+                            <div className={`rw-grid${group.wide ? ' is-wide' : ''}`}>
+                              {group.items.map((item) => renderShopItem(item, group.wide))}
+                            </div>
+                          </section>
+                        ))}
+
+                        {shopPageSlice.totalPages > 1 && (
+                          <nav className="rw-pager" aria-label="Shop pagination">
+                            <button
+                              type="button"
+                              className="btn btn-sm"
+                              disabled={shopPageSlice.page <= 1}
+                              onClick={() => {
+                                setShopPage((p) => Math.max(1, p - 1));
+                                scrollShopTop();
+                              }}
+                            >
+                              Previous
+                            </button>
+                            <span className="rw-pager-sum">
+                              Page {shopPageSlice.page} of {shopPageSlice.totalPages} · {shopPageSlice.totalItems} items
+                            </span>
+                            <button
+                              type="button"
+                              className="btn btn-sm"
+                              disabled={shopPageSlice.page >= shopPageSlice.totalPages}
+                              onClick={() => {
+                                setShopPage((p) => Math.min(shopPageSlice.totalPages, p + 1));
+                                scrollShopTop();
+                              }}
+                            >
+                              Next
+                            </button>
+                          </nav>
+                        )}
+                      </>
+                    )}
+                  </>
+                )}
+
+                {(rewards.upcoming ?? []).length > 0 &&
+                  !trimmedShopQuery &&
+                  !shopAffordableOnly &&
+                  !shopRarity &&
+                  (!shopSub || shopSub === 'all') &&
+                  shopPageSlice.page === 1 &&
+                  (() => {
+                    const upcomingVisible = activeShopCategory
+                      ? activeShopCategory.isGame
+                        ? rewards.upcoming.filter(
+                            (it) =>
+                              it.kind === 'game_cosmetic' &&
+                              Boolean(
+                                it.where?.toLowerCase().includes(activeShopCategory.label.toLowerCase()),
+                              ),
+                          )
+                        : rewards.upcoming.filter((it) => (it.kind || 'other') === activeShopCategory.kind)
+                      : rewards.upcoming;
+                    if (upcomingVisible.length === 0) return null;
+                    return (
+                      <section style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+                        <div className="rw-shelf-head">
+                          <span className="rw-shelf-title">Coming soon · {upcomingVisible.length}</span>
+                        </div>
+                        <div className="rw-grid">
+                          {upcomingVisible.map((item) => renderShopItem({ ...item, soon: true }))}
+                        </div>
+                      </section>
+                    );
+                  })()}
               </>
             )
           ) : tab === 'mine' ? (

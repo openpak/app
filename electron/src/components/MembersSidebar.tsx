@@ -1,8 +1,7 @@
-import { useMemo } from 'react';
-import { Gamepad2, Radio } from 'lucide-react';
+import { useEffect, useMemo, useState } from 'react';
 import { useApp } from '../state/AppContext';
 import type { CommunityMember } from '../api/types';
-import { UserAvatar } from './BrandIcons';
+import { PLATFORM_CATALOGUE, UserAvatar } from './BrandIcons';
 
 type OnlineRoleKey = 'admin' | 'developer' | 'moderator' | 'online';
 
@@ -19,6 +18,19 @@ function normalizeRole(role?: string): OnlineRoleKey {
   if (lower === 'developer' || lower === 'dev') return 'developer';
   if (lower === 'moderator' || lower === 'mod') return 'moderator';
   return 'online';
+}
+
+function isStaffRole(role?: string): boolean {
+  return normalizeRole(role) !== 'online';
+}
+
+const PLATFORM_SLUG_SET = new Set(PLATFORM_CATALOGUE.map((p) => p.slug));
+
+function normalizePlatformSlug(raw: string): string {
+  const lower = raw.trim().toLowerCase();
+  if (lower === 'wiiu') return 'wii-u';
+  if (lower === 'xbox360' || lower === 'x360') return 'xbox-360';
+  return lower;
 }
 
 function roleColor(role?: string): string {
@@ -56,15 +68,63 @@ function isGenericConsole(label?: string, platform?: string): boolean {
   return Boolean(plat && normalized === plat);
 }
 
+function normalizeTitleKey(name: string): string {
+  return name.toLowerCase().replace(/[™®©]/g, '').replace(/\s+/g, ' ').trim();
+}
+
 type RosterEntry = CommunityMember;
 
 export function MembersSidebar() {
-  const { members, friends, catalogue, setProfilePopover, setRoute } = useApp();
+  const { members, friends, catalogue, route, account, prefs, client, setProfilePopover, setRoute } = useApp();
+  const [subscribersState, setSubscribersState] = useState<{ key: string; ids: Set<string> } | null>(null);
+
+  const channelScope = useMemo(() => {
+    if (route.kind === 'game') {
+      return { kind: 'game' as const, gameId: route.gameId, key: `game:${route.gameId}` };
+    }
+    if (route.kind === 'channel') {
+      const slug = normalizePlatformSlug(route.channel);
+      if (PLATFORM_SLUG_SET.has(slug)) {
+        return { kind: 'platform' as const, platform: slug, key: `platform:${slug}` };
+      }
+    }
+    return null;
+  }, [route]);
+
+  const subscribedGamesKey = prefs.subscribedGames.join(',');
+  const subscribedPlatformsKey = prefs.subscribedPlatforms.map(normalizePlatformSlug).join(',');
+
+  useEffect(() => {
+    if (!channelScope) {
+      setSubscribersState(null);
+      return;
+    }
+    let cancelled = false;
+    const req =
+      channelScope.kind === 'game'
+        ? client.getChannelSubscribers({ game: channelScope.gameId })
+        : client.getChannelSubscribers({ platform: channelScope.platform });
+    void req
+      .then((res) => {
+        if (cancelled) return;
+        setSubscribersState({
+          key: channelScope.key,
+          ids: new Set(Array.isArray(res?.account_ids) ? res.account_ids : []),
+        });
+      })
+      .catch(() => {
+        if (cancelled) return;
+        setSubscribersState({ key: channelScope.key, ids: new Set() });
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [channelScope, client, members, subscribedGamesKey, subscribedPlatformsKey]);
 
   const catalogueByTitle = useMemo(() => {
     const map = new Map<string, (typeof catalogue)[number]>();
     for (const item of catalogue) {
-      map.set(item.name.toLowerCase(), item);
+      map.set(normalizeTitleKey(item.name), item);
     }
     return map;
   }, [catalogue]);
@@ -123,7 +183,36 @@ export function MembersSidebar() {
     return Array.from(byId.values());
   }, [members, friends]);
 
-  const { activePlaying, onlineBuckets, offlineList } = useMemo(() => {
+  const normalizedSubscribedPlatforms = useMemo(
+    () => new Set(prefs.subscribedPlatforms.map(normalizePlatformSlug)),
+    [prefs.subscribedPlatforms],
+  );
+
+  const visibleRoster = useMemo<RosterEntry[]>(() => {
+    if (!channelScope) return mergedRoster;
+    const subIds = subscribersState?.key === channelScope.key ? subscribersState.ids : null;
+    const viewerSubscribed =
+      channelScope.kind === 'game'
+        ? prefs.subscribedGames.includes(channelScope.gameId)
+        : normalizedSubscribedPlatforms.has(channelScope.platform);
+
+    return mergedRoster.filter((entry) => {
+      if (isStaffRole(entry.role)) return true;
+      if (account?.account_id && entry.account_id === account.account_id) {
+        return viewerSubscribed;
+      }
+      return Boolean(subIds?.has(entry.account_id));
+    });
+  }, [
+    mergedRoster,
+    channelScope,
+    subscribersState,
+    account?.account_id,
+    prefs.subscribedGames,
+    normalizedSubscribedPlatforms,
+  ]);
+
+  const { onlineBuckets, offlineList } = useMemo(() => {
     const onlineBuckets: Record<OnlineRoleKey, RosterEntry[]> = {
       admin: [],
       developer: [],
@@ -131,14 +220,10 @@ export function MembersSidebar() {
       online: [],
     };
     const offlineList: RosterEntry[] = [];
-    const activePlaying: RosterEntry[] = [];
 
-    for (const entry of mergedRoster) {
+    for (const entry of visibleRoster) {
       if (isOnlineStatus(entry.status)) {
         onlineBuckets[normalizeRole(entry.role)].push(entry);
-        if (entry.game && entry.game.trim().length > 0) {
-          activePlaying.push(entry);
-        }
       } else {
         offlineList.push(entry);
       }
@@ -158,15 +243,9 @@ export function MembersSidebar() {
       const diff = rank(a.role) - rank(b.role);
       return diff !== 0 ? diff : a.handle.localeCompare(b.handle);
     });
-    activePlaying.sort((a, b) => {
-      const aLobby = a.game_activity === 'lobby' ? 0 : 1;
-      const bLobby = b.game_activity === 'lobby' ? 0 : 1;
-      if (aLobby !== bLobby) return aLobby - bLobby;
-      return a.handle.localeCompare(b.handle);
-    });
 
-    return { activePlaying, onlineBuckets, offlineList };
-  }, [mergedRoster]);
+    return { onlineBuckets, offlineList };
+  }, [visibleRoster]);
 
   const openPopover = (m: RosterEntry) => {
     setProfilePopover({
@@ -183,90 +262,17 @@ export function MembersSidebar() {
 
   return (
     <aside className="app-members" aria-label="Members">
-      {mergedRoster.length === 0 ? (
+      {visibleRoster.length === 0 ? (
         <div className="empty-state" style={{ padding: '24px 12px' }}>
-          <strong>No members</strong>
-          <p>Community members and friends will appear here.</p>
+          <strong>{channelScope ? 'No channel members' : 'No members'}</strong>
+          <p>
+            {channelScope
+              ? 'No members have added this channel yet.'
+              : 'Community members and friends will appear here.'}
+          </p>
         </div>
       ) : (
         <>
-          {activePlaying.length > 0 && (
-            <div className="app-members-section">
-              <div className="app-members-group-title app-members-activity-title">
-                <Radio size={11} style={{ color: 'var(--teal)' }} />
-                <span>Activity — {activePlaying.length}</span>
-              </div>
-              <div className="app-activity-list">
-                {activePlaying.map((m) => {
-                  const cat = m.game ? catalogueByTitle.get(m.game.toLowerCase()) : undefined;
-                  const isLobby = m.game_activity === 'lobby';
-                  const consoleLabel = m.console || cat?.console;
-                  return (
-                    <div
-                      key={`act-${m.account_id}`}
-                      className="app-activity-card"
-                      role="button"
-                      tabIndex={0}
-                      onClick={() => openPopover(m)}
-                      onKeyDown={(e) => {
-                        if (e.key === 'Enter' || e.key === ' ') {
-                          e.preventDefault();
-                          openPopover(m);
-                        }
-                      }}
-                    >
-                      <div className="app-activity-head">
-                        <UserAvatar
-                          label={m.handle}
-                          url={m.avatar_url}
-                          size={22}
-                          status={m.status}
-                        />
-                        <span
-                          className="app-activity-user"
-                          style={{
-                            color: normalizeRole(m.role) === 'online' ? 'var(--text-primary)' : roleColor(m.role),
-                          }}
-                        >
-                          @{m.handle}
-                        </span>
-                        <span className={`badge ${isLobby ? 'badge-teal' : ''}`} style={{ fontSize: 9.5, padding: '0 5px', flexShrink: 0 }}>
-                          {isLobby ? 'In lobby' : 'Playing'}
-                        </span>
-                      </div>
-                      <div className="app-activity-game">
-                        {cat?.art_url ? (
-                          <img src={cat.art_url} alt="" className="app-activity-art" />
-                        ) : (
-                          <span className="app-activity-art-fallback">
-                            <Gamepad2 size={13} />
-                          </span>
-                        )}
-                        <div className="app-activity-game-meta">
-                          <span className="app-activity-game-name">{m.game}</span>
-                          {consoleLabel && <span className="app-activity-game-sub">{consoleLabel}</span>}
-                        </div>
-                        {cat?.verse_url && (
-                          <button
-                            type="button"
-                            className="app-activity-jump"
-                            title={`Open ${cat.name} community`}
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              setRoute({ kind: 'game', gameId: cat.id });
-                            }}
-                          >
-                            View
-                          </button>
-                        )}
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
-            </div>
-          )}
-
           {ONLINE_GROUPS.map(({ key, label, colorVar }) => {
             const list = onlineBuckets[key];
             if (list.length === 0) return null;
@@ -276,18 +282,21 @@ export function MembersSidebar() {
                   {label} — {list.length}
                 </div>
                 {list.map((m) => {
-                  const activityLabel =
-                    m.game_activity === 'lobby'
-                      ? 'In lobby'
-                      : m.game_activity === 'connected'
-                        ? 'Playing'
-                        : null;
+                  const gameText = m.game ? (m.console ? `${m.game} (${m.console})` : m.game) : '';
+                  const gameCat = m.game ? catalogueByTitle.get(normalizeTitleKey(m.game)) : undefined;
                   return (
-                    <button
+                    <div
                       key={m.account_id}
-                      type="button"
+                      role="button"
+                      tabIndex={0}
                       className="app-member-row"
                       onClick={() => openPopover(m)}
+                      onKeyDown={(e) => {
+                        if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) {
+                          e.preventDefault();
+                          openPopover(m);
+                        }
+                      }}
                     >
                       <UserAvatar
                         label={m.handle}
@@ -302,37 +311,35 @@ export function MembersSidebar() {
                         >
                           @{m.handle}
                         </span>
-                        {(m.game || m.console) && (
-                          <span className="app-member-game" style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}>
-                            <Gamepad2 size={11} style={{ flexShrink: 0, opacity: 0.8 }} />
-                            {m.game ? (
-                              <>
-                                <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                                  {m.game}
-                                </span>
-                                {m.console && (
-                                  <span style={{ opacity: 0.75, flexShrink: 0 }}>
-                                    · {m.console}
-                                  </span>
-                                )}
-                                {activityLabel && (
-                                  <span
-                                    className={`badge ${m.game_activity === 'lobby' ? 'badge-teal' : ''}`}
-                                    style={{ padding: '0 4px', fontSize: 10, flexShrink: 0 }}
-                                  >
-                                    {activityLabel}
-                                  </span>
-                                )}
-                              </>
+                        {m.game ? (
+                          <div className="app-member-game">
+                            {gameCat && gameCat.verse_url ? (
+                              <button
+                                type="button"
+                                className="app-member-game-link"
+                                title={`Open ${gameCat.name} channel`}
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  setRoute({ kind: 'game', gameId: gameCat.id });
+                                }}
+                              >
+                                {gameText}
+                              </button>
                             ) : (
-                              <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                                Online on {m.console}
+                              <span className="app-member-game-text" title={gameText}>
+                                {gameText}
                               </span>
                             )}
-                          </span>
-                        )}
+                          </div>
+                        ) : m.console ? (
+                          <div className="app-member-game">
+                            <span className="app-member-game-text" title={`Online on ${m.console}`}>
+                              Online on {m.console}
+                            </span>
+                          </div>
+                        ) : null}
                       </span>
-                    </button>
+                    </div>
                   );
                 })}
               </div>

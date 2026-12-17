@@ -101,7 +101,7 @@ export function StaffView({ tool }: { tool: StaffTool }) {
 // ── 1. Staff Chat ─────────────────────────────────────────────────────────────
 
 function StaffChatTool() {
-  const { client, members } = useApp();
+  const { client, members, clearChannelUnread, refreshCommunity } = useApp();
   const [posts, setPosts] = useState<CommunityPost[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -127,13 +127,24 @@ function StaffChatTool() {
           ...(query.trim() ? { search: query.trim() } : {}),
         });
         setPosts(snap.posts ?? []);
+        if (!query.trim()) {
+          const staffCh = snap.channels?.find((c) => c.name === 'staff');
+          if (staffCh?.unread || (staffCh?.unread_count ?? 0) > 0) {
+            const maxId = (snap.posts ?? []).reduce((m, p) => Math.max(m, p.id), 0);
+            clearChannelUnread('staff');
+            void client
+              .community({ action: 'read', channel: 'staff', post: maxId })
+              .then(() => refreshCommunity())
+              .catch(() => {});
+          }
+        }
       } catch (err: any) {
         setError(err?.message || 'Could not load #staff channel.');
       } finally {
         setLoading(false);
       }
     },
-    [client],
+    [clearChannelUnread, client, refreshCommunity],
   );
 
   useEffect(() => {

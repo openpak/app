@@ -64,8 +64,11 @@ function isBugTicket(t: PlayerTicket): boolean {
 }
 
 export function SupportTicketsView({ mode = 'support' }: { mode?: 'support' | 'bugs' }) {
-  const { client, account } = useApp();
+  const { client, account, channels, clearChannelUnread, refreshCommunity } = useApp();
   const isBugs = mode === 'bugs';
+  const bugsUnread = Boolean(
+    isBugs && channels.some((c) => c.name === 'bugs' && (c.unread || (c.unread_count ?? 0) > 0)),
+  );
 
   const [tickets, setTickets] = useState<PlayerTicket[]>([]);
   const [categories, setCategories] = useState<string[]>(DEFAULT_CATEGORIES);
@@ -100,6 +103,15 @@ export function SupportTicketsView({ mode = 'support' }: { mode?: 'support' | 'b
     setCreatingNew(isBugs);
     setError(null);
   }, [isBugs]);
+
+  useEffect(() => {
+    if (!bugsUnread) return;
+    clearChannelUnread('bugs');
+    void client
+      .community({ action: 'read', channel: 'bugs', post: 0 })
+      .then(() => refreshCommunity())
+      .catch(() => {});
+  }, [bugsUnread, clearChannelUnread, client, refreshCommunity]);
 
   const loadTickets = useCallback(async () => {
     setLoadingList(true);

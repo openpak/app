@@ -328,7 +328,7 @@ body {
   min-height: 30px;
   padding: 5px 8px;
   border-radius: var(--radius-sm);
-  color: var(--text-secondary);
+  color: var(--text-muted);
   font-size: 13px;
   font-weight: 450;
   text-align: left;
@@ -359,8 +359,25 @@ body {
 }
 
 .app-nav-item.is-unread {
-  color: var(--text-primary);
-  font-weight: 600;
+  color: #ffffff;
+  font-weight: 650;
+  background: rgb(255 255 255 / 7%);
+}
+
+.app-nav-item.is-unread:hover {
+  background: rgb(255 255 255 / 11%);
+  color: #ffffff;
+}
+
+.app-nav-item.is-unread:not(.is-active)::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 7px;
+  bottom: 7px;
+  width: 3px;
+  border-radius: 0 3px 3px 0;
+  background: #ffffff;
 }
 
 .app-nav-item.is-muted {
@@ -375,6 +392,10 @@ body {
   height: 18px;
   flex-shrink: 0;
   color: var(--text-muted);
+}
+
+.app-nav-item.is-unread .app-nav-item-icon {
+  color: #ffffff;
 }
 
 .app-nav-item.is-active .app-nav-item-icon {
@@ -412,6 +433,37 @@ body {
 .app-nav-badge.is-alert {
   background: var(--danger-soft);
   color: var(--danger);
+}
+
+.app-nav-badge.is-unread {
+  background: #ffffff;
+  color: #0a0a0b;
+  font-weight: 700;
+  box-shadow: 0 1px 2px rgb(0 0 0 / 28%);
+}
+
+:root.light .app-nav-item.is-unread {
+  color: #111318;
+  background: rgb(17 19 24 / 7%);
+}
+
+:root.light .app-nav-item.is-unread:hover {
+  color: #111318;
+  background: rgb(17 19 24 / 11%);
+}
+
+:root.light .app-nav-item.is-unread:not(.is-active)::before {
+  background: #111318;
+}
+
+:root.light .app-nav-item.is-unread .app-nav-item-icon {
+  color: #111318;
+}
+
+:root.light .app-nav-badge.is-unread {
+  background: #111318;
+  color: #ffffff;
+  box-shadow: none;
 }
 
 .app-nav-dot {
@@ -633,122 +685,6 @@ body {
   color: var(--text-faint);
 }
 
-.app-members-activity-title {
-  color: var(--text-muted);
-}
-
-.app-activity-list {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  padding: 0 2px 4px;
-}
-
-.app-activity-card {
-  display: flex;
-  flex-direction: column;
-  gap: 7px;
-  padding: 8px 9px;
-  border-radius: var(--radius-md);
-  background: var(--bg-surface);
-  border: 1px solid var(--border-subtle);
-  cursor: pointer;
-  transition: background 100ms ease, border-color 100ms ease;
-}
-
-.app-activity-card:hover {
-  background: var(--bg-hover);
-  border-color: var(--border-default);
-}
-
-.app-activity-head {
-  display: flex;
-  align-items: center;
-  gap: 7px;
-  min-width: 0;
-}
-
-.app-activity-user {
-  flex: 1;
-  min-width: 0;
-  font-size: 12px;
-  font-weight: 600;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.app-activity-game {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  min-width: 0;
-}
-
-.app-activity-art {
-  width: 28px;
-  height: 28px;
-  border-radius: var(--radius-xs);
-  object-fit: cover;
-  flex-shrink: 0;
-  border: 1px solid var(--border-subtle);
-}
-
-.app-activity-art-fallback {
-  width: 28px;
-  height: 28px;
-  border-radius: var(--radius-xs);
-  background: var(--bg-raised);
-  color: var(--text-muted);
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  flex-shrink: 0;
-}
-
-.app-activity-game-meta {
-  flex: 1;
-  min-width: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 1px;
-}
-
-.app-activity-game-name {
-  font-size: 11.5px;
-  font-weight: 550;
-  color: var(--text-primary);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.app-activity-game-sub {
-  font-size: 10.5px;
-  color: var(--text-faint);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.app-activity-jump {
-  padding: 2px 7px;
-  border-radius: var(--radius-xs);
-  border: 1px solid var(--border-default);
-  background: var(--bg-raised);
-  color: var(--text-secondary);
-  font-size: 10.5px;
-  font-weight: 500;
-  flex-shrink: 0;
-  transition: background 100ms ease, color 100ms ease, border-color 100ms ease;
-}
-
-.app-activity-jump:hover {
-  background: var(--teal-soft);
-  border-color: var(--teal-border);
-  color: var(--teal);
-}
-
 .app-member-row {
   display: flex;
   align-items: center;
@@ -757,6 +693,7 @@ body {
   padding: 5px 8px;
   border-radius: var(--radius-sm);
   text-align: left;
+  cursor: pointer;
   transition: background 100ms ease, opacity 100ms ease;
 }
 
@@ -788,11 +725,43 @@ body {
 }
 
 .app-member-game {
+  display: block;
+  min-width: 0;
+  max-width: 100%;
   font-size: 11px;
+  line-height: 1.35;
   color: var(--text-muted);
-  white-space: nowrap;
+}
+
+.app-member-game-text {
+  display: block;
+  max-width: 100%;
   overflow: hidden;
   text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.app-member-game-link {
+  display: inline-block;
+  max-width: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  color: var(--text-secondary);
+  text-align: left;
+  cursor: pointer;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  transition: color 120ms ease;
+}
+
+.app-member-game-link:hover,
+.app-member-game-link:focus-visible {
+  color: var(--teal);
+  text-decoration: underline;
+  text-underline-offset: 2px;
 }
 
 /* ── Avatar & Status Dot ─────────────────────────────────────────────────── */
@@ -1487,6 +1456,24 @@ body {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+.profile-playing-link {
+  display: inline-block;
+  max-width: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  text-align: left;
+  cursor: pointer;
+  transition: color 120ms ease;
+}
+
+.profile-playing-link:hover,
+.profile-playing-link:focus-visible {
+  color: var(--teal);
+  text-decoration: underline;
+  text-underline-offset: 2px;
 }
 
 .profile-playing-sub {

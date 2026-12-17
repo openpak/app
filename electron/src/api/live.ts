@@ -4,6 +4,7 @@ export type LiveEvent =
   | { kind: 'typing'; peer: string }
   | { kind: 'groups' }
   | { kind: 'channel' }
+  | { kind: 'channel-prefs' }
   | { kind: 'verse' }
   | { kind: 'friends' }
   | { kind: 'mentions' }
@@ -18,6 +19,7 @@ export function parseLiveFrame(raw: string): LiveEvent | null {
   if (text === 'dm') return { kind: 'dm' };
   if (text === 'groups') return { kind: 'groups' };
   if (text === 'channel') return { kind: 'channel' };
+  if (text === 'channel-prefs') return { kind: 'channel-prefs' };
   if (text === 'verse') return { kind: 'verse' };
   if (text === 'friends') return { kind: 'friends' };
   if (text === 'mentions') return { kind: 'mentions' };

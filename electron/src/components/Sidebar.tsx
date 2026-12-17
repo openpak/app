@@ -48,6 +48,16 @@ const PRESENCE_OPTIONS: Array<{ mode: PresenceMode; label: string; dotClass: str
   { mode: 'invisible', label: 'Invisible', dotClass: 'is-invisible' },
 ];
 
+function unreadCountOf(ch?: { unread?: boolean; unread_count?: number; muted?: boolean }): number {
+  if (!ch || ch.muted) return 0;
+  if (typeof ch.unread_count === 'number' && ch.unread_count > 0) return ch.unread_count;
+  return ch.unread ? 1 : 0;
+}
+
+function formatUnreadBadge(count: number): string {
+  return count > 99 ? '99+' : String(count);
+}
+
 const STAFF_ITEMS: Array<{
   tool: 'staff-chat' | 'tickets' | 'alerts' | 'logs' | 'moderation' | 'roles';
   labelKey: 'staff.chat' | 'staff.tickets' | 'staff.alerts' | 'staff.logs' | 'staff.moderation' | 'staff.roles';
@@ -70,6 +80,7 @@ export function Sidebar() {
     updatePrefs,
     t,
     channels,
+    gameUnreads,
     catalogue,
     incomingRequests,
     invitations,
@@ -85,6 +96,7 @@ export function Sidebar() {
     setQuickSwitcherOpen,
     setCataloguePickerMode,
     setPreferencesOpen,
+    openPreferences,
     toggleSubscribedGame,
     toggleSubscribedPlatform,
     signOut,
@@ -112,8 +124,8 @@ export function Sidebar() {
     };
   }, [presenceMenuOpen]);
 
-  const updatesUnread = useMemo(
-    () => channels.some((c) => c.name === 'updates' && c.unread && !c.muted),
+  const updatesUnreadCount = useMemo(
+    () => unreadCountOf(channels.find((c) => c.name === 'updates')),
     [channels],
   );
 
@@ -300,7 +312,9 @@ export function Sidebar() {
               >
                 <span className="app-nav-item-icon"><MessageSquare size={15} /></span>
                 <span className="app-nav-item-label">{t('nav.dms')}</span>
-                {dmUnreadTotal > 0 && <span className="app-nav-badge">{dmUnreadTotal}</span>}
+                {dmUnreadTotal > 0 && (
+                  <span className="app-nav-badge is-unread">{formatUnreadBadge(dmUnreadTotal)}</span>
+                )}
               </button>
 
               <button
@@ -325,13 +339,20 @@ export function Sidebar() {
 
               <button
                 type="button"
-                className={`app-nav-item${route.kind === 'updates' ? ' is-active' : ''}${updatesUnread ? ' is-unread' : ''}`}
+                className={`app-nav-item${route.kind === 'updates' ? ' is-active' : ''}${updatesUnreadCount > 0 ? ' is-unread' : ''}`}
                 onClick={() => setRoute({ kind: 'updates' })}
                 title={t('nav.updates')}
               >
                 <span className="app-nav-item-icon"><Bell size={15} /></span>
                 <span className="app-nav-item-label">{t('nav.updates')}</span>
-                {updatesUnread && <span className="app-nav-dot" aria-label="Unread updates" />}
+                {updatesUnreadCount > 0 && (
+                  <span
+                    className="app-nav-badge is-unread"
+                    aria-label={`${updatesUnreadCount} unread messages`}
+                  >
+                    {formatUnreadBadge(updatesUnreadCount)}
+                  </span>
+                )}
               </button>
 
               <button
@@ -405,7 +426,8 @@ export function Sidebar() {
           {(!isSectionCollapsed('community') || collapsed) &&
             communityChannels.map((ch) => {
               const active = route.kind === 'channel' && route.channel === ch.name;
-              const unread = Boolean(ch.unread && !ch.muted);
+              const unreadCount = unreadCountOf(ch);
+              const unread = unreadCount > 0;
               return (
                 <button
                   key={ch.name}
@@ -418,7 +440,9 @@ export function Sidebar() {
                     {ch.private ? <Lock size={14} /> : <Hash size={15} />}
                   </span>
                   <span className="app-nav-item-label">{ch.name}</span>
-                  {unread && <span className="app-nav-dot" />}
+                  {unread && (
+                    <span className="app-nav-badge is-unread">{formatUnreadBadge(unreadCount)}</span>
+                  )}
                 </button>
               );
             })}
@@ -452,11 +476,13 @@ export function Sidebar() {
             ) : (
               subscribedGamesList.map((g) => {
                 const active = route.kind === 'game' && route.gameId === g.id;
+                const unreadCount = gameUnreads[g.id] ?? 0;
+                const unread = unreadCount > 0;
                 return (
                   <div key={g.id} className={`app-nav-row${active ? ' is-active' : ''}`}>
                     <button
                       type="button"
-                      className={`app-nav-item${active ? ' is-active' : ''}`}
+                      className={`app-nav-item${active ? ' is-active' : ''}${unread ? ' is-unread' : ''}`}
                       onClick={() => setRoute({ kind: 'game', gameId: g.id })}
                       title={`${g.name} (${g.console})`}
                     >
@@ -464,6 +490,9 @@ export function Sidebar() {
                         <GameArt src={g.art_url} size={18} radius={4} />
                       </span>
                       <span className="app-nav-item-label">{g.name}</span>
+                      {unread && (
+                        <span className="app-nav-badge is-unread">{formatUnreadBadge(unreadCount)}</span>
+                      )}
                     </button>
                     {!collapsed && (
                       <button
@@ -510,7 +539,8 @@ export function Sidebar() {
             ) : (
               subscribedPlatformsList.map(({ slug, info, channel }) => {
                 const active = route.kind === 'channel' && route.channel === slug;
-                const unread = Boolean(channel?.unread && !channel?.muted);
+                const unreadCount = unreadCountOf(channel);
+                const unread = unreadCount > 0;
                 const label = info?.name || slug;
                 return (
                   <div key={slug} className={`app-nav-row${active ? ' is-active' : ''}`}>
@@ -537,7 +567,9 @@ export function Sidebar() {
                         )}
                       </span>
                       <span className="app-nav-item-label">{label}</span>
-                      {unread && <span className="app-nav-dot" />}
+                      {unread && (
+                        <span className="app-nav-badge is-unread">{formatUnreadBadge(unreadCount)}</span>
+                      )}
                     </button>
                     {!collapsed && (
                       <button
@@ -600,7 +632,8 @@ export function Sidebar() {
             <>
               {troubleshootingChannels.map((ch) => {
                 const active = route.kind === 'channel' && route.channel === ch.name;
-                const unread = Boolean(ch.unread && !ch.muted);
+                const unreadCount = unreadCountOf(ch);
+                const unread = unreadCount > 0;
                 return (
                   <button
                     key={ch.name}
@@ -611,7 +644,9 @@ export function Sidebar() {
                   >
                     <span className="app-nav-item-icon"><Hash size={15} /></span>
                     <span className="app-nav-item-label">{ch.name}</span>
-                    {unread && <span className="app-nav-dot" />}
+                    {unread && (
+                      <span className="app-nav-badge is-unread">{formatUnreadBadge(unreadCount)}</span>
+                    )}
                   </button>
                 );
               })}
@@ -645,7 +680,8 @@ export function Sidebar() {
             {(!isSectionCollapsed('development') || collapsed) &&
               developmentChannels.map((ch) => {
                 const active = route.kind === 'channel' && route.channel === ch.name;
-                const unread = Boolean(ch.unread && !ch.muted);
+                const unreadCount = unreadCountOf(ch);
+                const unread = unreadCount > 0;
                 return (
                   <button
                     key={ch.name}
@@ -666,7 +702,9 @@ export function Sidebar() {
                       )}
                     </span>
                     <span className="app-nav-item-label">{ch.name}</span>
-                    {unread && <span className="app-nav-dot" />}
+                    {unread && (
+                      <span className="app-nav-badge is-unread">{formatUnreadBadge(unreadCount)}</span>
+                    )}
                   </button>
                 );
               })}
@@ -690,25 +728,34 @@ export function Sidebar() {
             {(!isSectionCollapsed('staff') || collapsed) &&
               STAFF_ITEMS.map((item) => {
                 const active = route.kind === 'staff' && route.tool === item.tool;
-                const ch = item.channelKey ? staffChannelMap.get(item.channelKey) : undefined;
+                const ch =
+                  item.channelKey
+                    ? (staffChannelMap.get(item.channelKey) ??
+                      channels.find((c) => c.name === item.channelKey))
+                    : undefined;
+                const unreadCount = item.tool === 'staff-chat' ? unreadCountOf(ch) : 0;
                 const count =
                   item.tool === 'tickets'
                     ? ch?.pending || 0
                     : item.tool === 'alerts' || item.tool === 'moderation'
                       ? ch?.reports || 0
-                      : 0;
+                      : unreadCount;
                 const label = t(item.labelKey);
                 return (
                   <button
                     key={item.tool}
                     type="button"
-                    className={`app-nav-item${active ? ' is-active' : ''}`}
+                    className={`app-nav-item${active ? ' is-active' : ''}${unreadCount > 0 ? ' is-unread' : ''}`}
                     onClick={() => setRoute({ kind: 'staff', tool: item.tool })}
                     title={label}
                   >
                     <span className="app-nav-item-icon">{staffIcon(item.tool)}</span>
                     <span className="app-nav-item-label">{label}</span>
-                    {count > 0 && <span className="app-nav-badge is-alert">{count}</span>}
+                    {count > 0 && (
+                      <span className={`app-nav-badge ${item.tool === 'staff-chat' ? 'is-unread' : 'is-alert'}`}>
+                        {item.tool === 'staff-chat' ? formatUnreadBadge(count) : count}
+                      </span>
+                    )}
                   </button>
                 );
               })}
@@ -839,13 +886,13 @@ export function Sidebar() {
               className="popover-item"
               onClick={() => {
                 setPresenceMenuOpen(false);
-                setPreferencesOpen(true);
+                openPreferences('privacy');
               }}
             >
               <Eye size={14} />
               <span style={{ flex: 1 }}>Game visibility</span>
-              <span className="badge" style={{ textTransform: 'capitalize' }}>
-                {gameAudience}
+              <span className="badge">
+                {gameAudience === 'community' ? 'Everyone' : gameAudience === 'friends' ? 'Friends' : 'Off'}
               </span>
             </button>
 

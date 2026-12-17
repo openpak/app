@@ -108,6 +108,7 @@ export interface CommunityChannel {
   following?: boolean;
   slow?: number;
   unread?: boolean;
+  unread_count?: number;
   muted?: boolean;
   channel_muted?: boolean;
   category_muted?: boolean;
@@ -186,6 +187,7 @@ export interface CommunitySnapshot {
   channel?: string;
   roles: string[];
   channels: CommunityChannel[];
+  game_unreads?: Record<string, number>;
   posts: CommunityPost[];
   previews?: Record<string, CommunityPost>;
   announcements?: CommunityAnnouncement[];
@@ -641,6 +643,10 @@ export interface RewardsItem {
   equipped?: boolean;
   limited?: boolean;
   where?: string;
+  pack_slug?: string;
+  pack?: string;
+  slot?: string;
+  rarity?: string;
   soon?: boolean;
   when?: string;
 }
@@ -824,4 +830,11 @@ export interface LayoutPreferences {
   pttKey: '' | 'F6' | 'F7' | 'F8' | 'F9';
   audioInputId: string;
   audioOutputId: string;
+}
+
+export interface CommunityChannelPrefs {
+  games: number[];
+  platforms: string[];
+  saved: boolean;
+  updated_at?: string;
 }

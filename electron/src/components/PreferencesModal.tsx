@@ -38,7 +38,7 @@ type PrefTabId =
 const TABS: Array<{ id: PrefTabId; label: string; keywords: string; icon: ReactNode }> = [
   { id: 'account', label: 'Account & Profile', keywords: 'profile display name motto bio country avatar email console wfc link sign out', icon: <User size={15} /> },
   { id: 'security', label: 'Security & 2FA', keywords: 'password two factor 2fa totp recovery codes sessions revoke', icon: <Shield size={15} /> },
-  { id: 'privacy', label: 'Privacy & Presence', keywords: 'privacy presence audience friends community nobody blocked unblock', icon: <Eye size={15} /> },
+  { id: 'privacy', label: 'Privacy & Presence', keywords: 'privacy presence rich presence game playing opt out hide audience friends community nobody blocked unblock', icon: <Eye size={15} /> },
   { id: 'parental', label: 'Parental Controls', keywords: 'parental controls switch pairing pin play activity rename remove', icon: <Baby size={15} /> },
   { id: 'appearance', label: 'Appearance & Notifications', keywords: 'theme dark light sidebar members notifications desktop mute', icon: <Palette size={15} /> },
   { id: 'voice', label: 'Voice & Audio', keywords: 'voice audio microphone input output speaker push to talk ptt mic test', icon: <Volume2 size={15} /> },
@@ -161,6 +161,7 @@ export function PreferencesModal() {
     setGameAudience,
     preferencesOpen,
     setPreferencesOpen,
+    preferencesTab,
     setRoute,
     equippedTheme,
     refreshTheme,
@@ -313,6 +314,13 @@ export function PreferencesModal() {
     setMicLevel(0);
     setMicSecondsLeft(0);
   }, []);
+
+  useEffect(() => {
+    if (!preferencesOpen || !preferencesTab) return;
+    if (TABS.some((item) => item.id === preferencesTab)) {
+      setTab(preferencesTab as PrefTabId);
+    }
+  }, [preferencesOpen, preferencesTab]);
 
   useEffect(() => {
     if (!preferencesOpen) {
@@ -1358,17 +1366,38 @@ export function PreferencesModal() {
               <>
                 <div className="surface-card" style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
                   <div>
-                    <div style={{ fontWeight: 600, fontSize: 13 }}>Game presence visibility</div>
+                    <div style={{ fontWeight: 600, fontSize: 13 }}>Game rich presence</div>
                     <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>
-                      Choose who can see the game and lobby you are currently playing.
+                      Show the game and console or emulator you are playing on your online status. Enabled for everyone by default — switch to Friends only or opt out below.
                     </div>
                   </div>
+                  <label style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 12.5, cursor: 'pointer' }}>
+                    <input
+                      type="checkbox"
+                      aria-label="Show current game in rich presence"
+                      checked={gameAudience !== 'nobody'}
+                      onChange={async (e) => {
+                        const next: GameAudience = e.target.checked ? 'community' : 'nobody';
+                        try {
+                          await setGameAudience(next);
+                          notifyOk(
+                            next === 'nobody'
+                              ? 'Game rich presence opted out.'
+                              : 'Game rich presence enabled for everyone.',
+                          );
+                        } catch (err) {
+                          notifyErr(err);
+                        }
+                      }}
+                    />
+                    <span>Show current game on my online status</span>
+                  </label>
                   <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
                     {(
                       [
-                        { id: 'friends', label: 'Friends' },
-                        { id: 'community', label: 'Community' },
-                        { id: 'nobody', label: 'Nobody' },
+                        { id: 'community', label: 'Everyone' },
+                        { id: 'friends', label: 'Friends only' },
+                        { id: 'nobody', label: 'Nobody (Opt out)' },
                       ] as Array<{ id: GameAudience; label: string }>
                     ).map((opt) => (
                       <button

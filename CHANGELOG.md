@@ -11,6 +11,18 @@
 Generated from git history on 2026-09-15. `git log` stays the source
 of truth; this file is the readable summary.
 
+## v0.40.0 — 2026-12-17
+
+**OpenPak Community v0.40.0** ships across desktop, web, **Android**, and **iOS** with categorized Rewards Shop browsing, cross-device channel sync, unread message count badges, and streamlined game presence.
+
+- **Categorized Rewards shop & per-game shelves:** Top-level **Profile & App** (`Badges`, `Profile Icons`, `Themes`) and **Games** categories (with each game such as `Don't Starve Together`, `Fall Guys`, and `Stumble Guys` as its own top-level category), subcategory drill-downs (icon packs, theme collections, game item slots, and 16 DST thematic collections), rarity chips, 24-per-page pagination, breadcrumb navigation, and live search/affordable filters.
+- **Cross-device channel sync & subscriber rosters:** Added game and platform channels sync via `PUT /me/community/channels` across desktop, mobile, and web, and game/platform channels filter their member list to channel subscribers plus staff.
+- **Unread count badges & white active highlight:** Channels, DMs, Updates, OpenVerse communities, and Staff show exact numeric unread message count badges (`1`–`99+`) and highlight in crisp white (with high-contrast light-theme support).
+- **Streamlined Members sidebar & rich game presence:** Online rows show icon-free `Game (Console/Emulator)` labels (including `LemoNX`) linking directly to each game's OpenVerse channel, rich-presence visibility includes an opt-out under **Preferences → Privacy & Presence**, and the redundant top `Activity` card list is removed.
+- **All-platform packages:** Linux x64/ARM64 (`.AppImage`, `.deb`, `.tar.gz`), Windows x64/ARM64 (`.exe`, `.zip`), macOS Intel/Apple Silicon (`.dmg`, `.zip`), shared web bundle, signed Android APK (`versionCode` `14000`), and unsigned arm64 iOS `.ipa`.
+
+[App guide](https://docs.openpak.org/players/app/) · [Desktop updates](https://docs.openpak.org/players/friends/#desktop-release-updates)
+
 ## v0.39.0 — 2026-12-16
 
 **OpenPak Community** now unifies desktop, web, **Android**, and **iOS** on one React and TypeScript frontend via Electron and Capacitor, replacing the Flutter Android release while preserving in-place upgrades.

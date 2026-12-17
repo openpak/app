@@ -469,6 +469,7 @@ export function ChannelView({ channelName }: ChannelViewProps) {
     prefs,
     setProfilePopover,
     refreshCommunity,
+    clearChannelUnread,
     toggleSubscribedPlatform,
     subscribeLive,
   } = useApp();
@@ -477,6 +478,8 @@ export function ChannelView({ channelName }: ChannelViewProps) {
     () => channels.find((c) => c.name === channelName),
     [channels, channelName],
   );
+  const channelMetaRef = useRef<CommunityChannel | undefined>(undefined);
+  channelMetaRef.current = channelMeta;
 
   const platformSlug =
     channelName === 'wiiu' ? 'wii-u' : channelName === 'xbox360' ? 'xbox-360' : channelName;
@@ -661,16 +664,23 @@ export function ChannelView({ channelName }: ChannelViewProps) {
             client.getNews().catch(() => ({ items: [], rules: null })),
           ]);
           if (seq !== loadSeqRef.current) return;
+          const sorted = [...(communityData.posts ?? [])].sort((a, b) => Number(a.id) - Number(b.id));
           setSnap(communityData);
-          setPosts(
-            [...(communityData.posts ?? [])].sort((a, b) => Number(a.id) - Number(b.id)),
-          );
+          setPosts(sorted);
           setNewsItems(Array.isArray(newsData?.items) ? newsData.items : []);
           setRulesDoc(newsData?.rules && typeof newsData.rules === 'object' ? newsData.rules : null);
 
           const ch = communityData.channels?.find((c) => c.name === channelName);
-          if (ch?.unread) {
-            client.community({ action: 'read', channel: channelName, post: 0 }).then(() => refreshCommunity()).catch(() => {});
+          if (ch?.unread || (ch?.unread_count ?? 0) > 0) {
+            clearChannelUnread(channelName);
+            client
+              .community({
+                action: 'read',
+                channel: channelName,
+                post: sorted[sorted.length - 1]?.id ?? 0,
+              })
+              .then(() => refreshCommunity())
+              .catch(() => {});
           }
         } else if (mode === 'verse') {
           const cmd: Record<string, unknown> = {
@@ -682,6 +692,13 @@ export function ChannelView({ channelName }: ChannelViewProps) {
           const data = await client.verse(cmd);
           if (seq !== loadSeqRef.current) return;
           setVerseFeed(data);
+          if (versePage <= 1 && !opts.background) {
+            const cur = channelMetaRef.current;
+            if (cur?.unread || (cur?.unread_count ?? 0) > 0) {
+              clearChannelUnread(channelName);
+              void refreshCommunity();
+            }
+          }
         } else {
           const cmd: Record<string, unknown> = {
             action: 'list',
@@ -706,12 +723,13 @@ export function ChannelView({ channelName }: ChannelViewProps) {
           const ch = data.channels?.find((c) => c.name === channelName);
           const maxId = sorted[sorted.length - 1]?.id ?? 0;
           if (
-            ch?.unread &&
-            maxId > readThroughRef.current &&
+            (ch?.unread || (ch?.unread_count ?? 0) > 0) &&
+            (maxId > readThroughRef.current || maxId === 0) &&
             isNearBottomRef.current &&
             document.visibilityState === 'visible'
           ) {
             readThroughRef.current = maxId;
+            clearChannelUnread(channelName);
             client
               .community({ action: 'read', channel: channelName, post: maxId })
               .then(() => refreshCommunity())
@@ -731,7 +749,7 @@ export function ChannelView({ channelName }: ChannelViewProps) {
         }
       }
     },
-    [channelName, client, mode, refreshCommunity, versePage, verseSort, verseThread],
+    [channelName, clearChannelUnread, client, mode, refreshCommunity, versePage, verseSort, verseThread],
   );
 
   useEffect(() => {

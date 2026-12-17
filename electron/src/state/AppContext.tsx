@@ -56,6 +56,29 @@ const DEMO_DEFAULT_PREFS: LayoutPreferences = {
   subscribedPlatforms: ['switch', 'wii-u'],
 };
 
+function normalizeGameIds(list: number[]): number[] {
+  const out: number[] = [];
+  for (const raw of list) {
+    if (Number.isInteger(raw) && raw > 0 && !out.includes(raw)) {
+      out.push(raw);
+    }
+  }
+  return out;
+}
+
+function normalizePlatformSlugs(list: string[]): string[] {
+  const out: string[] = [];
+  for (const raw of list) {
+    const trimmed = (raw || '').trim().toLowerCase();
+    const slug =
+      trimmed === 'wiiu' ? 'wii-u' : trimmed === 'xbox360' || trimmed === 'x360' ? 'xbox-360' : trimmed;
+    if (slug && !out.includes(slug)) {
+      out.push(slug);
+    }
+  }
+  return out;
+}
+
 const IDLE_TIMEOUT_MS = 5 * 60 * 1000;
 
 export interface ProfilePopoverTarget {
@@ -83,6 +106,7 @@ export interface AppContextValue {
   lang: ResolvedLanguage;
   t: (key: TranslationKey) => string;
   channels: CommunityChannel[];
+  gameUnreads: Record<number, number>;
   roles: string[];
   snapshot: CommunitySnapshot | null;
   catalogue: CatalogueGame[];
@@ -120,6 +144,8 @@ export interface AppContextValue {
   setQuickSwitcherOpen: (open: boolean) => void;
   preferencesOpen: boolean;
   setPreferencesOpen: (open: boolean) => void;
+  preferencesTab: string | null;
+  openPreferences: (tab?: string) => void;
   cataloguePickerMode: 'games' | 'platforms' | null;
   setCataloguePickerMode: (mode: 'games' | 'platforms' | null) => void;
   mobileDrawerOpen: boolean;
@@ -134,6 +160,8 @@ export interface AppContextValue {
   setGameAudience: (audience: GameAudience) => Promise<void>;
   refreshAll: () => Promise<void>;
   refreshCommunity: (channel?: string) => Promise<void>;
+  clearChannelUnread: (channelName: string) => void;
+  clearGameUnread: (gameId: number) => void;
   refreshFriends: () => Promise<void>;
   refreshInvitations: () => Promise<void>;
   refreshDmsAndGroups: () => Promise<void>;
@@ -162,6 +190,7 @@ export function AppProvider({
 
   const [snapshot, setSnapshot] = useState<CommunitySnapshot | null>(null);
   const [channels, setChannels] = useState<CommunityChannel[]>([]);
+  const [gameUnreads, setGameUnreads] = useState<Record<number, number>>({});
   const [roles, setRoles] = useState<string[]>([]);
   const [catalogue, setCatalogue] = useState<CatalogueGame[]>([]);
   const [friends, setFriends] = useState<Friend[]>([]);
@@ -188,14 +217,25 @@ export function AppProvider({
   const [members, setMembers] = useState<CommunityMember[]>([]);
 
   const [presenceMode, setPresenceMode] = useState<PresenceMode>('online');
-  const [gameAudience, setGameAudienceState] = useState<GameAudience>('friends');
+  const [gameAudience, setGameAudienceState] = useState<GameAudience>('community');
   const [isIdle, setIsIdle] = useState(false);
   const [typingPeers, setTypingPeers] = useState<Record<string, number>>({});
   const [activeRoomCount, setActiveRoomCount] = useState(0);
 
   const [profilePopover, setProfilePopover] = useState<ProfilePopoverTarget | null>(null);
   const [quickSwitcherOpen, setQuickSwitcherOpen] = useState(false);
-  const [preferencesOpen, setPreferencesOpen] = useState(false);
+  const [preferencesOpen, setPreferencesOpenState] = useState(false);
+  const [preferencesTab, setPreferencesTab] = useState<string | null>(null);
+
+  const setPreferencesOpen = useCallback((open: boolean) => {
+    setPreferencesOpenState(open);
+    if (!open) setPreferencesTab(null);
+  }, []);
+
+  const openPreferences = useCallback((tab?: string) => {
+    setPreferencesTab(tab ?? null);
+    setPreferencesOpenState(true);
+  }, []);
   const [cataloguePickerMode, setCataloguePickerMode] = useState<'games' | 'platforms' | null>(null);
   const [mobileDrawerOpen, setMobileDrawerOpen] = useState(false);
   const [incomingRing, setIncomingRing] = useState<{ code: string; receivedAt: number } | null>(null);
@@ -209,12 +249,20 @@ export function AppProvider({
   idleRef.current = isIdle;
   const presenceModeRef = useRef<PresenceMode>('online');
   presenceModeRef.current = presenceMode;
+  const prefsRef = useRef<LayoutPreferences>(isDemo ? DEMO_DEFAULT_PREFS : DEFAULT_PREFS);
+  prefsRef.current = prefs;
+  const channelPrefsSeqRef = useRef(0);
   const prevUnreadRef = useRef(0);
 
   const handleUnauthorized = useCallback(() => {
     liveRef.current?.stop();
+    channelPrefsSeqRef.current += 1;
+    accountRef.current = null;
+    prefsRef.current = { ...prefsRef.current, subscribedGames: [], subscribedPlatforms: [] };
+    setPrefs((prev) => ({ ...prev, subscribedGames: [], subscribedPlatforms: [] }));
     setAccount(null);
     setChannels([]);
+    setGameUnreads({});
     setSnapshot(null);
     setFriends([]);
     setDmConversations([]);
@@ -260,8 +308,11 @@ export function AppProvider({
   }, [equippedTheme, lang, prefs.theme, previewTheme]);
 
   const updatePrefs = useCallback((patch: Partial<LayoutPreferences>) => {
+    const immediate = { ...prefsRef.current, ...patch };
+    prefsRef.current = immediate;
     setPrefs((prev) => {
       const next = { ...prev, ...patch };
+      prefsRef.current = next;
       const uid = accountRef.current?.account_id;
       if (uid) {
         void platformBridge.setPrefs(`layout.${uid}`, next);
@@ -270,14 +321,13 @@ export function AppProvider({
     });
   }, []);
 
-  const loadAccountPrefs = useCallback(async (uid: string) => {
+  const loadAccountPrefs = useCallback(async (uid: string): Promise<LayoutPreferences> => {
     const base = isDemo ? DEMO_DEFAULT_PREFS : DEFAULT_PREFS;
     const saved = await platformBridge.getPrefs<Partial<LayoutPreferences>>(`layout.${uid}`);
-    if (saved) {
-      setPrefs({ ...base, ...saved });
-    } else {
-      setPrefs(base);
-    }
+    const next = saved ? { ...base, ...saved } : base;
+    prefsRef.current = next;
+    setPrefs(next);
+    return next;
   }, [isDemo]);
 
   const refreshCommunity = useCallback(
@@ -286,6 +336,19 @@ export function AppProvider({
         const snap = await client.community({ action: 'list', ...(channel ? { channel } : {}) });
         setSnapshot(snap);
         if (Array.isArray(snap.channels)) setChannels(snap.channels);
+        if (snap.game_unreads && typeof snap.game_unreads === 'object') {
+          const parsed: Record<number, number> = {};
+          for (const [k, v] of Object.entries(snap.game_unreads)) {
+            const id = Number(k);
+            const count = Number(v);
+            if (Number.isInteger(id) && id > 0 && Number.isFinite(count) && count > 0) {
+              parsed[id] = Math.trunc(count);
+            }
+          }
+          setGameUnreads(parsed);
+        } else {
+          setGameUnreads({});
+        }
         if (Array.isArray(snap.roles)) setRoles(snap.roles);
       } catch {
         // Community pilot may be unavailable for some accounts
@@ -293,6 +356,25 @@ export function AppProvider({
     },
     [client],
   );
+
+  const clearChannelUnread = useCallback((channelName: string) => {
+    const target = channelName.trim().toLowerCase();
+    if (!target) return;
+    setChannels((prev) =>
+      prev.map((c) =>
+        c.name.toLowerCase() === target ? { ...c, unread: false, unread_count: 0 } : c,
+      ),
+    );
+  }, []);
+
+  const clearGameUnread = useCallback((gameId: number) => {
+    setGameUnreads((prev) => {
+      if (!(gameId in prev)) return prev;
+      const next = { ...prev };
+      delete next[gameId];
+      return next;
+    });
+  }, []);
 
   const refreshFriends = useCallback(async () => {
     try {
@@ -400,14 +482,59 @@ export function AppProvider({
     }
   }, [client, syncRewardsSnapshot]);
 
+  const persistChannelPrefs = useCallback(
+    async (games: number[], platforms: string[]) => {
+      const seq = ++channelPrefsSeqRef.current;
+      try {
+        const saved = await client.saveChannelPrefs({ games, platforms });
+        if (seq !== channelPrefsSeqRef.current || !accountRef.current) return;
+        updatePrefs({
+          subscribedGames: normalizeGameIds(saved.games ?? []),
+          subscribedPlatforms: normalizePlatformSlugs(saved.platforms ?? []),
+        });
+      } catch {
+        // Keep optimistic local preferences until the next server sync.
+      }
+    },
+    [client, updatePrefs],
+  );
+
+  const syncChannelPrefs = useCallback(
+    async (seedLocal?: { games: number[]; platforms: string[] }) => {
+      const seq = channelPrefsSeqRef.current;
+      try {
+        const remote = await client.getChannelPrefs();
+        if (seq !== channelPrefsSeqRef.current || !accountRef.current) return;
+        if (remote.saved) {
+          updatePrefs({
+            subscribedGames: normalizeGameIds(remote.games ?? []),
+            subscribedPlatforms: normalizePlatformSlugs(remote.platforms ?? []),
+          });
+          return;
+        }
+        const seedGames = normalizeGameIds(seedLocal?.games ?? []);
+        const seedPlatforms = normalizePlatformSlugs(seedLocal?.platforms ?? []);
+        if (seedGames.length > 0 || seedPlatforms.length > 0) {
+          void persistChannelPrefs(seedGames, seedPlatforms);
+        }
+      } catch {
+        // Ignore transient sync errors so offline/cached sidebar state stays usable.
+      }
+    },
+    [client, persistChannelPrefs, updatePrefs],
+  );
+
   const refreshAllInternal = useCallback(
-    async (includeMe: boolean) => {
+    async (includeMe: boolean, syncChannels = true) => {
       await Promise.all([
         includeMe && client.token
           ? client
               .getMe()
               .then((me) => {
-                if (client.token) setAccount(me);
+                if (client.token) {
+                  accountRef.current = me;
+                  setAccount(me);
+                }
               })
               .catch(() => {})
           : Promise.resolve(),
@@ -420,6 +547,7 @@ export function AppProvider({
         refreshLobbyCount(),
         refreshTheme(),
         refreshRewards(),
+        syncChannels ? syncChannelPrefs() : Promise.resolve(),
         client
           .getCatalogue()
           .then((res) => setCatalogue(res.items ?? []))
@@ -437,6 +565,7 @@ export function AppProvider({
       refreshPresence,
       refreshRewards,
       refreshTheme,
+      syncChannelPrefs,
     ],
   );
 
@@ -446,11 +575,18 @@ export function AppProvider({
     async (token: string) => {
       client.setToken(token);
       const me = await client.getMe();
+      accountRef.current = me;
       setAccount(me);
-      await loadAccountPrefs(me.account_id);
-      await refreshAllInternal(false);
+      const loaded = await loadAccountPrefs(me.account_id);
+      await Promise.all([
+        refreshAllInternal(false, false),
+        syncChannelPrefs({
+          games: loaded.subscribedGames,
+          platforms: loaded.subscribedPlatforms,
+        }),
+      ]);
     },
-    [client, loadAccountPrefs, refreshAllInternal],
+    [client, loadAccountPrefs, refreshAllInternal, syncChannelPrefs],
   );
 
   // Initial boot
@@ -503,7 +639,11 @@ export function AppProvider({
           void refreshAll();
           break;
         case 'channel':
+        case 'verse':
           void refreshCommunity();
+          break;
+        case 'channel-prefs':
+          void syncChannelPrefs();
           break;
         case 'dm':
         case 'groups':
@@ -541,6 +681,7 @@ export function AppProvider({
     refreshDmsAndGroups,
     refreshFriends,
     refreshMentions,
+    syncChannelPrefs,
   ]);
 
   // Expire typing indicators
@@ -584,7 +725,10 @@ export function AppProvider({
     for (const ev of events) window.addEventListener(ev, resetIdle, { passive: true });
     const heartbeat = window.setInterval(() => {
       void refreshPresence();
-      if (document.visibilityState === 'visible') void refreshFriends();
+      if (document.visibilityState === 'visible') {
+        void refreshFriends();
+        void refreshCommunity();
+      }
     }, 35000);
     const lobbyPulse = window.setInterval(() => {
       if (document.visibilityState === 'visible') void refreshLobbyCount();
@@ -596,7 +740,7 @@ export function AppProvider({
       window.clearInterval(heartbeat);
       window.clearInterval(lobbyPulse);
     };
-  }, [accountId, refreshFriends, refreshLobbyCount, refreshPresence]);
+  }, [accountId, refreshCommunity, refreshFriends, refreshLobbyCount, refreshPresence]);
 
   // Global keyboard shortcuts (Ctrl/Cmd+K quick switcher, Escape modals)
   useEffect(() => {
@@ -622,10 +766,18 @@ export function AppProvider({
     return dmCount + groupCount;
   }, [dmConversations, groups]);
 
-  const channelUnreadTotal = useMemo(
-    () => channels.filter((c) => c.unread && !c.muted).length,
-    [channels],
-  );
+  const channelUnreadTotal = useMemo(() => {
+    const chanCount = channels.reduce((sum, c) => {
+      if (c.muted) return sum;
+      if (typeof c.unread_count === 'number' && c.unread_count > 0) return sum + c.unread_count;
+      return sum + (c.unread ? 1 : 0);
+    }, 0);
+    const gameCount = Object.values(gameUnreads).reduce(
+      (sum, n) => sum + (Number.isFinite(n) && n > 0 ? n : 0),
+      0,
+    );
+    return chanCount + gameCount;
+  }, [channels, gameUnreads]);
 
   const mentionUnreadTotal = useMemo(
     () => mentions.filter((m) => !m.seen).length,
@@ -649,6 +801,8 @@ export function AppProvider({
 
   // Tray actions from Electron main process
   const markAllRead = useCallback(async () => {
+    setChannels((prev) => prev.map((c) => ({ ...c, unread: false, unread_count: 0 })));
+    setGameUnreads({});
     await Promise.allSettled([
       client.community({ action: 'read_all' }),
       ...dmConversations
@@ -711,10 +865,15 @@ export function AppProvider({
 
   const signOut = useCallback(async () => {
     liveRef.current?.stop();
+    channelPrefsSeqRef.current += 1;
+    accountRef.current = null;
+    prefsRef.current = { ...prefsRef.current, subscribedGames: [], subscribedPlatforms: [] };
+    setPrefs((prev) => ({ ...prev, subscribedGames: [], subscribedPlatforms: [] }));
     await client.logout();
     await platformBridge.clearToken();
     setAccount(null);
     setChannels([]);
+    setGameUnreads({});
     setSnapshot(null);
     setFriends([]);
     setDmConversations([]);
@@ -742,28 +901,33 @@ export function AppProvider({
 
   const toggleSubscribedGame = useCallback(
     (gameId: number) => {
-      updatePrefs({
-        subscribedGames: prefs.subscribedGames.includes(gameId)
-          ? prefs.subscribedGames.filter((id) => id !== gameId)
-          : [...prefs.subscribedGames, gameId],
+      const currentGames = normalizeGameIds(prefsRef.current.subscribedGames);
+      const currentPlatforms = normalizePlatformSlugs(prefsRef.current.subscribedPlatforms);
+      const adding = !currentGames.includes(gameId);
+      const nextGames = adding
+        ? [...currentGames, gameId]
+        : currentGames.filter((id) => id !== gameId);
+      updatePrefs({ subscribedGames: nextGames });
+      void persistChannelPrefs(nextGames, currentPlatforms).then(() => {
+        if (adding) return refreshCommunity();
       });
     },
-    [prefs.subscribedGames, updatePrefs],
+    [persistChannelPrefs, refreshCommunity, updatePrefs],
   );
 
   const toggleSubscribedPlatform = useCallback(
     (slug: string) => {
-      const canonical = slug === 'wiiu' ? 'wii-u' : slug === 'xbox360' ? 'xbox-360' : slug;
-      const normalized = prefs.subscribedPlatforms
-        .map((s) => (s === 'wiiu' ? 'wii-u' : s === 'xbox360' ? 'xbox-360' : s))
-        .filter((s, idx, arr) => arr.indexOf(s) === idx);
-      updatePrefs({
-        subscribedPlatforms: normalized.includes(canonical)
-          ? normalized.filter((s) => s !== canonical)
-          : [...normalized, canonical],
-      });
+      const [canonical] = normalizePlatformSlugs([slug]);
+      if (!canonical) return;
+      const currentGames = normalizeGameIds(prefsRef.current.subscribedGames);
+      const currentPlatforms = normalizePlatformSlugs(prefsRef.current.subscribedPlatforms);
+      const nextPlatforms = currentPlatforms.includes(canonical)
+        ? currentPlatforms.filter((s) => s !== canonical)
+        : [...currentPlatforms, canonical];
+      updatePrefs({ subscribedPlatforms: nextPlatforms });
+      void persistChannelPrefs(currentGames, nextPlatforms);
     },
-    [prefs.subscribedPlatforms, updatePrefs],
+    [persistChannelPrefs, updatePrefs],
   );
 
   const subscribeLive = useCallback((fn: (ev: LiveEvent) => void) => {
@@ -799,6 +963,7 @@ export function AppProvider({
     lang,
     t,
     channels,
+    gameUnreads,
     roles,
     snapshot,
     catalogue,
@@ -836,6 +1001,8 @@ export function AppProvider({
     setQuickSwitcherOpen,
     preferencesOpen,
     setPreferencesOpen,
+    preferencesTab,
+    openPreferences,
     cataloguePickerMode,
     setCataloguePickerMode,
     mobileDrawerOpen,
@@ -850,6 +1017,8 @@ export function AppProvider({
     setGameAudience,
     refreshAll,
     refreshCommunity,
+    clearChannelUnread,
+    clearGameUnread,
     refreshFriends,
     refreshInvitations,
     refreshDmsAndGroups,

@@ -119,6 +119,11 @@ describe('Avatar presets and purchased profile icons', () => {
     fireEvent.click(screen.getByRole('tab', { name: /Shop/i }));
 
     await waitFor(() => {
+      expect(screen.getByRole('button', { name: /Profile Icons/i })).toBeInTheDocument();
+    });
+    fireEvent.click(screen.getByRole('button', { name: /Profile Icons/i }));
+
+    await waitFor(() => {
       expect(screen.getByText('Star Pilot')).toBeInTheDocument();
     });
 

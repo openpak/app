@@ -203,6 +203,9 @@ export function OpenVerseView({ gameId }: { gameId: number }) {
     booting,
     catalogue,
     prefs,
+    gameUnreads,
+    clearGameUnread,
+    refreshCommunity,
     friends,
     members,
     toggleSubscribedGame,
@@ -264,6 +267,8 @@ export function OpenVerseView({ gameId }: { gameId: number }) {
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const composerRef = useRef<HTMLTextAreaElement | null>(null);
   const reqSeqRef = useRef(0);
+  const gameUnreadRef = useRef(0);
+  gameUnreadRef.current = gameUnreads[gameId] ?? 0;
 
   // Sync draft when switching game or thread
   useEffect(() => {
@@ -452,6 +457,10 @@ export function OpenVerseView({ gameId }: { gameId: number }) {
         if (seq !== reqSeqRef.current) return;
         setFeed(data);
         setError(null);
+        if (page <= 1 && !background && gameUnreadRef.current > 0) {
+          clearGameUnread(gameId);
+          void refreshCommunity();
+        }
       } catch (err: any) {
         if (seq !== reqSeqRef.current) return;
         if (!background) {
@@ -468,7 +477,7 @@ export function OpenVerseView({ gameId }: { gameId: number }) {
         }
       }
     },
-    [booting, client, gameId, hasVerseCommunity, page, sort, threadId],
+    [booting, clearGameUnread, client, gameId, hasVerseCommunity, page, refreshCommunity, sort, threadId],
   );
 
   useEffect(() => {
