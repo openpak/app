@@ -1929,7 +1929,7 @@ export function PreferencesModal() {
                       className="btn btn-sm"
                       onClick={() => {
                         setPreferencesOpen(false);
-                        setRoute({ kind: 'rewards' });
+                        setRoute({ kind: 'rewards', tab: 'shop', shopCategory: 'theme' });
                       }}
                     >
                       Browse shop

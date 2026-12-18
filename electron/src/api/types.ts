@@ -910,7 +910,7 @@ export type AppRoute =
   | { kind: 'rules' }
   | { kind: 'status' }
   | { kind: 'saves' }
-  | { kind: 'rewards' }
+  | { kind: 'rewards'; tab?: 'missions' | 'shop' | 'mine' | 'activity' | 'trophies'; shopCategory?: string }
   | { kind: 'mentions' }
   | { kind: 'support' }
   | { kind: 'guides'; slug?: string }

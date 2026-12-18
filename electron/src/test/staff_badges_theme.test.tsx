@@ -221,6 +221,29 @@ describe('Staff alerts, activity logs, channel badges, theme dropdowns, and Pakk
     fireEvent.click(within(nav).getByRole('button', { name: 'Theme selector' }));
     const updatedMenu = await screen.findByRole('menu', { name: 'Theme selector' });
     expect(within(updatedMenu).getByRole('menuitemradio', { name: /Deep Teal/i })).toBeInTheDocument();
+
+    // Clicking "Browse theme shop" from another page opens Shop -> Themes directly
+    fireEvent.click(within(updatedMenu).getByRole('menuitem', { name: /Browse theme shop/i }));
+    await waitFor(() => {
+      expect(screen.getByRole('tab', { name: /Shop/i })).toHaveAttribute('aria-selected', 'true');
+      const tiles = document.querySelectorAll('.rw-tile-title');
+      expect(Array.from(tiles).some((el) => el.textContent === 'Deep Teal')).toBe(true);
+    });
+
+    // Navigate to Rewards -> Missions, then click "Browse theme shop" again
+    fireEvent.click(within(nav).getByRole('button', { name: /^Rewards/i }));
+    fireEvent.click(screen.getByRole('tab', { name: /Missions/i }));
+    await waitFor(() => {
+      expect(screen.getByRole('tab', { name: /Missions/i })).toHaveAttribute('aria-selected', 'true');
+    });
+    fireEvent.click(within(nav).getByRole('button', { name: 'Theme selector' }));
+    const menuFromRewards = await screen.findByRole('menu', { name: 'Theme selector' });
+    fireEvent.click(within(menuFromRewards).getByRole('menuitem', { name: /Browse theme shop/i }));
+    await waitFor(() => {
+      expect(screen.getByRole('tab', { name: /Shop/i })).toHaveAttribute('aria-selected', 'true');
+      const tiles = document.querySelectorAll('.rw-tile-title');
+      expect(Array.from(tiles).some((el) => el.textContent === 'Deep Teal')).toBe(true);
+    });
   });
 
   it('renders PakkaOfficial welcome posts with Pakka badge/avatar and deduplicates Pakka in MembersSidebar', async () => {

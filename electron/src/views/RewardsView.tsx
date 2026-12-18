@@ -107,7 +107,13 @@ function RewardArtwork({
   );
 }
 
-export function RewardsView() {
+export function RewardsView({
+  initialTab,
+  initialShopCategory,
+}: {
+  initialTab?: RewardsTab;
+  initialShopCategory?: string;
+} = {}) {
   const {
     client,
     catalogue,
@@ -119,8 +125,8 @@ export function RewardsView() {
   } = useApp();
   const resolveMediaUrl = (p?: string | null) => client.mediaUrl(p) ?? '';
 
-  const [tab, setTab] = useState<RewardsTab>('missions');
-  const [shopCategory, setShopCategory] = useState<string>('');
+  const [tab, setTab] = useState<RewardsTab>(() => initialTab ?? (initialShopCategory ? 'shop' : 'missions'));
+  const [shopCategory, setShopCategory] = useState<string>(() => initialShopCategory ?? '');
   const [shopSub, setShopSub] = useState<string>('');
   const [shopSlot, setShopSlot] = useState<string>('');
   const [shopRarity, setShopRarity] = useState<string>('');
@@ -253,6 +259,19 @@ export function RewardsView() {
   const scrollShopTop = useCallback(() => {
     scrollRef.current?.scrollTo({ top: 0, behavior: 'smooth' });
   }, []);
+
+  useEffect(() => {
+    if (!initialTab && !initialShopCategory) return;
+    setTab(initialTab ?? 'shop');
+    setShopCategory(initialShopCategory ?? '');
+    setShopSub('');
+    setShopSlot('');
+    setShopRarity('');
+    setShopQuery('');
+    setShopAffordableOnly(false);
+    setShopPage(1);
+    scrollShopTop();
+  }, [initialTab, initialShopCategory, scrollShopTop]);
 
   const shopCategories = useMemo(
     () => buildShopCategories(rewards?.shop ?? [], (p) => client.mediaUrl(p) ?? ''),

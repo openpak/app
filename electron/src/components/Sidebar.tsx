@@ -1166,7 +1166,7 @@ export function Sidebar() {
                   className="popover-item"
                   onClick={() => {
                     setThemeMenuOpen(false);
-                    setRoute({ kind: 'rewards' });
+                    setRoute({ kind: 'rewards', tab: 'shop', shopCategory: 'theme' });
                   }}
                 >
                   <Gift size={14} />

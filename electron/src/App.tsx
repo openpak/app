@@ -45,7 +45,7 @@ function ActiveView() {
     case 'saves':
       return <SavesView />;
     case 'rewards':
-      return <RewardsView />;
+      return <RewardsView initialTab={route.tab} initialShopCategory={route.shopCategory} />;
     case 'mentions':
       return <MentionsView />;
     case 'support':
