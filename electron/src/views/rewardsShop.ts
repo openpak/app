@@ -189,6 +189,17 @@ export function deriveItemPack(
     if (item.id.startsWith('theme-era-')) {
       return { slug: 'console-eras', label: 'Console Eras' };
     }
+    if (
+      item.id.startsWith('theme-game-') ||
+      item.id === 'theme-kart' ||
+      item.id === 'theme-maker' ||
+      item.id === 'theme-splat'
+    ) {
+      return { slug: 'game-palettes', label: 'Game Palettes' };
+    }
+    if (item.id.startsWith('theme-mood-')) {
+      return { slug: 'moods', label: 'Mood & Atmosphere' };
+    }
     return { slug: 'palettes', label: 'OpenPak Palettes' };
   }
   if (item.kind === 'game_cosmetic') {
@@ -207,7 +218,9 @@ export function deriveItemPack(
 function packSortRank(slug: string, label: string): [number, number, string] {
   if (slug === 'classics') return [0, 0, ''];
   if (slug === 'palettes') return [0, 0, label.toLowerCase()];
-  if (slug === 'console-eras') return [0, 1, label.toLowerCase()];
+  if (slug === 'game-palettes') return [0, 1, label.toLowerCase()];
+  if (slug === 'console-eras') return [0, 2, label.toLowerCase()];
+  if (slug === 'moods') return [0, 3, label.toLowerCase()];
   const eraIdx = ERA_PACK_ORDER.findIndex((prefix) => slug.startsWith(prefix));
   if (eraIdx >= 0) return [2, eraIdx, label.toLowerCase()];
   if (slug.includes('-era')) return [2, ERA_PACK_ORDER.length, label.toLowerCase()];

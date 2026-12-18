@@ -160,7 +160,40 @@ function makeRichShopSnapshot(): RewardsSnapshot {
             description: 'Red and blue split.',
             img: '/account/rewards/preview/theme-era-switch',
             wide: true,
-            price: 500,
+            price: 650,
+            affordable: false,
+          },
+          {
+            id: 'theme-kart',
+            kind: 'theme',
+            kind_label: 'Theme',
+            name: 'Kart',
+            description: 'Amber racing.',
+            img: '/account/rewards/preview/theme-kart',
+            wide: true,
+            price: 600,
+            affordable: false,
+          },
+          {
+            id: 'theme-game-island',
+            kind: 'theme',
+            kind_label: 'Theme',
+            name: 'Island Breeze',
+            description: 'Tropical seafoam.',
+            img: '/account/rewards/preview/theme-game-island',
+            wide: true,
+            price: 600,
+            affordable: false,
+          },
+          {
+            id: 'theme-mood-synthwave',
+            kind: 'theme',
+            kind_label: 'Theme',
+            name: 'Synthwave',
+            description: 'Midnight plum.',
+            img: '/account/rewards/preview/theme-mood-synthwave',
+            wide: true,
+            price: 650,
             affordable: false,
           },
         ],
@@ -346,9 +379,30 @@ describe('Rewards Shop categories drill-down', () => {
 
     const themeSubs = await screen.findByLabelText('Themes subcategories');
     expect(within(themeSubs).getByText('OpenPak Palettes')).toBeInTheDocument();
+    expect(within(themeSubs).getByText('Game Palettes')).toBeInTheDocument();
     expect(within(themeSubs).getByText('Console Eras')).toBeInTheDocument();
+    expect(within(themeSubs).getByText('Mood & Atmosphere')).toBeInTheDocument();
 
-    fireEvent.click(within(themeSubs).getByRole('button', { name: /Console Eras/i }));
+    fireEvent.click(within(themeSubs).getByRole('button', { name: /Game Palettes/i }));
+    await waitFor(() => {
+      expect(screen.getByText('Kart')).toBeInTheDocument();
+      expect(screen.getByText('Island Breeze')).toBeInTheDocument();
+      expect(screen.queryByText('Harbor')).not.toBeInTheDocument();
+      expect(screen.queryByText('Synthwave')).not.toBeInTheDocument();
+    });
+
+    fireEvent.click(screen.getByRole('button', { name: /^Themes$/i }));
+    const themeSubsAgain = await screen.findByLabelText('Themes subcategories');
+    fireEvent.click(within(themeSubsAgain).getByRole('button', { name: /Mood & Atmosphere/i }));
+    await waitFor(() => {
+      expect(screen.getByText('Synthwave')).toBeInTheDocument();
+      expect(screen.queryByText('Harbor')).not.toBeInTheDocument();
+      expect(screen.queryByText('Island Breeze')).not.toBeInTheDocument();
+    });
+
+    fireEvent.click(screen.getByRole('button', { name: /^Themes$/i }));
+    const themeSubsThird = await screen.findByLabelText('Themes subcategories');
+    fireEvent.click(within(themeSubsThird).getByRole('button', { name: /Console Eras/i }));
     await waitFor(() => {
       expect(screen.getByText('Switch Era')).toBeInTheDocument();
       expect(screen.queryByText('Harbor')).not.toBeInTheDocument();
