@@ -13,6 +13,7 @@ import {
   LifeBuoy,
   Lock,
   MessageSquare,
+  PlayCircle,
   Radar,
   ScrollText,
   Search,
@@ -108,6 +109,7 @@ export function QuickSwitcher() {
       { id: 'p-rewards', title: 'Rewards', subtitle: 'Missions, shop, activity & trophies', keywords: 'rewards points missions shop activity trophies', icon: <Gift size={15} />, route: { kind: 'rewards' } },
       { id: 'p-mentions', title: 'Mentions', subtitle: 'Mentions inbox', keywords: 'mentions inbox notifications', icon: <AtSign size={15} />, route: { kind: 'mentions' } },
       { id: 'p-support', title: 'Support tickets', subtitle: 'Get private help from staff', keywords: 'support tickets help', icon: <LifeBuoy size={15} />, route: { kind: 'support' } },
+      { id: 'p-guides', title: 'Video guides', subtitle: 'Short tutorials & error fixes in 10 languages', keywords: 'guides videos tutorials install patcher help fix errors rewards 2123 2321 2618', icon: <PlayCircle size={15} />, route: { kind: 'guides' } },
       { id: 'p-voice', title: 'Voice channels', subtitle: 'Voice & video rooms', keywords: 'voice calls audio rooms', icon: <Headphones size={15} />, route: { kind: 'voice' } },
     ];
 

@@ -812,6 +812,7 @@ export type AppRoute =
   | { kind: 'rewards' }
   | { kind: 'mentions' }
   | { kind: 'support' }
+  | { kind: 'guides'; slug?: string }
   | { kind: 'voice' }
   | { kind: 'channel'; channel: string }
   | { kind: 'game'; gameId: number }

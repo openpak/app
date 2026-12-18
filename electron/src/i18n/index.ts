@@ -68,6 +68,7 @@ const en = {
   'sidebar.suggestions': 'Suggestions',
   'sidebar.bugReports': 'Bug reports',
   'sidebar.supportTickets': 'Support tickets',
+  'sidebar.guides': 'Video guides',
 
   // Staff items
   'staff.chat': 'chat',
@@ -145,6 +146,7 @@ const de: TranslationTable = {
   'sidebar.suggestions': 'Vorschläge',
   'sidebar.bugReports': 'Fehlerberichte',
   'sidebar.supportTickets': 'Support-Tickets',
+  'sidebar.guides': 'Video-Guides',
 
   'staff.chat': 'chat',
   'staff.tickets': 'Tickets',
@@ -214,6 +216,7 @@ const es: TranslationTable = {
   'sidebar.suggestions': 'Sugerencias',
   'sidebar.bugReports': 'Reportes de errores',
   'sidebar.supportTickets': 'Tickets de soporte',
+  'sidebar.guides': 'Videoguías',
 
   'staff.chat': 'chat',
   'staff.tickets': 'Tickets',
@@ -283,6 +286,7 @@ const fr: TranslationTable = {
   'sidebar.suggestions': 'Suggestions',
   'sidebar.bugReports': 'Rapports de bugs',
   'sidebar.supportTickets': 'Tickets de support',
+  'sidebar.guides': 'Guides vidéo',
 
   'staff.chat': 'chat',
   'staff.tickets': 'Tickets',
@@ -352,6 +356,7 @@ const it: TranslationTable = {
   'sidebar.suggestions': 'Suggerimenti',
   'sidebar.bugReports': 'Segnalazioni bug',
   'sidebar.supportTickets': 'Ticket di supporto',
+  'sidebar.guides': 'Guide video',
 
   'staff.chat': 'chat',
   'staff.tickets': 'Ticket',
@@ -421,6 +426,7 @@ const pt: TranslationTable = {
   'sidebar.suggestions': 'Sugestões',
   'sidebar.bugReports': 'Relatos de bugs',
   'sidebar.supportTickets': 'Tickets de suporte',
+  'sidebar.guides': 'Guias em vídeo',
 
   'staff.chat': 'chat',
   'staff.tickets': 'Tickets',

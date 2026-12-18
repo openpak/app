@@ -21,6 +21,7 @@ import {
   PanelLeftOpen,
   PhoneIncoming,
   PhoneOff,
+  PlayCircle,
   Radar,
   ScrollText,
   Shield,
@@ -107,6 +108,8 @@ export function AppShell({ children }: { children: ReactNode }) {
         return { icon: <AtSign size={15} />, title: t('header.mentions') };
       case 'support':
         return { icon: <LifeBuoy size={15} />, title: t('sidebar.supportTickets') };
+      case 'guides':
+        return { icon: <PlayCircle size={15} />, title: t('sidebar.guides') };
       case 'voice':
         return { icon: <Headphones size={15} />, title: t('cat.voice') };
       case 'channel': {
@@ -189,6 +192,9 @@ export function AppShell({ children }: { children: ReactNode }) {
             break;
           case 'saves':
             setRoute({ kind: 'saves' });
+            break;
+          case 'guides':
+            setRoute({ kind: 'guides', slug: seg || undefined });
             break;
           case 'profile':
             setPreferencesOpen(true);

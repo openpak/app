@@ -24,6 +24,7 @@ import {
   MicOff,
   Moon,
   PhoneOff,
+  PlayCircle,
   Plus,
   Radar,
   ScrollText,
@@ -630,6 +631,15 @@ export function Sidebar() {
           </div>
           {(!isSectionCollapsed('troubleshooting') || collapsed) && (
             <>
+              <button
+                type="button"
+                className={`app-nav-item${route.kind === 'guides' ? ' is-active' : ''}`}
+                onClick={() => setRoute({ kind: 'guides' })}
+                title={t('sidebar.guides')}
+              >
+                <span className="app-nav-item-icon"><PlayCircle size={15} /></span>
+                <span className="app-nav-item-label">{t('sidebar.guides')}</span>
+              </button>
               {troubleshootingChannels.map((ch) => {
                 const active = route.kind === 'channel' && route.channel === ch.name;
                 const unreadCount = unreadCountOf(ch);

@@ -16,6 +16,7 @@ import { NetworkStatusView } from './views/NetworkStatusView';
 import { VoiceView } from './views/VoiceView';
 import { StaffView } from './views/StaffView';
 import { SupportTicketsView } from './views/SupportTicketsView';
+import { GuidesView } from './views/GuidesView';
 import { SuggestionsForumView } from './views/SuggestionsForumView';
 import { SavesView } from './views/SavesView';
 import { RewardsView } from './views/RewardsView';
@@ -49,6 +50,8 @@ function ActiveView() {
       return <MentionsView />;
     case 'support':
       return <SupportTicketsView />;
+    case 'guides':
+      return <GuidesView initialSlug={route.slug} />;
     case 'voice':
       return <VoiceView />;
     case 'channel':
