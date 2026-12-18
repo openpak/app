@@ -67,12 +67,84 @@ export interface BlockedAccount {
   blocked_at?: string;
 }
 
+export interface StaffModerationAction {
+  at: string;
+  action: string;
+  hours?: number;
+  reason?: string;
+  actor?: string;
+}
+
+export interface StaffLinkedPlatform {
+  namespace: string;
+  link_id: string;
+  public_code?: string;
+  unit?: string;
+}
+
+export interface StaffPlayerInspection {
+  viewer_role: 'admin' | 'moderator' | string;
+  display_name?: string;
+  email?: string;
+  bio?: string;
+  motto?: string;
+  country?: string;
+  birthday?: string;
+  status: string;
+  email_verified?: boolean;
+  two_factor_enabled?: boolean;
+  created_at?: string;
+  erase_after?: string;
+  ban_reason?: string;
+  role?: string;
+  roles?: string[];
+  total_playtime_minutes?: number;
+  presence?: {
+    mode?: PresenceMode | string;
+    status?: string;
+    audience?: GameAudience | string;
+    online?: boolean;
+    platform?: string;
+    client?: string;
+    console?: string;
+    game?: string;
+    since?: string;
+  };
+  linked_platforms?: StaffLinkedPlatform[];
+  rewards?: {
+    balance?: number;
+    frozen?: boolean;
+    badge_count?: number;
+    redemptions_count?: number;
+    equipped_badge?: string;
+  };
+  community?: {
+    account_id?: string;
+    enrolled?: boolean;
+    roles?: string[];
+    restricted?: boolean;
+    muted_until?: string;
+    muted_reason?: string;
+    warnings_count?: number;
+    recent_actions?: StaffModerationAction[];
+  };
+  permissions?: {
+    can_warn?: boolean;
+    can_restrict?: boolean;
+    can_restore_chat?: boolean;
+    can_ban?: boolean;
+    can_unban?: boolean;
+    can_manage_roles?: boolean;
+  };
+}
+
 export interface PlayerCardData {
   account_id?: string;
   handle: string;
   avatar_url?: string;
   relationship: 'self' | 'friends' | 'none' | 'incoming' | 'outgoing' | 'official' | 'blocked' | string;
   recent?: Array<{ game: string; network?: string; minutes: number }>;
+  staff?: StaffPlayerInspection;
 }
 
 export interface CommunityMember {

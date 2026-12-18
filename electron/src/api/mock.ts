@@ -38,6 +38,8 @@ import type {
   SaveStorageStatus,
   SaveUsage,
   StaffLogEvent,
+  StaffModerationAction,
+  StaffPlayerInspection,
   StaffTicketDetail,
   StaffTicketSummary,
   VerseFeed,
@@ -66,6 +68,22 @@ export class DemoOpenPakClient extends OpenPakClient {
   private nextTicketId = 1042;
   private remindedEvents = new Set<string>(['ev-cup-1']);
   private gameUnreads: Record<string, number> = { '42': 3 };
+  private staffRolesByAccount: Record<string, string[]> = {
+    'acc-tobagin': ['admin', 'moderator', 'developer'],
+    'acc-marta': ['moderator'],
+    'acc-kenji': ['developer'],
+  };
+  private staffModState: Record<
+    string,
+    {
+      restricted: boolean;
+      muted_until?: string;
+      muted_reason?: string;
+      banned: boolean;
+      ban_reason?: string;
+      actions: StaffModerationAction[];
+    }
+  > = {};
 
   private account: Account = {
     account_id: 'acc-tobagin',
@@ -1051,32 +1069,146 @@ export class DemoOpenPakClient extends OpenPakClient {
     return { ok: true };
   }
 
-  override async getPlayerCard(peer: string): Promise<PlayerCardData> {
+  override async getPlayerCard(peer: string, opts?: { staffView?: boolean }): Promise<PlayerCardData> {
     if (peer.trim().toLowerCase() === 'pakka') {
       return { account_id: 'pakka', handle: 'Pakka', relationship: 'official', recent: [] };
     }
-    if (peer === this.account.account_id) {
-      return { account_id: peer, handle: this.account.handle, relationship: 'self', recent: [] };
-    }
-    const friend = this.friends.find((f) => f.account_id === peer);
-    if (friend) {
-      return {
-        account_id: peer,
-        handle: friend.handle || friend.display_name || 'player',
-        relationship: 'friends',
-        recent: [
-          { game: friend.title_name || 'Mario Kart 8 Deluxe', network: 'switch', minutes: 145 },
-          { game: 'Splatoon 3', network: 'switch', minutes: 80 },
-        ],
-      };
-    }
     const member = this.members.find((m) => m.account_id === peer);
-    return {
+    const friend = this.friends.find((f) => f.account_id === peer);
+    const isSelf = peer === this.account.account_id;
+    const isBlocked = this.blocked.some((b) => b.account_id === peer);
+    const isIncoming = this.incomingRequests.some((f) => f.account_id === peer);
+    const isOutgoing = this.outgoingRequests.some((f) => f.account_id === peer);
+    const relationship = isSelf
+      ? 'self'
+      : isBlocked
+        ? 'blocked'
+        : friend
+          ? 'friends'
+          : isIncoming
+            ? 'incoming'
+            : isOutgoing
+              ? 'outgoing'
+              : 'none';
+    const handle = isSelf
+      ? this.account.handle
+      : friend?.handle || friend?.display_name || member?.handle || peer.replace(/^acc-/, '');
+    const recent =
+      friend || isSelf || opts?.staffView
+        ? [
+            { game: friend?.title_name || member?.game || 'Mario Kart 8 Deluxe', network: 'switch', minutes: 145 },
+            { game: 'Splatoon 3', network: 'switch', minutes: 80 },
+          ]
+        : [];
+    const viewerRoles = this.staffRolesByAccount[this.account.account_id] ?? [];
+    const isAdmin = viewerRoles.includes('admin');
+    const isMod = viewerRoles.includes('moderator');
+    const card: PlayerCardData = {
       account_id: peer,
-      handle: member?.handle || peer.replace(/^acc-/, ''),
-      relationship: 'none',
-      recent: [],
+      handle,
+      relationship,
+      recent,
     };
+    if (opts?.staffView && (isAdmin || isMod)) {
+      const targetRoles = [
+        ...(this.staffRolesByAccount[peer] ?? (member?.role && member.role !== 'online' ? [member.role] : [])),
+      ];
+      const mod = this.staffModState[peer] ?? { restricted: false, banned: false, actions: [] };
+      const targetIsAdmin = targetRoles.includes('admin');
+      const targetIsMod = targetRoles.includes('moderator');
+      const canAct = !isSelf && !targetIsAdmin && (isAdmin || !targetIsMod);
+      const staff: StaffPlayerInspection = {
+        viewer_role: isAdmin ? 'admin' : 'moderator',
+        display_name: friend?.display_name || handle.charAt(0).toUpperCase() + handle.slice(1),
+        email: isSelf ? this.account.email : `${handle}@openpak.test`,
+        bio: isSelf ? this.account.bio : 'Nintendo online player in OpenPak community.',
+        motto: isSelf ? this.account.motto : 'See you on track',
+        country: isSelf ? this.account.country : 'ES',
+        status: mod.banned ? 'banned' : 'active',
+        email_verified: true,
+        two_factor_enabled: handle === 'marta' || isSelf,
+        created_at: '2026-09-01T12:00:00Z',
+        ban_reason: mod.ban_reason,
+        role: targetRoles[0] || 'member',
+        roles: targetRoles,
+        total_playtime_minutes: recent.reduce((acc, g) => acc + g.minutes, 0),
+        presence: {
+          mode: isSelf ? this.presenceMode : member?.status || 'online',
+          status: member?.status || (friend?.online ? 'online' : 'offline'),
+          audience: isSelf ? this.gameAudience : 'friends',
+          online: Boolean(friend?.online || (member && member.status !== 'offline')),
+          platform: member?.platform || friend?.namespace || 'switch',
+          console: member?.console || 'Switch',
+          game: member?.game || friend?.title_name,
+        },
+        linked_platforms: [
+          { namespace: member?.platform || 'switch', link_id: `nx-${handle}`, public_code: 'SW-1024-8810-4412' },
+        ],
+        rewards: {
+          balance: 180,
+          frozen: false,
+          badge_count: 6,
+          redemptions_count: 8,
+          equipped_badge: 'badge-pioneer-switch',
+        },
+        community: {
+          account_id: peer,
+          enrolled: true,
+          roles: targetRoles,
+          restricted: mod.restricted,
+          muted_until: mod.muted_until,
+          muted_reason: mod.muted_reason,
+          warnings_count: mod.actions.filter((a) => a.action === 'warn').length,
+          recent_actions: mod.actions,
+        },
+        permissions: {
+          can_warn: canAct,
+          can_restrict: canAct,
+          can_restore_chat: canAct && mod.restricted,
+          can_ban: canAct && !mod.banned,
+          can_unban: canAct && mod.banned,
+          can_manage_roles: isAdmin && !isSelf && !targetIsAdmin,
+        },
+      };
+      card.staff = staff;
+    }
+    return card;
+  }
+
+  override async moderatePlayer(
+    peer: string,
+    payload: { action: 'warn' | 'restrict' | 'restore' | 'ban' | 'unban'; reason?: string; hours?: number },
+  ): Promise<PlayerCardData & { ok?: boolean; action?: string }> {
+    const state = (this.staffModState[peer] ||= { restricted: false, banned: false, actions: [] });
+    const reason = (payload.reason || '').trim();
+    if (payload.action === 'restrict') {
+      const hours = payload.hours && payload.hours > 0 ? payload.hours : 24;
+      state.restricted = true;
+      state.muted_until = new Date(Date.now() + hours * 3600 * 1000).toISOString();
+      state.muted_reason = reason || 'Muted by staff';
+    } else if (payload.action === 'restore') {
+      state.restricted = false;
+      state.muted_until = undefined;
+      state.muted_reason = undefined;
+    } else if (payload.action === 'ban') {
+      state.banned = true;
+      state.ban_reason = reason || 'Banned by staff';
+    } else if (payload.action === 'unban') {
+      state.banned = false;
+      state.ban_reason = undefined;
+    }
+    state.actions = [
+      {
+        at: new Date().toISOString(),
+        action: payload.action,
+        hours: payload.hours,
+        reason,
+        actor: this.account.account_id,
+      },
+      ...state.actions,
+    ].slice(0, 12);
+    const updated = await this.getPlayerCard(peer, { staffView: true });
+    return { ...updated, ok: true, action: payload.action };
   }
 
   override async updatePresence(payload: {
@@ -1256,6 +1388,22 @@ export class DemoOpenPakClient extends OpenPakClient {
     }
     if (action === 'remove') {
       this.channelPosts[channel] = (this.channelPosts[channel] ?? []).filter((p) => p.id !== Number(cmd.post));
+    }
+    if ((action === 'grant' || action === 'revoke') && typeof cmd.target === 'string' && typeof cmd.role === 'string') {
+      const targetId = cmd.target;
+      const role = cmd.role.toLowerCase();
+      const existing = this.staffRolesByAccount[targetId] ?? [];
+      if (action === 'grant' && !existing.includes(role)) {
+        this.staffRolesByAccount[targetId] = [...existing, role];
+      } else if (action === 'revoke') {
+        this.staffRolesByAccount[targetId] = existing.filter((r) => r !== role);
+      }
+      const nextPrimary = ['admin', 'moderator', 'developer'].find((r) =>
+        (this.staffRolesByAccount[targetId] ?? []).includes(r),
+      );
+      this.members = this.members.map((m) =>
+        m.account_id === targetId ? { ...m, role: nextPrimary || 'online' } : m,
+      );
     }
 
     return {

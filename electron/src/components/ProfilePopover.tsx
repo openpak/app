@@ -1,15 +1,20 @@
 import { useEffect, useMemo, useState, type FormEvent } from 'react';
 import {
+  AlertTriangle,
   Ban,
   Check,
   Clock,
+  Copy,
   Gamepad2,
   Lock,
   MessageSquare,
+  MessageSquareOff,
   MoreHorizontal,
   Phone,
   Send,
+  Shield,
   ShieldAlert,
+  ShieldCheck,
   UserCheck,
   UserMinus,
   UserPlus,
@@ -26,6 +31,37 @@ function formatPlaytime(minutes: number): string {
   const m = minutes % 60;
   if (h === 0) return `${m}m`;
   return m === 0 ? `${h}h` : `${h}h ${m}m`;
+}
+
+function formatStaffDate(iso?: string): string {
+  if (!iso) return '—';
+  const dt = new Date(iso);
+  if (Number.isNaN(dt.getTime())) return iso;
+  return dt.toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' });
+}
+
+function formatStaffDateTime(iso?: string): string {
+  if (!iso) return '—';
+  const dt = new Date(iso);
+  if (Number.isNaN(dt.getTime())) return iso;
+  return dt.toLocaleString(undefined, { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' });
+}
+
+function formatModActionVerb(action: string, hours?: number): string {
+  switch (action) {
+    case 'warn':
+      return 'Warned';
+    case 'restrict':
+      return hours && hours > 0 ? `Muted (${hours}h)` : 'Muted';
+    case 'restore':
+      return 'Mute lifted';
+    case 'ban':
+      return 'Account banned';
+    case 'unban':
+      return 'Account unbanned';
+    default:
+      return action;
+  }
 }
 
 function bannerGradient(role?: string, isOfficial?: boolean): string {
@@ -60,22 +96,31 @@ export function ProfilePopover() {
     incomingRequests,
     outgoingRequests,
     blocked,
+    roles,
     profilePopover,
     setProfilePopover,
     setRoute,
     refreshFriends,
     refreshDmsAndGroups,
     refreshRewards,
+    refreshCommunity,
   } = useApp();
   const voice = useVoice();
+
+  const viewerIsStaff = roles.includes('admin') || roles.includes('moderator');
 
   const [card, setCard] = useState<PlayerCardData | null>(null);
   const [loading, setLoading] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [staffNotice, setStaffNotice] = useState<string | null>(null);
   const [confirmAction, setConfirmAction] = useState<'remove' | 'block' | null>(null);
   const [moreOpen, setMoreOpen] = useState(false);
   const [quickMsg, setQuickMsg] = useState('');
+  const [copiedId, setCopiedId] = useState(false);
+  const [modMode, setModMode] = useState<'warn' | 'restrict' | 'restore' | 'ban' | 'unban' | null>(null);
+  const [modReason, setModReason] = useState('');
+  const [modHours, setModHours] = useState<number>(24);
 
   const isBotPopover = Boolean(
     profilePopover &&
@@ -88,31 +133,42 @@ export function ProfilePopover() {
     if (!profilePopover) {
       setCard(null);
       setError(null);
+      setStaffNotice(null);
       setConfirmAction(null);
       setMoreOpen(false);
       setQuickMsg('');
+      setCopiedId(false);
+      setModMode(null);
+      setModReason('');
+      setModHours(24);
       return;
     }
     if (isBotPopover) {
       setCard({ account_id: 'pakka', handle: 'Pakka', relationship: 'official', recent: [] });
       setLoading(false);
       setError(null);
+      setStaffNotice(null);
       setConfirmAction(null);
       setMoreOpen(false);
       setQuickMsg('');
+      setModMode(null);
       return;
     }
     let alive = true;
     setLoading(true);
     setError(null);
+    setStaffNotice(null);
     setConfirmAction(null);
     setMoreOpen(false);
     setQuickMsg('');
+    setCopiedId(false);
+    setModMode(null);
+    setModReason('');
     if (profilePopover.accountId === account?.account_id) {
       void refreshRewards();
     }
     client
-      .getPlayerCard(profilePopover.accountId)
+      .getPlayerCard(profilePopover.accountId, { staffView: viewerIsStaff })
       .then((res) => {
         if (alive) setCard(res);
       })
@@ -125,7 +181,7 @@ export function ProfilePopover() {
     return () => {
       alive = false;
     };
-  }, [account?.account_id, client, isBotPopover, profilePopover, refreshRewards]);
+  }, [account?.account_id, client, isBotPopover, profilePopover, refreshRewards, viewerIsStaff]);
 
   const catalogueByName = useMemo(() => {
     const map = new Map<string, (typeof catalogue)[number]>();
@@ -155,19 +211,110 @@ export function ProfilePopover() {
   const avatarUrl = card?.avatar_url ?? profilePopover.fallbackAvatarUrl;
   const isSelf = derivedRelationship === 'self';
   const isOfficial = derivedRelationship === 'official';
-  const displayName = isOfficial ? 'Pakka' : handle;
+  const staff = isOfficial ? undefined : card?.staff;
+  const hasStaffView = Boolean(staff);
+  const displayName = isOfficial ? 'Pakka' : staff?.display_name?.trim() || handle;
   const atHandle = isOfficial ? 'pakka' : handle.replace(/^@+/, '');
   const isFriend = derivedRelationship === 'friends';
-  const isPrivateProfile = !isSelf && !isOfficial && !isFriend && derivedRelationship !== 'blocked';
-  const recentGames = (card?.recent ?? []).slice(0, 4);
-  const activeGame = profilePopover.game;
+  const isPrivateProfile = !isSelf && !isOfficial && !hasStaffView && !isFriend && derivedRelationship !== 'blocked';
+  const recentGames = (card?.recent ?? []).slice(0, hasStaffView ? 6 : 4);
+  const activeGame = profilePopover.game || staff?.presence?.game;
   const activeCat = activeGame ? catalogueByName.get(normalizeTitleKey(activeGame)) : undefined;
-  const consoleLabel = profilePopover.console || activeCat?.console;
+  const consoleLabel = profilePopover.console || staff?.presence?.console || activeCat?.console;
+  const effectivePresenceStatus =
+    profilePopover.status && profilePopover.status !== 'offline'
+      ? profilePopover.status
+      : staff?.presence?.online
+        ? staff.presence.status || 'online'
+        : profilePopover.status;
   const isLobby = profilePopover.gameActivity === 'lobby';
+  const rawRole = staff?.role && staff.role !== 'member' ? staff.role : profilePopover.role;
   const roleLabel =
-    profilePopover.role && profilePopover.role !== 'member' && profilePopover.role !== 'online'
-      ? profilePopover.role.charAt(0).toUpperCase() + profilePopover.role.slice(1)
+    rawRole && rawRole !== 'member' && rawRole !== 'online'
+      ? rawRole.charAt(0).toUpperCase() + rawRole.slice(1)
       : null;
+
+  const staffPerms = staff?.permissions;
+  const canShowModerationBox = Boolean(
+    staff &&
+      staffPerms &&
+      (staffPerms.can_warn ||
+        staffPerms.can_restrict ||
+        staffPerms.can_restore_chat ||
+        staffPerms.can_ban ||
+        staffPerms.can_unban ||
+        staffPerms.can_manage_roles),
+  );
+  const staffRolesList = staff?.roles ?? staff?.community?.roles ?? [];
+  const staffStatusKind =
+    staff?.status === 'banned' ? 'is-banned' : staff?.community?.restricted ? 'is-muted' : 'is-active';
+  const staffStatusText =
+    staff?.status === 'banned'
+      ? 'Banned'
+      : staff?.community?.restricted
+        ? 'Muted'
+        : staff?.status
+          ? staff.status.charAt(0).toUpperCase() + staff.status.slice(1)
+          : 'Active';
+  const modActions = staff?.community?.recent_actions ?? [];
+
+  const handleCopyAccountId = () => {
+    try {
+      void navigator.clipboard?.writeText(accountId);
+      setCopiedId(true);
+      setTimeout(() => setCopiedId(false), 1800);
+    } catch {
+      // Clipboard may be blocked in tests
+    }
+  };
+
+  const handleModSubmit = async (e: FormEvent) => {
+    e.preventDefault();
+    if (!modMode) return;
+    const reason = modReason.trim();
+    if ((modMode === 'ban' || modMode === 'unban' || modMode === 'warn') && !reason) {
+      setError('Please enter a moderation reason.');
+      return;
+    }
+    setBusy(true);
+    setError(null);
+    setStaffNotice(null);
+    try {
+      const updated = await client.moderatePlayer(accountId, {
+        action: modMode,
+        reason,
+        hours: modMode === 'restrict' ? modHours : undefined,
+      });
+      setCard(updated);
+      setStaffNotice(`${formatModActionVerb(modMode, modMode === 'restrict' ? modHours : undefined)} applied to @${atHandle}.`);
+      setModMode(null);
+      setModReason('');
+      void refreshCommunity();
+    } catch (err: any) {
+      setError(err?.message || 'Moderation action failed');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleRoleToggle = async (role: 'moderator' | 'developer') => {
+    const currentlyHas = staffRolesList.includes(role);
+    const action = currentlyHas ? 'revoke' : 'grant';
+    setBusy(true);
+    setError(null);
+    setStaffNotice(null);
+    try {
+      await client.community({ action, target: accountId, role });
+      const updated = await client.getPlayerCard(accountId, { staffView: true });
+      setCard(updated);
+      setStaffNotice(`${action === 'grant' ? 'Granted' : 'Revoked'} ${role} role for @${atHandle}.`);
+      void refreshCommunity();
+    } catch (err: any) {
+      setError(err?.message || 'Role update failed');
+    } finally {
+      setBusy(false);
+    }
+  };
 
   const runAction = async (fn: () => Promise<void>, nextRelationship?: string) => {
     setBusy(true);
@@ -242,15 +389,27 @@ export function ProfilePopover() {
         if (e.target === e.currentTarget) setProfilePopover(null);
       }}
     >
-      <div className="profile-card" role="dialog" aria-label={`Player profile for @${atHandle}`}>
-        {isPrivateProfile && (
+      <div
+        className={`profile-card${hasStaffView ? ' has-staff-view' : ''}`}
+        role="dialog"
+        aria-label={`Player profile for @${atHandle}`}
+      >
+        {hasStaffView && staff ? (
+          <div className="profile-card-privacy-strip is-staff">
+            <span className="profile-staff-strip-badge">
+              <ShieldCheck size={12} />
+              <span>{staff.viewer_role === 'admin' ? 'Admin View' : 'Moderator View'}</span>
+            </span>
+            <span className={`profile-staff-status ${staffStatusKind}`}>{staffStatusText}</span>
+          </div>
+        ) : isPrivateProfile ? (
           <div className="profile-card-privacy-strip">
             <Lock size={11} />
             <span>Private Profile</span>
           </div>
-        )}
+        ) : null}
 
-        <div className="profile-card-banner" style={{ background: bannerGradient(profilePopover.role, isOfficial) }}>
+        <div className="profile-card-banner" style={{ background: bannerGradient(rawRole, isOfficial) }}>
           <div className="profile-card-banner-actions">
             {!isSelf && !isOfficial && derivedRelationship === 'none' && (
               <button
@@ -352,7 +511,7 @@ export function ProfilePopover() {
               label={displayName}
               url={avatarUrl}
               size={72}
-              status={profilePopover.status}
+              status={effectivePresenceStatus}
               isPakka={isOfficial}
             />
           </div>
@@ -369,7 +528,7 @@ export function ProfilePopover() {
             )}
             {roleLabel && (
               <span className="profile-role-pill">
-                <span className="profile-role-dot" style={{ background: roleDotColor(profilePopover.role) }} />
+                <span className="profile-role-dot" style={{ background: roleDotColor(rawRole) }} />
                 {roleLabel}
               </span>
             )}
@@ -394,6 +553,12 @@ export function ProfilePopover() {
           {error && (
             <div className="profile-card-error" role="alert">
               {error}
+            </div>
+          )}
+
+          {staffNotice && (
+            <div className="profile-staff-notice" role="status">
+              {staffNotice}
             </div>
           )}
 
@@ -525,7 +690,7 @@ export function ProfilePopover() {
 
           {!activeGame &&
             consoleLabel &&
-            ['online', 'away', 'dnd'].includes((profilePopover.status || '').toLowerCase()) && (
+            ['online', 'away', 'dnd'].includes((effectivePresenceStatus || '').toLowerCase()) && (
               <div className="profile-card-box">
                 <div className="profile-card-box-label">Online</div>
                 <div className="profile-playing-live">
@@ -535,9 +700,16 @@ export function ProfilePopover() {
               </div>
             )}
 
-          {(isFriend || isSelf) && (
+          {(isFriend || isSelf || hasStaffView) && (
             <div className="profile-card-box">
-              <div className="profile-card-box-label">Recent Games</div>
+              <div className="profile-staff-box-head">
+                <div className="profile-card-box-label">Recent Games</div>
+                {hasStaffView && typeof staff?.total_playtime_minutes === 'number' && staff.total_playtime_minutes > 0 && (
+                  <span className="badge" style={{ fontSize: 10 }}>
+                    Total {formatPlaytime(staff.total_playtime_minutes)}
+                  </span>
+                )}
+              </div>
               {loading ? (
                 <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>Loading activity…</div>
               ) : recentGames.length === 0 ? (
@@ -576,6 +748,290 @@ export function ProfilePopover() {
                   })}
                 </div>
               )}
+            </div>
+          )}
+
+          {hasStaffView && staff && (
+            <div className="profile-card-box" data-testid="staff-account-info">
+              <div className="profile-staff-box-head">
+                <div className="profile-card-box-label">Account Info (Staff)</div>
+                <button
+                  type="button"
+                  className="profile-staff-copy-id"
+                  onClick={handleCopyAccountId}
+                  title="Copy full account ID"
+                >
+                  <Copy size={10} />
+                  <span>{copiedId ? 'Copied ID' : accountId.length > 18 ? `${accountId.slice(0, 14)}…` : accountId}</span>
+                </button>
+              </div>
+
+              <div className="profile-staff-grid">
+                <div className="profile-staff-field is-full">
+                  <span className="profile-staff-label">Email & Security</span>
+                  <span className="profile-staff-val">
+                    <span>{staff.email || '—'}</span>
+                    <span className={`profile-staff-pill ${staff.email_verified ? 'is-ok' : 'is-warn'}`}>
+                      {staff.email_verified ? 'Verified' : 'Unverified'}
+                    </span>
+                    <span className={`profile-staff-pill ${staff.two_factor_enabled ? 'is-ok' : ''}`}>
+                      {staff.two_factor_enabled ? '2FA On' : '2FA Off'}
+                    </span>
+                  </span>
+                </div>
+
+                {staff.country && (
+                  <div className="profile-staff-field">
+                    <span className="profile-staff-label">Country</span>
+                    <span className="profile-staff-val">{staff.country}</span>
+                  </div>
+                )}
+
+                {staff.created_at && (
+                  <div className="profile-staff-field">
+                    <span className="profile-staff-label">Joined</span>
+                    <span className="profile-staff-val">{formatStaffDate(staff.created_at)}</span>
+                  </div>
+                )}
+
+                {staff.presence && (
+                  <div className="profile-staff-field is-full">
+                    <span className="profile-staff-label">Live Visibility</span>
+                    <span className="profile-staff-val">
+                      <span className="profile-staff-pill">Mode: {staff.presence.mode || staff.presence.status || 'offline'}</span>
+                      {staff.presence.audience && (
+                        <span className="profile-staff-pill">Audience: {staff.presence.audience}</span>
+                      )}
+                      {staff.presence.console && <span className="profile-staff-pill">{staff.presence.console}</span>}
+                    </span>
+                  </div>
+                )}
+
+                {staff.rewards && (
+                  <div className="profile-staff-field is-full">
+                    <span className="profile-staff-label">Rewards</span>
+                    <span className="profile-staff-val">
+                      <span>{staff.rewards.balance ?? 0} pts</span>
+                      <span>· {staff.rewards.badge_count ?? 0} badges</span>
+                      <span>· {staff.rewards.redemptions_count ?? 0} items</span>
+                      {staff.rewards.frozen && <span className="profile-staff-pill is-warn">Frozen</span>}
+                    </span>
+                  </div>
+                )}
+
+                {staff.linked_platforms && staff.linked_platforms.length > 0 && (
+                  <div className="profile-staff-field is-full">
+                    <span className="profile-staff-label">Linked Consoles</span>
+                    <span className="profile-staff-val">
+                      {staff.linked_platforms.map((lp, idx) => (
+                        <span key={`${lp.namespace}-${lp.link_id}-${idx}`} className="profile-staff-pill">
+                          {lp.namespace.toUpperCase()}
+                          {lp.public_code ? ` · ${lp.public_code}` : lp.unit ? ` · ${lp.unit}` : ''}
+                        </span>
+                      ))}
+                    </span>
+                  </div>
+                )}
+
+                {(staff.motto || staff.bio) && (
+                  <div className="profile-staff-field is-full">
+                    <span className="profile-staff-label">Bio & Motto</span>
+                    <span className="profile-staff-val" style={{ color: 'var(--text-secondary)' }}>
+                      {staff.motto ? `“${staff.motto}” ` : ''}
+                      {staff.bio || ''}
+                    </span>
+                  </div>
+                )}
+
+                {staff.ban_reason && (
+                  <div className="profile-staff-field is-full">
+                    <span className="profile-staff-label">Ban Reason</span>
+                    <span className="profile-staff-val" style={{ color: 'var(--danger)' }}>
+                      {staff.ban_reason}
+                    </span>
+                  </div>
+                )}
+              </div>
+            </div>
+          )}
+
+          {canShowModerationBox && staff && staffPerms && (
+            <div className="profile-card-box" data-testid="staff-moderation-box">
+              <div className="profile-staff-box-head">
+                <div className="profile-card-box-label">Moderation</div>
+                {typeof staff.community?.warnings_count === 'number' && staff.community.warnings_count > 0 && (
+                  <span className="profile-staff-pill is-warn">
+                    {staff.community.warnings_count} warning{staff.community.warnings_count === 1 ? '' : 's'}
+                  </span>
+                )}
+              </div>
+
+              <div className="profile-staff-actions">
+                {staffPerms.can_warn && (
+                  <button
+                    type="button"
+                    className={`btn btn-sm ${modMode === 'warn' ? 'btn-primary' : ''}`}
+                    disabled={busy}
+                    onClick={() => {
+                      setError(null);
+                      setModMode(modMode === 'warn' ? null : 'warn');
+                    }}
+                  >
+                    <AlertTriangle size={12} />
+                    Warn
+                  </button>
+                )}
+                {staffPerms.can_restrict && (
+                  <button
+                    type="button"
+                    className={`btn btn-sm ${modMode === 'restrict' ? 'btn-primary' : ''}`}
+                    disabled={busy}
+                    onClick={() => {
+                      setError(null);
+                      setModMode(modMode === 'restrict' ? null : 'restrict');
+                    }}
+                  >
+                    <MessageSquareOff size={12} />
+                    Mute
+                  </button>
+                )}
+                {staffPerms.can_restore_chat && (
+                  <button
+                    type="button"
+                    className={`btn btn-sm ${modMode === 'restore' ? 'btn-primary' : ''}`}
+                    disabled={busy}
+                    onClick={() => {
+                      setError(null);
+                      setModMode(modMode === 'restore' ? null : 'restore');
+                    }}
+                  >
+                    <Check size={12} />
+                    Lift Mute
+                  </button>
+                )}
+                {staffPerms.can_ban && (
+                  <button
+                    type="button"
+                    className={`btn btn-danger btn-sm`}
+                    disabled={busy}
+                    onClick={() => {
+                      setError(null);
+                      setModMode(modMode === 'ban' ? null : 'ban');
+                    }}
+                  >
+                    <Ban size={12} />
+                    Ban
+                  </button>
+                )}
+                {staffPerms.can_unban && (
+                  <button
+                    type="button"
+                    className="btn btn-sm"
+                    disabled={busy}
+                    onClick={() => {
+                      setError(null);
+                      setModMode(modMode === 'unban' ? null : 'unban');
+                    }}
+                  >
+                    <UserCheck size={12} />
+                    Unban
+                  </button>
+                )}
+              </div>
+
+              {modMode && (
+                <form className="profile-staff-form" onSubmit={(e) => void handleModSubmit(e)}>
+                  <div className="profile-staff-form-row">
+                    <span className="profile-staff-label" style={{ flex: 1 }}>
+                      {formatModActionVerb(modMode, modMode === 'restrict' ? modHours : undefined)}
+                    </span>
+                    {modMode === 'restrict' && (
+                      <select
+                        className="input"
+                        style={{ width: 'auto', padding: '4px 8px', fontSize: 11.5 }}
+                        aria-label="Mute duration"
+                        value={modHours}
+                        onChange={(e) => setModHours(Number(e.target.value))}
+                      >
+                        <option value={1}>1 hour</option>
+                        <option value={24}>24 hours</option>
+                        <option value={168}>7 days</option>
+                        <option value={720}>30 days</option>
+                      </select>
+                    )}
+                  </div>
+                  <input
+                    type="text"
+                    className="input"
+                    placeholder="Reason (required for warn/ban/unban)…"
+                    aria-label="Moderation reason"
+                    value={modReason}
+                    disabled={busy}
+                    onChange={(e) => setModReason(e.target.value)}
+                  />
+                  <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 6 }}>
+                    <button type="button" className="btn btn-sm" disabled={busy} onClick={() => setModMode(null)}>
+                      Cancel
+                    </button>
+                    <button
+                      type="submit"
+                      className={`btn btn-sm ${modMode === 'ban' ? 'btn-danger' : 'btn-primary'}`}
+                      disabled={busy}
+                    >
+                      Confirm {modMode === 'restore' ? 'Lift Mute' : modMode.charAt(0).toUpperCase() + modMode.slice(1)}
+                    </button>
+                  </div>
+                </form>
+              )}
+
+              {staffPerms.can_manage_roles && (
+                <div className="profile-staff-roles">
+                  <span className="profile-staff-label" style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}>
+                    <Shield size={11} />
+                    Roles
+                  </span>
+                  <div className="profile-staff-actions">
+                    {(['moderator', 'developer'] as const).map((r) => {
+                      const active = staffRolesList.includes(r);
+                      return (
+                        <button
+                          key={r}
+                          type="button"
+                          className={`btn btn-sm ${active ? 'btn-primary' : ''}`}
+                          disabled={busy}
+                          onClick={() => void handleRoleToggle(r)}
+                        >
+                          {active ? `Revoke ${r}` : `Grant ${r}`}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
+            </div>
+          )}
+
+          {hasStaffView && staff && (staff.community?.restricted || modActions.length > 0) && (
+            <div className="profile-card-box" data-testid="staff-history-box">
+              <div className="profile-card-box-label">Moderation History</div>
+              {staff.community?.restricted && (
+                <div className="profile-staff-pill is-warn" style={{ alignSelf: 'flex-start' }}>
+                  Currently muted
+                  {staff.community.muted_until ? ` until ${formatStaffDateTime(staff.community.muted_until)}` : ''}
+                  {staff.community.muted_reason ? ` · ${staff.community.muted_reason}` : ''}
+                </div>
+              )}
+              <div className="profile-staff-history">
+                {modActions.slice(0, 6).map((act, idx) => (
+                  <div key={`${act.at}-${act.action}-${idx}`} className="profile-staff-history-item">
+                    <div className="profile-staff-history-top">
+                      <span>{formatModActionVerb(act.action, act.hours)}</span>
+                      <span className="profile-staff-history-meta">{formatStaffDateTime(act.at)}</span>
+                    </div>
+                    {act.reason && <div style={{ color: 'var(--text-secondary)' }}>{act.reason}</div>}
+                  </div>
+                ))}
+              </div>
             </div>
           )}
 

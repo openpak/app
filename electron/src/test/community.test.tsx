@@ -117,7 +117,7 @@ describe('OpenPak Community App', () => {
 
     // Right Members sidebar groups members by role
     expect(screen.getByText(/Admin/i)).toBeInTheDocument();
-    expect(screen.getAllByText('@marta').length).toBeGreaterThan(0);
+    expect(screen.getAllByText('marta').length).toBeGreaterThan(0);
   });
 
   it('supports Find players network filters, friend rooms, and zero manual Community groups', async () => {
@@ -150,7 +150,7 @@ describe('OpenPak Community App', () => {
 
     await waitFor(() => expect(screen.getAllByText('Friends').length).toBeGreaterThan(0));
     fireEvent.click(screen.getAllByText('Friends')[0]);
-    await waitFor(() => expect(screen.getAllByText('@marta').length).toBeGreaterThan(0));
+    await waitFor(() => expect(screen.getAllByText('marta').length).toBeGreaterThan(0));
 
     // Switch to DMs, open @marta thread from layered inbox, and send a message
     fireEvent.click(screen.getAllByText('DMs')[0]);

@@ -34,7 +34,7 @@ const KIND_OPTIONS: Array<{ value: FriendCodeKind; label: string; placeholder: s
 
 function friendHandle(item: { handle?: string; display_name?: string }): string {
   const clean = (item.handle || '').trim().replace(/^@+/, '');
-  if (clean) return `@${clean}`;
+  if (clean) return clean;
   const name = (item.display_name || '').trim();
   return name || 'Player';
 }

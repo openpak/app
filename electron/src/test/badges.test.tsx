@@ -135,7 +135,7 @@ describe('Equipped badge synchronization', () => {
     pauseNext = true;
 
     const membersAside = screen.getByRole('complementary', { name: 'Members' });
-    fireEvent.click(within(membersAside).getAllByText('@tobagin')[0]);
+    fireEvent.click(within(membersAside).getAllByText('tobagin')[0]);
 
     const dialog = screen.getByRole('dialog', { name: 'Player profile for @tobagin' });
     expect(within(dialog).getByAltText('Kart Sessions · Bronze')).toHaveAttribute(
@@ -157,7 +157,7 @@ describe('Equipped badge synchronization', () => {
       expect(within(updatedTile).getByRole('button', { name: /^Equip$/i })).toBeInTheDocument();
     });
 
-    fireEvent.click(within(membersAside).getAllByText('@tobagin')[0]);
+    fireEvent.click(within(membersAside).getAllByText('tobagin')[0]);
 
     const dialogAfterUnequip = screen.getByRole('dialog', { name: 'Player profile for @tobagin' });
     expect(dialogAfterUnequip.querySelector('.profile-card-medal')).toBeNull();
@@ -182,7 +182,7 @@ describe('Equipped badge synchronization', () => {
     const callsBefore = getRewardsSpy.mock.calls.length;
 
     const membersAside = screen.getByRole('complementary', { name: 'Members' });
-    fireEvent.click(within(membersAside).getAllByText('@tobagin')[0]);
+    fireEvent.click(within(membersAside).getAllByText('tobagin')[0]);
 
     const dialog = screen.getByRole('dialog', { name: 'Player profile for @tobagin' });
     await waitFor(() => {

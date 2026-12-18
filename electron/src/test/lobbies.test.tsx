@@ -63,7 +63,7 @@ describe('Lobbies room inspection', () => {
     expect(screen.queryByRole('button', { name: /pid:77|Player 4/ })).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: /@drift/ }));
     expect(await screen.findByRole('dialog', { name: 'Player profile for @drift' })).toBeInTheDocument();
-    expect(profile).toHaveBeenCalledWith('racer-b');
+    expect(profile).toHaveBeenCalledWith('racer-b', { staffView: false });
   });
 
   it('keeps inspection available to staff without the snapshot badge', async () => {
@@ -145,7 +145,7 @@ describe('Lobbies room inspection', () => {
     fireEvent.click(screen.getByRole('button', { name: /@racer_max/ }));
     const dialog = await screen.findByRole('dialog', { name: 'Player profile for @racer_max' });
     expect(dialog).toHaveTextContent('Harbor');
-    expect(profile).toHaveBeenCalledWith('acct-mk8');
+    expect(profile).toHaveBeenCalledWith('acct-mk8', { staffView: true });
 
     fireEvent.change(screen.getByRole('searchbox', { name: 'Search active games' }), { target: { value: 'menu_pat' } });
     expect(screen.getByText('0 games · 0 rooms')).toBeInTheDocument();

@@ -81,26 +81,26 @@ describe('Channel-scoped MembersSidebar filtering (games & platforms)', () => {
     const generalBtn = await within(nav).findByText('general');
     fireEvent.click(generalBtn);
     await waitFor(() => {
-      expect(within(membersAside).getAllByText('@nora').length).toBeGreaterThan(0);
-      expect(within(membersAside).getAllByText('@lucas').length).toBeGreaterThan(0);
-      expect(within(membersAside).getByText('@carlos')).toBeInTheDocument();
-      expect(within(membersAside).getByText('@kenji')).toBeInTheDocument();
+      expect(within(membersAside).getAllByText('nora').length).toBeGreaterThan(0);
+      expect(within(membersAside).getAllByText('lucas').length).toBeGreaterThan(0);
+      expect(within(membersAside).getByText('carlos')).toBeInTheDocument();
+      expect(within(membersAside).getByText('kenji')).toBeInTheDocument();
     });
     expect(subSpy).not.toHaveBeenCalled();
 
-    // Switch platform channel keeps staff (@tobagin, @marta, offline @kenji) + Switch subscriber (@nora),
-    // and hides non-subscribers (@lucas, offline @carlos) from Online and Offline.
+    // Switch platform channel keeps staff (tobagin, marta, offline kenji) + Switch subscriber (nora),
+    // and hides non-subscribers (lucas, offline carlos) from Online and Offline.
     const switchBtn = await within(nav).findByText('Nintendo Switch');
     fireEvent.click(switchBtn);
     await waitFor(() => {
       expect(subSpy).toHaveBeenCalledWith({ platform: 'switch' });
-      expect(within(membersAside).queryByText('@lucas')).not.toBeInTheDocument();
-      expect(within(membersAside).queryByText('@carlos')).not.toBeInTheDocument();
+      expect(within(membersAside).queryByText('lucas')).not.toBeInTheDocument();
+      expect(within(membersAside).queryByText('carlos')).not.toBeInTheDocument();
     });
-    expect(within(membersAside).getByText('@tobagin')).toBeInTheDocument();
-    expect(within(membersAside).getAllByText('@marta').length).toBeGreaterThan(0);
-    expect(within(membersAside).getByText('@kenji')).toBeInTheDocument();
-    expect(within(membersAside).getAllByText('@nora').length).toBeGreaterThan(0);
+    expect(within(membersAside).getByText('tobagin')).toBeInTheDocument();
+    expect(within(membersAside).getAllByText('marta').length).toBeGreaterThan(0);
+    expect(within(membersAside).getByText('kenji')).toBeInTheDocument();
+    expect(within(membersAside).getAllByText('nora').length).toBeGreaterThan(0);
   });
 
   it('filters game channel user list to game subscribers plus staff', async () => {
@@ -120,13 +120,13 @@ describe('Channel-scoped MembersSidebar filtering (games & platforms)', () => {
     fireEvent.click(mkBtn);
     await waitFor(() => {
       expect(subSpy).toHaveBeenCalledWith({ game: 29 });
-      expect(within(membersAside).queryByText('@nora')).not.toBeInTheDocument();
-      expect(within(membersAside).queryByText('@carlos')).not.toBeInTheDocument();
+      expect(within(membersAside).queryByText('nora')).not.toBeInTheDocument();
+      expect(within(membersAside).queryByText('carlos')).not.toBeInTheDocument();
     });
-    expect(within(membersAside).getByText('@tobagin')).toBeInTheDocument();
-    expect(within(membersAside).getAllByText('@marta').length).toBeGreaterThan(0);
-    expect(within(membersAside).getByText('@kenji')).toBeInTheDocument();
-    expect(within(membersAside).getAllByText('@lucas').length).toBeGreaterThan(0);
+    expect(within(membersAside).getByText('tobagin')).toBeInTheDocument();
+    expect(within(membersAside).getAllByText('marta').length).toBeGreaterThan(0);
+    expect(within(membersAside).getByText('kenji')).toBeInTheDocument();
+    expect(within(membersAside).getAllByText('lucas').length).toBeGreaterThan(0);
   });
 
   it('removes a non-staff viewer from the channel member list when they unsubscribe while keeping staff', async () => {
@@ -149,8 +149,8 @@ describe('Channel-scoped MembersSidebar filtering (games & platforms)', () => {
     const switchBtn = await within(nav).findByText('Nintendo Switch');
     fireEvent.click(switchBtn);
     await waitFor(() => {
-      expect(within(membersAside).getByText('@tobagin')).toBeInTheDocument();
-      expect(within(membersAside).getAllByText('@nora').length).toBeGreaterThan(0);
+      expect(within(membersAside).getByText('tobagin')).toBeInTheDocument();
+      expect(within(membersAside).getAllByText('nora').length).toBeGreaterThan(0);
     });
 
     // Unsubscribe from Nintendo Switch while viewing #switch (using the open channel toolbar button).
@@ -158,12 +158,12 @@ describe('Channel-scoped MembersSidebar filtering (games & platforms)', () => {
     fireEvent.click(removeChannelBtn);
 
     await waitFor(() => {
-      expect(within(membersAside).queryByText('@tobagin')).not.toBeInTheDocument();
+      expect(within(membersAside).queryByText('tobagin')).not.toBeInTheDocument();
     });
     // Staff and remaining subscribers stay visible.
-    expect(within(membersAside).getAllByText('@marta').length).toBeGreaterThan(0);
-    expect(within(membersAside).getByText('@kenji')).toBeInTheDocument();
-    expect(within(membersAside).getAllByText('@nora').length).toBeGreaterThan(0);
+    expect(within(membersAside).getAllByText('marta').length).toBeGreaterThan(0);
+    expect(within(membersAside).getByText('kenji')).toBeInTheDocument();
+    expect(within(membersAside).getAllByText('nora').length).toBeGreaterThan(0);
   });
 
   it('lists Pakka in a Bot section above Admin across channels and opens an official bot profile popover', async () => {

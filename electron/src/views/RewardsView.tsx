@@ -457,14 +457,16 @@ export function RewardsView() {
                 ))}
               </div>
             )}
-            {mode === 'work' && tile.state === 'progress' && (
-              <div className="rw-bar">
-                <div className="rw-bar-fill" style={{ width: `${Math.min(100, Math.max(3, tile.percent || 0))}%` }} />
+            <div className="rw-tile-bottom">
+              {mode === 'work' && tile.state === 'progress' && (
+                <div className="rw-bar">
+                  <div className="rw-bar-fill" style={{ width: `${Math.min(100, Math.max(3, tile.percent || 0))}%` }} />
+                </div>
+              )}
+              <div className="rw-tile-meta">
+                <span className="rw-tile-progress truncate" title={tile.progress}>{tile.progress}</span>
+                {tile.reward && !isReady && <span className="rw-tile-reward">{tile.reward}</span>}
               </div>
-            )}
-            <div className="rw-tile-meta">
-              <span className="truncate">{tile.progress}</span>
-              {tile.reward && !isReady && <span className="rw-tile-reward">{tile.reward}</span>}
             </div>
           </div>
         </button>

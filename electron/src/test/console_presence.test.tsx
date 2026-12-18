@@ -44,17 +44,17 @@ describe('Switch, console, and emulator presence', () => {
 
     const membersAside = await screen.findByRole('complementary', { name: 'Members' });
     await waitFor(() => {
-      expect(within(membersAside).getByText('@switchplayer')).toBeInTheDocument();
-      expect(within(membersAside).getAllByText('@harborracer').length).toBeGreaterThan(0);
+      expect(within(membersAside).getByText('switchplayer')).toBeInTheDocument();
+      expect(within(membersAside).getAllByText('harborracer').length).toBeGreaterThan(0);
     });
 
-    const swRow = within(membersAside).getByText('@switchplayer').closest('.app-member-row') as HTMLElement;
+    const swRow = within(membersAside).getByText('switchplayer').closest('.app-member-row') as HTMLElement;
     expect(within(swRow).getByText('Online on Switch')).toBeInTheDocument();
     expect(swRow.querySelector('.app-member-game svg')).toBeNull();
     expect(within(membersAside).queryByText(/Offline —/i)).toBeNull();
 
     const hbMemberRow = within(membersAside)
-      .getAllByText('@harborracer')
+      .getAllByText('harborracer')
       .map((el) => el.closest('.app-member-row'))
       .find((el): el is HTMLElement => el !== null)!;
     expect(within(hbMemberRow).queryByText(/^Playing$/)).toBeNull();
@@ -70,8 +70,8 @@ describe('Switch, console, and emulator presence', () => {
 
     fireEvent.click(hbMemberRow);
     const hbDialog = await screen.findByRole('dialog', { name: 'Player profile for @harborracer' });
-    expect(within(hbDialog).getByText('Mario Kart 8 Deluxe')).toBeInTheDocument();
-    expect(within(hbDialog).getByText('Harbor')).toBeInTheDocument();
+    expect(within(hbDialog).getAllByText('Mario Kart 8 Deluxe').length).toBeGreaterThan(0);
+    expect(within(hbDialog).getAllByText('Harbor').length).toBeGreaterThan(0);
     fireEvent.click(within(hbDialog).getByRole('button', { name: 'Close profile' }));
 
     fireEvent.click(swRow);
@@ -133,14 +133,14 @@ describe('Switch, console, and emulator presence', () => {
 
     const membersAside = await screen.findByRole('complementary', { name: 'Members' });
     await waitFor(() => {
-      expect(within(membersAside).getByText('@marta')).toBeInTheDocument();
+      expect(within(membersAside).getByText('marta')).toBeInTheDocument();
     });
     expect(within(membersAside).queryByText(/Activity —/i)).toBeNull();
     expect(within(membersAside).queryByText(/Offline —/i)).toBeNull();
     expect(within(membersAside).getByText('Online on Switch')).toBeInTheDocument();
 
     const martaRow = within(membersAside)
-      .getAllByText('@marta')
+      .getAllByText('marta')
       .map((el) => el.closest('.app-member-row'))
       .find((el): el is HTMLElement => el !== null)!;
     const martaGameWrap = martaRow.querySelector('.app-member-game') as HTMLElement;
@@ -280,7 +280,7 @@ describe('Switch, console, and emulator presence', () => {
     const membersAside = await screen.findByRole('complementary', { name: 'Members' });
     const tmRow = (await waitFor(() => {
       const row = within(membersAside)
-        .getAllByText('@karttm')
+        .getAllByText('karttm')
         .map((el) => el.closest('.app-member-row'))
         .find((el): el is HTMLElement => el !== null);
       expect(row).toBeTruthy();
@@ -294,7 +294,7 @@ describe('Switch, console, and emulator presence', () => {
     expect(gameLink).toHaveClass('app-member-game-link');
 
     const noChanRow = within(membersAside)
-      .getAllByText('@homebrewdev')
+      .getAllByText('homebrewdev')
       .map((el) => el.closest('.app-member-row'))
       .find((el): el is HTMLElement => el !== null)!;
     const noChanGameWrap = noChanRow.querySelector('.app-member-game') as HTMLElement;

@@ -404,7 +404,10 @@ export class OpenPakClient {
     return this.request('POST', '/api/v1/me/friends/unblock', { body: { account_id } });
   }
 
-  async getPlayerCard(peer: string): Promise<PlayerCardData> {
+  async getPlayerCard(peer: string, opts?: { staffView?: boolean }): Promise<PlayerCardData> {
+    if (opts?.staffView) {
+      return this.request<PlayerCardData>('GET', `/api/v1/me/community/players/${encodeURIComponent(peer)}`);
+    }
     try {
       return await this.request<PlayerCardData>('GET', `/api/v1/me/friends/${encodeURIComponent(peer)}/profile`);
     } catch (err) {
@@ -413,6 +416,17 @@ export class OpenPakClient {
       }
       throw err;
     }
+  }
+
+  async moderatePlayer(
+    peer: string,
+    payload: { action: 'warn' | 'restrict' | 'restore' | 'ban' | 'unban'; reason?: string; hours?: number },
+  ): Promise<PlayerCardData & { ok?: boolean; action?: string }> {
+    return this.request<PlayerCardData & { ok?: boolean; action?: string }>(
+      'POST',
+      `/api/v1/me/community/players/${encodeURIComponent(peer)}/moderate`,
+      { body: payload },
+    );
   }
 
   async updatePresence(payload: {

@@ -333,7 +333,7 @@ export function MembersSidebar() {
                             className="app-member-name"
                             style={{ color: key === 'online' ? 'var(--text-primary)' : colorVar }}
                           >
-                            {isPakka ? 'Pakka' : `@${m.handle}`}
+                            {isPakka ? 'Pakka' : m.handle.replace(/^@+/, '')}
                           </span>
                           {isBot && (
                             <span className="app-member-bot-badge" title="Verified official OpenPak bot">
@@ -402,7 +402,7 @@ export function MembersSidebar() {
                         className="app-member-name"
                         style={{ color: roleKey === 'online' ? 'var(--text-secondary)' : roleColor(m.role) }}
                       >
-                        @{m.handle}
+                        {m.handle.replace(/^@+/, '')}
                       </span>
                     </span>
                   </button>
