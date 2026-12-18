@@ -578,13 +578,20 @@ export interface StaffTicketSummary {
   t3?: StaffTicketT3Info;
 }
 
+export interface TicketAttachment {
+  name: string;
+  url?: string;
+  size?: number;
+  content_type?: string;
+}
+
 export interface StaffTicketMessage {
   id: number;
   from: 'player' | 'staff' | string;
   internal?: boolean;
   body: string;
   created_at: string;
-  attachment?: { name: string };
+  attachment?: TicketAttachment | null;
 }
 
 export interface StaffTicketDetail {
@@ -611,7 +618,7 @@ export interface PlayerTicket {
     from: string;
     body: string;
     created_at: string;
-    attachment?: { name: string; url: string };
+    attachment?: TicketAttachment | null;
   }>;
 }
 

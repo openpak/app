@@ -103,6 +103,26 @@ export class OpenPakClient {
     return null;
   }
 
+  async fetchAuthorizedBlob(pathOrUrl: string, signal?: AbortSignal): Promise<{ blob: Blob; contentType: string }> {
+    const trimmed = (pathOrUrl || '').trim();
+    if (!trimmed || /[\s\\]/.test(trimmed)) {
+      throw new OpenPakError(400, 'invalid_url', 'Invalid attachment URL');
+    }
+    const baseOrigin = new URL(this.baseUrl).origin;
+    const resolved = trimmed.startsWith('/') ? new URL(trimmed, baseOrigin) : new URL(trimmed);
+    if (resolved.origin !== baseOrigin) {
+      throw new OpenPakError(403, 'cross_origin_refused', 'Refusing to send authorization to another origin');
+    }
+    const headers: Record<string, string> = {};
+    if (this.token) headers.Authorization = `Bearer ${this.token}`;
+    const res = await fetch(resolved.toString(), { headers, signal });
+    if (!res.ok) {
+      throw new OpenPakError(res.status, `http_${res.status}`, res.statusText || 'Could not load attachment');
+    }
+    const blob = await res.blob();
+    return { blob, contentType: res.headers.get('content-type') || blob.type || '' };
+  }
+
   async request<T = any>(
     method: string,
     path: string,

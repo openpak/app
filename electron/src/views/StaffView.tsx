@@ -36,6 +36,7 @@ import type {
 } from '../api/types';
 import { PakkaBadge, UserAvatar } from '../components/BrandIcons';
 import { FormattedText } from '../components/RichMessage';
+import { TicketAttachmentPreview } from '../components/TicketAttachmentPreview';
 import { platformBridge } from '../platform/bridge';
 import './staff_voice.css';
 
@@ -460,6 +461,14 @@ function StaffTicketsTool({ canManageTickets }: { canManageTickets: boolean }) {
     );
   }, [activeList, buckets.closed, buckets.open, buckets.waiting, searchQuery, statusTab]);
 
+  const publicAttachments = useMemo(
+    () =>
+      (detail?.messages ?? [])
+        .filter((m) => !m.internal && Boolean(m.attachment?.name))
+        .map((m) => ({ id: m.id, name: m.attachment!.name })),
+    [detail?.messages],
+  );
+
   if (!canManageTickets) {
     return (
       <div className="empty-state">
@@ -810,11 +819,7 @@ function StaffTicketsTool({ canManageTickets }: { canManageTickets: boolean }) {
                     </div>
 
                     {msg.attachment?.name && (
-                      <div>
-                        <span className="support-file-pill">
-                          <Paperclip size={12} /> {msg.attachment.name}
-                        </span>
-                      </div>
+                      <TicketAttachmentPreview attachment={msg.attachment} />
                     )}
                   </article>
                 );
@@ -930,9 +935,23 @@ function StaffTicketsTool({ canManageTickets }: { canManageTickets: boolean }) {
                 </label>
                 <div className="sv-banner is-warn">
                   <span>
-                    Only public player and Pakka messages (plus your optional note) are included. Internal notes and attachments are excluded.
+                    Public player and Pakka messages, their attachments, and your optional note are included. Internal staff notes are excluded.
                   </span>
                 </div>
+                {publicAttachments.length > 0 && (
+                  <div className="ticket-t3-att-list">
+                    <span className="sv-muted">
+                      Attachments to forward ({publicAttachments.length}):
+                    </span>
+                    <div className="ticket-t3-att-pills">
+                      {publicAttachments.map((att) => (
+                        <span key={att.id} className="support-file-pill">
+                          <Paperclip size={12} /> {att.name}
+                        </span>
+                      ))}
+                    </div>
+                  </div>
+                )}
               </div>
               <div className="modal-foot">
                 <button type="button" className="btn" onClick={() => setT3ConfirmOpen(false)}>

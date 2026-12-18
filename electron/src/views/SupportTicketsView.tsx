@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowLeft,
-  ArrowUpRight,
   Bug,
   Inbox,
   Paperclip,
@@ -14,7 +13,7 @@ import { useApp } from '../state/AppContext';
 import type { PlayerTicket } from '../api/types';
 import { PakkaBadge, UserAvatar } from '../components/BrandIcons';
 import { FormattedText } from '../components/RichMessage';
-import { platformBridge } from '../platform/bridge';
+import { TicketAttachmentPreview } from '../components/TicketAttachmentPreview';
 import './staff_voice.css';
 
 const MAX_ATTACHMENT_BYTES = 10 * 1024 * 1024; // 10 MiB
@@ -333,7 +332,6 @@ export function SupportTicketsView({ mode = 'support' }: { mode?: 'support' | 'b
               <div className="staff-thread-scroll">
                 {(selectedTicket.thread ?? []).map((msg) => {
                   const isStaffReply = msg.from !== 'player' && msg.from !== 'you';
-                  const attachmentHref = msg.attachment?.url ? client.mediaUrl(msg.attachment.url) : null;
                   return (
                     <article
                       key={msg.id}
@@ -363,23 +361,7 @@ export function SupportTicketsView({ mode = 'support' }: { mode?: 'support' | 'b
                       </div>
 
                       {msg.attachment && (
-                        <div>
-                          {attachmentHref ? (
-                            <button
-                              type="button"
-                              className="support-file-pill"
-                              onClick={() => void platformBridge.openExternal(attachmentHref)}
-                            >
-                              <Paperclip size={12} />
-                              <span>{msg.attachment.name}</span>
-                              <ArrowUpRight size={12} />
-                            </button>
-                          ) : (
-                            <span className="support-file-pill">
-                              <Paperclip size={12} /> {msg.attachment.name}
-                            </span>
-                          )}
-                        </div>
+                        <TicketAttachmentPreview attachment={msg.attachment} />
                       )}
                     </article>
                   );

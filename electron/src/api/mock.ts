@@ -736,6 +736,12 @@ export class DemoOpenPakClient extends OpenPakClient {
           from: 'player',
           body: 'When joining a 6-player room on Wii U, I get error 118-0516 after about 10 seconds. Switch works fine on the same router.',
           created_at: new Date(Date.now() - 48 * 60000).toISOString(),
+          attachment: {
+            name: 'error-118-0516.png',
+            url: '/api/v1/me/community/staff/tickets/1041/attachments/1',
+            size: 43,
+            content_type: 'image/png',
+          },
         },
         {
           id: 2,
@@ -743,6 +749,12 @@ export class DemoOpenPakClient extends OpenPakClient {
           internal: true,
           body: 'Checked nn-nncs metrics: player is behind symmetric CGNAT; TURN relay path looks healthy.',
           created_at: new Date(Date.now() - 30 * 60000).toISOString(),
+          attachment: {
+            name: 'internal-cgnat-trace.log',
+            url: '/api/v1/me/community/staff/tickets/1041/attachments/2',
+            size: 128,
+            content_type: 'text/plain',
+          },
         },
         {
           id: 3,
@@ -785,6 +797,12 @@ export class DemoOpenPakClient extends OpenPakClient {
           from: 'player',
           body: 'Does Harbor support HD Rumble over Bluetooth on Linux?',
           created_at: new Date(Date.now() - 7200000).toISOString(),
+          attachment: {
+            name: 'harbor-input.log',
+            url: '/api/v1/me/tickets/1039/attachments/1',
+            size: 142,
+            content_type: 'text/plain',
+          },
         },
         {
           id: 2,
@@ -1921,6 +1939,19 @@ export class DemoOpenPakClient extends OpenPakClient {
     ]);
     const safeSlug = (item.id || 'demo').replace(/[^a-z0-9_-]+/gi, '-').slice(0, 48);
     return new File([tinyGif], `gif-${safeSlug}.gif`, { type: 'image/gif' });
+  }
+
+  override async fetchAuthorizedBlob(pathOrUrl: string): Promise<{ blob: Blob; contentType: string }> {
+    if (/\/attachments\/1(?:\?|$)/.test(pathOrUrl) && /\/staff\/tickets\/1041\//.test(pathOrUrl)) {
+      const tinyGif = new Uint8Array([
+        0x47, 0x49, 0x46, 0x38, 0x39, 0x61, 0x01, 0x00, 0x01, 0x00, 0x80, 0x00, 0x00,
+        0x14, 0xb8, 0xa6, 0x00, 0x00, 0x00, 0x2c, 0x00, 0x00, 0x00, 0x00, 0x01, 0x00,
+        0x01, 0x00, 0x00, 0x02, 0x02, 0x44, 0x01, 0x00, 0x3b,
+      ]);
+      return { blob: new Blob([tinyGif], { type: 'image/gif' }), contentType: 'image/gif' };
+    }
+    const text = `[mock] Attachment content for ${pathOrUrl}\nNAT check: symmetric CGNAT detected\nRelay path: ok\n`;
+    return { blob: new Blob([text], { type: 'text/plain' }), contentType: 'text/plain' };
   }
 
   override async staffTickets<T = any>(cmd: {
