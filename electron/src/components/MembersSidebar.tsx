@@ -1,11 +1,13 @@
 import { useEffect, useMemo, useState } from 'react';
+import { BadgeCheck } from 'lucide-react';
 import { useApp } from '../state/AppContext';
 import type { CommunityMember } from '../api/types';
 import { PLATFORM_CATALOGUE, UserAvatar } from './BrandIcons';
 
-type OnlineRoleKey = 'admin' | 'developer' | 'moderator' | 'online';
+type OnlineRoleKey = 'bot' | 'admin' | 'developer' | 'moderator' | 'online';
 
 const ONLINE_GROUPS: Array<{ key: OnlineRoleKey; label: string; colorVar: string }> = [
+  { key: 'bot', label: 'Bot', colorVar: 'var(--role-bot)' },
   { key: 'admin', label: 'Admin', colorVar: 'var(--role-admin)' },
   { key: 'developer', label: 'Developer', colorVar: 'var(--role-developer)' },
   { key: 'moderator', label: 'Moderator', colorVar: 'var(--role-moderator)' },
@@ -14,10 +16,22 @@ const ONLINE_GROUPS: Array<{ key: OnlineRoleKey; label: string; colorVar: string
 
 function normalizeRole(role?: string): OnlineRoleKey {
   const lower = (role || '').toLowerCase();
+  if (lower === 'bot' || lower === 'official') return 'bot';
   if (lower === 'admin') return 'admin';
   if (lower === 'developer' || lower === 'dev') return 'developer';
   if (lower === 'moderator' || lower === 'mod') return 'moderator';
   return 'online';
+}
+
+const PAKKA_ROSTER_ENTRY: RosterEntry = {
+  account_id: 'pakka',
+  handle: 'pakka',
+  role: 'bot',
+  status: 'online',
+};
+
+function isPakkaEntry(entry: RosterEntry): boolean {
+  return entry.account_id === 'pakka' || entry.handle.trim().toLowerCase() === 'pakka';
 }
 
 function isStaffRole(role?: string): boolean {
@@ -180,6 +194,10 @@ export function MembersSidebar() {
       }
     }
 
+    if (!Array.from(byId.values()).some((m) => isPakkaEntry(m))) {
+      byId.set(PAKKA_ROSTER_ENTRY.account_id, { ...PAKKA_ROSTER_ENTRY });
+    }
+
     return Array.from(byId.values());
   }, [members, friends]);
 
@@ -214,6 +232,7 @@ export function MembersSidebar() {
 
   const { onlineBuckets, offlineList } = useMemo(() => {
     const onlineBuckets: Record<OnlineRoleKey, RosterEntry[]> = {
+      bot: [],
       admin: [],
       developer: [],
       moderator: [],
@@ -235,10 +254,11 @@ export function MembersSidebar() {
     offlineList.sort((a, b) => {
       const rank = (r?: string) => {
         const k = normalizeRole(r);
-        if (k === 'admin') return 0;
-        if (k === 'developer') return 1;
-        if (k === 'moderator') return 2;
-        return 3;
+        if (k === 'bot') return 0;
+        if (k === 'admin') return 1;
+        if (k === 'developer') return 2;
+        if (k === 'moderator') return 3;
+        return 4;
       };
       const diff = rank(a.role) - rank(b.role);
       return diff !== 0 ? diff : a.handle.localeCompare(b.handle);
@@ -282,6 +302,8 @@ export function MembersSidebar() {
                   {label} — {list.length}
                 </div>
                 {list.map((m) => {
+                  const isPakka = isPakkaEntry(m);
+                  const isBot = key === 'bot';
                   const gameText = m.game ? (m.console ? `${m.game} (${m.console})` : m.game) : '';
                   const gameCat = m.game ? catalogueByTitle.get(normalizeTitleKey(m.game)) : undefined;
                   return (
@@ -299,17 +321,26 @@ export function MembersSidebar() {
                       }}
                     >
                       <UserAvatar
-                        label={m.handle}
+                        label={isPakka ? 'Pakka' : m.handle}
                         url={m.avatar_url}
                         size={28}
                         status={m.status}
+                        isPakka={isPakka}
                       />
                       <span className="app-member-info">
-                        <span
-                          className="app-member-name"
-                          style={{ color: key === 'online' ? 'var(--text-primary)' : colorVar }}
-                        >
-                          @{m.handle}
+                        <span className="app-member-name-row">
+                          <span
+                            className="app-member-name"
+                            style={{ color: key === 'online' ? 'var(--text-primary)' : colorVar }}
+                          >
+                            {isPakka ? 'Pakka' : `@${m.handle}`}
+                          </span>
+                          {isBot && (
+                            <span className="app-member-bot-badge" title="Verified official OpenPak bot">
+                              <BadgeCheck size={10} />
+                              BOT
+                            </span>
+                          )}
                         </span>
                         {m.game ? (
                           <div className="app-member-game">

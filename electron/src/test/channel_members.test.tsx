@@ -165,4 +165,52 @@ describe('Channel-scoped MembersSidebar filtering (games & platforms)', () => {
     expect(within(membersAside).getByText('@kenji')).toBeInTheDocument();
     expect(within(membersAside).getAllByText('@nora').length).toBeGreaterThan(0);
   });
+
+  it('lists Pakka in a Bot section above Admin across channels and opens an official bot profile popover', async () => {
+    const demo = new DemoOpenPakClient();
+    seedDemoWithMixedRoster(demo, 'admin');
+    const cardSpy = vi.spyOn(demo, 'getPlayerCard');
+    vi.spyOn(demo, 'getChannelSubscribers').mockResolvedValue({ account_ids: [] });
+
+    render(<App clientOverride={demo} />);
+
+    const nav = await screen.findByRole('complementary', { name: 'Primary navigation' });
+    const membersAside = await screen.findByRole('complementary', { name: 'Members' });
+
+    await waitFor(() => {
+      const titles = Array.from(membersAside.querySelectorAll('.app-members-group-title')).map((el) =>
+        (el.textContent || '').trim(),
+      );
+      expect(titles.indexOf('Bot — 1')).toBeGreaterThanOrEqual(0);
+      expect(titles.indexOf('Admin — 1')).toBeGreaterThan(titles.indexOf('Bot — 1'));
+    });
+
+    const pakkaRow = within(membersAside).getByText('Pakka').closest('.app-member-row') as HTMLElement;
+    expect(pakkaRow).not.toBeNull();
+    expect(within(pakkaRow).getByText('BOT')).toHaveClass('app-member-bot-badge');
+    const pakkaImg = pakkaRow.querySelector('img');
+    expect(pakkaImg).toHaveAttribute('src', './pakka.png');
+
+    // Pakka remains visible when switching into platform and game channels.
+    fireEvent.click(await within(nav).findByText('Nintendo Switch'));
+    await waitFor(() => {
+      expect(within(membersAside).getByText('Bot — 1')).toBeInTheDocument();
+      expect(within(membersAside).getByText('Pakka')).toBeInTheDocument();
+    });
+
+    fireEvent.click(await within(nav).findByText('Mario Kart 8 Deluxe'));
+    await waitFor(() => {
+      expect(within(membersAside).getByText('Bot — 1')).toBeInTheDocument();
+      expect(within(membersAside).getByText('Pakka')).toBeInTheDocument();
+    });
+
+    // Clicking Pakka opens the official bot profile dialog without fetching getPlayerCard.
+    fireEvent.click(within(membersAside).getByText('Pakka'));
+    const dialog = await screen.findByRole('dialog', { name: 'Player profile for @pakka' });
+    expect(within(dialog).getByText('Official Bot')).toBeInTheDocument();
+    expect(within(dialog).queryByText('Private Profile')).not.toBeInTheDocument();
+    expect(within(dialog).queryByRole('button', { name: 'Add friend' })).not.toBeInTheDocument();
+    expect(within(dialog).queryByPlaceholderText('Message @pakka')).not.toBeInTheDocument();
+    expect(cardSpy).not.toHaveBeenCalled();
+  });
 });

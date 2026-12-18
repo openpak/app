@@ -43,6 +43,7 @@ function normalizeTitleKey(name: string): string {
 
 function roleDotColor(role?: string): string {
   const lower = (role || '').toLowerCase();
+  if (lower === 'bot' || lower === 'official') return 'var(--role-bot)';
   if (lower === 'admin') return 'var(--role-admin)';
   if (lower === 'developer' || lower === 'dev') return 'var(--role-developer)';
   if (lower === 'moderator' || lower === 'mod') return 'var(--role-moderator)';
@@ -76,9 +77,25 @@ export function ProfilePopover() {
   const [moreOpen, setMoreOpen] = useState(false);
   const [quickMsg, setQuickMsg] = useState('');
 
+  const isBotPopover = Boolean(
+    profilePopover &&
+      (profilePopover.accountId === 'pakka' ||
+        (profilePopover.role || '').toLowerCase() === 'bot' ||
+        (profilePopover.fallbackHandle || '').trim().toLowerCase() === 'pakka'),
+  );
+
   useEffect(() => {
     if (!profilePopover) {
       setCard(null);
+      setError(null);
+      setConfirmAction(null);
+      setMoreOpen(false);
+      setQuickMsg('');
+      return;
+    }
+    if (isBotPopover) {
+      setCard({ account_id: 'pakka', handle: 'Pakka', relationship: 'official', recent: [] });
+      setLoading(false);
       setError(null);
       setConfirmAction(null);
       setMoreOpen(false);
@@ -108,7 +125,7 @@ export function ProfilePopover() {
     return () => {
       alive = false;
     };
-  }, [account?.account_id, client, profilePopover, refreshRewards]);
+  }, [account?.account_id, client, isBotPopover, profilePopover, refreshRewards]);
 
   const catalogueByName = useMemo(() => {
     const map = new Map<string, (typeof catalogue)[number]>();
@@ -120,6 +137,7 @@ export function ProfilePopover() {
 
   const derivedRelationship = useMemo(() => {
     if (!profilePopover) return 'none';
+    if (isBotPopover) return 'official';
     if (card?.relationship) return card.relationship;
     const id = profilePopover.accountId;
     if (account?.account_id === id) return 'self';
@@ -128,7 +146,7 @@ export function ProfilePopover() {
     if (incomingRequests.some((f) => f.account_id === id)) return 'incoming';
     if (outgoingRequests.some((f) => f.account_id === id)) return 'outgoing';
     return 'none';
-  }, [account?.account_id, blocked, card?.relationship, friends, incomingRequests, outgoingRequests, profilePopover]);
+  }, [account?.account_id, blocked, card?.relationship, friends, incomingRequests, isBotPopover, outgoingRequests, profilePopover]);
 
   if (!profilePopover) return null;
 
@@ -137,6 +155,8 @@ export function ProfilePopover() {
   const avatarUrl = card?.avatar_url ?? profilePopover.fallbackAvatarUrl;
   const isSelf = derivedRelationship === 'self';
   const isOfficial = derivedRelationship === 'official';
+  const displayName = isOfficial ? 'Pakka' : handle;
+  const atHandle = isOfficial ? 'pakka' : handle.replace(/^@+/, '');
   const isFriend = derivedRelationship === 'friends';
   const isPrivateProfile = !isSelf && !isOfficial && !isFriend && derivedRelationship !== 'blocked';
   const recentGames = (card?.recent ?? []).slice(0, 4);
@@ -222,7 +242,7 @@ export function ProfilePopover() {
         if (e.target === e.currentTarget) setProfilePopover(null);
       }}
     >
-      <div className="profile-card" role="dialog" aria-label={`Player profile for @${handle}`}>
+      <div className="profile-card" role="dialog" aria-label={`Player profile for @${atHandle}`}>
         {isPrivateProfile && (
           <div className="profile-card-privacy-strip">
             <Lock size={11} />
@@ -329,7 +349,7 @@ export function ProfilePopover() {
         <div className="profile-card-avatar-row">
           <div className="profile-card-avatar-ring">
             <UserAvatar
-              label={handle}
+              label={displayName}
               url={avatarUrl}
               size={72}
               status={profilePopover.status}
@@ -358,9 +378,18 @@ export function ProfilePopover() {
 
         <div className="profile-card-body">
           <div className="profile-card-identity">
-            <h3 className="profile-card-display">{handle}</h3>
-            <div className="profile-card-handle">@{handle}</div>
+            <h3 className="profile-card-display">{displayName}</h3>
+            <div className="profile-card-handle">@{atHandle}</div>
           </div>
+
+          {isOfficial && (
+            <div className="profile-card-box">
+              <div className="profile-card-box-label">Official Bot</div>
+              <div style={{ fontSize: 12.5, color: 'var(--text-secondary)', lineHeight: 1.45 }}>
+                Automated OpenPak Community assistant for release announcements, tournament alerts, service updates, and moderation support.
+              </div>
+            </div>
+          )}
 
           {error && (
             <div className="profile-card-error" role="alert">

@@ -1052,6 +1052,9 @@ export class DemoOpenPakClient extends OpenPakClient {
   }
 
   override async getPlayerCard(peer: string): Promise<PlayerCardData> {
+    if (peer.trim().toLowerCase() === 'pakka') {
+      return { account_id: 'pakka', handle: 'Pakka', relationship: 'official', recent: [] };
+    }
     if (peer === this.account.account_id) {
       return { account_id: peer, handle: this.account.handle, relationship: 'self', recent: [] };
     }
