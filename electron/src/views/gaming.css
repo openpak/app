@@ -1191,6 +1191,74 @@
   z-index: 90;
 }
 
+/* Inline Threaded Replies inside OpenVerse game channels */
+.gm-verse-thread-group {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.gm-verse-inline-thread {
+  margin-left: 22px;
+  padding-left: 14px;
+  border-left: 2px solid var(--border-subtle);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.gm-verse-thread-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  color: var(--text-muted);
+  padding: 4px 2px;
+}
+
+.gm-verse-reply-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.gm-verse-reply-card {
+  display: flex;
+  gap: 9px;
+  padding: 9px 11px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border-subtle);
+  background: var(--bg-panel);
+}
+
+.gm-verse-reply-card.is-highlighted {
+  border-color: var(--teal-border);
+  background: color-mix(in srgb, var(--teal) 6%, var(--bg-panel));
+}
+
+.gm-verse-inline-composer {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 8px 10px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border-subtle);
+  background: var(--bg-surface);
+}
+
+.gm-verse-inline-composer textarea {
+  width: 100%;
+  resize: vertical;
+  min-height: 44px;
+  background: transparent;
+  border: 0;
+  outline: none;
+  color: var(--text-primary);
+  font-family: inherit;
+  font-size: 13px;
+  line-height: 1.45;
+}
+
 .gm-confirm-row {
   display: flex;
   align-items: center;

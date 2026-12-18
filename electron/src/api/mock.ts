@@ -21,6 +21,8 @@ import type {
   GameAudience,
   GameInvitation,
   GameReportOption,
+  GifItem,
+  GifSearchResponse,
   MentionItem,
   NetworkStatusData,
   ParentalDevice,
@@ -253,7 +255,6 @@ export class DemoOpenPakClient extends OpenPakClient {
       following: true,
       unread: true,
       unread_count: 4,
-      verse_url: 'https://verse.openpak.org/communities/1',
     },
     {
       name: 'espanol',
@@ -263,7 +264,6 @@ export class DemoOpenPakClient extends OpenPakClient {
       history: true,
       react: true,
       manage: true,
-      verse_url: 'https://verse.openpak.org/communities/2',
     },
     {
       name: 'portugues',
@@ -273,7 +273,6 @@ export class DemoOpenPakClient extends OpenPakClient {
       history: true,
       react: true,
       manage: true,
-      verse_url: 'https://verse.openpak.org/communities/3',
     },
     {
       name: 'switch',
@@ -284,7 +283,6 @@ export class DemoOpenPakClient extends OpenPakClient {
       history: true,
       react: true,
       manage: true,
-      verse_url: 'https://verse.openpak.org/communities/10',
     },
     {
       name: 'wii-u',
@@ -295,7 +293,6 @@ export class DemoOpenPakClient extends OpenPakClient {
       history: true,
       react: true,
       manage: true,
-      verse_url: 'https://verse.openpak.org/communities/11',
     },
     {
       name: '3ds',
@@ -306,7 +303,6 @@ export class DemoOpenPakClient extends OpenPakClient {
       history: true,
       react: true,
       manage: true,
-      verse_url: 'https://verse.openpak.org/communities/12',
     },
     {
       name: 'ps3',
@@ -317,7 +313,6 @@ export class DemoOpenPakClient extends OpenPakClient {
       history: true,
       react: true,
       manage: true,
-      verse_url: 'https://verse.openpak.org/communities/13',
     },
     {
       name: 'xbox360',
@@ -328,7 +323,6 @@ export class DemoOpenPakClient extends OpenPakClient {
       history: true,
       react: true,
       manage: true,
-      verse_url: 'https://verse.openpak.org/communities/14',
     },
     {
       name: 'help',
@@ -338,7 +332,6 @@ export class DemoOpenPakClient extends OpenPakClient {
       history: true,
       react: true,
       manage: true,
-      verse_url: 'https://verse.openpak.org/communities/20',
     },
     {
       name: 'ayuda',
@@ -348,7 +341,6 @@ export class DemoOpenPakClient extends OpenPakClient {
       history: true,
       react: true,
       manage: true,
-      verse_url: 'https://verse.openpak.org/communities/21',
     },
     {
       name: 'ajuda',
@@ -358,7 +350,6 @@ export class DemoOpenPakClient extends OpenPakClient {
       history: true,
       react: true,
       manage: true,
-      verse_url: 'https://verse.openpak.org/communities/22',
     },
     {
       name: 'development',
@@ -1908,11 +1899,36 @@ export class DemoOpenPakClient extends OpenPakClient {
     return { ok: true };
   }
 
+  override async searchGifs(query = '', _page = 1): Promise<GifSearchResponse> {
+    const q = query.trim().toLowerCase();
+    const demo: GifItem[] = [
+      { id: 'demo-wave', title: 'Pakka Wave', preview_url: './stickers/pakka-wave.png', gif_url: './stickers/pakka-wave.png', width: 256, height: 256, size: 68000 },
+      { id: 'demo-hype', title: 'Pakka Hype', preview_url: './stickers/pakka-hype.png', gif_url: './stickers/pakka-hype.png', width: 256, height: 256, size: 66000 },
+      { id: 'demo-gg', title: 'Pakka GG', preview_url: './stickers/pakka-gg.png', gif_url: './stickers/pakka-gg.png', width: 256, height: 256, size: 73000 },
+      { id: 'demo-race', title: 'Pakka Race', preview_url: './stickers/pakka-race.png', gif_url: './stickers/pakka-race.png', width: 256, height: 256, size: 70000 },
+    ];
+    const items = q ? demo.filter((i) => i.title.toLowerCase().includes(q)) : demo;
+    return { configured: true, items, next_page: 0 };
+  }
+
+  override async fetchGifAsFile(item: GifItem): Promise<File> {
+    // Valid 1x1 transparent GIF bytes for demo mode
+    const tinyGif = new Uint8Array([
+      0x47, 0x49, 0x46, 0x38, 0x39, 0x61, 0x01, 0x00, 0x01, 0x00, 0x80, 0x00, 0x00,
+      0x00, 0x00, 0x00, 0xff, 0xff, 0xff, 0x21, 0xf9, 0x04, 0x01, 0x00, 0x00, 0x00,
+      0x00, 0x2c, 0x00, 0x00, 0x00, 0x00, 0x01, 0x00, 0x01, 0x00, 0x00, 0x02, 0x02,
+      0x44, 0x01, 0x00, 0x3b,
+    ]);
+    const safeSlug = (item.id || 'demo').replace(/[^a-z0-9_-]+/gi, '-').slice(0, 48);
+    return new File([tinyGif], `gif-${safeSlug}.gif`, { type: 'image/gif' });
+  }
+
   override async staffTickets<T = any>(cmd: {
-    action: 'list' | 'view' | 'reply' | 'note' | 'close' | 'reopen' | 'draft' | 't3';
+    action: 'list' | 'view' | 'reply' | 'note' | 'close' | 'reopen' | 'draft' | 't3' | 't3_status';
     status?: string;
     id?: number;
     message?: string;
+    note?: string;
   }): Promise<T> {
     if (cmd.action === 'list') {
       const list: StaffTicketSummary[] = Object.values(this.staffTicketMap)
@@ -1922,7 +1938,7 @@ export class DemoOpenPakClient extends OpenPakClient {
     }
     const detail = cmd.id ? this.staffTicketMap[cmd.id] : undefined;
     if (!detail) throw new Error('Ticket not found');
-    if (cmd.action === 'view') return { ...detail, messages: [...detail.messages] } as T;
+    if (cmd.action === 'view') return { ...detail, ticket: { ...detail.ticket }, messages: [...detail.messages] } as T;
     if (cmd.action === 'reply' || cmd.action === 'note') {
       detail.messages.push({
         id: detail.messages.length + 1,
@@ -1942,8 +1958,43 @@ export class DemoOpenPakClient extends OpenPakClient {
           'Hi! Based on error 118-0516, your Wii U is likely behind symmetric NAT. Please check our Wii U NAT troubleshooting guide and confirm if UPnP or DMZ is enabled for your console.',
       } as T;
     }
+    if (cmd.action === 't3_status') {
+      const t3 = detail.ticket.t3;
+      if (t3?.opened) {
+        return {
+          opened: true,
+          status: 'opened',
+          report_id: t3.report_id,
+          t3_thread_id: t3.thread_id,
+          t3_thread_url: t3.thread_url,
+          t3_delivery_id: t3.delivery_id,
+        } as T;
+      }
+      return { opened: false, status: 'none' } as T;
+    }
     if (cmd.action === 't3') {
-      return { result: 'Created T3 Code investigation thread #t3-wiiu-nat-1041 (public messages only).' } as T;
+      const existing = detail.ticket.t3;
+      const reportId = existing?.report_id || `bug-ticket-${detail.ticket.id}`;
+      const threadId = existing?.thread_id || `t3-ticket-${detail.ticket.id}`;
+      const threadUrl = existing?.thread_url || `t3code://threads/${threadId}`;
+      const isFollowup = Boolean(existing?.opened);
+      detail.ticket.t3 = {
+        opened: true,
+        report_id: reportId,
+        thread_id: threadId,
+        thread_url: threadUrl,
+        delivery_id: `del-${detail.ticket.id}`,
+      };
+      return {
+        result: isFollowup
+          ? `Sent follow-up to T3 Code thread for ticket #${detail.ticket.id} (${reportId}).`
+          : `Opened a new T3 Code thread for ticket #${detail.ticket.id} (${reportId}).`,
+        status: isFollowup ? 'followup' : 'opened',
+        report_id: reportId,
+        t3_thread_id: threadId,
+        t3_thread_url: threadUrl,
+        t3_delivery_id: `del-${detail.ticket.id}`,
+      } as T;
     }
     return { ok: true } as T;
   }

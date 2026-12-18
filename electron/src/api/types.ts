@@ -543,6 +543,30 @@ export interface CallHistoryEntry {
   outcome: 'missed' | 'declined' | 'incoming' | 'unanswered' | 'outgoing' | string;
 }
 
+export interface StaffTicketT3Info {
+  opened: boolean;
+  report_id?: string;
+  thread_id?: string;
+  thread_url?: string;
+  delivery_id?: string;
+}
+
+export interface GifItem {
+  id: string;
+  title: string;
+  preview_url: string;
+  gif_url: string;
+  width: number;
+  height: number;
+  size: number;
+}
+
+export interface GifSearchResponse {
+  configured: boolean;
+  items: GifItem[];
+  next_page: number;
+}
+
 export interface StaffTicketSummary {
   id: number;
   subject: string;
@@ -551,6 +575,7 @@ export interface StaffTicketSummary {
   messages?: number;
   created_at?: string;
   updated_at: string;
+  t3?: StaffTicketT3Info;
 }
 
 export interface StaffTicketMessage {

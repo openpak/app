@@ -56,6 +56,7 @@ import {
 import { useApp } from '../state/AppContext';
 import { PakkaBadge, PLATFORM_CATALOGUE, UserAvatar } from '../components/BrandIcons';
 import { MentionAutocomplete } from '../components/MentionAutocomplete';
+import { MediaPicker } from '../components/MediaPicker';
 import {
   EmojiPicker,
   FormattedText,
@@ -75,6 +76,7 @@ import type {
   CommunityChannel,
   CommunityPost,
   CommunitySnapshot,
+  GifItem,
   VerseFeed,
   VersePost,
 } from '../api/types';
@@ -105,9 +107,11 @@ interface ShareModalState {
 
 const OPENPAK_ORIGIN = 'https://openpak.org';
 const VERSE_ORIGIN = 'https://verse.openpak.org';
-const MAX_ATTACHMENT_BYTES = 1048576; // 1 MiB
-const SAFE_FILENAME_RE = /^[a-zA-Z0-9][a-zA-Z0-9_. ()-]*\.(png|jpe?g|log|txt)$/i;
-const IMAGE_FILENAME_RE = /\.(png|jpe?g)$/i;
+const MAX_TEXT_ATTACHMENT_BYTES = 1048576; // 1 MiB
+const MAX_MEDIA_ATTACHMENT_BYTES = 4 * 1024 * 1024; // 4 MiB
+const SAFE_FILENAME_RE = /^[a-zA-Z0-9][a-zA-Z0-9_. ()-]*\.(png|jpe?g|gif|log|txt)$/i;
+const IMAGE_FILENAME_RE = /\.(png|jpe?g|gif)$/i;
+const REDUNDANT_ATTACHMENT_BODY_RE = /^Attachment(?::\s*.+)?$/;
 const POST_LINK_RE = /(^|\n)openpak:\/\/post\/([1-9][0-9]{0,18})$/;
 const SPOILER_RE = /\|\|([\s\S]*?)(?:\|\||$)/g;
 const VERSE_ID_RE = /^[a-zA-Z0-9_-]{1,128}$/;
@@ -240,6 +244,7 @@ function base64ToUint8Array(encoded: string): Uint8Array {
 function guessMime(filename: string): string {
   const lower = filename.toLowerCase();
   if (lower.endsWith('.png')) return 'image/png';
+  if (lower.endsWith('.gif')) return 'image/gif';
   if (lower.endsWith('.jpg') || lower.endsWith('.jpeg')) return 'image/jpeg';
   return 'text/plain;charset=utf-8';
 }
@@ -583,6 +588,7 @@ export function ChannelView({ channelName }: ChannelViewProps) {
     null,
   );
   const [attachment, setAttachment] = useState<PendingAttachment | null>(null);
+  const [composerPickerOpen, setComposerPickerOpen] = useState(false);
   const [sending, setSending] = useState(false);
   const [sendError, setSendError] = useState<string | null>(null);
   const [dragOver, setDragOver] = useState(false);
@@ -622,6 +628,7 @@ export function ChannelView({ channelName }: ChannelViewProps) {
     setMentionDismissedAt(null);
     setReplyTo(null);
     setAttachment(null);
+    setComposerPickerOpen(false);
     setSendError(null);
     setConfirmAction(null);
     setSearchOpen(false);
@@ -1096,19 +1103,21 @@ export function ChannelView({ channelName }: ChannelViewProps) {
       setSendError(null);
       return;
     }
+    const isImg = IMAGE_FILENAME_RE.test(filename);
+    const maxBytes = isImg ? MAX_MEDIA_ATTACHMENT_BYTES : MAX_TEXT_ATTACHMENT_BYTES;
     if (
       file.size < 1 ||
-      file.size > MAX_ATTACHMENT_BYTES ||
+      file.size > maxBytes ||
       filename.length > 96 ||
       !SAFE_FILENAME_RE.test(filename)
     ) {
-      setSendError('Choose a PNG, JPEG, TXT, or LOG file up to 1 MiB with a simple filename.');
+      setSendError('Choose a PNG, JPEG, or GIF up to 4 MiB, or TXT/LOG up to 1 MiB, with a simple filename.');
       return;
     }
     try {
       const buf = await file.arrayBuffer();
-      if (buf.byteLength < 1 || buf.byteLength > MAX_ATTACHMENT_BYTES) {
-        setSendError('File exceeds 1 MiB limit.');
+      if (buf.byteLength < 1 || buf.byteLength > maxBytes) {
+        setSendError(isImg ? 'Image/GIF exceeds 4 MiB limit.' : 'File exceeds 1 MiB limit.');
         return;
       }
       setAttachment({ name: filename, size: buf.byteLength, base64: arrayBufferToBase64(buf) });
@@ -1129,12 +1138,13 @@ export function ChannelView({ channelName }: ChannelViewProps) {
     const items = e.clipboardData?.items;
     if (!items) return;
     for (const item of Array.from(items)) {
-      if (item.type === 'image/png') {
+      if (item.type === 'image/png' || item.type === 'image/gif' || item.type === 'image/jpeg') {
         const blob = item.getAsFile();
         if (blob) {
           e.preventDefault();
+          const ext = item.type === 'image/gif' ? 'gif' : item.type === 'image/jpeg' ? 'jpg' : 'png';
           const stamp = new Date().toISOString().replace(/[^0-9]/g, '').slice(0, 14);
-          void attachFile(blob, `clipboard-${stamp}.png`);
+          void attachFile(blob, `clipboard-${stamp}.${ext}`);
           return;
         }
       }
@@ -1147,6 +1157,146 @@ export function ChannelView({ channelName }: ChannelViewProps) {
     if (!canWriteChat && !canWriteVerse) return;
     const file = e.dataTransfer?.files?.[0];
     if (file) void attachFile(file);
+  };
+
+  const sendDirectPayload = async (bodyText: string, fileAttachment?: PendingAttachment | null) => {
+    if (sending) return;
+    if (mode === 'verse' && canWriteVerse) {
+      setSending(true);
+      setSendError(null);
+      try {
+        const cmd: Record<string, unknown> = {
+          channel: channelName,
+          action: verseThread ? 'reply' : 'post',
+          body: bodyText,
+          spoiler: verseSpoiler,
+        };
+        if (verseThread) cmd.post = verseThread;
+        await client.verse(cmd);
+        setComposerPickerOpen(false);
+        shouldSnapBottomRef.current = true;
+        if (!verseThread) {
+          setVerseSort('fresh');
+          setVersePage(1);
+        }
+        await loadChannel({ background: false });
+      } catch (err: any) {
+        setSendError(err?.message || 'Could not publish to OpenVerse.');
+      } finally {
+        setSending(false);
+      }
+      return;
+    }
+    if (mode === 'chat' && canWriteChat) {
+      nonceRef.current ??= makeNonce();
+      setSending(true);
+      setSendError(null);
+      try {
+        const cmd: Record<string, unknown> = {
+          action: 'send',
+          channel: channelName,
+          body: bodyText || 'Attachment',
+          nonce: nonceRef.current,
+          post: replyTo?.id ?? 0,
+        };
+        if (fileAttachment) {
+          cmd.filename = fileAttachment.name;
+          cmd.attachment = fileAttachment.base64;
+        }
+        const data = await client.community(cmd);
+        nonceRef.current = null;
+        setReplyTo(null);
+        setComposerPickerOpen(false);
+        shouldSnapBottomRef.current = true;
+        setSnap(data);
+        if (Array.isArray(data.posts)) {
+          setPosts([...data.posts].sort((a, b) => a.id - b.id));
+        }
+      } catch (err: any) {
+        setSendError(err?.message || 'Delivery unconfirmed. Retry sending.');
+      } finally {
+        setSending(false);
+      }
+    }
+  };
+
+  const handleInsertEmoji = (emoji: string) => {
+    const start = composerRef.current?.selectionStart ?? composerCursor;
+    const end = composerRef.current?.selectionEnd ?? start;
+    const next = draft.slice(0, start) + emoji + draft.slice(end);
+    setDraft(next);
+    const caret = start + emoji.length;
+    setComposerCursor(caret);
+    nonceRef.current = null;
+    setComposerPickerOpen(false);
+    requestAnimationFrame(() => {
+      composerRef.current?.focus();
+      composerRef.current?.setSelectionRange(caret, caret);
+    });
+  };
+
+  const handlePickSticker = (token: string) => {
+    setComposerPickerOpen(false);
+    if (!draft.trim() && !attachment && !verseFile) {
+      void sendDirectPayload(token);
+      return;
+    }
+    const sep = draft && !draft.endsWith('\n') && !draft.endsWith(' ') ? ' ' : '';
+    const next = `${draft}${sep}${token}`;
+    setDraft(next);
+    setComposerCursor(next.length);
+    nonceRef.current = null;
+    requestAnimationFrame(() => composerRef.current?.focus());
+  };
+
+  const handlePickGif = async (item: GifItem) => {
+    try {
+      const file = await client.fetchGifAsFile(item);
+      setComposerPickerOpen(false);
+      if (mode === 'verse') {
+        if (!draft.trim() && !verseFile) {
+          setSending(true);
+          setSendError(null);
+          try {
+            const cmd: Record<string, unknown> = {
+              channel: channelName,
+              action: verseThread ? 'reply' : 'post',
+              body: '',
+              spoiler: verseSpoiler,
+            };
+            if (verseThread) cmd.post = verseThread;
+            await client.verseUpload(cmd, file);
+            shouldSnapBottomRef.current = true;
+            await loadChannel({ background: false });
+          } catch (err: any) {
+            setSendError(err?.message || 'Could not publish GIF.');
+          } finally {
+            setSending(false);
+          }
+          return;
+        }
+        await attachFile(file);
+        return;
+      }
+      if (file.size > MAX_MEDIA_ATTACHMENT_BYTES) {
+        setSendError('Selected GIF exceeds 4 MiB chat limit.');
+        return;
+      }
+      const buf = await file.arrayBuffer();
+      const pending: PendingAttachment = {
+        name: file.name,
+        size: buf.byteLength,
+        base64: arrayBufferToBase64(buf),
+      };
+      if (!draft.trim() && !attachment) {
+        await sendDirectPayload('Attachment', pending);
+      } else {
+        setAttachment(pending);
+        nonceRef.current = null;
+      }
+    } catch (err: any) {
+      setSendError(err?.message || 'Could not load selected GIF.');
+    }
   };
 
   // Send message / OpenVerse post
@@ -2308,7 +2458,8 @@ export function ChannelView({ channelName }: ChannelViewProps) {
                     </div>
                   )}
 
-                  {noteBody.trim() && (
+                  {noteBody.trim() &&
+                    !(p.filename && IMAGE_FILENAME_RE.test(p.filename) && REDUNDANT_ATTACHMENT_BODY_RE.test(noteBody.trim())) && (
                     <div className="msg-body">
                       <FormattedText
                         text={noteBody}
@@ -2814,7 +2965,7 @@ export function ChannelView({ channelName }: ChannelViewProps) {
             <small>
               {mode === 'verse'
                 ? 'MP4 up to 16 MiB, or GIF/PNG/JPEG up to 8 MiB'
-                : 'PNG, JPEG, TXT, or LOG up to 1 MiB'}
+                : 'PNG, JPEG, GIF up to 4 MiB, or TXT/LOG up to 1 MiB'}
             </small>
           </div>
         )}
@@ -2939,7 +3090,7 @@ export function ChannelView({ channelName }: ChannelViewProps) {
                   accept={
                     mode === 'verse'
                       ? 'video/mp4,image/gif,image/png,image/jpeg,.mp4,.gif,.png,.jpg,.jpeg'
-                      : '.png,.jpg,.jpeg,.txt,.log'
+                      : '.png,.jpg,.jpeg,.gif,.txt,.log,image/gif'
                   }
                   hidden
                   onChange={handleFileChange}
@@ -2950,13 +3101,35 @@ export function ChannelView({ channelName }: ChannelViewProps) {
                   title={
                     mode === 'verse'
                       ? 'Attach MP4 (≤ 16 MiB) or GIF/PNG/JPEG (≤ 8 MiB)'
-                      : 'Attach PNG, JPEG, TXT, or LOG (≤ 1 MiB)'
+                      : 'Attach PNG/JPEG/GIF (≤ 4 MiB) or TXT/LOG (≤ 1 MiB)'
                   }
                   aria-label="Attach file"
                   onClick={() => fileInputRef.current?.click()}
                 >
                   {mode === 'verse' ? <ImageIcon size={15} /> : <Paperclip size={15} />}
                 </button>
+
+                <span className="msg-picker-anchor">
+                  <button
+                    type="button"
+                    className={`icon-btn ${composerPickerOpen ? 'is-active' : ''}`}
+                    title="Emoji, GIFs, and stickers"
+                    aria-label="Emoji, GIFs, and stickers"
+                    onClick={() => setComposerPickerOpen((o) => !o)}
+                  >
+                    <SmilePlus size={15} />
+                  </button>
+                  {composerPickerOpen && (
+                    <div className="msg-picker-float">
+                      <MediaPicker
+                        onSelectEmoji={handleInsertEmoji}
+                        onSelectSticker={handlePickSticker}
+                        onSelectGif={handlePickGif}
+                        onClose={() => setComposerPickerOpen(false)}
+                      />
+                    </div>
+                  )}
+                </span>
 
                 {mode === 'verse' && (
                   <button

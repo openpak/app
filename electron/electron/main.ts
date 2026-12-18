@@ -92,9 +92,17 @@ function parseSafeExternalUrl(rawUrl: string): string | null {
   if (typeof rawUrl !== 'string' || rawUrl.length === 0 || rawUrl.length > 4096) {
     return null;
   }
+  if (/[\u0000-\u001f\u007f]/.test(rawUrl)) {
+    return null;
+  }
   try {
     const parsed = new URL(rawUrl);
-    if (parsed.protocol !== 'https:' && parsed.protocol !== 'http:') {
+    if (
+      parsed.protocol !== 'https:' &&
+      parsed.protocol !== 'http:' &&
+      parsed.protocol !== 't3code:' &&
+      parsed.protocol !== 't3-thread:'
+    ) {
       return null;
     }
     return parsed.toString();

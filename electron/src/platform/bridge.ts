@@ -254,12 +254,17 @@ export const platformBridge = {
 
   async openExternal(url: string): Promise<void> {
     try {
+      if (/[\u0000-\u001f\u007f]/.test(url)) return;
       const parsed = new URL(url);
-      if (parsed.protocol !== 'https:' && parsed.protocol !== 'http:') return;
+      const isHttp = parsed.protocol === 'https:' || parsed.protocol === 'http:';
+      const isT3 = parsed.protocol === 't3code:' || parsed.protocol === 't3-thread:';
+      if (!isHttp && !isT3) return;
       if (isElectronApp()) {
         await window.openpakDesktop!.openExternal(parsed.toString());
-      } else if (isCapacitorNative()) {
+      } else if (isCapacitorNative() && isHttp) {
         await Browser.open({ url: parsed.toString() });
+      } else if (isT3) {
+        window.location.href = parsed.toString();
       } else {
         window.open(parsed.toString(), '_blank', 'noopener,noreferrer');
       }

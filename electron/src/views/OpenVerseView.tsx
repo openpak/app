@@ -5,6 +5,7 @@ import {
   useRef,
   useState,
   type ChangeEvent,
+  type ClipboardEvent,
   type KeyboardEvent,
 } from 'react';
 import {
@@ -41,9 +42,10 @@ import {
   Video,
   X,
 } from 'lucide-react';
-import type { CalendarEvent, GameReportOption, VerseFeed, VersePost } from '../api/types';
+import type { CalendarEvent, GameReportOption, GifItem, VerseFeed, VersePost } from '../api/types';
 import { GameArt, PakkaBadge, UserAvatar } from '../components/BrandIcons';
 import { GameHeroCard } from '../components/GameDetailCard';
+import { MediaPicker } from '../components/MediaPicker';
 import { MentionAutocomplete } from '../components/MentionAutocomplete';
 import { EmojiPicker, FormattedText } from '../components/RichMessage';
 import { useApp } from '../state/AppContext';
@@ -258,10 +260,22 @@ export function OpenVerseView({ gameId }: { gameId: number }) {
   const [feed, setFeed] = useState<VerseFeed | null>(null);
   const [sort, setSort] = useState<'fresh' | 'popular'>('fresh');
   const [page, setPage] = useState(1);
-  const [threadId, setThreadId] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  // Inline thread expansion state
+  const [expandedThreads, setExpandedThreads] = useState<Set<string>>(() => new Set());
+  const [threadReplies, setThreadReplies] = useState<Record<string, VersePost[]>>({});
+  const [threadLoading, setThreadLoading] = useState<Set<string>>(() => new Set());
+  const [threadErrors, setThreadErrors] = useState<Record<string, string>>({});
+  const [replyDrafts, setReplyDrafts] = useState<Record<string, string>>({});
+  const [replySpoilers, setReplySpoilers] = useState<Record<string, boolean>>({});
+  const [replyFiles, setReplyFiles] = useState<Record<string, File | null>>({});
+  const [replySending, setReplySending] = useState<Record<string, boolean>>({});
+  const [replyErrors, setReplyErrors] = useState<Record<string, string>>({});
+  const [replyPickerPostId, setReplyPickerPostId] = useState<string | null>(null);
+  const [composerPickerOpen, setComposerPickerOpen] = useState(false);
 
   // Post interaction state
   const [revealedSpoilers, setRevealedSpoilers] = useState<Set<string>>(() => new Set());
@@ -284,7 +298,7 @@ export function OpenVerseView({ gameId }: { gameId: number }) {
   const [highlightId, setHighlightId] = useState<string | null>(null);
 
   // Composer state
-  const draftKey = `game:${gameId}:${threadId ?? 'root'}`;
+  const draftKey = `game:${gameId}:root`;
   const [draft, setDraft] = useState(() => sessionDrafts.get(draftKey)?.text ?? '');
   const [composerCursor, setComposerCursor] = useState(0);
   const [mentionIdx, setMentionIdx] = useState(0);
@@ -297,7 +311,10 @@ export function OpenVerseView({ gameId }: { gameId: number }) {
   const feedScrollRef = useRef<HTMLDivElement | null>(null);
   const searchInputRef = useRef<HTMLInputElement | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const replyFileInputsRef = useRef<Record<string, HTMLInputElement | null>>({});
   const composerRef = useRef<HTMLTextAreaElement | null>(null);
+  const expandedThreadsRef = useRef<Set<string>>(new Set());
+  expandedThreadsRef.current = expandedThreads;
   const reqSeqRef = useRef(0);
   const gameUnreadRef = useRef(0);
   gameUnreadRef.current = gameUnreads[gameId] ?? 0;
@@ -323,7 +340,17 @@ export function OpenVerseView({ gameId }: { gameId: number }) {
   useEffect(() => {
     setSort('fresh');
     setPage(1);
-    setThreadId(null);
+    setExpandedThreads(new Set());
+    setThreadReplies({});
+    setThreadLoading(new Set());
+    setThreadErrors({});
+    setReplyDrafts({});
+    setReplySpoilers({});
+    setReplyFiles({});
+    setReplySending({});
+    setReplyErrors({});
+    setReplyPickerPostId(null);
+    setComposerPickerOpen(false);
     setShowDetails(false);
     setRevealedSpoilers(new Set());
     setEmojiPickerPost(null);
@@ -499,6 +526,70 @@ export function OpenVerseView({ gameId }: { gameId: number }) {
 
   const onlineCount = Math.max(liveOnlineCount, friendOnlineCount);
 
+  const loadInlineThread = useCallback(
+    async (rootId: string, background = false) => {
+      if (!hasVerseCommunity) return;
+      if (!background) {
+        setThreadLoading((prev) => new Set(prev).add(rootId));
+      }
+      setThreadErrors((prev) => {
+        if (!prev[rootId]) return prev;
+        const next = { ...prev };
+        delete next[rootId];
+        return next;
+      });
+      try {
+        const data: VerseFeed = await client.verse({
+          game: gameId,
+          action: 'thread',
+          post: rootId,
+          page: 1,
+        });
+        const all = Array.isArray(data?.posts) ? data.posts : [];
+        const replies = all.filter((item) => String(item.id) !== rootId);
+        setThreadReplies((prev) => ({ ...prev, [rootId]: replies }));
+      } catch (err: any) {
+        if (!background) {
+          setThreadErrors((prev) => ({
+            ...prev,
+            [rootId]:
+              typeof err?.message === 'string' && err.message.trim()
+                ? err.message.trim()
+                : 'Could not load replies.',
+          }));
+        }
+      } finally {
+        if (!background) {
+          setThreadLoading((prev) => {
+            const next = new Set(prev);
+            next.delete(rootId);
+            return next;
+          });
+        }
+      }
+    },
+    [client, gameId, hasVerseCommunity],
+  );
+
+  const toggleThread = useCallback(
+    (rootId: string) => {
+      setExpandedThreads((prev) => {
+        const next = new Set(prev);
+        if (next.has(rootId)) {
+          next.delete(rootId);
+          setReplyPickerPostId((cur) => (cur === rootId ? null : cur));
+        } else {
+          next.add(rootId);
+          if (!threadReplies[rootId]) {
+            void loadInlineThread(rootId, false);
+          }
+        }
+        return next;
+      });
+    },
+    [loadInlineThread, threadReplies],
+  );
+
   // Load OpenVerse feed
   const loadFeed = useCallback(
     async (background = false) => {
@@ -516,10 +607,9 @@ export function OpenVerseView({ gameId }: { gameId: number }) {
       try {
         const cmd: Record<string, unknown> = {
           game: gameId,
-          action: threadId ? 'thread' : sort,
+          action: sort,
           page,
         };
-        if (threadId) cmd.post = threadId;
         const data: VerseFeed = await client.verse(cmd);
         if (seq !== reqSeqRef.current) return;
         setFeed(data);
@@ -527,6 +617,11 @@ export function OpenVerseView({ gameId }: { gameId: number }) {
         if (page <= 1 && !background && gameUnreadRef.current > 0) {
           clearGameUnread(gameId);
           void refreshCommunity();
+        }
+        if (background && expandedThreadsRef.current.size > 0) {
+          for (const openId of expandedThreadsRef.current) {
+            void loadInlineThread(openId, true);
+          }
         }
       } catch (err: any) {
         if (seq !== reqSeqRef.current) return;
@@ -544,7 +639,7 @@ export function OpenVerseView({ gameId }: { gameId: number }) {
         }
       }
     },
-    [booting, clearGameUnread, client, gameId, hasVerseCommunity, page, refreshCommunity, sort, threadId],
+    [booting, clearGameUnread, client, gameId, hasVerseCommunity, loadInlineThread, page, refreshCommunity, sort],
   );
 
   useEffect(() => {
@@ -666,12 +761,7 @@ export function OpenVerseView({ gameId }: { gameId: number }) {
     focusPost(String(searchMatches[next].id));
   };
 
-  // File picker validation: MP4 <= 16 MiB, GIF/PNG/JPEG <= 8 MiB
-  const handlePickFile = (e: ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    e.target.value = '';
-    if (!file) return;
-
+  const validateVerseFile = (file: File): string | null => {
     const lower = file.name.toLowerCase();
     const isMp4 = file.type === 'video/mp4' || lower.endsWith('.mp4');
     const isImage =
@@ -679,63 +769,112 @@ export function OpenVerseView({ gameId }: { gameId: number }) {
       /\.(gif|png|jpe?g)$/.test(lower);
 
     if (!isMp4 && !isImage) {
-      setComposerError('Only MP4 videos or GIF, PNG, and JPEG images are supported.');
-      return;
+      return 'Only MP4 videos or GIF, PNG, and JPEG images are supported.';
     }
     if (file.size < 1) {
-      setComposerError('Selected file is empty.');
-      return;
+      return 'Selected file is empty.';
     }
     if (isMp4 && file.size > MAX_VIDEO_BYTES) {
-      setComposerError('MP4 video must be 16 MiB or smaller.');
-      return;
+      return 'MP4 video must be 16 MiB or smaller.';
     }
     if (isImage && file.size > MAX_IMAGE_BYTES) {
-      setComposerError('GIF, PNG, and JPEG attachments must be 8 MiB or smaller.');
+      return 'GIF, PNG, and JPEG attachments must be 8 MiB or smaller.';
+    }
+    return null;
+  };
+
+  // File picker validation: MP4 <= 16 MiB, GIF/PNG/JPEG <= 8 MiB
+  const handlePickFile = (e: ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    const err = validateVerseFile(file);
+    if (err) {
+      setComposerError(err);
       return;
     }
-
     setPickedFile(file);
     setComposerError(null);
   };
 
-  // Publish post or reply (preserves draft & file on error)
-  const handlePublish = async () => {
+  const handlePasteMedia = (
+    e: ClipboardEvent<HTMLTextAreaElement>,
+    onFile: (file: File) => void,
+    onError: (msg: string) => void,
+  ) => {
+    const items = e.clipboardData?.items;
+    if (!items) return;
+    for (const item of Array.from(items)) {
+      if (item.type === 'image/png' || item.type === 'image/gif' || item.type === 'image/jpeg') {
+        const blob = item.getAsFile();
+        if (blob) {
+          e.preventDefault();
+          const ext = item.type === 'image/gif' ? 'gif' : item.type === 'image/jpeg' ? 'jpg' : 'png';
+          const stamp = new Date().toISOString().replace(/[^0-9]/g, '').slice(0, 14);
+          const file = new File([blob], `clipboard-${stamp}.${ext}`, { type: item.type });
+          const err = validateVerseFile(file);
+          if (err) onError(err);
+          else onFile(file);
+          return;
+        }
+      }
+    }
+  };
+
+  const handlePickReplyFile = (rootId: string, e: ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    const err = validateVerseFile(file);
+    if (err) {
+      setReplyErrors((prev) => ({ ...prev, [rootId]: err }));
+      return;
+    }
+    setReplyFiles((prev) => ({ ...prev, [rootId]: file }));
+    setReplyErrors((prev) => {
+      const next = { ...prev };
+      delete next[rootId];
+      return next;
+    });
+  };
+
+  // Publish top-level post (preserves draft & file on error)
+  const handlePublish = async (override?: { body?: string; file?: File | null }) => {
     if (sending) return;
-    const trimmed = draft.trim();
-    const runes = countRunes(draft);
+    const bodyText = override?.body !== undefined ? override.body : draft;
+    const fileToSend = override?.file !== undefined ? override.file : pickedFile;
+    const trimmed = bodyText.trim();
+    const runes = countRunes(bodyText);
     if (runes > MAX_RUNES) {
       setComposerError(`Posts are limited to ${MAX_RUNES} characters.`);
       return;
     }
-    if (!trimmed && !pickedFile) return;
+    if (!trimmed && !fileToSend) return;
 
     setSending(true);
     setComposerError(null);
     try {
       const cmd: Record<string, unknown> = {
         game: gameId,
-        action: threadId ? 'reply' : 'post',
+        action: 'post',
         body: trimmed,
         spoiler,
       };
-      if (threadId) cmd.post = threadId;
-
-      if (pickedFile) {
-        await client.verseUpload(cmd, pickedFile);
+      if (fileToSend) {
+        await client.verseUpload(cmd, fileToSend);
       } else {
         await client.verse(cmd);
       }
 
-      // Only clear draft after confirmed success
-      setDraft('');
-      setSpoiler(false);
-      setPickedFile(null);
-      sessionDrafts.delete(draftKey);
-      if (!threadId) {
-        setSort('fresh');
-        setPage(1);
+      if (override === undefined) {
+        setDraft('');
+        setSpoiler(false);
+        setPickedFile(null);
+        sessionDrafts.delete(draftKey);
       }
+      setComposerPickerOpen(false);
+      setSort('fresh');
+      setPage(1);
       await loadFeed(false);
     } catch (err: any) {
       setComposerError(
@@ -745,6 +884,126 @@ export function OpenVerseView({ gameId }: { gameId: number }) {
       );
     } finally {
       setSending(false);
+    }
+  };
+
+  // Publish inline reply directly under root post
+  const handlePublishReply = async (rootId: string, override?: { body?: string; file?: File | null }) => {
+    if (replySending[rootId]) return;
+    const bodyText = override?.body !== undefined ? override.body : (replyDrafts[rootId] ?? '');
+    const fileToSend = override?.file !== undefined ? override.file : (replyFiles[rootId] ?? null);
+    const trimmed = bodyText.trim();
+    if (countRunes(bodyText) > MAX_RUNES) {
+      setReplyErrors((prev) => ({ ...prev, [rootId]: `Replies are limited to ${MAX_RUNES} characters.` }));
+      return;
+    }
+    if (!trimmed && !fileToSend) return;
+
+    setReplySending((prev) => ({ ...prev, [rootId]: true }));
+    setReplyErrors((prev) => {
+      const next = { ...prev };
+      delete next[rootId];
+      return next;
+    });
+    try {
+      const cmd: Record<string, unknown> = {
+        game: gameId,
+        action: 'reply',
+        post: rootId,
+        body: trimmed,
+        spoiler: Boolean(replySpoilers[rootId]),
+      };
+      if (fileToSend) {
+        await client.verseUpload(cmd, fileToSend);
+      } else {
+        await client.verse(cmd);
+      }
+      if (override === undefined) {
+        setReplyDrafts((prev) => ({ ...prev, [rootId]: '' }));
+        setReplySpoilers((prev) => ({ ...prev, [rootId]: false }));
+        setReplyFiles((prev) => ({ ...prev, [rootId]: null }));
+      }
+      setReplyPickerPostId((cur) => (cur === rootId ? null : cur));
+      setExpandedThreads((prev) => new Set(prev).add(rootId));
+      setFeed((prev) =>
+        prev
+          ? {
+              ...prev,
+              posts: prev.posts.map((item) =>
+                String(item.id) === rootId ? { ...item, replies: Number(item.replies ?? 0) + 1 } : item,
+              ),
+            }
+          : prev,
+      );
+      await loadInlineThread(rootId, false);
+    } catch (err: any) {
+      setReplyErrors((prev) => ({
+        ...prev,
+        [rootId]:
+          typeof err?.message === 'string' && err.message.trim()
+            ? err.message.trim()
+            : 'Could not send reply. Your draft was kept.',
+      }));
+    } finally {
+      setReplySending((prev) => ({ ...prev, [rootId]: false }));
+    }
+  };
+
+  const handleInsertTopEmoji = (emoji: string) => {
+    const start = composerRef.current?.selectionStart ?? composerCursor;
+    const end = composerRef.current?.selectionEnd ?? start;
+    const next = draft.slice(0, start) + emoji + draft.slice(end);
+    setDraft(next);
+    const caret = start + emoji.length;
+    setComposerCursor(caret);
+    setComposerPickerOpen(false);
+    requestAnimationFrame(() => {
+      composerRef.current?.focus();
+      composerRef.current?.setSelectionRange(caret, caret);
+    });
+  };
+
+  const handlePickTopSticker = (token: string) => {
+    setComposerPickerOpen(false);
+    if (!draft.trim() && !pickedFile) {
+      void handlePublish({ body: token, file: null });
+      return;
+    }
+    const sep = draft && !draft.endsWith('\n') && !draft.endsWith(' ') ? ' ' : '';
+    const next = `${draft}${sep}${token}`;
+    setDraft(next);
+    setComposerCursor(next.length);
+    requestAnimationFrame(() => composerRef.current?.focus());
+  };
+
+  const handlePickTopGif = async (item: GifItem) => {
+    try {
+      const file = await client.fetchGifAsFile(item);
+      setComposerPickerOpen(false);
+      if (!draft.trim() && !pickedFile) {
+        await handlePublish({ body: '', file });
+      } else {
+        setPickedFile(file);
+      }
+    } catch (err: any) {
+      setComposerError(err?.message || 'Could not load selected GIF.');
+    }
+  };
+
+  const handlePickReplyGif = async (rootId: string, item: GifItem) => {
+    try {
+      const file = await client.fetchGifAsFile(item);
+      setReplyPickerPostId(null);
+      if (!(replyDrafts[rootId] ?? '').trim() && !replyFiles[rootId]) {
+        await handlePublishReply(rootId, { body: '', file });
+      } else {
+        setReplyFiles((prev) => ({ ...prev, [rootId]: file }));
+      }
+    } catch (err: any) {
+      setReplyErrors((prev) => ({
+        ...prev,
+        [rootId]: err?.message || 'Could not load selected GIF.',
+      }));
     }
   };
 
@@ -819,24 +1078,30 @@ export function OpenVerseView({ gameId }: { gameId: number }) {
         ? result.posts.find((item) => String(item.id) === id)
         : null;
       if (updated) {
-        setFeed((prev) =>
-          prev
+        const patchPost = (item: VersePost) =>
+          String(item.id) === id
             ? {
-                ...prev,
-                posts: prev.posts.map((item) =>
-                  String(item.id) === id
-                    ? {
-                        ...item,
-                        yeahed: updated.yeahed,
-                        yeahs: updated.yeahs,
-                        reactions: updated.reactions,
-                        myReactions: updated.myReactions,
-                      }
-                    : item,
-                ),
+                ...item,
+                yeahed: updated.yeahed,
+                yeahs: updated.yeahs,
+                reactions: updated.reactions,
+                myReactions: updated.myReactions,
               }
-            : prev,
-        );
+            : item;
+        setFeed((prev) => (prev ? { ...prev, posts: prev.posts.map(patchPost) } : prev));
+        setThreadReplies((prev) => {
+          let changed = false;
+          const next: Record<string, VersePost[]> = {};
+          for (const [root, list] of Object.entries(prev)) {
+            if (list.some((item) => String(item.id) === id)) {
+              next[root] = list.map(patchPost);
+              changed = true;
+            } else {
+              next[root] = list;
+            }
+          }
+          return changed ? next : prev;
+        });
       } else {
         await loadFeed(true);
       }
@@ -852,7 +1117,7 @@ export function OpenVerseView({ gameId }: { gameId: number }) {
   };
 
   // Delete post/reply
-  const handleDeletePost = async (id: string) => {
+  const handleDeletePost = async (id: string, parentRootId?: string) => {
     setConfirmDeleteId(null);
     try {
       const res = await client.verse({
@@ -860,8 +1125,31 @@ export function OpenVerseView({ gameId }: { gameId: number }) {
         action: 'delete',
         post: id,
       });
-      if (res?.deleted === id && threadId === id) {
-        setThreadId(null);
+      if (parentRootId && res?.deleted === id) {
+        setThreadReplies((prev) => ({
+          ...prev,
+          [parentRootId]: (prev[parentRootId] ?? []).filter((item) => String(item.id) !== id),
+        }));
+        setFeed((prev) =>
+          prev
+            ? {
+                ...prev,
+                posts: prev.posts.map((item) =>
+                  String(item.id) === parentRootId
+                    ? { ...item, replies: Math.max(0, Number(item.replies ?? 0) - 1) }
+                    : item,
+                ),
+              }
+            : prev,
+        );
+        return;
+      }
+      if (res?.deleted === id) {
+        setExpandedThreads((prev) => {
+          const next = new Set(prev);
+          next.delete(id);
+          return next;
+        });
       }
       await loadFeed(false);
     } catch {
@@ -1006,20 +1294,6 @@ export function OpenVerseView({ gameId }: { gameId: number }) {
             </button>
             <strong style={{ fontSize: 13 }}>{game?.name}</strong>
           </>
-        ) : threadId ? (
-          <button
-            type="button"
-            className="btn btn-sm"
-            onClick={() => {
-              setThreadId(null);
-              setSearchOpen(false);
-              setSearchQuery('');
-              setHighlightId(null);
-            }}
-          >
-            <ArrowLeft size={13} />
-            Back to posts
-          </button>
         ) : (
           <div className="view-tabs" role="tablist" aria-label="Feed sort">
             <button
@@ -1051,7 +1325,7 @@ export function OpenVerseView({ gameId }: { gameId: number }) {
           </div>
         )}
 
-        {hasVerseCommunity && !threadId && page > 1 && <span className="badge">Page {page}</span>}
+        {hasVerseCommunity && page > 1 && <span className="badge">Page {page}</span>}
 
         <div className="gm-toolbar-spacer" />
 
@@ -1112,7 +1386,7 @@ export function OpenVerseView({ gameId }: { gameId: number }) {
             <input
               ref={searchInputRef}
               type="text"
-              placeholder={threadId ? 'Search replies…' : `Search posts on page ${page}…`}
+              placeholder={`Search posts on page ${page}…`}
               value={searchQuery}
               onChange={(e) => {
                 setSearchQuery(e.target.value);
@@ -1318,7 +1592,7 @@ export function OpenVerseView({ gameId }: { gameId: number }) {
           ) : posts.length === 0 ? (
             <div className="empty-state">
               <Gamepad2 size={24} />
-              <strong>{threadId ? 'No replies yet' : 'No posts yet'}</strong>
+              <strong>No posts yet</strong>
               <p>
                 {canWrite
                   ? 'Start the conversation in this game’s OpenVerse community.'
@@ -1328,282 +1602,456 @@ export function OpenVerseView({ gameId }: { gameId: number }) {
           ) : (
             <div className="gm-verse-feed">
               {posts.map((post) => {
-                const id = String(post.id);
-                const cleanAuthor = String(post.author || '').trim().replace(/^@+/, '');
-                const authorDisplay = post.official ? cleanAuthor || 'Pakka' : `@${cleanAuthor || 'member'}`;
-                const isHiddenSpoiler = post.spoiler === true && !revealedSpoilers.has(id);
-                const isRoot = Boolean(threadId && id === threadId);
-                const isHighlighted = highlightId === id;
-                const isBusyReact = reactingIds.has(id);
-                const isReported = reportedIds.has(id);
-                const isConfirmDelete = confirmDeleteId === id;
-                const replyCount = Number(post.replies ?? 0);
-                const avatarUrl = safeVerseMediaUrl(post.avatar) ?? client.mediaUrl(post.avatar);
+                const renderPostNode = (targetPost: VersePost, opts: { isReply: boolean; rootId: string }) => {
+                  const id = String(targetPost.id);
+                  const cleanAuthor = String(targetPost.author || '').trim().replace(/^@+/, '');
+                  const authorDisplay = targetPost.official ? cleanAuthor || 'Pakka' : `@${cleanAuthor || 'member'}`;
+                  const isHiddenSpoiler = targetPost.spoiler === true && !revealedSpoilers.has(id);
+                  const isHighlighted = highlightId === id;
+                  const isBusyReact = reactingIds.has(id);
+                  const isReported = reportedIds.has(id);
+                  const isConfirmDelete = confirmDeleteId === id;
+                  const replyCount = Number(targetPost.replies ?? 0);
+                  const isExpanded = !opts.isReply && expandedThreads.has(id);
+                  const avatarUrl = safeVerseMediaUrl(targetPost.avatar) ?? client.mediaUrl(targetPost.avatar);
 
-                const reactionEntries = Object.entries(post.reactions ?? {}).filter(
-                  ([, count]) => typeof count === 'number' && count > 0,
-                );
-                const canAddNewEmoji = reactionEntries.length < MAX_REACTIONS;
+                  const reactionEntries = Object.entries(targetPost.reactions ?? {}).filter(
+                    ([, count]) => typeof count === 'number' && count > 0,
+                  );
+                  const canAddNewEmoji = reactionEntries.length < MAX_REACTIONS;
 
-                // Resolve safe inline images & videos
-                const inlineImages: Array<{ src: string; isDrawing: boolean }> = [];
-                const inlineVideos: string[] = [];
-                const pushImage = (src: string, isDrawing: boolean) => {
-                  if (!inlineImages.some((i) => i.src === src)) {
-                    inlineImages.push({ src, isDrawing });
+                  const inlineImages: Array<{ src: string; isDrawing: boolean }> = [];
+                  const inlineVideos: string[] = [];
+                  const pushImage = (src: string, isDrawing: boolean) => {
+                    if (!inlineImages.some((i) => i.src === src)) {
+                      inlineImages.push({ src, isDrawing });
+                    }
+                  };
+
+                  const rawAttachment = targetPost.attachment as unknown;
+                  if (rawAttachment === true && VERSE_ID_RE.test(id)) {
+                    pushImage(`${VERSE_ORIGIN}/posts/${id}/media`, false);
+                  } else if (typeof rawAttachment === 'string') {
+                    const safe = safeVerseMediaUrl(rawAttachment) ?? client.mediaUrl(rawAttachment);
+                    if (safe) pushImage(safe, false);
                   }
-                };
 
-                const rawAttachment = post.attachment as unknown;
-                if (rawAttachment === true && VERSE_ID_RE.test(id)) {
-                  pushImage(`${VERSE_ORIGIN}/posts/${id}/media`, false);
-                } else if (typeof rawAttachment === 'string') {
-                  const safe = safeVerseMediaUrl(rawAttachment) ?? client.mediaUrl(rawAttachment);
-                  if (safe) pushImage(safe, false);
-                }
+                  const rawVideo = targetPost.video as unknown;
+                  if (rawVideo === true && VERSE_ID_RE.test(id)) {
+                    inlineVideos.push(`${VERSE_ORIGIN}/posts/${id}/video`);
+                  } else if (typeof rawVideo === 'string') {
+                    const safe = safeVerseMediaUrl(rawVideo) ?? client.mediaUrl(rawVideo);
+                    if (safe) inlineVideos.push(safe);
+                  }
 
-                const rawVideo = post.video as unknown;
-                if (rawVideo === true && VERSE_ID_RE.test(id)) {
-                  inlineVideos.push(`${VERSE_ORIGIN}/posts/${id}/video`);
-                } else if (typeof rawVideo === 'string') {
-                  const safe = safeVerseMediaUrl(rawVideo) ?? client.mediaUrl(rawVideo);
-                  if (safe) inlineVideos.push(safe);
-                }
+                  if (typeof targetPost.drawing === 'string' && targetPost.drawing) {
+                    const safe = safeVerseMediaUrl(targetPost.drawing) ?? client.mediaUrl(targetPost.drawing);
+                    if (safe) pushImage(safe, true);
+                  }
+                  if (typeof targetPost.image === 'string' && targetPost.image) {
+                    const safe = safeVerseMediaUrl(targetPost.image) ?? client.mediaUrl(targetPost.image);
+                    if (safe) pushImage(safe, targetPost.image.includes('/paintings/'));
+                  }
 
-                if (typeof post.drawing === 'string' && post.drawing) {
-                  const safe = safeVerseMediaUrl(post.drawing) ?? client.mediaUrl(post.drawing);
-                  if (safe) pushImage(safe, true);
-                }
-                if (typeof post.image === 'string' && post.image) {
-                  const safe = safeVerseMediaUrl(post.image) ?? client.mediaUrl(post.image);
-                  if (safe) pushImage(safe, post.image.includes('/paintings/'));
-                }
-
-                return (
-                  <article
-                    key={id}
-                    data-verse-post-id={id}
-                    className={[
-                      'gm-verse-post',
-                      isRoot ? 'is-root' : '',
-                      isHighlighted ? 'is-highlighted' : '',
-                    ]
-                      .filter(Boolean)
-                      .join(' ')}
-                  >
-                    <button
-                      type="button"
-                      onClick={() => openAuthorProfile(post)}
-                      aria-label={`View profile for ${authorDisplay}`}
-                      style={{ alignSelf: 'flex-start' }}
+                  return (
+                    <div
+                      key={id}
+                      data-verse-post-id={id}
+                      className={[
+                        opts.isReply ? 'gm-verse-reply-card' : 'gm-verse-post',
+                        isHighlighted ? 'is-highlighted' : '',
+                      ]
+                        .filter(Boolean)
+                        .join(' ')}
                     >
-                      <UserAvatar
-                        label={authorDisplay}
-                        url={avatarUrl}
-                        size={32}
-                        isPakka={post.official === true && cleanAuthor.toLowerCase() === 'pakka'}
-                      />
-                    </button>
+                      <button
+                        type="button"
+                        onClick={() => openAuthorProfile(targetPost)}
+                        aria-label={`View profile for ${authorDisplay}`}
+                        style={{ alignSelf: 'flex-start' }}
+                      >
+                        <UserAvatar
+                          label={authorDisplay}
+                          url={avatarUrl}
+                          size={opts.isReply ? 26 : 32}
+                          isPakka={targetPost.official === true && cleanAuthor.toLowerCase() === 'pakka'}
+                        />
+                      </button>
 
-                    <div className="gm-verse-post-main">
-                      <div className="gm-verse-post-head">
-                        <button
-                          type="button"
-                          className={`gm-verse-author ${post.official ? 'is-official' : ''}`}
-                          onClick={() => openAuthorProfile(post)}
-                        >
-                          {authorDisplay}
-                        </button>
-                        {post.official && <PakkaBadge />}
-                        {post.created && (
-                          <span className="gm-verse-time">{formatDateTime(post.created)}</span>
-                        )}
-                      </div>
-
-                      {isHiddenSpoiler ? (
-                        <button
-                          type="button"
-                          className="gm-spoiler-gate"
-                          onClick={() =>
-                            setRevealedSpoilers((prev) => new Set(prev).add(id))
-                          }
-                        >
-                          <Eye size={14} />
-                          Spoiler · Click to reveal
-                        </button>
-                      ) : (
-                        <>
-                          {post.body && (
-                            <div className="gm-verse-body">
-                              <FormattedText text={post.body} query={activeSearchTerm} />
-                            </div>
-                          )}
-
-                          {(inlineImages.length > 0 || inlineVideos.length > 0) && (
-                            <div className="gm-verse-media">
-                              {inlineImages.map(({ src, isDrawing }) => (
-                                <InlineMedia
-                                  key={src}
-                                  kind="image"
-                                  src={src}
-                                  alt={isDrawing ? `Drawing by ${authorDisplay}` : `Media by ${authorDisplay}`}
-                                  isDrawing={isDrawing}
-                                  onOpenLightbox={(url, alt, drawing) =>
-                                    setLightbox({ url, alt, isDrawing: drawing })
-                                  }
-                                />
-                              ))}
-                              {inlineVideos.map((src) => (
-                                <InlineMedia
-                                  key={src}
-                                  kind="video"
-                                  src={src}
-                                  alt={`Video by ${authorDisplay}`}
-                                />
-                              ))}
-                            </div>
-                          )}
-                        </>
-                      )}
-
-                      <div className="gm-verse-foot">
-                        {(canReact || post.yeahs > 0) && (
+                      <div className="gm-verse-post-main">
+                        <div className="gm-verse-post-head">
                           <button
                             type="button"
-                            className={`gm-react-pill is-heart ${post.yeahed ? 'is-mine' : ''}`}
-                            disabled={!canReact || isBusyReact}
-                            onClick={() => void handleToggleReaction(post)}
-                            title={post.yeahed ? 'Remove heart' : 'Heart post'}
+                            className={`gm-verse-author ${targetPost.official ? 'is-official' : ''}`}
+                            onClick={() => openAuthorProfile(targetPost)}
                           >
-                            <Heart size={12} fill={post.yeahed ? 'currentColor' : 'none'} />
-                            <span>{post.yeahs}</span>
+                            {authorDisplay}
                           </button>
-                        )}
+                          {targetPost.official && <PakkaBadge />}
+                          {targetPost.created && (
+                            <span className="gm-verse-time">{formatDateTime(targetPost.created)}</span>
+                          )}
+                        </div>
 
-                        {reactionEntries.map(([emoji, count]) => {
-                          const mine = Boolean(post.myReactions?.[emoji]);
-                          return (
-                            <button
-                              key={emoji}
-                              type="button"
-                              className={`gm-react-pill ${mine ? 'is-mine' : ''}`}
-                              disabled={!canReactEmoji || isBusyReact}
-                              onClick={() => void handleToggleReaction(post, emoji)}
-                            >
-                              <span>{emoji}</span>
-                              <span>{count}</span>
-                            </button>
-                          );
-                        })}
-
-                        {canReactEmoji && (
-                          <div className="gm-emoji-wrap">
-                            <button
-                              type="button"
-                              className="gm-react-pill"
-                              disabled={isBusyReact || !canAddNewEmoji}
-                              title={
-                                canAddNewEmoji
-                                  ? 'Add emoji reaction'
-                                  : `Limit of ${MAX_REACTIONS} reactions reached`
-                              }
-                              aria-label="Add emoji reaction"
-                              onClick={() =>
-                                setEmojiPickerPost((curr) => (curr === id ? null : id))
-                              }
-                            >
-                              <SmilePlus size={12} />
-                            </button>
-                            {emojiPickerPost === id && (
-                              <div className="gm-emoji-popover">
-                                <EmojiPicker
-                                  onSelect={(emoji) => void handleToggleReaction(post, emoji)}
-                                  onClose={() => setEmojiPickerPost(null)}
-                                />
+                        {isHiddenSpoiler ? (
+                          <button
+                            type="button"
+                            className="gm-spoiler-gate"
+                            onClick={() =>
+                              setRevealedSpoilers((prev) => new Set(prev).add(id))
+                            }
+                          >
+                            <Eye size={14} />
+                            Spoiler · Click to reveal
+                          </button>
+                        ) : (
+                          <>
+                            {targetPost.body && (
+                              <div className="gm-verse-body">
+                                <FormattedText text={targetPost.body} query={activeSearchTerm} />
                               </div>
                             )}
+
+                            {(inlineImages.length > 0 || inlineVideos.length > 0) && (
+                              <div className="gm-verse-media">
+                                {inlineImages.map(({ src, isDrawing }) => (
+                                  <InlineMedia
+                                    key={src}
+                                    kind="image"
+                                    src={src}
+                                    alt={isDrawing ? `Drawing by ${authorDisplay}` : `Media by ${authorDisplay}`}
+                                    isDrawing={isDrawing}
+                                    onOpenLightbox={(url, alt, drawing) =>
+                                      setLightbox({ url, alt, isDrawing: drawing })
+                                    }
+                                  />
+                                ))}
+                                {inlineVideos.map((src) => (
+                                  <InlineMedia
+                                    key={src}
+                                    kind="video"
+                                    src={src}
+                                    alt={`Video by ${authorDisplay}`}
+                                  />
+                                ))}
+                              </div>
+                            )}
+                          </>
+                        )}
+
+                        <div className="gm-verse-foot">
+                          {(canReact || targetPost.yeahs > 0) && (
+                            <button
+                              type="button"
+                              className={`gm-react-pill is-heart ${targetPost.yeahed ? 'is-mine' : ''}`}
+                              disabled={!canReact || isBusyReact}
+                              onClick={() => void handleToggleReaction(targetPost)}
+                              title={targetPost.yeahed ? 'Remove heart' : 'Heart post'}
+                            >
+                              <Heart size={12} fill={targetPost.yeahed ? 'currentColor' : 'none'} />
+                              <span>{targetPost.yeahs}</span>
+                            </button>
+                          )}
+
+                          {reactionEntries.map(([emoji, count]) => {
+                            const mine = Boolean(targetPost.myReactions?.[emoji]);
+                            return (
+                              <button
+                                key={emoji}
+                                type="button"
+                                className={`gm-react-pill ${mine ? 'is-mine' : ''}`}
+                                disabled={!canReactEmoji || isBusyReact}
+                                onClick={() => void handleToggleReaction(targetPost, emoji)}
+                              >
+                                <span>{emoji}</span>
+                                <span>{count}</span>
+                              </button>
+                            );
+                          })}
+
+                          {canReactEmoji && (
+                            <div className="gm-emoji-wrap">
+                              <button
+                                type="button"
+                                className="gm-react-pill"
+                                disabled={isBusyReact || !canAddNewEmoji}
+                                title={
+                                  canAddNewEmoji
+                                    ? 'Add emoji reaction'
+                                    : `Limit of ${MAX_REACTIONS} reactions reached`
+                                }
+                                aria-label="Add emoji reaction"
+                                onClick={() =>
+                                  setEmojiPickerPost((curr) => (curr === id ? null : id))
+                                }
+                              >
+                                <SmilePlus size={12} />
+                              </button>
+                              {emojiPickerPost === id && (
+                                <div className="gm-emoji-popover">
+                                  <EmojiPicker
+                                    onSelect={(emoji) => void handleToggleReaction(targetPost, emoji)}
+                                    onClose={() => setEmojiPickerPost(null)}
+                                  />
+                                </div>
+                              )}
+                            </div>
+                          )}
+
+                          {!opts.isReply && (canWrite || replyCount > 0) && (
+                            <button
+                              type="button"
+                              className={`gm-react-pill${isExpanded ? ' is-mine' : ''}`}
+                              aria-expanded={isExpanded}
+                              onClick={() => toggleThread(id)}
+                            >
+                              <MessageSquare size={12} />
+                              <span>
+                                {replyCount === 1
+                                  ? '1 reply'
+                                  : replyCount > 1
+                                    ? `${replyCount} replies`
+                                    : 'Reply'}
+                              </span>
+                            </button>
+                          )}
+
+                          <div className="gm-post-actions">
+                            {targetPost.canReport && !targetPost.canDelete && (
+                              <button
+                                type="button"
+                                className="icon-btn"
+                                disabled={isReported}
+                                title={isReported ? 'Reported' : opts.isReply ? 'Report reply' : 'Report post'}
+                                aria-label={isReported ? 'Reported' : opts.isReply ? 'Report reply' : 'Report post'}
+                                onClick={() => {
+                                  setReportReason(11);
+                                  setReportNote('');
+                                  setReportError(null);
+                                  setReportTarget({ postId: id, isReply: opts.isReply });
+                                }}
+                              >
+                                <Flag size={13} />
+                              </button>
+                            )}
+                            {canWrite && targetPost.canDelete && !targetPost.official && (
+                              <button
+                                type="button"
+                                className="icon-btn is-danger"
+                                title="Delete"
+                                aria-label="Delete"
+                                onClick={() => setConfirmDeleteId(id)}
+                              >
+                                <Trash2 size={13} />
+                              </button>
+                            )}
+                          </div>
+                        </div>
+
+                        {isConfirmDelete && (
+                          <div className="gm-confirm-row">
+                            <span>{opts.isReply ? 'Delete your reply?' : 'Delete your post?'}</span>
+                            <button
+                              type="button"
+                              className="btn btn-danger btn-sm"
+                              onClick={() => void handleDeletePost(id, opts.isReply ? opts.rootId : undefined)}
+                            >
+                              Delete
+                            </button>
+                            <button
+                              type="button"
+                              className="btn btn-sm"
+                              onClick={() => setConfirmDeleteId(null)}
+                            >
+                              Cancel
+                            </button>
+                          </div>
+                        )}
+                      </div>
+                    </div>
+                  );
+                };
+
+                const rootId = String(post.id);
+                const isExpanded = expandedThreads.has(rootId);
+                const replies = threadReplies[rootId] ?? [];
+                const isLoadingThread = threadLoading.has(rootId);
+                const threadErr = threadErrors[rootId];
+                const rDraft = replyDrafts[rootId] ?? '';
+                const rSpoiler = Boolean(replySpoilers[rootId]);
+                const rFile = replyFiles[rootId] ?? null;
+                const rSending = Boolean(replySending[rootId]);
+                const rErr = replyErrors[rootId];
+                const rRunes = countRunes(rDraft);
+                const rOver = rRunes > MAX_RUNES;
+
+                return (
+                  <article key={rootId} className="gm-verse-thread-group">
+                    {renderPostNode(post, { isReply: false, rootId })}
+
+                    {isExpanded && (
+                      <div className="gm-verse-inline-thread" aria-label="Thread replies">
+                        {isLoadingThread && replies.length === 0 ? (
+                          <div className="gm-verse-thread-status">
+                            <RefreshCw size={12} className="gm-spin" />
+                            <span>Loading replies…</span>
+                          </div>
+                        ) : threadErr ? (
+                          <div className="gm-banner is-error">
+                            <AlertCircle size={13} />
+                            <span className="gm-banner-text">{threadErr}</span>
+                            <button
+                              type="button"
+                              className="btn btn-sm"
+                              onClick={() => void loadInlineThread(rootId, false)}
+                            >
+                              Retry
+                            </button>
+                          </div>
+                        ) : replies.length === 0 ? (
+                          <div className="gm-verse-thread-status">No replies yet.</div>
+                        ) : (
+                          <div className="gm-verse-reply-list">
+                            {replies.map((reply) => renderPostNode(reply, { isReply: true, rootId }))}
                           </div>
                         )}
 
-                        {!threadId && (canWrite || replyCount > 0) && (
-                          <button
-                            type="button"
-                            className="gm-react-pill"
-                            onClick={() => {
-                              setThreadId(id);
-                              setSearchOpen(false);
-                              setSearchQuery('');
-                              setHighlightId(null);
-                            }}
-                          >
-                            <MessageSquare size={12} />
-                            <span>
-                              {replyCount === 1
-                                ? '1 reply'
-                                : replyCount > 1
-                                  ? `${replyCount} replies`
-                                  : 'Reply'}
-                            </span>
-                          </button>
-                        )}
-
-                        <div className="gm-post-actions">
-                          {post.canReport && !post.canDelete && (
-                            <button
-                              type="button"
-                              className="icon-btn"
-                              disabled={isReported}
-                              title={isReported ? 'Reported' : 'Report post'}
-                              aria-label={isReported ? 'Reported' : 'Report post'}
-                              onClick={() => {
-                                setReportReason(11);
-                                setReportNote('');
-                                setReportError(null);
-                                setReportTarget({
-                                  postId: id,
-                                  isReply: Boolean(threadId && !isRoot),
-                                });
+                        {canWrite && (
+                          <div className="gm-verse-inline-composer">
+                            {rErr && (
+                              <div className="gm-banner is-error" role="alert">
+                                <AlertCircle size={13} />
+                                <span className="gm-banner-text">{rErr}</span>
+                              </div>
+                            )}
+                            {rFile && (
+                              <div className="gm-file-chip">
+                                <ImageIcon size={12} />
+                                <span>
+                                  {rFile.name} ({formatBytes(rFile.size)})
+                                </span>
+                                <button
+                                  type="button"
+                                  className="icon-btn"
+                                  style={{ width: 18, height: 18 }}
+                                  aria-label="Remove reply attachment"
+                                  onClick={() => setReplyFiles((prev) => ({ ...prev, [rootId]: null }))}
+                                >
+                                  <X size={11} />
+                                </button>
+                              </div>
+                            )}
+                            <textarea
+                              rows={2}
+                              value={rDraft}
+                              placeholder="Write an inline reply… (Ctrl+Enter to send)"
+                              aria-label="Inline reply"
+                              onChange={(e) => {
+                                const val = e.target.value;
+                                setReplyDrafts((prev) => ({ ...prev, [rootId]: val }));
                               }}
-                            >
-                              <Flag size={13} />
-                            </button>
-                          )}
-                          {canWrite && post.canDelete && !post.official && (
-                            <button
-                              type="button"
-                              className="icon-btn is-danger"
-                              title="Delete"
-                              aria-label="Delete"
-                              onClick={() => setConfirmDeleteId(id)}
-                            >
-                              <Trash2 size={13} />
-                            </button>
-                          )}
-                        </div>
+                              onPaste={(e) =>
+                                handlePasteMedia(
+                                  e,
+                                  (file) => setReplyFiles((prev) => ({ ...prev, [rootId]: file })),
+                                  (msg) => setReplyErrors((prev) => ({ ...prev, [rootId]: msg })),
+                                )
+                              }
+                              onKeyDown={(e) => {
+                                if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) {
+                                  e.preventDefault();
+                                  void handlePublishReply(rootId);
+                                }
+                              }}
+                            />
+                            <div className="gm-composer-bar">
+                              <div className="gm-composer-left">
+                                <input
+                                  ref={(el) => {
+                                    replyFileInputsRef.current[rootId] = el;
+                                  }}
+                                  type="file"
+                                  accept="video/mp4,image/gif,image/png,image/jpeg,.mp4,.gif,.png,.jpg,.jpeg"
+                                  style={{ display: 'none' }}
+                                  onChange={(e) => handlePickReplyFile(rootId, e)}
+                                />
+                                <button
+                                  type="button"
+                                  className="icon-btn"
+                                  aria-label="Attach reply media"
+                                  title="Attach MP4 (≤16 MiB) or GIF/PNG/JPEG (≤8 MiB)"
+                                  onClick={() => replyFileInputsRef.current[rootId]?.click()}
+                                >
+                                  <Paperclip size={13} />
+                                </button>
+                                <span className="gm-emoji-wrap">
+                                  <button
+                                    type="button"
+                                    className={`icon-btn ${replyPickerPostId === rootId ? 'is-active' : ''}`}
+                                    aria-label="Reply emoji, GIFs, and stickers"
+                                    title="Emoji, GIFs, and stickers"
+                                    onClick={() =>
+                                      setReplyPickerPostId((cur) => (cur === rootId ? null : rootId))
+                                    }
+                                  >
+                                    <SmilePlus size={13} />
+                                  </button>
+                                  {replyPickerPostId === rootId && (
+                                    <div className="gm-emoji-popover">
+                                      <MediaPicker
+                                        onSelectEmoji={(emoji) => {
+                                          setReplyDrafts((prev) => ({
+                                            ...prev,
+                                            [rootId]: `${prev[rootId] ?? ''}${emoji}`,
+                                          }));
+                                          setReplyPickerPostId(null);
+                                        }}
+                                        onSelectSticker={(token) => {
+                                          if (!rDraft.trim() && !rFile) {
+                                            void handlePublishReply(rootId, { body: token, file: null });
+                                          } else {
+                                            const sep = rDraft && !rDraft.endsWith(' ') && !rDraft.endsWith('\n') ? ' ' : '';
+                                            setReplyDrafts((prev) => ({ ...prev, [rootId]: `${rDraft}${sep}${token}` }));
+                                            setReplyPickerPostId(null);
+                                          }
+                                        }}
+                                        onSelectGif={(item) => void handlePickReplyGif(rootId, item)}
+                                        onClose={() => setReplyPickerPostId(null)}
+                                      />
+                                    </div>
+                                  )}
+                                </span>
+                                <button
+                                  type="button"
+                                  className={`chip ${rSpoiler ? 'is-active' : ''}`}
+                                  aria-pressed={rSpoiler}
+                                  onClick={() =>
+                                    setReplySpoilers((prev) => ({ ...prev, [rootId]: !prev[rootId] }))
+                                  }
+                                >
+                                  {rSpoiler ? <EyeOff size={11} /> : <Eye size={11} />}
+                                  Spoiler
+                                </button>
+                              </div>
+                              <div className="gm-composer-right">
+                                <span className={`gm-rune-counter ${rOver ? 'is-over' : ''}`}>
+                                  {rRunes}/{MAX_RUNES}
+                                </span>
+                                <button
+                                  type="button"
+                                  className="btn btn-primary btn-sm"
+                                  disabled={rSending || rOver || (!rDraft.trim() && !rFile)}
+                                  onClick={() => void handlePublishReply(rootId)}
+                                >
+                                  <Send size={12} />
+                                  {rSending ? 'Sending…' : 'Reply'}
+                                </button>
+                              </div>
+                            </div>
+                          </div>
+                        )}
                       </div>
-
-                      {isConfirmDelete && (
-                        <div className="gm-confirm-row">
-                          <span>
-                            {threadId && !isRoot ? 'Delete your reply?' : 'Delete your post?'}
-                          </span>
-                          <button
-                            type="button"
-                            className="btn btn-danger btn-sm"
-                            onClick={() => void handleDeletePost(id)}
-                          >
-                            Delete
-                          </button>
-                          <button
-                            type="button"
-                            className="btn btn-sm"
-                            onClick={() => setConfirmDeleteId(null)}
-                          >
-                            Cancel
-                          </button>
-                        </div>
-                      )}
-                    </div>
+                    )}
                   </article>
                 );
               })}
@@ -1611,7 +2059,7 @@ export function OpenVerseView({ gameId }: { gameId: number }) {
           )}
 
           {/* Pagination (Newer / Older) */}
-          {!threadId && (page > 1 || hasMore) && (
+          {(page > 1 || hasMore) && (
             <div className="gm-pagination">
               {page > 1 && (
                 <button
@@ -1705,11 +2153,10 @@ export function OpenVerseView({ gameId }: { gameId: number }) {
                 setComposerCursor(e.currentTarget.selectionStart ?? draft.length);
               }}
               onKeyDown={handleComposerKeyDown}
-              placeholder={
-                threadId
-                  ? 'Write a public reply on OpenVerse… (Ctrl+Enter to send)'
-                  : 'Write a public post on OpenVerse… (Ctrl+Enter to send)'
+              onPaste={(e) =>
+                handlePasteMedia(e, (file) => setPickedFile(file), (msg) => setComposerError(msg))
               }
+              placeholder="Write a public post on OpenVerse… (Ctrl+Enter to send)"
             />
             <div className="gm-composer-bar">
               <div className="gm-composer-left">
@@ -1729,6 +2176,27 @@ export function OpenVerseView({ gameId }: { gameId: number }) {
                   <Paperclip size={13} />
                   Media
                 </button>
+                <span className="gm-emoji-wrap">
+                  <button
+                    type="button"
+                    className={`icon-btn ${composerPickerOpen ? 'is-active' : ''}`}
+                    aria-label="Emoji, GIFs, and stickers"
+                    title="Emoji, GIFs, and stickers"
+                    onClick={() => setComposerPickerOpen((o) => !o)}
+                  >
+                    <SmilePlus size={14} />
+                  </button>
+                  {composerPickerOpen && (
+                    <div className="gm-emoji-popover">
+                      <MediaPicker
+                        onSelectEmoji={handleInsertTopEmoji}
+                        onSelectSticker={handlePickTopSticker}
+                        onSelectGif={(item) => void handlePickTopGif(item)}
+                        onClose={() => setComposerPickerOpen(false)}
+                      />
+                    </div>
+                  )}
+                </span>
                 <button
                   type="button"
                   className={`chip ${spoiler ? 'is-active' : ''}`}
@@ -1751,7 +2219,7 @@ export function OpenVerseView({ gameId }: { gameId: number }) {
                   onClick={() => void handlePublish()}
                 >
                   <Send size={13} />
-                  {sending ? 'Posting…' : threadId ? 'Reply' : 'Post'}
+                  {sending ? 'Posting…' : 'Post'}
                 </button>
               </div>
             </div>

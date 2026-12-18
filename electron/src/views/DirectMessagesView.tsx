@@ -52,6 +52,7 @@ import { useApp } from '../state/AppContext';
 import { useVoice } from '../state/VoiceContext';
 import { UserAvatar } from '../components/BrandIcons';
 import { MentionAutocomplete } from '../components/MentionAutocomplete';
+import { MediaPicker } from '../components/MediaPicker';
 import {
   EMOJI_SHORTCODES,
   EmojiPicker,
@@ -66,6 +67,7 @@ import {
 } from '../utils/mentions';
 import type {
   DirectMessage,
+  GifItem,
   PrivateGroup,
   PrivateGroupHistory,
   PrivateGroupMessage,
@@ -123,10 +125,12 @@ interface AutocompleteCandidate {
   insert: string;
 }
 
-const MAX_ATTACHMENT_BYTES = 1048576; // 1 MiB
+const MAX_TEXT_ATTACHMENT_BYTES = 1048576; // 1 MiB
+const MAX_MEDIA_ATTACHMENT_BYTES = 4 * 1024 * 1024; // 4 MiB
 const MAX_REACTIONS_PER_MESSAGE = 20;
-const SAFE_FILENAME_RE = /^[a-zA-Z0-9][a-zA-Z0-9_. ()-]*\.(png|jpe?g|log|txt)$/i;
-const IMAGE_FILENAME_RE = /\.(png|jpe?g)$/i;
+const SAFE_FILENAME_RE = /^[a-zA-Z0-9][a-zA-Z0-9_. ()-]*\.(png|jpe?g|gif|log|txt)$/i;
+const IMAGE_FILENAME_RE = /\.(png|jpe?g|gif)$/i;
+const REDUNDANT_ATTACHMENT_BODY_RE = /^Attachment(?::\s*.+)?$/;
 const SPOILER_RE = /\|\|([\s\S]*?)(?:\|\||$)/g;
 const QUICK_REACTIONS = ['👍', '❤️', '😂', '🔥', '🎮'];
 
@@ -220,13 +224,14 @@ function base64ToUint8Array(encoded: string): Uint8Array {
 function guessMime(filename: string): string {
   const lower = filename.toLowerCase();
   if (lower.endsWith('.png')) return 'image/png';
+  if (lower.endsWith('.gif')) return 'image/gif';
   if (lower.endsWith('.jpg') || lower.endsWith('.jpeg')) return 'image/jpeg';
   return 'text/plain;charset=utf-8';
 }
 
-function sanitizePasteFilename(): string {
+function sanitizePasteFilename(ext = 'png'): string {
   const stamp = new Date().toISOString().replace(/[^0-9]/g, '').slice(0, 14);
-  return `clipboard-${stamp}.png`;
+  return `clipboard-${stamp}.${ext}`;
 }
 
 function extractDmReactionsList(
@@ -1193,19 +1198,21 @@ export function DirectMessagesView({ initialPeer, initialGroupId }: DirectMessag
   // Attachment validation helper (file picker, drag-drop, clipboard PNG paste)
   const attachFile = async (file: File, forcedName?: string) => {
     const filename = forcedName || file.name;
+    const isImg = IMAGE_FILENAME_RE.test(filename);
+    const maxBytes = isImg ? MAX_MEDIA_ATTACHMENT_BYTES : MAX_TEXT_ATTACHMENT_BYTES;
     if (
       file.size < 1 ||
-      file.size > MAX_ATTACHMENT_BYTES ||
+      file.size > maxBytes ||
       filename.length > 96 ||
       !SAFE_FILENAME_RE.test(filename)
     ) {
-      setSendError('Choose a PNG, JPEG, TXT, or LOG file up to 1 MiB with a simple filename.');
+      setSendError('Choose a PNG, JPEG, or GIF up to 4 MiB, or TXT/LOG up to 1 MiB, with a simple filename.');
       return;
     }
     try {
       const buf = await file.arrayBuffer();
-      if (buf.byteLength < 1 || buf.byteLength > MAX_ATTACHMENT_BYTES) {
-        setSendError('File exceeds 1 MiB limit.');
+      if (buf.byteLength < 1 || buf.byteLength > maxBytes) {
+        setSendError(isImg ? 'Image/GIF exceeds 4 MiB limit.' : 'File exceeds 1 MiB limit.');
         return;
       }
       const previewUrl = IMAGE_FILENAME_RE.test(filename) ? URL.createObjectURL(file) : undefined;
@@ -1235,11 +1242,12 @@ export function DirectMessagesView({ initialPeer, initialGroupId }: DirectMessag
     const items = e.clipboardData?.items;
     if (!items) return;
     for (const item of Array.from(items)) {
-      if (item.type === 'image/png') {
+      if (item.type === 'image/png' || item.type === 'image/gif' || item.type === 'image/jpeg') {
         const blob = item.getAsFile();
         if (blob) {
           e.preventDefault();
-          void attachFile(blob, sanitizePasteFilename());
+          const ext = item.type === 'image/gif' ? 'gif' : item.type === 'image/jpeg' ? 'jpg' : 'png';
+          void attachFile(blob, sanitizePasteFilename(ext));
           return;
         }
       }
@@ -1260,6 +1268,97 @@ export function DirectMessagesView({ initialPeer, initialGroupId }: DirectMessag
     if (now - lastTypingSentRef.current < 3500) return;
     lastTypingSentRef.current = now;
     client.sendTyping(active.peer).catch(() => {});
+  };
+
+  const sendDirectDmPayload = async (bodyText: string, fileAttachment?: PendingAttachment | null) => {
+    if (!active || sending) return;
+    const nonce = makeNonce();
+    setSending(true);
+    setSendError(null);
+    try {
+      if (active.kind === 'dm') {
+        await client.sendDm(active.peer, {
+          body: bodyText || (fileAttachment ? `Attachment: ${fileAttachment.name}` : ''),
+          nonce,
+          ...(replyTo ? { reply_to: replyTo.id } : {}),
+          ...(fileAttachment ? { filename: fileAttachment.name, attachment: fileAttachment.base64 } : {}),
+        });
+      } else {
+        await client.chatGroups({
+          action: 'send',
+          room: active.groupId,
+          body: bodyText || (fileAttachment ? `Attachment: ${fileAttachment.name}` : ''),
+          nonce,
+          ...(replyTo ? { reply_to: replyTo.id } : {}),
+          ...(fileAttachment ? { filename: fileAttachment.name, attachment: fileAttachment.base64 } : {}),
+        });
+      }
+      setReplyTo(null);
+      skipAutoReadRef.current = false;
+      shouldSnapBottomRef.current = true;
+      await Promise.all([loadActiveThread({ background: true }), refreshDmsAndGroups()]);
+    } catch (err: any) {
+      setSendError(err?.message || 'Delivery unconfirmed. Please try again.');
+    } finally {
+      setSending(false);
+    }
+  };
+
+  const handleInsertEmoji = (emoji: string) => {
+    const start = composerRef.current?.selectionStart ?? composerCursor;
+    const end = composerRef.current?.selectionEnd ?? start;
+    const next = draft.slice(0, start) + emoji + draft.slice(end);
+    updateDraft(next);
+    const caret = start + emoji.length;
+    setComposerCursor(caret);
+    setComposerEmojiOpen(false);
+    requestAnimationFrame(() => {
+      composerRef.current?.focus();
+      composerRef.current?.setSelectionRange(caret, caret);
+    });
+  };
+
+  const handlePickSticker = (token: string) => {
+    setComposerEmojiOpen(false);
+    if (!draft.trim() && !attachment) {
+      void sendDirectDmPayload(token);
+      return;
+    }
+    const sep = draft && !draft.endsWith('\n') && !draft.endsWith(' ') ? ' ' : '';
+    const next = `${draft}${sep}${token}`;
+    updateDraft(next);
+    setComposerCursor(next.length);
+    requestAnimationFrame(() => composerRef.current?.focus());
+  };
+
+  const handlePickGif = async (item: GifItem) => {
+    try {
+      const file = await client.fetchGifAsFile(item);
+      setComposerEmojiOpen(false);
+      if (file.size > MAX_MEDIA_ATTACHMENT_BYTES) {
+        setSendError('Selected GIF exceeds 4 MiB limit.');
+        return;
+      }
+      const buf = await file.arrayBuffer();
+      const pending: PendingAttachment = {
+        name: file.name,
+        size: buf.byteLength,
+        base64: arrayBufferToBase64(buf),
+        previewUrl: URL.createObjectURL(file),
+      };
+      if (!draft.trim() && !attachment) {
+        await sendDirectDmPayload(`Attachment: ${pending.name}`, pending);
+        if (pending.previewUrl) URL.revokeObjectURL(pending.previewUrl);
+      } else {
+        setAttachment((prev) => {
+          if (prev?.previewUrl) URL.revokeObjectURL(prev.previewUrl);
+          return pending;
+        });
+        nonceRef.current = null;
+      }
+    } catch (err: any) {
+      setSendError(err?.message || 'Could not load selected GIF.');
+    }
   };
 
   // Send message with idempotent nonce retry
@@ -1784,7 +1883,7 @@ export function DirectMessagesView({ initialPeer, initialGroupId }: DirectMessag
                     </div>
                   ) : m.deleted ? (
                     <div className="msg-body is-deleted">Message deleted</div>
-                  ) : (
+                  ) : m.filename && IMAGE_FILENAME_RE.test(m.filename) && REDUNDANT_ATTACHMENT_BODY_RE.test((m.body || '').trim()) ? null : (
                     <div className="msg-body">
                       <FormattedText
                         text={m.body}
@@ -2551,7 +2650,7 @@ export function DirectMessagesView({ initialPeer, initialGroupId }: DirectMessag
               <div className="msg-drop-overlay">
                 <Paperclip size={26} />
                 Drop file to attach
-                <small>PNG, JPEG, TXT, or LOG up to 1 MiB</small>
+                <small>PNG, JPEG, GIF up to 4 MiB, or TXT/LOG up to 1 MiB</small>
               </div>
             )}
 
@@ -2684,14 +2783,14 @@ export function DirectMessagesView({ initialPeer, initialGroupId }: DirectMessag
                     <input
                       ref={fileInputRef}
                       type="file"
-                      accept=".png,.jpg,.jpeg,.txt,.log"
+                      accept=".png,.jpg,.jpeg,.gif,.txt,.log,image/gif"
                       hidden
                       onChange={handleFileChange}
                     />
                     <button
                       type="button"
                       className="icon-btn"
-                      title="Attach PNG, JPEG, TXT, or LOG (≤ 1 MiB)"
+                      title="Attach PNG/JPEG/GIF (≤ 4 MiB) or TXT/LOG (≤ 1 MiB)"
                       aria-label="Attach file"
                       onClick={() => fileInputRef.current?.click()}
                     >
@@ -2701,20 +2800,18 @@ export function DirectMessagesView({ initialPeer, initialGroupId }: DirectMessag
                       <button
                         type="button"
                         className={`icon-btn ${composerEmojiOpen ? 'is-active' : ''}`}
-                        title="Insert emoji"
-                        aria-label="Insert emoji"
+                        title="Emoji, GIFs, and stickers"
+                        aria-label="Emoji, GIFs, and stickers"
                         onClick={() => setComposerEmojiOpen((o) => !o)}
                       >
                         <SmilePlus size={15} />
                       </button>
                       {composerEmojiOpen && (
                         <div className="msg-picker-float">
-                          <EmojiPicker
-                            onSelect={(emoji) => {
-                              updateDraft(`${draft}${emoji}`);
-                              setComposerEmojiOpen(false);
-                              composerRef.current?.focus();
-                            }}
+                          <MediaPicker
+                            onSelectEmoji={handleInsertEmoji}
+                            onSelectSticker={handlePickSticker}
+                            onSelectGif={handlePickGif}
                             onClose={() => setComposerEmojiOpen(false)}
                           />
                         </div>

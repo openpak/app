@@ -79,7 +79,7 @@ function formatTime(iso?: string): string {
 }
 
 function extractFirstUrl(text: string): string | null {
-  const m = text.match(/https?:\/\/[^\s)]+/);
+  const m = text.match(/(?:https?|t3code|t3-thread):\/\/[^\s)]+/);
   return m ? m[0] : null;
 }
 
@@ -366,7 +366,15 @@ function StaffTicketsTool({ canManageTickets }: { canManageTickets: boolean }) {
   const [busyAction, setBusyAction] = useState<string | null>(null);
 
   const [t3ConfirmOpen, setT3ConfirmOpen] = useState(false);
+  const [t3Note, setT3Note] = useState('');
   const [t3Result, setT3Result] = useState<string | null>(null);
+  const [t3State, setT3State] = useState<{
+    opened: boolean;
+    report_id?: string;
+    thread_id?: string;
+    thread_url?: string;
+    delivery_id?: string;
+  } | null>(null);
 
   const loadAllQueues = useCallback(async () => {
     if (!canManageTickets) return;
@@ -397,6 +405,7 @@ function StaffTicketsTool({ canManageTickets }: { canManageTickets: boolean }) {
       try {
         const res = await client.viewStaffTicket(id);
         setDetail(res);
+        setT3State(res.ticket.t3?.opened ? res.ticket.t3 : null);
       } catch (err: any) {
         setError(err?.message || 'Could not load ticket details.');
       } finally {
@@ -412,6 +421,8 @@ function StaffTicketsTool({ canManageTickets }: { canManageTickets: boolean }) {
 
   useEffect(() => {
     setT3Result(null);
+    setT3Note('');
+    setT3State(null);
     if (selectedId !== null) {
       void loadDetail(selectedId);
     } else {
@@ -501,21 +512,73 @@ function StaffTicketsTool({ canManageTickets }: { canManageTickets: boolean }) {
 
   const handleEscalateT3 = async () => {
     if (!detail || busyAction) return;
+    const note = t3Note.trim();
     setT3ConfirmOpen(false);
     setBusyAction('t3');
     setError(null);
     try {
-      const res = await client.staffTickets<{ result?: string; url?: string; message?: string }>({
+      const res = await client.staffTickets<{
+        result?: string;
+        status?: string;
+        report_id?: string;
+        t3_thread_id?: string;
+        t3_thread_url?: string;
+        t3_delivery_id?: string;
+        url?: string;
+        message?: string;
+      }>({
         action: 't3',
         id: detail.ticket.id,
+        ...(note ? { note } : {}),
       });
       const text =
         typeof res === 'string'
           ? res
-          : res?.result || res?.url || res?.message || 'Escalated to T3 Code.';
+          : res?.result || res?.url || res?.message || 'T3 Code thread updated.';
       setT3Result(text);
+      setT3Note('');
+      if (typeof res === 'object' && res && (res.report_id || res.t3_thread_id || res.t3_thread_url || res.status === 'opened' || res.status === 'followup' || res.status === 'already_open')) {
+        setT3State((prev) => ({
+          opened: true,
+          report_id: res.report_id || prev?.report_id,
+          thread_id: res.t3_thread_id || prev?.thread_id,
+          thread_url: res.t3_thread_url || prev?.thread_url,
+          delivery_id: res.t3_delivery_id || prev?.delivery_id,
+        }));
+      }
     } catch (err: any) {
-      setError(err?.message || 'Could not escalate ticket to T3 Code.');
+      setError(err?.message || 'Could not create T3 Code thread.');
+    } finally {
+      setBusyAction(null);
+    }
+  };
+
+  const handleCheckT3Status = async () => {
+    if (!detail || busyAction) return;
+    setBusyAction('t3_status');
+    setError(null);
+    try {
+      const res = await client.staffTickets<{
+        opened?: boolean;
+        report_id?: string;
+        t3_thread_id?: string;
+        t3_thread_url?: string;
+        t3_delivery_id?: string;
+      }>({
+        action: 't3_status',
+        id: detail.ticket.id,
+      });
+      if (res?.opened) {
+        setT3State({
+          opened: true,
+          report_id: res.report_id,
+          thread_id: res.t3_thread_id,
+          thread_url: res.t3_thread_url,
+          delivery_id: res.t3_delivery_id,
+        });
+      }
+    } catch (err: any) {
+      setError(err?.message || 'Could not check T3 Code thread status.');
     } finally {
       setBusyAction(null);
     }
@@ -541,7 +604,8 @@ function StaffTicketsTool({ canManageTickets }: { canManageTickets: boolean }) {
 
   const creatorHandle = detail?.ticket.creator?.handle;
   const creatorAvatar = detail?.ticket.creator?.avatar_url;
-  const t3Url = t3Result ? extractFirstUrl(t3Result) : null;
+  const activeT3 = t3State ?? (detail?.ticket.t3?.opened ? detail.ticket.t3 : null);
+  const t3Url = activeT3?.thread_url || (t3Result ? extractFirstUrl(t3Result) : null);
 
   const counts: Record<TicketFilterTab, number> = {
     active: activeList.length,
@@ -590,13 +654,23 @@ function StaffTicketsTool({ canManageTickets }: { canManageTickets: boolean }) {
 
           {detail && (
             <div className="sv-row">
+              {activeT3?.opened && t3Url && (
+                <button
+                  type="button"
+                  className="btn btn-sm btn-primary"
+                  onClick={() => void platformBridge.openExternal(t3Url)}
+                >
+                  Open in T3 Code <ArrowUpRight size={13} />
+                </button>
+              )}
               <button
                 type="button"
                 className="btn btn-sm"
                 disabled={busyAction !== null}
                 onClick={() => setT3ConfirmOpen(true)}
               >
-                <ArrowUpRight size={13} /> Escalate
+                <ArrowUpRight size={13} />
+                {activeT3?.opened ? 'T3 follow-up' : 'Create T3 Code thread'}
               </button>
               <button
                 type="button"
@@ -621,18 +695,58 @@ function StaffTicketsTool({ canManageTickets }: { canManageTickets: boolean }) {
           </div>
         )}
 
-        {t3Result && (
+        {activeT3?.opened && (
           <div style={{ padding: '10px 16px 0' }}>
             <div className="sv-banner is-teal">
-              <span>{t3Result}</span>
+              <span>
+                T3 Code thread linked
+                {activeT3.report_id ? ` · ${activeT3.report_id}` : ''}
+                {activeT3.thread_id ? ` (${activeT3.thread_id})` : ''}
+              </span>
               <div className="sv-row">
-                {t3Url && (
+                {t3Url ? (
                   <button
                     type="button"
                     className="btn btn-sm btn-primary"
                     onClick={() => void platformBridge.openExternal(t3Url)}
                   >
-                    Open link <ArrowUpRight size={12} />
+                    Open in T3 Code <ArrowUpRight size={12} />
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    className="btn btn-sm"
+                    disabled={busyAction !== null}
+                    onClick={() => void handleCheckT3Status()}
+                  >
+                    {busyAction === 't3_status' ? 'Checking…' : 'Check thread link'}
+                  </button>
+                )}
+                <button
+                  type="button"
+                  className="btn btn-sm"
+                  disabled={busyAction !== null}
+                  onClick={() => setT3ConfirmOpen(true)}
+                >
+                  Send follow-up
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {t3Result && (
+          <div style={{ padding: '10px 16px 0' }}>
+            <div className="sv-banner is-teal">
+              <span>{t3Result}</span>
+              <div className="sv-row">
+                {t3Url && !activeT3?.opened && (
+                  <button
+                    type="button"
+                    className="btn btn-sm btn-primary"
+                    onClick={() => void platformBridge.openExternal(t3Url)}
+                  >
+                    Open in T3 Code <ArrowUpRight size={12} />
                   </button>
                 )}
                 <button type="button" className="icon-btn" onClick={() => setT3Result(null)} aria-label="Dismiss">
@@ -777,12 +891,16 @@ function StaffTicketsTool({ canManageTickets }: { canManageTickets: boolean }) {
           </>
         )}
 
-        {/* Explicit T3 Code Escalation Confirmation Dialog */}
+        {/* Explicit T3 Code Thread Dialog */}
         {t3ConfirmOpen && detail && (
           <div className="modal-backdrop" onClick={() => setT3ConfirmOpen(false)}>
             <div className="modal-dialog" onClick={(e) => e.stopPropagation()}>
               <div className="modal-head">
-                <h3>Escalate ticket #{detail.ticket.id} to T3 Code?</h3>
+                <h3>
+                  {activeT3?.opened
+                    ? `Send follow-up to T3 Code thread`
+                    : `Create T3 Code thread for ticket #${detail.ticket.id}?`}
+                </h3>
                 <button
                   type="button"
                   className="icon-btn"
@@ -794,12 +912,23 @@ function StaffTicketsTool({ canManageTickets }: { canManageTickets: boolean }) {
               </div>
               <div className="modal-body sv-stack">
                 <p style={{ margin: 0, fontSize: 13 }}>
-                  Creates an engineering thread from{' '}
+                  {activeT3?.opened ? 'Sends an investigation follow-up for ' : 'Creates an engineering thread from '}
                   <strong>#{detail.ticket.id} · {detail.ticket.subject}</strong>.
                 </p>
+                <label className="msg-form-field" style={{ marginBottom: 0 }}>
+                  <span className="msg-form-label">Investigation note (optional)</span>
+                  <textarea
+                    className="textarea"
+                    rows={3}
+                    maxLength={1500}
+                    value={t3Note}
+                    onChange={(e) => setT3Note(e.target.value)}
+                    placeholder="Optional context, logs, or reproduction steps for the T3 agent…"
+                  />
+                </label>
                 <div className="sv-banner is-warn">
                   <span>
-                    Only public player and Pakka messages are included. Internal notes and attachments are excluded.
+                    Only public player and Pakka messages (plus your optional note) are included. Internal notes and attachments are excluded.
                   </span>
                 </div>
               </div>
@@ -807,8 +936,14 @@ function StaffTicketsTool({ canManageTickets }: { canManageTickets: boolean }) {
                 <button type="button" className="btn" onClick={() => setT3ConfirmOpen(false)}>
                   Cancel
                 </button>
-                <button type="button" className="btn btn-primary" onClick={() => void handleEscalateT3()}>
-                  <ArrowUpRight size={14} /> Confirm escalation
+                <button
+                  type="button"
+                  className="btn btn-primary"
+                  disabled={activeT3?.opened ? !t3Note.trim() : false}
+                  onClick={() => void handleEscalateT3()}
+                >
+                  <ArrowUpRight size={14} />
+                  {activeT3?.opened ? 'Send follow-up' : 'Create thread'}
                 </button>
               </div>
             </div>

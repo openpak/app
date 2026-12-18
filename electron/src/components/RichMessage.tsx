@@ -4,6 +4,39 @@ import type { CatalogueGame } from '../api/types';
 import { platformBridge } from '../platform/bridge';
 import { useOptionalApp, type AppContextValue } from '../state/AppContext';
 import { buildGameMentionIndex, findChannelMention } from '../utils/mentions';
+import { resolveStickerAsset, STANDALONE_STICKER_RE, STICKER_TOKEN_RE } from '../utils/stickers';
+
+function StickerGraphic({ tokenId, solo, baseUrl }: { tokenId: string; solo: boolean; baseUrl?: string }) {
+  const resolved = resolveStickerAsset(tokenId, baseUrl);
+  const [src, setSrc] = useState(resolved?.src ?? '');
+  const [failed, setFailed] = useState(false);
+
+  useEffect(() => {
+    setSrc(resolved?.src ?? '');
+    setFailed(false);
+  }, [resolved?.src]);
+
+  if (!resolved || failed) {
+    return <span className="rich-sticker-fallback">[{resolved?.label || 'sticker'}]</span>;
+  }
+
+  return (
+    <figure className={`rich-sticker${solo ? ' is-solo' : ' is-inline'}`} title={resolved.label}>
+      <img
+        src={src}
+        alt={resolved.label}
+        loading="lazy"
+        onError={() => {
+          if (resolved.fallbackSrc && src !== resolved.fallbackSrc) {
+            setSrc(resolved.fallbackSrc);
+          } else {
+            setFailed(true);
+          }
+        }}
+      />
+    </figure>
+  );
+}
 
 export type EmojiCategory = 'Smileys' | 'Gaming' | 'Gestures' | 'Objects' | 'Symbols';
 
@@ -594,6 +627,60 @@ export function FormattedText({ text, query }: { text: string; query?: string })
           if (i > 0 && i < lines.length - 1) {
             renderedBlocks.push(<div key={`br-${segIdx}-${i}`} style={{ height: 6 }} />);
           }
+          i++;
+          continue;
+        }
+
+        const soloStickerMatch = line.match(STANDALONE_STICKER_RE);
+        if (soloStickerMatch) {
+          renderedBlocks.push(
+            <StickerGraphic
+              key={`stk-${segIdx}-${i}`}
+              tokenId={soloStickerMatch[1]}
+              solo
+              baseUrl={app?.client.baseUrl}
+            />,
+          );
+          i++;
+          continue;
+        }
+
+        if (line.includes('[[sticker:')) {
+          const parts: ReactNode[] = [];
+          const re = new RegExp(STICKER_TOKEN_RE.source, 'g');
+          let last = 0;
+          let m: RegExpExecArray | null;
+          let idx = 0;
+          while ((m = re.exec(line)) !== null) {
+            if (m.index > last) {
+              parts.push(
+                <Fragment key={`stxt-${idx++}`}>
+                  {renderInline(line.slice(last, m.index), query, foundLinks, app, gameIndex)}
+                </Fragment>,
+              );
+            }
+            parts.push(
+              <StickerGraphic
+                key={`sinl-${idx++}`}
+                tokenId={m[1]}
+                solo={false}
+                baseUrl={app?.client.baseUrl}
+              />,
+            );
+            last = m.index + m[0].length;
+          }
+          if (last < line.length) {
+            parts.push(
+              <Fragment key={`send-${idx++}`}>
+                {renderInline(line.slice(last), query, foundLinks, app, gameIndex)}
+              </Fragment>,
+            );
+          }
+          renderedBlocks.push(
+            <div key={`p-${segIdx}-${i}`} style={{ whiteSpace: 'pre-wrap', wordBreak: 'break-word' }}>
+              {parts}
+            </div>,
+          );
           i++;
           continue;
         }

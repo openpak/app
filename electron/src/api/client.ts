@@ -17,6 +17,8 @@ import type {
   GameAudience,
   GameInvitation,
   GameReportOption,
+  GifItem,
+  GifSearchResponse,
   MentionItem,
   NetworkStatusData,
   ParentalDevice,
@@ -766,12 +768,36 @@ export class OpenPakClient {
   }
 
   async staffTickets<T = any>(cmd: {
-    action: 'list' | 'view' | 'reply' | 'note' | 'close' | 'reopen' | 'draft' | 't3';
+    action: 'list' | 'view' | 'reply' | 'note' | 'close' | 'reopen' | 'draft' | 't3' | 't3_status';
     status?: string;
     id?: number;
     message?: string;
+    note?: string;
   }): Promise<T> {
     return this.request<T>('POST', '/api/v1/me/community/staff/tickets', { body: cmd });
+  }
+
+  async searchGifs(query = '', page = 1, signal?: AbortSignal): Promise<GifSearchResponse> {
+    const params = new URLSearchParams();
+    if (query.trim()) params.set('q', query.trim().slice(0, 80));
+    if (page > 1) params.set('page', String(page));
+    const qs = params.toString() ? `?${params.toString()}` : '';
+    return this.request<GifSearchResponse>('GET', `/api/v1/me/community/gifs${qs}`, { signal });
+  }
+
+  async fetchGifAsFile(item: GifItem): Promise<File> {
+    const url = this.mediaUrl(item.gif_url);
+    if (!url) throw new OpenPakError(400, 'invalid_gif_url', 'Invalid GIF link');
+    const res = await fetch(url);
+    if (!res.ok) throw new OpenPakError(res.status, 'gif_fetch_failed', 'Could not load GIF');
+    const blob = await res.blob();
+    const safeSlug =
+      (item.id || 'clip')
+        .toLowerCase()
+        .replace(/[^a-z0-9_-]+/g, '-')
+        .replace(/^-+|-+$/g, '')
+        .slice(0, 48) || 'clip';
+    return new File([blob], `gif-${safeSlug}.gif`, { type: 'image/gif' });
   }
 
   async listStaffTickets(status: 'open' | 'waiting' | 'closed'): Promise<{ tickets: StaffTicketSummary[] }> {
