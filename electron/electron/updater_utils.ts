@@ -1,4 +1,7 @@
-import path from 'node:path';
+function basenameOf(raw: string): string {
+  const parts = raw.replace(/\\/g, '/').split('/');
+  return parts[parts.length - 1] || raw;
+}
 
 const SHA256_RE = /^[a-f0-9]{64}$/i;
 const ALLOWED_RELEASE_HOSTS = new Set([
@@ -43,7 +46,7 @@ export function isAllowedDownloadUrl(rawUrl: string): boolean {
 
 export function parseChecksumText(text: string, assetName: string): string | null {
   const lines = text.split(/\r?\n/);
-  const baseName = path.basename(assetName);
+  const baseName = basenameOf(assetName);
   for (const rawLine of lines) {
     const line = rawLine.trim();
     if (!line) continue;
@@ -51,7 +54,7 @@ export function parseChecksumText(text: string, assetName: string): string | nul
     const pair = line.match(/^([a-f0-9]{64})\s+\*?(.+)$/i);
     if (pair) {
       const hash = pair[1].toLowerCase();
-      const file = path.basename(pair[2].trim());
+      const file = basenameOf(pair[2].trim());
       if (file === baseName) return hash;
     } else if (SHA256_RE.test(line) && lines.filter((l) => l.trim().length > 0).length === 1) {
       return line.toLowerCase();

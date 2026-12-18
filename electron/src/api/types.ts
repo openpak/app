@@ -223,6 +223,7 @@ export interface CommunityAnnouncement {
   body: string;
   date?: string;
   image?: string;
+  images?: string[];
   source?: string;
   cancelled?: boolean;
 }

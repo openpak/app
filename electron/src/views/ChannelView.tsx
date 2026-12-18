@@ -383,17 +383,86 @@ function ChannelAttachment({
   );
 }
 
+function stripUpdateTitlePrefix(title: string): string {
+  let out = (title || '').trim();
+  while (out) {
+    const lower = out.toLowerCase();
+    if (lower.startsWith('@everyone')) {
+      out = out.slice('@everyone'.length).replace(/^[ \t:\-–—·]+/, '');
+    } else if (lower.startsWith('@here')) {
+      out = out.slice('@here'.length).replace(/^[ \t:\-–—·]+/, '');
+    } else {
+      break;
+    }
+  }
+  return out.trim();
+}
+
+function normalizeUpdateMatch(text: string): string {
+  return stripUpdateTitlePrefix(text)
+    .replace(/(\*\*|__|~~|[#*`])/g, '')
+    .replace(/(?:\u2026|\.\.\.)\s*$/g, '')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .toLowerCase();
+}
+
+function isDuplicateVerseUpdate(
+  verseBody: string,
+  fullEntries: Array<{ titleNorm: string; combinedNorm: string }>,
+): boolean {
+  const norm = normalizeUpdateMatch(verseBody);
+  if (!norm) return true;
+  const firstLine = normalizeUpdateMatch(verseBody.split('\n')[0] || '');
+  const prefix = norm.slice(0, 48);
+  return fullEntries.some((entry) => {
+    if (!entry.titleNorm && !entry.combinedNorm) return false;
+    if (
+      entry.titleNorm &&
+      (norm === entry.titleNorm ||
+        norm.startsWith(entry.titleNorm) ||
+        (firstLine.length >= 16 && entry.titleNorm.includes(firstLine)))
+    ) {
+      return true;
+    }
+    if (
+      entry.combinedNorm &&
+      (entry.combinedNorm.startsWith(norm) ||
+        (prefix.length >= 40 && entry.combinedNorm.startsWith(prefix)))
+    ) {
+      return true;
+    }
+    return false;
+  });
+}
+
+function collectUpdateImages(image?: unknown, images?: unknown): string[] {
+  const out: string[] = [];
+  const push = (val: unknown) => {
+    if (typeof val !== 'string') return;
+    const trimmed = val.trim();
+    if (trimmed && !out.includes(trimmed)) out.push(trimmed);
+  };
+  if (Array.isArray(images)) {
+    for (const entry of images) push(entry);
+  }
+  push(image);
+  return out;
+}
+
 function PakkaNewsImage({
   image,
   alt,
   baseUrl,
   token,
+  inGallery = false,
   onOpen,
 }: {
   image?: string;
   alt: string;
   baseUrl: string;
   token: string | null;
+  inGallery?: boolean;
   onOpen: (url: string, filename: string) => void;
 }) {
   const [blobUrl, setBlobUrl] = useState<string | null>(null);
@@ -445,35 +514,16 @@ function PakkaNewsImage({
   return (
     <button
       type="button"
+      className="msg-update-img-btn"
       onClick={() => onOpen(blobUrl, alt || 'Announcement image')}
-      style={{
-        display: 'inline-block',
-        alignSelf: 'flex-start',
-        width: 'fit-content',
-        marginTop: 10,
-        padding: 0,
-        border: '1px solid var(--border-subtle)',
-        borderRadius: 'var(--radius-md)',
-        overflow: 'hidden',
-        background: 'transparent',
-        maxWidth: '100%',
-        cursor: 'zoom-in',
-      }}
       title="View full image"
     >
       <img
         src={blobUrl}
         alt={alt}
         loading="lazy"
+        className={`msg-update-img${inGallery ? ' is-gallery' : ''}`}
         onError={() => setFailed(true)}
-        style={{
-          display: 'block',
-          maxWidth: '100%',
-          maxHeight: 340,
-          width: 'auto',
-          height: 'auto',
-          objectFit: 'contain',
-        }}
       />
     </button>
   );
@@ -1030,6 +1080,107 @@ export function ChannelView({ channelName, highlightPostId }: ChannelViewProps) 
     });
   }, [snap?.events, isUpdates, isRules, channelName]);
 
+  const unifiedUpdates = useMemo(() => {
+    if (mode !== 'updates') return [];
+    const announcements = snap?.announcements ?? [];
+    const fullEntries: Array<{ titleNorm: string; combinedNorm: string }> = [];
+
+    type UnifiedUpdateEntry =
+      | {
+          kind: 'announcement';
+          id: string;
+          date: Date | null;
+          dateMs: number | null;
+          order: number;
+          ann: CommunityAnnouncement;
+          title: string;
+          images: string[];
+        }
+      | {
+          kind: 'news';
+          id: string;
+          date: Date | null;
+          dateMs: number | null;
+          order: number;
+          item: any;
+          title: string;
+          images: string[];
+        }
+      | {
+          kind: 'verse';
+          id: string;
+          date: Date | null;
+          dateMs: number | null;
+          order: number;
+          post: VersePost;
+        };
+
+    const entries: UnifiedUpdateEntry[] = [];
+    let order = 0;
+
+    announcements.forEach((ann, idx) => {
+      const cleanedTitle = stripUpdateTitlePrefix(ann.title || '');
+      const date = parseTimestamp(ann.date);
+      fullEntries.push({
+        titleNorm: normalizeUpdateMatch(cleanedTitle),
+        combinedNorm: normalizeUpdateMatch(`${cleanedTitle} ${ann.body || ''}`),
+      });
+      entries.push({
+        kind: 'announcement',
+        id: `ann-${ann.key || ann.title || idx}`,
+        date,
+        dateMs: date ? date.getTime() : null,
+        order: order++,
+        ann,
+        title: cleanedTitle,
+        images: collectUpdateImages(ann.image, ann.images),
+      });
+    });
+
+    newsItems.forEach((item, idx) => {
+      const cleanedTitle = stripUpdateTitlePrefix(item.title || '');
+      const date = parseTimestamp(item.date);
+      fullEntries.push({
+        titleNorm: normalizeUpdateMatch(cleanedTitle),
+        combinedNorm: normalizeUpdateMatch(`${cleanedTitle} ${item.body || ''}`),
+      });
+      entries.push({
+        kind: 'news',
+        id: `news-${item.key || item.title || idx}`,
+        date,
+        dateMs: date ? date.getTime() : null,
+        order: order++,
+        item,
+        title: cleanedTitle || 'OpenPak Update',
+        images: collectUpdateImages(item.image, item.images),
+      });
+    });
+
+    updatesVersePosts.forEach((post) => {
+      if (isDuplicateVerseUpdate(post.body || '', fullEntries)) return;
+      const date = parseTimestamp(post.created);
+      entries.push({
+        kind: 'verse',
+        id: `uverse-${post.id}`,
+        date,
+        dateMs: date ? date.getTime() : null,
+        order: order++,
+        post,
+      });
+    });
+
+    entries.sort((a, b) => {
+      if (a.dateMs !== null && b.dateMs !== null) {
+        if (b.dateMs !== a.dateMs) return b.dateMs - a.dateMs;
+        return a.order - b.order;
+      }
+      if (a.dateMs !== null) return -1;
+      if (b.dateMs !== null) return 1;
+      return a.order - b.order;
+    });
+    return entries;
+  }, [mode, newsItems, snap?.announcements, updatesVersePosts]);
+
   // Search matches across active view
   const searchMatches = useMemo<Array<{ id: string | number }>>(() => {
     const q = searchQuery.trim().toLowerCase();
@@ -1045,19 +1196,15 @@ export function ChannelView({ channelName, highlightPostId }: ChannelViewProps) 
     }
     if (mode === 'updates') {
       const hits: Array<{ id: string | number }> = [];
-      for (const vp of updatesVersePosts) {
-        if (`${vp.author || ''} ${vp.body || ''}`.toLowerCase().includes(q)) {
-          hits.push({ id: `uverse-${vp.id}` });
-        }
-      }
-      for (const a of snap?.announcements ?? []) {
-        if (`${a.title} ${a.body}`.toLowerCase().includes(q)) {
-          hits.push({ id: `ann-${a.key || a.title}` });
-        }
-      }
-      for (const n of newsItems) {
-        if (`${n.title || ''} ${n.body || ''}`.toLowerCase().includes(q)) {
-          hits.push({ id: `news-${n.key || n.title}` });
+      for (const entry of unifiedUpdates) {
+        const hay =
+          entry.kind === 'announcement'
+            ? `${entry.title} ${entry.ann.body || ''}`
+            : entry.kind === 'news'
+              ? `${entry.title} ${entry.item.body || ''}`
+              : `${entry.post.author || ''} ${entry.post.body || ''}`;
+        if (hay.toLowerCase().includes(q)) {
+          hits.push({ id: entry.id });
         }
       }
       return hits;
@@ -1065,7 +1212,7 @@ export function ChannelView({ channelName, highlightPostId }: ChannelViewProps) 
     return posts
       .filter((p) => redactSpoilers(p.body || '').toLowerCase().includes(q))
       .map((p) => ({ id: p.id }));
-  }, [mode, newsItems, posts, revealedSpoilers, searchOpen, searchQuery, snap?.announcements, updatesVersePosts, versePostsOrdered]);
+  }, [mode, posts, revealedSpoilers, searchOpen, searchQuery, unifiedUpdates, versePostsOrdered]);
 
   const stepSearch = (delta: number) => {
     if (searchMatches.length === 0) return;
@@ -1713,9 +1860,13 @@ export function ChannelView({ channelName, highlightPostId }: ChannelViewProps) 
     );
   };
 
-  const renderAnnouncementCard = (ann: CommunityAnnouncement, idx: number) => {
-    const id = `ann-${ann.key || ann.title || idx}`;
-    const date = parseTimestamp(ann.date);
+  const renderAnnouncementCard = (
+    id: string,
+    ann: CommunityAnnouncement,
+    cleanedTitle: string,
+    date: Date | null,
+    images: string[],
+  ) => {
     const isEdited = typeof ann.revision === 'number' && ann.revision > 1;
     const isCancelled = ann.cancelled === true;
 
@@ -1745,30 +1896,37 @@ export function ChannelView({ channelName, highlightPostId }: ChannelViewProps) 
           )}
           {isCancelled && <span className="badge badge-danger">Cancelled</span>}
         </div>
-        <h3 className="msg-pakka-title">{ann.title}</h3>
-        <div className="msg-body">
-          <FormattedText text={ann.body} query={searchOpen ? searchQuery : undefined} />
-        </div>
-        {ann.image && (
-          <PakkaNewsImage
-            image={ann.image}
-            alt={ann.title || 'Announcement'}
-            baseUrl={client.baseUrl}
-            token={client.token}
-            onOpen={(url, filename) => setLightbox({ url, filename, zoom: 1, panX: 0, panY: 0 })}
-          />
+        {cleanedTitle && (
+          <h3 className="msg-pakka-title">
+            <FormattedText text={cleanedTitle} query={searchOpen ? searchQuery : undefined} />
+          </h3>
+        )}
+        {ann.body && (
+          <div className="msg-body">
+            <FormattedText text={ann.body} query={searchOpen ? searchQuery : undefined} />
+          </div>
+        )}
+        {images.length > 0 && (
+          <div className={`msg-update-gallery${images.length > 1 ? ' is-multi' : ''}`}>
+            {images.map((img) => (
+              <PakkaNewsImage
+                key={img}
+                image={img}
+                alt={cleanedTitle || 'Announcement'}
+                baseUrl={client.baseUrl}
+                token={client.token}
+                inGallery={images.length > 1}
+                onOpen={(url, filename) => setLightbox({ url, filename, zoom: 1, panX: 0, panY: 0 })}
+              />
+            ))}
+          </div>
         )}
       </article>
     );
   };
 
   const renderUpdatesView = () => {
-    const announcements = snap?.announcements ?? [];
-    const hasAnything =
-      snap?.welcome === true ||
-      updatesVersePosts.length > 0 ||
-      announcements.length > 0 ||
-      newsItems.length > 0;
+    const hasAnything = snap?.welcome === true || unifiedUpdates.length > 0;
 
     return (
       <div className="view-narrow">
@@ -1797,14 +1955,68 @@ export function ChannelView({ channelName, highlightPostId }: ChannelViewProps) 
           </article>
         )}
 
-        {updatesVersePosts.length > 0 && (
+        {unifiedUpdates.length > 0 && (
           <>
             <div className="msg-section-label">Latest Updates</div>
-            {updatesVersePosts.map((p) => {
-              const id = `uverse-${p.id}`;
+            {unifiedUpdates.map((entry) => {
+              if (entry.kind === 'announcement') {
+                return renderAnnouncementCard(
+                  entry.id,
+                  entry.ann,
+                  entry.title,
+                  entry.date,
+                  entry.images,
+                );
+              }
+              if (entry.kind === 'news') {
+                const { item, title, date, images, id } = entry;
+                return (
+                  <article
+                    key={id}
+                    data-msg-id={id}
+                    className={`msg-pakka-card ${highlightId === id ? 'is-highlighted' : ''}`}
+                  >
+                    <div className="msg-pakka-head">
+                      <UserAvatar label="Pakka" size={26} isPakka />
+                      <strong style={{ fontSize: 13 }}>Pakka</strong>
+                      <PakkaBadge />
+                      {date && <span className="msg-time">{formatDateTime(date)}</span>}
+                    </div>
+                    <h3 className="msg-pakka-title">
+                      <FormattedText text={title} query={searchOpen ? searchQuery : undefined} />
+                    </h3>
+                    {item.body && (
+                      <div className="msg-body">
+                        <FormattedText
+                          text={item.body}
+                          query={searchOpen ? searchQuery : undefined}
+                        />
+                      </div>
+                    )}
+                    {images.length > 0 && (
+                      <div className={`msg-update-gallery${images.length > 1 ? ' is-multi' : ''}`}>
+                        {images.map((img) => (
+                          <PakkaNewsImage
+                            key={img}
+                            image={img}
+                            alt={title || 'Update image'}
+                            baseUrl={client.baseUrl}
+                            token={client.token}
+                            inGallery={images.length > 1}
+                            onOpen={(url, filename) =>
+                              setLightbox({ url, filename, zoom: 1, panX: 0, panY: 0 })
+                            }
+                          />
+                        ))}
+                      </div>
+                    )}
+                  </article>
+                );
+              }
+
+              const { post: p, date, id } = entry;
               const authorLabel = formatHandle(p.author, '@member');
               const isOfficial = p.official === true;
-              const date = parseTimestamp(p.created);
               const avatarUrl =
                 typeof p.avatar === 'string' && p.avatar
                   ? safeVerseExternalUrl(p.avatar, 'path') ?? safeOpenPakMediaUrl(p.avatar)
@@ -1856,30 +2068,34 @@ export function ChannelView({ channelName, highlightPostId }: ChannelViewProps) 
                       />
                     </div>
                   )}
-                  {inlineImages.map((url) => (
-                    <button
-                      key={url}
-                      type="button"
-                      className="msg-attach-thumb-btn"
-                      onClick={() =>
-                        setLightbox({
-                          url,
-                          filename: `Update media`,
-                          zoom: 1,
-                          panX: 0,
-                          panY: 0,
-                        })
-                      }
-                    >
-                      <img
-                        src={url}
-                        alt="Update media"
-                        className="msg-attach-thumb"
-                        loading="lazy"
-                        referrerPolicy="no-referrer"
-                      />
-                    </button>
-                  ))}
+                  {inlineImages.length > 0 && (
+                    <div className={`msg-update-gallery${inlineImages.length > 1 ? ' is-multi' : ''}`}>
+                      {inlineImages.map((url) => (
+                        <button
+                          key={url}
+                          type="button"
+                          className="msg-update-img-btn"
+                          onClick={() =>
+                            setLightbox({
+                              url,
+                              filename: 'Update media',
+                              zoom: 1,
+                              panX: 0,
+                              panY: 0,
+                            })
+                          }
+                        >
+                          <img
+                            src={url}
+                            alt="Update media"
+                            className={`msg-update-img${inlineImages.length > 1 ? ' is-gallery' : ''}`}
+                            loading="lazy"
+                            referrerPolicy="no-referrer"
+                          />
+                        </button>
+                      ))}
+                    </div>
+                  )}
                   {inlineVideos.map((url) => (
                     <video
                       key={url}
@@ -1898,54 +2114,6 @@ export function ChannelView({ channelName, highlightPostId }: ChannelViewProps) 
                       }}
                     />
                   ))}
-                </article>
-              );
-            })}
-          </>
-        )}
-
-        {announcements.length > 0 && (
-          <>
-            <div className="msg-section-label">Official Announcements</div>
-            {announcements.map(renderAnnouncementCard)}
-          </>
-        )}
-
-        {newsItems.length > 0 && (
-          <>
-            <div className="msg-section-label">Archived Pakka News</div>
-            {newsItems.map((item, idx) => {
-              const id = `news-${item.key || item.title || idx}`;
-              const date = parseTimestamp(item.date);
-              return (
-                <article
-                  key={id}
-                  data-msg-id={id}
-                  className={`msg-pakka-card ${highlightId === id ? 'is-highlighted' : ''}`}
-                >
-                  <div className="msg-pakka-head">
-                    <UserAvatar label="Pakka" size={26} isPakka />
-                    <strong style={{ fontSize: 13 }}>Pakka</strong>
-                    <PakkaBadge />
-                    <span className="badge">Archive</span>
-                    {date && <span className="msg-time">{formatDateTime(date)}</span>}
-                  </div>
-                  <h3 className="msg-pakka-title">{item.title || 'OpenPak Update'}</h3>
-                  <div className="msg-body">
-                    <FormattedText
-                      text={item.body || ''}
-                      query={searchOpen ? searchQuery : undefined}
-                    />
-                  </div>
-                  {item.image && (
-                    <PakkaNewsImage
-                      image={item.image}
-                      alt={item.title || 'Update image'}
-                      baseUrl={client.baseUrl}
-                      token={client.token}
-                      onOpen={(url, filename) => setLightbox({ url, filename, zoom: 1, panX: 0, panY: 0 })}
-                    />
-                  )}
                 </article>
               );
             })}

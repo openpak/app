@@ -122,6 +122,7 @@ export function RewardsView({
     refreshTheme,
     refreshAll,
     syncRewardsSnapshot,
+    openPreferences,
   } = useApp();
   const resolveMediaUrl = (p?: string | null) => client.mediaUrl(p) ?? '';
 
@@ -1354,18 +1355,18 @@ export function RewardsView({
               </div>
             ) : (
               <>
-                <div className="gm-net-grid" style={{ gridTemplateColumns: 'repeat(3, minmax(0, 1fr))' }}>
-                  <div className="gm-net-tile">
-                    <span className="gm-net-tile-label">Total play time</span>
-                    <span className="gm-net-tile-count">{formatPlayDuration(activity.total_seconds)}</span>
+                <div className="rw-stats-grid">
+                  <div className="rw-stat-card">
+                    <span className="rw-stat-label">Total play time</span>
+                    <span className="rw-stat-value">{formatPlayDuration(activity.total_seconds)}</span>
                   </div>
-                  <div className="gm-net-tile">
-                    <span className="gm-net-tile-label">Games played</span>
-                    <span className="gm-net-tile-count">{activity.titles.length}</span>
+                  <div className="rw-stat-card">
+                    <span className="rw-stat-label">Games played</span>
+                    <span className="rw-stat-value">{activity.titles.length}</span>
                   </div>
-                  <div className="gm-net-tile">
-                    <span className="gm-net-tile-label">Sessions</span>
-                    <span className="gm-net-tile-count">{activity.sessions}</span>
+                  <div className="rw-stat-card">
+                    <span className="rw-stat-label">Sessions</span>
+                    <span className="rw-stat-value">{activity.sessions}</span>
                   </div>
                 </div>
 
@@ -1405,48 +1406,201 @@ export function RewardsView({
               </>
             )
           ) : !trophies || !trophies.linked ? (
-            <div className="empty-state" style={{ minHeight: 240 }}>
-              <Award size={24} />
+            <div className="empty-state" style={{ minHeight: 260 }}>
+              <Award size={26} />
               <strong>No PlayStation 3 account linked</strong>
               <p>Link your PS3 account in Preferences to view synced trophies here.</p>
+              <button
+                type="button"
+                className="btn btn-primary btn-sm"
+                style={{ marginTop: 6 }}
+                onClick={() => openPreferences('account')}
+              >
+                Link PS3 in Preferences
+              </button>
             </div>
-          ) : (
-            <>
-              {trophies.heading && (
-                <div className="rw-shelf-head">
-                  <span className="rw-shelf-title">PSN · {trophies.heading}</span>
-                </div>
-              )}
-              {trophies.stats.length > 0 && (
-                <div className="gm-net-grid" style={{ gridTemplateColumns: `repeat(${Math.min(4, trophies.stats.length)}, minmax(0, 1fr))` }}>
-                  {trophies.stats.map((st) => (
-                    <div key={st.key} className="gm-net-tile">
-                      <span className="gm-net-tile-label">{st.key.split('.').pop()}</span>
-                      <span className="gm-net-tile-count">{st.value}</span>
-                    </div>
-                  ))}
-                </div>
-              )}
-              <div className="rw-activity-grid">
-                {trophies.rows.map((row, i) => (
-                  <div key={`${row.title}-${i}`} className="surface-card" style={{ display: 'flex', flexDirection: 'column', gap: 6, padding: '10px 12px' }}>
-                    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
+          ) : (() => {
+            const statMap = new Map<string, { key: string; value: string; n?: number }>();
+            for (const st of trophies.stats ?? []) {
+              const suffix = (st.key.split('.').pop() || st.key).toLowerCase();
+              statMap.set(suffix, st);
+            }
+            const labelForStat = (suffix: string) => {
+              switch (suffix) {
+                case 'total':
+                  return 'Total trophies';
+                case 'points':
+                  return 'Trophy score';
+                case 'games':
+                  return 'Games';
+                case 'platinum':
+                  return 'Platinum';
+                case 'gold':
+                  return 'Gold';
+                case 'silver':
+                  return 'Silver';
+                case 'bronze':
+                  return 'Bronze';
+                default:
+                  return suffix ? suffix.charAt(0).toUpperCase() + suffix.slice(1) : 'Stat';
+              }
+            };
+            const gradeKeys: Array<{ key: 'platinum' | 'gold' | 'silver' | 'bronze'; label: string; color: string }> = [
+              { key: 'platinum', label: 'Platinum', color: '#a5c8f0' },
+              { key: 'gold', label: 'Gold', color: '#e5b94c' },
+              { key: 'silver', label: 'Silver', color: '#b8c0cc' },
+              { key: 'bronze', label: 'Bronze', color: '#cd8a5b' },
+            ];
+            const summaryEntries: Array<{ key: string; label: string; value: string }> = [];
+            for (const k of ['total', 'points', 'games']) {
+              const s = statMap.get(k);
+              if (s) summaryEntries.push({ key: k, label: labelForStat(k), value: s.value });
+            }
+            for (const [k, s] of statMap.entries()) {
+              if (
+                k !== 'total' &&
+                k !== 'points' &&
+                k !== 'games' &&
+                k !== 'platinum' &&
+                k !== 'gold' &&
+                k !== 'silver' &&
+                k !== 'bronze'
+              ) {
+                summaryEntries.push({ key: k, label: labelForStat(k), value: s.value });
+              }
+            }
+            const hasGrades = gradeKeys.some((g) => statMap.has(g.key));
+            const formatTrophyDate = (raw?: string) => {
+              if (!raw) return '';
+              const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(raw.trim());
+              if (!m) return raw;
+              const d = new Date(Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3])));
+              if (Number.isNaN(d.getTime())) return raw;
+              return `Last earned ${d.toLocaleDateString('en-US', {
+                month: 'short',
+                day: 'numeric',
+                year: 'numeric',
+                timeZone: 'UTC',
+              })}`;
+            };
+            const formatRowValue = (val?: string) => {
+              const trimmed = (val || '').trim();
+              if (/^\d+$/.test(trimmed)) {
+                const n = Number(trimmed);
+                return `${n} ${n === 1 ? 'trophy' : 'trophies'}`;
+              }
+              return trimmed;
+            };
+            return (
+              <>
+                <div className="rw-trophy-hero">
+                  <div className="rw-trophy-hero-top">
+                    <div className="rw-trophy-identity">
+                      <span className="rw-trophy-emblem" aria-hidden="true">
+                        <Trophy size={18} />
+                      </span>
                       <div style={{ minWidth: 0 }}>
-                        <strong className="truncate" style={{ fontSize: 13, display: 'block' }}>{row.title}</strong>
-                        {row.sub && <div style={{ fontSize: 11.5, color: 'var(--text-muted)' }}>{row.sub}</div>}
+                        <div className="rw-trophy-psn truncate">
+                          {trophies.heading ? `PSN · ${trophies.heading}` : 'PlayStation 3 Trophies'}
+                        </div>
+                        <div className="rw-trophy-sub">Synced from PlayStation Network</div>
                       </div>
-                      <span style={{ fontSize: 12, fontWeight: 600, color: 'var(--teal)', flexShrink: 0 }}>{row.value}</span>
                     </div>
-                    {typeof row.percent === 'number' && row.percent >= 0 && (
-                      <div className="rw-bar">
-                        <div className="rw-bar-fill" style={{ width: `${Math.min(100, row.percent)}%` }} />
-                      </div>
-                    )}
+                    <span className="badge">PlayStation 3</span>
                   </div>
-                ))}
-              </div>
-            </>
-          )}
+
+                  {summaryEntries.length > 0 && (
+                    <div className="rw-stats-grid">
+                      {summaryEntries.map((st) => (
+                        <div key={st.key} className="rw-stat-card is-inset">
+                          <span className="rw-stat-label">{st.label}</span>
+                          <span className="rw-stat-value">{st.value}</span>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+
+                  {hasGrades && (
+                    <div className="rw-trophy-grades">
+                      {gradeKeys.map((g) => (
+                        <div key={g.key} className="rw-trophy-grade">
+                          <span className="rw-trophy-grade-head">
+                            <span
+                              className="rw-trophy-grade-dot"
+                              style={{ background: g.color }}
+                              aria-hidden="true"
+                            />
+                            <span className="rw-trophy-grade-label">{g.label}</span>
+                          </span>
+                          <span className="rw-trophy-grade-count" style={{ color: g.color }}>
+                            {statMap.get(g.key)?.value ?? '0'}
+                          </span>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+
+                {trophies.rows.length === 0 ? (
+                  <div className="surface-card empty-state" style={{ minHeight: 160 }}>
+                    <Trophy size={22} />
+                    <strong>No trophies synced yet</strong>
+                    <p>Unlock trophies on your PS3 and sync from the XMB to see your games and trophy counts here.</p>
+                  </div>
+                ) : (
+                  <>
+                    <div className="rw-shelf-head">
+                      <span className="rw-shelf-title">
+                        Synced games · {trophies.rows.length}
+                      </span>
+                    </div>
+                    <div className="rw-trophy-grid">
+                      {trophies.rows.map((row, i) => {
+                        const cat =
+                          catalogueLookup.byId.get((row.title || '').toLowerCase()) ??
+                          catalogueLookup.byName.get((row.title || '').toLowerCase());
+                        const subText = formatTrophyDate(row.sub);
+                        const valText = formatRowValue(row.value);
+                        return (
+                          <div key={`${row.title}-${i}`} className="rw-trophy-card">
+                            {cat?.art_url ? (
+                              <img
+                                src={resolveMediaUrl(cat.art_url)}
+                                alt=""
+                                className="rw-trophy-art"
+                                loading="lazy"
+                              />
+                            ) : (
+                              <span className="rw-trophy-art-fallback" aria-hidden="true">
+                                <Trophy size={18} />
+                              </span>
+                            )}
+                            <div className="rw-trophy-card-body">
+                              <div className="rw-trophy-card-head">
+                                <div style={{ minWidth: 0 }}>
+                                  <strong className="rw-trophy-card-title truncate">{row.title}</strong>
+                                  {subText && <div className="rw-trophy-card-sub">{subText}</div>}
+                                </div>
+                                {valText && <span className="rw-trophy-count">{valText}</span>}
+                              </div>
+                              {typeof row.percent === 'number' && row.percent >= 0 && (
+                                <div className="rw-bar">
+                                  <div
+                                    className="rw-bar-fill"
+                                    style={{ width: `${Math.min(100, row.percent)}%` }}
+                                  />
+                                </div>
+                              )}
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </>
+                )}
+              </>
+            );
+          })()}
         </div>
       </div>
 

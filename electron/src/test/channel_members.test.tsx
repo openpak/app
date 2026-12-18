@@ -249,19 +249,20 @@ describe('Channel-scoped MembersSidebar filtering (games & platforms)', () => {
     expect(within(pakkaRow).getByText('BOT')).toHaveClass('app-member-bot-badge');
     expect(pakkaRow.closest('.app-members-section')?.querySelector('.app-members-group-title')?.textContent?.trim()).toBe('Bot — 1');
 
-    // FriendsView displays PakkaOfficial with the Pakka badge and hides destructive/DM/call actions.
+    // FriendsView displays official Pakka simply as Pakka (not PakkaOfficial) with the Pakka badge and protected actions.
     fireEvent.click(await within(nav).findByText('Friends'));
     const friendsMain = await screen.findByRole('region', { name: 'Friends' });
     await waitFor(() => {
-      expect(within(friendsMain).getByText('PakkaOfficial')).toBeInTheDocument();
+      expect(within(friendsMain).getByRole('button', { name: 'Pakka' })).toBeInTheDocument();
     });
-    const friendRow = within(friendsMain).getByText('PakkaOfficial').closest('.msg-friend-row') as HTMLElement;
+    const friendRow = within(friendsMain).getByRole('button', { name: 'Pakka' }).closest('.msg-friend-row') as HTMLElement;
+    expect(within(friendRow).queryByText('PakkaOfficial')).not.toBeInTheDocument();
     expect(within(friendRow).getByTitle('Verified official Pakka service')).toBeInTheDocument();
     expect(within(friendRow).getByText('Official Bot')).toBeInTheDocument();
-    expect(within(friendRow).getAllByRole('button', { name: 'View profile for PakkaOfficial' })).toHaveLength(2);
-    expect(within(friendRow).queryByRole('button', { name: /Remove PakkaOfficial/i })).not.toBeInTheDocument();
-    expect(within(friendRow).queryByRole('button', { name: /Block PakkaOfficial/i })).not.toBeInTheDocument();
-    expect(within(friendRow).queryByRole('button', { name: /Message PakkaOfficial/i })).not.toBeInTheDocument();
-    expect(within(friendRow).queryByRole('button', { name: /Voice call PakkaOfficial/i })).not.toBeInTheDocument();
+    expect(within(friendRow).getAllByRole('button', { name: 'View profile for Pakka' })).toHaveLength(2);
+    expect(within(friendRow).queryByRole('button', { name: /Remove Pakka/i })).not.toBeInTheDocument();
+    expect(within(friendRow).queryByRole('button', { name: /Block Pakka/i })).not.toBeInTheDocument();
+    expect(within(friendRow).queryByRole('button', { name: /Message Pakka/i })).not.toBeInTheDocument();
+    expect(within(friendRow).queryByRole('button', { name: /Voice call Pakka/i })).not.toBeInTheDocument();
   });
 });

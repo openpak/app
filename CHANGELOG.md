@@ -11,6 +11,20 @@
 Generated from git history on 2026-09-15. `git log` stays the source
 of truth; this file is the readable summary.
 
+## v0.42.0 — 2026-12-18
+
+**OpenPak Community v0.42.0** ships across desktop, web, **Android**, and **iOS** with full multi-image Updates, a rebuilt Trophies & Play Activity layout, Media Picker stickers & GIFs, inline OpenVerse threads, staff ticket attachments with T3 Code handoff, live staff/channel badges, shop theme dropdowns, `PakkaOfficial` bot fixes, and Phase 1 reliability and security hardening.
+
+- **Full Updates feed:** Unified **Latest Updates** timeline sorted newest-first with full untruncated announcements, Markdown-formatted headlines (stripping leading `@everyone` / `@here`), multi-image galleries with click-to-zoom lightbox, and deduplication of truncated OpenVerse stubs.
+- **Trophies & Play Activity overhaul:** Restored summary stat grids, added the PlayStation 3 metallic grade breakdown (`Platinum`, `Gold`, `Silver`, `Bronze`), formatted game cards with human dates and trophy counts, added zero-trophy and unlinked empty states, and wired a **Link PS3 in Preferences** button.
+- **Media Picker, inline OpenVerse threads & chat channels:** Integrated built-in Pakka stickers, Rewards stickers, and proxied KLIPY GIFs (fixing tab switching so selecting **GIFs** or **Stickers** keeps the popover open), inline OpenVerse threaded replies, and chat-only community defaults.
+- **Live badges, theme dropdowns & Pakka identity:** Exact unseen counts across Alerts, Activity logs, Tickets, and channels; sidebar and Preferences theme dropdowns with purchased Rewards Shop collections (including Game Palettes and Mood & Atmosphere); `PakkaOfficial` restored under `Bot` above `Admin` in the Members sidebar, shown simply as **Pakka** in the Friends list with official protections and `@PakkaOfficial` profile details.
+- **Staff inspection, ticket attachments & T3 Code bridge:** Staff profile inspection and moderation actions, inline ticket attachment previews and authenticated downloads, and native T3 Code thread creation with attachment forwarding.
+- **Phase 1 reliability, security & mobile UX fixes:** Duplicate `LiveSocket` handler guard, offline-safe sign-out and cache clearing, paused polling while live socket is connected, preserved history on background refresh, DM reload spinner fix, voice mic/WebSocket teardown, updater downgrade rejection and exact GitHub host allowlist, packaged dev-override guards, HTTPS-only external links with dedicated `open-t3-thread` IPC, dev-only `localhost` CSP and tree-shaken demo mode, spoofed link host disclosure, sanitized shop theme colors and allowlisted media previews, pref byte limits, touch-visible message actions, responsive mobile Preferences, `openpak://` deep links, and per-channel drafts.
+- **All-platform packages:** Linux x64/ARM64 (`.AppImage`, `.deb`, `.tar.gz`), Windows x64/ARM64 (`.exe`, `.zip`), macOS Intel/Apple Silicon (`.dmg`, `.zip`), shared web bundle, signed Android APK (`versionCode` `14200`, plus `app-<abi>-release.apk` aliases for in-place upgrades), and unsigned arm64 iOS `.ipa`.
+
+[App guide](https://docs.openpak.org/players/app/) · [Desktop updates](https://docs.openpak.org/players/friends/#desktop-release-updates)
+
 ## v0.41.0 — 2026-12-18
 
 **OpenPak Community v0.41.0** ships across desktop, web, **Android**, and **iOS** with built-in Video guides and OpenCrossing integration.

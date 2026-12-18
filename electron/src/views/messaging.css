@@ -1446,6 +1446,60 @@ button.opk-mention-pill:hover {
   gap: 6px;
 }
 
+.msg-update-gallery {
+  margin-top: 6px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.msg-update-gallery.is-multi {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.msg-update-img-btn {
+  display: block;
+  width: 100%;
+  padding: 0;
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-md);
+  overflow: hidden;
+  background: var(--bg-surface);
+  cursor: zoom-in;
+  transition: border-color 140ms ease;
+}
+
+.msg-update-img-btn:hover {
+  border-color: var(--teal-border);
+}
+
+.msg-update-img {
+  display: block;
+  width: 100%;
+  max-height: 520px;
+  object-fit: contain;
+  background: var(--bg-surface);
+}
+
+.msg-update-img.is-gallery {
+  height: 240px;
+  object-fit: cover;
+}
+
+@container (max-width: 520px) {
+  .msg-update-gallery.is-multi {
+    grid-template-columns: 1fr;
+  }
+
+  .msg-update-img.is-gallery {
+    height: auto;
+    max-height: 360px;
+    object-fit: contain;
+  }
+}
+
 .msg-event-card {
   background: var(--bg-panel);
   border: 1px solid var(--border-subtle);

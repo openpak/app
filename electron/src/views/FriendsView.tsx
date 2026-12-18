@@ -133,7 +133,14 @@ export function FriendsView() {
 
   const matchesFriend = (f: Friend) => {
     if (!q) return true;
-    const hay = [f.handle, f.display_name, f.title_name, f.platform, f.namespace]
+    const hay = [
+      f.handle,
+      f.display_name,
+      f.title_name,
+      f.platform,
+      f.namespace,
+      f.is_official ? 'pakka pakkaofficial' : '',
+    ]
       .filter(Boolean)
       .join(' ')
       .toLowerCase();
@@ -452,10 +459,7 @@ export function FriendsView() {
                   const status = presenceStatusOf(f);
                   const rawHandle = friendHandle(f);
                   const isOfficial = Boolean(f.is_official) || isPakkaAuthor(f.account_id, rawHandle);
-                  const handle =
-                    isOfficial && (!rawHandle || rawHandle.toLowerCase() === 'pakka' || rawHandle === 'Player')
-                      ? PAKKA_OFFICIAL_HANDLE
-                      : rawHandle;
+                  const handle = isOfficial ? 'Pakka' : rawHandle;
                   const isBusy = busyIds.has(f.account_id);
                   const isLobby = f.game_activity === 'lobby';
                   const deviceLabel = f.online ? friendDeviceLabel(f) : '';
@@ -488,7 +492,8 @@ export function FriendsView() {
                             {handle}
                           </button>
                           {isOfficial && <PakkaBadge />}
-                          {f.display_name &&
+                          {!isOfficial &&
+                            f.display_name &&
                             f.handle &&
                             f.display_name.toLowerCase() !== f.handle.toLowerCase() && (
                               <span className="msg-friend-display">{f.display_name}</span>

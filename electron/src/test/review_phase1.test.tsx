@@ -219,6 +219,7 @@ describe('Shop theme sanitization (S11)', () => {
           paper: '#111214',
           accent: 'url(https://evil.tld/x.png);',
         },
+        light: {},
       },
       'dark',
     );

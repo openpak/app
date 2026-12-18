@@ -293,4 +293,98 @@ describe('OpenPak Community App', () => {
       expect(readSpy).toHaveBeenCalled();
     });
   });
+
+  it('unifies full multi-image updates, formats headlines, and deduplicates truncated OpenVerse stubs', async () => {
+    const demo = new DemoOpenPakClient();
+    const origCommunity = demo.community.bind(demo);
+    const fullBody =
+      'First paragraph with complete details about the release.\n\nSecond paragraph confirming every single word renders without truncation.';
+    const origFetch = globalThis.fetch;
+    const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
+      const url = typeof input === 'string' ? input : input.toString();
+      if (url.includes('/api/v1/me/community/news?image=')) {
+        return {
+          ok: true,
+          status: 200,
+          blob: async () => new Blob(['img'], { type: 'image/png' }),
+        } as unknown as Response;
+      }
+      return origFetch(input);
+    });
+    globalThis.fetch = fetchMock as typeof fetch;
+    const origCreateObjectURL = URL.createObjectURL;
+    const origRevokeObjectURL = URL.revokeObjectURL;
+    URL.createObjectURL = vi.fn(() => 'blob:mock-update-img');
+    URL.revokeObjectURL = vi.fn();
+
+    try {
+      vi.spyOn(demo, 'community').mockImplementation(async (cmd) => {
+        const snap = await origCommunity(cmd);
+        return {
+          ...snap,
+          announcements: [],
+          channels: snap.channels.map((c) =>
+            c.name === 'updates'
+              ? { ...c, verse_url: 'https://verse.openpak.org/communities/15595937667962066637' }
+              : c,
+          ),
+        };
+      });
+      vi.spyOn(demo, 'getNews').mockResolvedValue({
+        items: [
+          {
+            key: 'big-update',
+            title: '@everyone **Big Console Update** — Live Now!',
+            body: fullBody,
+            date: '2026-12-18T19:30:00Z',
+            image: '1583544478633959636.jpg',
+            images: ['1583544478633959636.jpg', '1583544478633959637.png'],
+          },
+        ],
+        rules: null,
+      } as any);
+      vi.spyOn(demo, 'verse').mockResolvedValue({
+        name: 'Updates',
+        posts: [
+          {
+            id: 'upd-trunc-dup',
+            author: '@pakka',
+            official: true,
+            body: 'Big Console Update — Live Now!\n\nFirst paragraph with complete details about the release.…',
+            created: '2026-12-18T19:30:00Z',
+            replies: 0,
+            yeahs: 0,
+            yeahed: false,
+          },
+          {
+            id: 'upd-verse-only',
+            author: '@pakka',
+            official: true,
+            body: 'OpenVerse-only quick maintenance note.',
+            created: '2026-12-18T18:00:00Z',
+            replies: 0,
+            yeahs: 0,
+            yeahed: false,
+          },
+        ],
+      });
+
+      render(<App clientOverride={demo} />);
+      expect(await screen.findByText('Latest Updates')).toBeInTheDocument();
+      expect(screen.queryByText('Archived Pakka News')).not.toBeInTheDocument();
+      expect(screen.queryByText('Archive')).not.toBeInTheDocument();
+      expect(screen.getByText('Big Console Update')).toBeInTheDocument();
+      expect(screen.queryByText(/@everyone/)).not.toBeInTheDocument();
+      expect(screen.getByText(/Second paragraph confirming every single word renders without truncation\./)).toBeInTheDocument();
+      expect(screen.queryByText(/complete details about the release\.…/)).not.toBeInTheDocument();
+      expect(screen.getByText('OpenVerse-only quick maintenance note.')).toBeInTheDocument();
+      await waitFor(() => {
+        expect(screen.getAllByRole('img', { name: /Big Console Update/i })).toHaveLength(2);
+      });
+    } finally {
+      globalThis.fetch = origFetch;
+      URL.createObjectURL = origCreateObjectURL;
+      URL.revokeObjectURL = origRevokeObjectURL;
+    }
+  });
 });
