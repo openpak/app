@@ -153,3 +153,20 @@ export function formatEventCountdown(
   }
   return `Starts in ${formatDurationCompact(diff)}`;
 }
+
+export function formatEventCode(raw?: string): string {
+  const clean = (raw || '').trim();
+  if (/^\d{12}$/.test(clean)) {
+    return `${clean.slice(0, 4)}-${clean.slice(4, 8)}-${clean.slice(8, 12)}`;
+  }
+  return clean;
+}
+
+export function formatEventShortTime(ms: number): string {
+  return new Date(ms).toLocaleString(undefined, {
+    month: 'short',
+    day: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
+  });
+}

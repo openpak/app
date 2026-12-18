@@ -25,7 +25,6 @@ import {
   Gamepad2,
   Heart,
   Image as ImageIcon,
-  Info,
   MessageSquare,
   Paperclip,
   Pin,
@@ -48,7 +47,12 @@ import { GameHeroCard } from '../components/GameDetailCard';
 import { MentionAutocomplete } from '../components/MentionAutocomplete';
 import { EmojiPicker, FormattedText } from '../components/RichMessage';
 import { useApp } from '../state/AppContext';
-import { formatEventCountdown, selectChannelEvents } from '../utils/gameEvents';
+import {
+  formatEventCode,
+  formatEventCountdown,
+  formatEventShortTime,
+  selectChannelEvents,
+} from '../utils/gameEvents';
 import {
   buildMentionCandidates,
   detectMentionQuery,
@@ -1051,19 +1055,6 @@ export function OpenVerseView({ gameId }: { gameId: number }) {
 
         <div className="gm-toolbar-spacer" />
 
-        {game && hasVerseCommunity && (
-          <button
-            type="button"
-            className={`btn btn-sm ${showDetails ? 'btn-primary' : 'btn-ghost'}`}
-            onClick={() => setShowDetails((prev) => !prev)}
-            aria-expanded={showDetails}
-          >
-            <Info size={13} />
-            {showDetails ? 'Hide details' : 'Details'}
-            {showDetails ? <ChevronUp size={13} /> : <ChevronDown size={13} />}
-          </button>
-        )}
-
         <button
           type="button"
           className={`btn btn-sm ${isPinned ? 'btn-ghost' : 'btn-primary'}`}
@@ -1209,55 +1200,78 @@ export function OpenVerseView({ gameId }: { gameId: number }) {
             <div className="gm-channel-events" aria-label="Game events">
               {channelEvents.map(({ event: ev, isLive, startMs, endMs }) => {
                 const countdown = formatEventCountdown({ isLive, startMs, endMs });
+                const shortTime = formatEventShortTime(isLive ? endMs : startMs);
                 const isCopied = copiedEventCodeId === ev.id;
                 const isBusyRemind = remindingEventId === ev.id;
+                const formattedCode = ev.code ? formatEventCode(ev.code) : '';
                 return (
                   <article
                     key={ev.id}
                     className={`gm-channel-event${isLive ? ' is-live' : ''}`}
                   >
-                    <div className="gm-channel-event-head">
-                      <span className={`badge ${isLive ? 'gm-status-live' : 'badge-teal'}`}>
-                        {isLive ? <span className="gm-live-dot" aria-hidden="true" /> : <Trophy size={11} aria-hidden="true" />}
-                        {isLive ? 'Live now' : 'Upcoming'}
+                    <div className="gm-channel-event-emblem" aria-hidden="true">
+                      <span className="gm-channel-event-icon">
+                        <Trophy size={19} />
                       </span>
-                      <span className="gm-channel-event-countdown">{countdown}</span>
-                      <strong className="gm-channel-event-title">{ev.title}</strong>
                     </div>
 
-                    {ev.detail && <div className="gm-channel-event-detail">{ev.detail}</div>}
+                    <div className="gm-channel-event-main">
+                      <div className="gm-channel-event-body">
+                        <div className="gm-channel-event-meta">
+                          <span className={`badge ${isLive ? 'gm-status-live' : 'badge-teal'}`}>
+                            {isLive ? <span className="gm-live-dot" aria-hidden="true" /> : <Clock size={11} aria-hidden="true" />}
+                            {isLive ? 'Live now' : 'Upcoming'}
+                          </span>
+                          <span className="gm-channel-event-countdown">
+                            {countdown} · {shortTime}
+                          </span>
+                        </div>
+                        <strong className="gm-channel-event-title">{ev.title}</strong>
+                        {ev.detail && <div className="gm-channel-event-detail">{ev.detail}</div>}
+                      </div>
 
-                    <div className="gm-channel-event-actions">
-                      {ev.code && (
-                        <>
-                          <code className="gm-channel-event-code">{ev.code}</code>
+                      <div className="gm-channel-event-actions">
+                        {ev.code && (
                           <button
                             type="button"
-                            className="btn btn-sm"
+                            className={`gm-channel-event-code-btn${isCopied ? ' is-copied' : ''}`}
+                            title="Copy tournament / room code"
+                            aria-label={
+                              isCopied
+                                ? `Copied ${formattedCode}`
+                                : `Copy code ${formattedCode}`
+                            }
                             onClick={() => handleCopyEventCode(ev.id, ev.code!)}
                           >
-                            {isCopied ? <Check size={12} /> : <Copy size={12} />}
-                            {isCopied ? 'Copied' : 'Copy'}
+                            <span className="gm-channel-event-code-meta">
+                              <span className="gm-channel-event-code-label">
+                                {isCopied ? 'Copied' : 'Code'}
+                              </span>
+                              <span className="gm-channel-event-code-val">{formattedCode}</span>
+                            </span>
+                            {isCopied ? <Check size={14} aria-hidden="true" /> : <Copy size={14} aria-hidden="true" />}
                           </button>
-                        </>
-                      )}
-                      <button
-                        type="button"
-                        className={`btn btn-sm ${ev.remind ? 'btn-primary' : 'btn-ghost'}`}
-                        disabled={isBusyRemind}
-                        onClick={() => void handleToggleEventRemind(ev)}
-                      >
-                        {ev.remind ? <BellOff size={12} /> : <Bell size={12} />}
-                        {ev.remind ? 'Reminded' : 'Remind me'}
-                      </button>
-                      <button
-                        type="button"
-                        className="btn btn-sm btn-ghost"
-                        onClick={() => setRoute({ kind: 'calendar' })}
-                      >
-                        <Calendar size={12} />
-                        Calendar
-                      </button>
+                        )}
+                        {(!isLive || ev.remind) && (
+                          <button
+                            type="button"
+                            className={`btn btn-sm ${ev.remind ? 'btn-primary' : 'btn-ghost'}`}
+                            disabled={isBusyRemind}
+                            onClick={() => void handleToggleEventRemind(ev)}
+                          >
+                            {ev.remind ? <BellOff size={12} /> : <Bell size={12} />}
+                            {ev.remind ? 'Reminded' : 'Remind me'}
+                          </button>
+                        )}
+                        <button
+                          type="button"
+                          className="btn btn-sm btn-ghost"
+                          onClick={() => setRoute({ kind: 'calendar' })}
+                        >
+                          <Calendar size={12} />
+                          Calendar
+                        </button>
+                      </div>
                     </div>
                   </article>
                 );

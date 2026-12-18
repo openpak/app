@@ -3428,22 +3428,82 @@ button.rw-crumb:hover {
 
 .gm-channel-event {
   display: flex;
-  flex-direction: column;
-  gap: 6px;
-  padding: 9px 12px;
-  border-radius: var(--radius-md);
+  align-items: stretch;
+  border-radius: var(--radius-lg);
   border: 1px solid var(--border-subtle);
-  border-left: 3px solid var(--teal);
   background: var(--bg-panel);
+  overflow: hidden;
+  transition: border-color 140ms ease;
 }
 
 .gm-channel-event.is-live {
-  border-color: var(--teal-border);
-  border-left-color: var(--status-online);
-  background: color-mix(in srgb, var(--status-online) 8%, var(--bg-panel));
+  border-color: color-mix(in srgb, var(--status-online) 38%, transparent);
+  background: linear-gradient(
+    90deg,
+    color-mix(in srgb, var(--status-online) 12%, var(--bg-panel)) 0%,
+    var(--bg-panel) 60%
+  );
 }
 
-.gm-channel-event-head {
+.gm-channel-event-emblem {
+  width: 72px;
+  min-height: 62px;
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: radial-gradient(circle at center, var(--teal-soft), var(--bg-surface) 82%);
+  border-right: 1px solid var(--border-subtle);
+}
+
+.gm-channel-event.is-live .gm-channel-event-emblem {
+  background: radial-gradient(
+    circle at center,
+    color-mix(in srgb, var(--status-online) 22%, transparent),
+    color-mix(in srgb, var(--status-online) 6%, var(--bg-surface)) 82%
+  );
+  border-right-color: color-mix(in srgb, var(--status-online) 20%, transparent);
+}
+
+.gm-channel-event-icon {
+  width: 38px;
+  height: 38px;
+  border-radius: 10px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--teal-soft);
+  color: var(--teal);
+  border: 1px solid var(--teal-border);
+  box-shadow: 0 4px 12px rgb(0 0 0 / 28%);
+}
+
+.gm-channel-event.is-live .gm-channel-event-icon {
+  background: color-mix(in srgb, var(--status-online) 18%, var(--bg-base));
+  color: var(--status-online);
+  border-color: color-mix(in srgb, var(--status-online) 42%, transparent);
+}
+
+.gm-channel-event-main {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px 14px;
+  padding: 10px 14px;
+}
+
+.gm-channel-event-body {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+  flex: 1 1 200px;
+}
+
+.gm-channel-event-meta {
   display: flex;
   align-items: center;
   flex-wrap: wrap;
@@ -3458,9 +3518,10 @@ button.rw-crumb:hover {
 }
 
 .gm-channel-event-title {
-  font-size: 13px;
-  font-weight: 650;
+  font-size: 14px;
+  font-weight: 700;
   color: var(--text-primary);
+  line-height: 1.25;
 }
 
 .gm-channel-event-detail {
@@ -3474,17 +3535,77 @@ button.rw-crumb:hover {
   align-items: center;
   flex-wrap: wrap;
   gap: 6px;
+  flex-shrink: 0;
 }
 
-.gm-channel-event-code {
-  padding: 2px 7px;
-  border-radius: var(--radius-sm);
-  border: 1px solid var(--border-default);
-  background: var(--bg-surface);
+.gm-channel-event-code-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 10px;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--teal-border);
+  background: color-mix(in srgb, var(--bg-base) 65%, var(--bg-surface));
+  color: var(--teal);
+  cursor: pointer;
+  transition: border-color 120ms ease, background 120ms ease, color 120ms ease;
+}
+
+.gm-channel-event-code-btn:hover {
+  border-color: var(--teal);
+  background: color-mix(in srgb, var(--teal) 12%, var(--bg-base));
+}
+
+.gm-channel-event-code-btn:focus-visible {
+  outline: 2px solid var(--teal);
+  outline-offset: 1px;
+}
+
+.gm-channel-event-code-btn.is-copied {
+  border-color: color-mix(in srgb, var(--status-online) 55%, transparent);
+  background: color-mix(in srgb, var(--status-online) 14%, var(--bg-base));
+  color: var(--status-online);
+}
+
+.gm-channel-event-code-meta {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  line-height: 1.15;
+  gap: 1px;
+}
+
+.gm-channel-event-code-label {
+  font-size: 9.5px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--text-muted);
+}
+
+.gm-channel-event-code-val {
   font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-  font-size: 11.5px;
-  font-weight: 600;
+  font-size: 12.5px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
   color: var(--text-primary);
+}
+
+:root.light .gm-channel-event.is-live {
+  border-color: color-mix(in srgb, var(--status-online) 42%, transparent);
+  background: linear-gradient(
+    90deg,
+    color-mix(in srgb, var(--status-online) 10%, var(--bg-panel)) 0%,
+    var(--bg-panel) 65%
+  );
+}
+
+:root.light .gm-channel-event-icon {
+  box-shadow: 0 3px 8px rgb(0 0 0 / 10%);
+}
+
+:root.light .gm-channel-event-code-btn {
+  background: var(--bg-base);
 }
 
 /* ── Cloud Saves (Layered Grid & Drawer) ─────────────────────────────────── */

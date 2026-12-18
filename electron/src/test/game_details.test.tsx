@@ -5,6 +5,7 @@ import type { CalendarEvent } from '../api/types';
 import { AppProvider } from '../state/AppContext';
 import {
   eventMatchesGame,
+  formatEventCode,
   formatEventCountdown,
   selectChannelEvents,
 } from '../utils/gameEvents';
@@ -174,21 +175,21 @@ describe('Detailed game progress & OpenVerse game views', () => {
     expect(within(card).queryByText('Online matchmaking')).not.toBeInTheDocument();
     expect(within(card).queryByText('0100152000022000')).not.toBeInTheDocument();
 
+    // Redundant toolbar Details button is removed; expand/retract via the compact card itself.
+    expect(screen.queryByRole('button', { name: /^(Hide )?Details$/i })).not.toBeInTheDocument();
+
     // Expand via clicking the compact header trigger.
-    fireEvent.click(within(card).getByRole('button', { name: /Mario Kart 8 Deluxe/i }));
+    const headerTrigger = within(card).getByRole('button', { name: /Mario Kart 8 Deluxe/i });
+    fireEvent.click(headerTrigger);
     expect(card).toHaveClass('is-expanded');
     expect(within(card).getByText('Online matchmaking')).toBeInTheDocument();
     expect(within(card).getByText('0100152000022000')).toBeInTheDocument();
 
-    // Retract via toolbar Hide details button; compact header stays visible.
-    fireEvent.click(screen.getByRole('button', { name: /Hide details/i }));
+    // Retract via clicking the compact header trigger again.
+    fireEvent.click(headerTrigger);
     expect(card).not.toHaveClass('is-expanded');
     expect(within(card).queryByText('Online matchmaking')).not.toBeInTheDocument();
     expect(screen.getByText('Clean lobby tonight!')).toBeInTheDocument();
-
-    // Re-expand via toolbar Details button.
-    fireEvent.click(screen.getByRole('button', { name: /^Details$/i }));
-    expect(within(card).getByText('Online matchmaking')).toBeInTheDocument();
   });
 
   it('displays live and soon-upcoming matching game events inside OpenVerse channel', async () => {
@@ -200,10 +201,19 @@ describe('Detailed game progress & OpenVerse game views', () => {
       game: 'Mario Kart 8 Deluxe · Switch',
       title: 'Weekend Grand Prix #51',
       detail: '150cc · Open tournament',
-      code: '5511-2200-8899',
+      code: '901110897879',
       channel: 'mario-kart',
       start: new Date(now - 30 * 60000).toISOString(),
       end: new Date(now + 2 * 3600000).toISOString(),
+      remind: false,
+    };
+    const upcomingCup: CalendarEvent = {
+      id: 'mk8d-cup-next',
+      game: 'Mario Kart 8 Deluxe · Switch',
+      title: 'Sunday Circuit Cup',
+      channel: 'mario-kart',
+      start: new Date(now + 6 * 3600000).toISOString(),
+      end: new Date(now + 10 * 3600000).toISOString(),
       remind: false,
     };
     const wiiUCup: CalendarEvent = {
@@ -224,7 +234,7 @@ describe('Detailed game progress & OpenVerse game views', () => {
     };
     const commSpy = vi.spyOn(demo, 'community').mockImplementation(async (cmd) => {
       const snap = await baseCommunity(cmd);
-      return { ...snap, events: [liveCup, wiiUCup, endedCup] };
+      return { ...snap, events: [liveCup, upcomingCup, wiiUCup, endedCup] };
     });
     vi.spyOn(demo, 'getCatalogue').mockResolvedValue({
       items: [
@@ -261,23 +271,27 @@ describe('Detailed game progress & OpenVerse game views', () => {
     );
 
     const eventsBox = await screen.findByLabelText('Game events');
-    expect(within(eventsBox).getByText('Live now')).toBeInTheDocument();
-    expect(within(eventsBox).getByText('Weekend Grand Prix #51')).toBeInTheDocument();
-    expect(within(eventsBox).getByText('5511-2200-8899')).toBeInTheDocument();
+    const liveCard = within(eventsBox).getByText('Weekend Grand Prix #51').closest('article')!;
+    const upcomingCard = within(eventsBox).getByText('Sunday Circuit Cup').closest('article')!;
+    expect(within(liveCard).getByText('Live now')).toBeInTheDocument();
+    expect(within(liveCard).getByText('9011-1089-7879')).toBeInTheDocument();
+    expect(within(liveCard).queryByRole('button', { name: /Remind me/i })).not.toBeInTheDocument();
     expect(within(eventsBox).queryByText('Wii U Only Cup')).not.toBeInTheDocument();
     expect(within(eventsBox).queryByText('Last Week Cup')).not.toBeInTheDocument();
 
-    fireEvent.click(within(eventsBox).getByRole('button', { name: /Remind me/i }));
-    await waitFor(() => {
-      expect(commSpy).toHaveBeenCalledWith({ action: 'remind', event: 'mk8d-cup-live' });
-    });
+    fireEvent.click(within(liveCard).getByRole('button', { name: /Copy code 9011-1089-7879/i }));
+    expect(await within(liveCard).findByRole('button', { name: /Copied 9011-1089-7879/i })).toBeInTheDocument();
 
-    fireEvent.click(within(eventsBox).getByRole('button', { name: /Copy/i }));
-    expect(await within(eventsBox).findByRole('button', { name: /Copied/i })).toBeInTheDocument();
-    expect(within(eventsBox).getByRole('button', { name: /Calendar/i })).toBeInTheDocument();
+    fireEvent.click(within(upcomingCard).getByRole('button', { name: /Remind me/i }));
+    await waitFor(() => {
+      expect(commSpy).toHaveBeenCalledWith({ action: 'remind', event: 'mk8d-cup-next' });
+    });
+    expect(within(liveCard).getByRole('button', { name: /Calendar/i })).toBeInTheDocument();
   });
 
   it('matches events accurately by title, console, dual edition, and upcoming window', () => {
+    expect(formatEventCode('901110897879')).toBe('9011-1089-7879');
+    expect(formatEventCode('4821-9034-1122')).toBe('4821-9034-1122');
     const now = Date.parse('2026-12-18T19:00:00Z');
     const mk8dGame = { name: 'Mario Kart 8 Deluxe', console: 'Switch' };
     const mk8WiiUGame = { name: 'Mario Kart 8', console: 'Wii U' };
