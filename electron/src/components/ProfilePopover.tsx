@@ -23,7 +23,7 @@ import {
 import { useApp } from '../state/AppContext';
 import { useVoice } from '../state/VoiceContext';
 import type { PlayerCardData } from '../api/types';
-import { PakkaBadge, UserAvatar } from './BrandIcons';
+import { isPakkaAuthor, PakkaBadge, UserAvatar } from './BrandIcons';
 
 function formatPlaytime(minutes: number): string {
   if (!minutes || minutes < 1) return '<1m';
@@ -124,9 +124,11 @@ export function ProfilePopover() {
 
   const isBotPopover = Boolean(
     profilePopover &&
-      (profilePopover.accountId === 'pakka' ||
-        (profilePopover.role || '').toLowerCase() === 'bot' ||
-        (profilePopover.fallbackHandle || '').trim().toLowerCase() === 'pakka'),
+      isPakkaAuthor(
+        profilePopover.accountId,
+        profilePopover.fallbackHandle,
+        (profilePopover.role || '').toLowerCase() === 'bot',
+      ),
   );
 
   useEffect(() => {

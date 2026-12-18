@@ -347,7 +347,7 @@ function StaffChatTool() {
 type TicketFilterTab = 'active' | 'open' | 'waiting' | 'closed';
 
 function StaffTicketsTool({ canManageTickets }: { canManageTickets: boolean }) {
-  const { client } = useApp();
+  const { client, syncStaffTicketsCount } = useApp();
   const [statusTab, setStatusTab] = useState<TicketFilterTab>('active');
   const [searchQuery, setSearchQuery] = useState('');
   const [buckets, setBuckets] = useState<{
@@ -386,17 +386,19 @@ function StaffTicketsTool({ canManageTickets }: { canManageTickets: boolean }) {
         client.listStaffTickets('waiting'),
         client.listStaffTickets('closed'),
       ]);
+      const openList = openRes?.tickets ?? [];
       setBuckets({
-        open: openRes?.tickets ?? [],
+        open: openList,
         waiting: waitingRes?.tickets ?? [],
         closed: closedRes?.tickets ?? [],
       });
+      syncStaffTicketsCount(openList.length);
     } catch (err: any) {
       setError(err?.message || 'Could not load support tickets.');
     } finally {
       setLoadingList(false);
     }
-  }, [canManageTickets, client]);
+  }, [canManageTickets, client, syncStaffTicketsCount]);
 
   const loadDetail = useCallback(
     async (id: number) => {
@@ -1087,7 +1089,7 @@ function StaffTicketsTool({ canManageTickets }: { canManageTickets: boolean }) {
 // ── 3. Staff Alerts ───────────────────────────────────────────────────────────
 
 function StaffAlertsTool() {
-  const { client } = useApp();
+  const { client, syncNetworkStatus } = useApp();
   const [status, setStatus] = useState<NetworkStatusData | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -1098,12 +1100,13 @@ function StaffAlertsTool() {
     try {
       const res = await client.getNetworkStatus();
       setStatus(res);
+      syncNetworkStatus(res);
     } catch (err: any) {
       setError(err?.message || 'Could not load network status checks.');
     } finally {
       setLoading(false);
     }
-  }, [client]);
+  }, [client, syncNetworkStatus]);
 
   useEffect(() => {
     void loadStatus();
@@ -1652,7 +1655,7 @@ function StaffModerationTool({ focusChannel }: { focusChannel: string | null }) 
 const LOG_KINDS = ['all', 'service', 'moderation', 'account', 'error'] as const;
 
 function StaffLogsTool() {
-  const { client } = useApp();
+  const { client, markStaffLogsSeen } = useApp();
   const [events, setEvents] = useState<StaffLogEvent[]>([]);
   const [unavailable, setUnavailable] = useState<string[]>([]);
   const [kindFilter, setKindFilter] = useState<(typeof LOG_KINDS)[number]>('all');
@@ -1665,14 +1668,16 @@ function StaffLogsTool() {
     setError(null);
     try {
       const res = await client.getStaffLogs();
-      setEvents(res.events ?? []);
+      const list = res.events ?? [];
+      setEvents(list);
       setUnavailable(res.unavailable ?? []);
+      markStaffLogsSeen(list);
     } catch (err: any) {
       setError(err?.message || 'Could not load staff activity logs.');
     } finally {
       setLoading(false);
     }
-  }, [client]);
+  }, [client, markStaffLogsSeen]);
 
   useEffect(() => {
     void loadLogs();

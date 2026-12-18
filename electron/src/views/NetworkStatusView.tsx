@@ -31,7 +31,7 @@ function formatGeneratedTime(raw?: string): string {
 }
 
 export function NetworkStatusView() {
-  const { client } = useApp();
+  const { client, syncNetworkStatus } = useApp();
 
   const [data, setData] = useState<NetworkStatusData | null>(null);
   const [loading, setLoading] = useState(true);
@@ -47,6 +47,7 @@ export function NetworkStatusView() {
       try {
         const res = await client.getNetworkStatus();
         setData(res);
+        syncNetworkStatus(res);
         setError(null);
         setInitializedExpand((done) => {
           if (!done && Array.isArray(res.Networks)) {
@@ -70,7 +71,7 @@ export function NetworkStatusView() {
         setRefreshing(false);
       }
     },
-    [client],
+    [client, syncNetworkStatus],
   );
 
   useEffect(() => {

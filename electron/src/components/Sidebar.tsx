@@ -5,6 +5,7 @@ import {
   Bell,
   Bug,
   Calendar,
+  Check,
   ChevronDown,
   ChevronRight,
   ClipboardList,
@@ -22,7 +23,7 @@ import {
   MessageSquare,
   Mic,
   MicOff,
-  Moon,
+  Palette,
   PhoneOff,
   PlayCircle,
   Plus,
@@ -31,7 +32,6 @@ import {
   Search,
   Settings,
   Shield,
-  Sun,
   Ticket,
   UserCog,
   Users,
@@ -89,6 +89,13 @@ export function Sidebar() {
     dmUnreadTotal,
     activeRoomCount,
     isStaff,
+    equippedTheme,
+    ownedThemes,
+    switchingTheme,
+    selectShopTheme,
+    serviceAlertCount,
+    staffLogsUnreadCount,
+    staffOpenTicketsCount,
     presenceMode,
     effectiveStatus,
     isIdle,
@@ -105,17 +112,26 @@ export function Sidebar() {
   const voice = useVoice();
 
   const [presenceMenuOpen, setPresenceMenuOpen] = useState(false);
+  const [themeMenuOpen, setThemeMenuOpen] = useState(false);
   const presenceRef = useRef<HTMLDivElement | null>(null);
+  const themeRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
-    if (!presenceMenuOpen) return;
+    if (!presenceMenuOpen && !themeMenuOpen) return;
     const onDocDown = (e: MouseEvent) => {
-      if (presenceRef.current && !presenceRef.current.contains(e.target as Node)) {
+      const target = e.target as Node;
+      if (presenceMenuOpen && presenceRef.current && !presenceRef.current.contains(target)) {
         setPresenceMenuOpen(false);
+      }
+      if (themeMenuOpen && themeRef.current && !themeRef.current.contains(target)) {
+        setThemeMenuOpen(false);
       }
     };
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') setPresenceMenuOpen(false);
+      if (e.key === 'Escape') {
+        setPresenceMenuOpen(false);
+        setThemeMenuOpen(false);
+      }
     };
     document.addEventListener('mousedown', onDocDown);
     window.addEventListener('keydown', onKey);
@@ -123,7 +139,7 @@ export function Sidebar() {
       document.removeEventListener('mousedown', onDocDown);
       window.removeEventListener('keydown', onKey);
     };
-  }, [presenceMenuOpen]);
+  }, [presenceMenuOpen, themeMenuOpen]);
 
   const updatesUnreadCount = useMemo(
     () => unreadCountOf(channels.find((c) => c.name === 'updates')),
@@ -246,10 +262,40 @@ export function Sidebar() {
     [developmentChannels],
   );
 
-  const staffUnreadTotal = useMemo(
+  const staffChatUnread = useMemo(
     () => unreadCountOf(staffChannelMap.get('staff') ?? channels.find((c) => c.name === 'staff')),
     [channels, staffChannelMap],
   );
+
+  const staffTicketsCount = useMemo(() => {
+    const ch = staffChannelMap.get('tickets') ?? channels.find((c) => c.name === 'tickets');
+    return Math.max(staffOpenTicketsCount, ch?.pending || 0);
+  }, [channels, staffChannelMap, staffOpenTicketsCount]);
+
+  const staffAlertsCount = useMemo(() => {
+    const ch = staffChannelMap.get('alerts') ?? channels.find((c) => c.name === 'alerts');
+    return serviceAlertCount + unreadCountOf(ch);
+  }, [channels, serviceAlertCount, staffChannelMap]);
+
+  const staffLogsCount = useMemo(() => {
+    const ch = staffChannelMap.get('logs') ?? channels.find((c) => c.name === 'logs');
+    return staffLogsUnreadCount + unreadCountOf(ch);
+  }, [channels, staffChannelMap, staffLogsUnreadCount]);
+
+  const staffModerationCount = useMemo(() => {
+    const syntheticStaff = new Set(['tickets', 'alerts', 'logs', 'moderation']);
+    let total = 0;
+    for (const c of channels) {
+      if (c.manage && !syntheticStaff.has(c.name.toLowerCase())) {
+        total += (c.reports ?? 0) + (c.pending ?? 0);
+      }
+    }
+    const modCh = staffChannelMap.get('moderation') ?? channels.find((c) => c.name === 'moderation');
+    return Math.max(total, modCh?.reports || 0);
+  }, [channels, staffChannelMap]);
+
+  const staffUnreadTotal =
+    staffChatUnread + staffTicketsCount + staffAlertsCount + staffLogsCount + staffModerationCount;
 
   const statusText = useMemo(() => {
     if (presenceMode === 'online' && isIdle) return t('presence.awayAuto');
@@ -334,7 +380,7 @@ export function Sidebar() {
             <>
               <button
                 type="button"
-                className={`app-nav-item${route.kind === 'friends' ? ' is-active' : ''}`}
+                className={`app-nav-item${route.kind === 'friends' ? ' is-active' : ''}${(incomingRequests.length + invitations.length) > 0 ? ' is-unread' : ''}`}
                 onClick={() => setRoute({ kind: 'friends' })}
                 title={t('nav.friends')}
               >
@@ -816,8 +862,8 @@ export function Sidebar() {
               </button>
               {isSectionCollapsed('staff') && !collapsed && staffUnreadTotal > 0 && (
                 <span
-                  className="app-nav-badge is-unread app-nav-section-badge"
-                  aria-label={`${staffUnreadTotal} unread messages`}
+                  className={`app-nav-badge ${staffAlertsCount > 0 ? 'is-alert' : 'is-unread'} app-nav-section-badge`}
+                  aria-label={`${staffUnreadTotal} staff alerts and unread items`}
                 >
                   {formatUnreadBadge(staffUnreadTotal)}
                 </span>
@@ -826,32 +872,34 @@ export function Sidebar() {
             {(!isSectionCollapsed('staff') || collapsed) &&
               STAFF_ITEMS.map((item) => {
                 const active = route.kind === 'staff' && route.tool === item.tool;
-                const ch =
-                  item.channelKey
-                    ? (staffChannelMap.get(item.channelKey) ??
-                      channels.find((c) => c.name === item.channelKey))
-                    : undefined;
-                const unreadCount = item.tool === 'staff-chat' ? unreadCountOf(ch) : 0;
                 const count =
-                  item.tool === 'tickets'
-                    ? ch?.pending || 0
-                    : item.tool === 'alerts' || item.tool === 'moderation'
-                      ? ch?.reports || 0
-                      : unreadCount;
+                  item.tool === 'staff-chat'
+                    ? staffChatUnread
+                    : item.tool === 'tickets'
+                      ? staffTicketsCount
+                      : item.tool === 'alerts'
+                        ? staffAlertsCount
+                        : item.tool === 'logs'
+                          ? staffLogsCount
+                          : item.tool === 'moderation'
+                            ? staffModerationCount
+                            : 0;
+                const isAlertBadge =
+                  item.tool === 'alerts' || item.tool === 'moderation' || item.tool === 'tickets';
                 const label = t(item.labelKey);
                 return (
                   <button
                     key={item.tool}
                     type="button"
-                    className={`app-nav-item${active ? ' is-active' : ''}${unreadCount > 0 ? ' is-unread' : ''}`}
+                    className={`app-nav-item${active ? ' is-active' : ''}${count > 0 ? ' is-unread' : ''}${item.tool === 'alerts' && count > 0 ? ' is-alert-active' : ''}`}
                     onClick={() => setRoute({ kind: 'staff', tool: item.tool })}
                     title={label}
                   >
                     <span className="app-nav-item-icon">{staffIcon(item.tool)}</span>
                     <span className="app-nav-item-label">{label}</span>
                     {count > 0 && (
-                      <span className={`app-nav-badge ${item.tool === 'staff-chat' ? 'is-unread' : 'is-alert'}`}>
-                        {item.tool === 'staff-chat' ? formatUnreadBadge(count) : count}
+                      <span className={`app-nav-badge ${isAlertBadge ? 'is-alert' : 'is-unread'}`}>
+                        {formatUnreadBadge(count)}
                       </span>
                     )}
                   </button>
@@ -1013,7 +1061,10 @@ export function Sidebar() {
         <button
           type="button"
           className="app-user-trigger"
-          onClick={() => setPresenceMenuOpen((o) => !o)}
+          onClick={() => {
+            setThemeMenuOpen(false);
+            setPresenceMenuOpen((o) => !o);
+          }}
           aria-expanded={presenceMenuOpen}
           title={account ? `@${account.handle} — ${statusText}` : 'Status'}
         >
@@ -1030,15 +1081,114 @@ export function Sidebar() {
         </button>
 
         <div style={{ display: 'flex', alignItems: 'center', gap: 2, flexDirection: collapsed ? 'column' : 'row' }}>
-          <button
-            type="button"
-            className="icon-btn"
-            onClick={() => updatePrefs({ theme: prefs.theme === 'dark' ? 'light' : 'dark' })}
-            title={prefs.theme === 'dark' ? 'Switch to light theme' : 'Switch to dark theme'}
-            aria-label={prefs.theme === 'dark' ? 'Switch to light theme' : 'Switch to dark theme'}
-          >
-            {prefs.theme === 'dark' ? <Sun size={15} /> : <Moon size={15} />}
-          </button>
+          <div ref={themeRef} style={{ position: 'static' }}>
+            {themeMenuOpen && (
+              <div
+                className="popover-menu"
+                role="menu"
+                aria-label="Theme selector"
+                style={{ right: 8, left: 'auto', minWidth: 220 }}
+              >
+                <div style={{ padding: '4px 8px', fontSize: 10.5, fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.04em', color: 'var(--text-faint)' }}>
+                  Color mode
+                </div>
+                <div style={{ display: 'flex', gap: 6, padding: '2px 8px 6px' }}>
+                  {(['dark', 'light'] as const).map((mode) => (
+                    <button
+                      key={mode}
+                      type="button"
+                      className={`chip${prefs.theme === mode ? ' is-active' : ''}`}
+                      style={{ flex: 1, justifyContent: 'center', textTransform: 'capitalize' }}
+                      onClick={() => updatePrefs({ theme: mode })}
+                    >
+                      {prefs.theme === mode && <Check size={12} />}
+                      {mode}
+                    </button>
+                  ))}
+                </div>
+
+                <div style={{ height: 1, background: 'var(--border-subtle)', margin: '4px 0' }} />
+
+                <div style={{ padding: '4px 8px', fontSize: 10.5, fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.04em', color: 'var(--text-faint)' }}>
+                  Theme
+                </div>
+                <button
+                  type="button"
+                  role="menuitemradio"
+                  aria-checked={!equippedTheme}
+                  className={`popover-item${!equippedTheme ? ' is-active' : ''}`}
+                  disabled={switchingTheme}
+                  onClick={() => {
+                    void selectShopTheme('').catch(() => {});
+                    setThemeMenuOpen(false);
+                  }}
+                >
+                  <span style={{ width: 14, display: 'inline-flex', justifyContent: 'center' }}>
+                    {!equippedTheme && <Check size={13} />}
+                  </span>
+                  <span style={{ flex: 1 }}>Default (OpenPak)</span>
+                </button>
+                {ownedThemes.map((th) => {
+                  const active = equippedTheme?.id === th.id;
+                  return (
+                    <button
+                      key={th.id}
+                      type="button"
+                      role="menuitemradio"
+                      aria-checked={active}
+                      className={`popover-item${active ? ' is-active' : ''}`}
+                      disabled={switchingTheme}
+                      onClick={() => {
+                        void selectShopTheme(th.id).catch(() => {});
+                        setThemeMenuOpen(false);
+                      }}
+                    >
+                      <span style={{ width: 14, display: 'inline-flex', justifyContent: 'center' }}>
+                        {active && <Check size={13} />}
+                      </span>
+                      <span style={{ flex: 1, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                        {th.name}
+                      </span>
+                    </button>
+                  );
+                })}
+                {ownedThemes.length === 0 && (
+                  <div style={{ padding: '4px 10px 6px', fontSize: 11.5, color: 'var(--text-faint)' }}>
+                    Purchase themes in Rewards
+                  </div>
+                )}
+
+                <div style={{ height: 1, background: 'var(--border-subtle)', margin: '4px 0' }} />
+
+                <button
+                  type="button"
+                  role="menuitem"
+                  className="popover-item"
+                  onClick={() => {
+                    setThemeMenuOpen(false);
+                    setRoute({ kind: 'rewards' });
+                  }}
+                >
+                  <Gift size={14} />
+                  <span>Browse theme shop</span>
+                </button>
+              </div>
+            )}
+            <button
+              type="button"
+              className={`icon-btn${themeMenuOpen ? ' is-active' : ''}`}
+              onClick={() => {
+                setPresenceMenuOpen(false);
+                setThemeMenuOpen((o) => !o);
+              }}
+              title="Theme selector"
+              aria-label="Theme selector"
+              aria-haspopup="menu"
+              aria-expanded={themeMenuOpen}
+            >
+              <Palette size={15} />
+            </button>
+          </div>
           <button
             type="button"
             className="icon-btn"

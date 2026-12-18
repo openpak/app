@@ -445,9 +445,19 @@ body {
   color: var(--text-muted);
 }
 
-.app-nav-badge.is-alert {
-  background: var(--danger-soft);
+.app-nav-item.is-alert-active:not(.is-active)::before {
+  background: var(--danger);
+}
+
+.app-nav-item.is-alert-active .app-nav-item-icon {
   color: var(--danger);
+}
+
+.app-nav-badge.is-alert {
+  background: var(--danger);
+  color: #ffffff;
+  font-weight: 700;
+  box-shadow: 0 1px 2px rgb(0 0 0 / 28%);
 }
 
 .app-nav-badge.is-unread {
@@ -473,6 +483,14 @@ body {
 
 :root.light .app-nav-item.is-unread .app-nav-item-icon {
   color: #111318;
+}
+
+:root.light .app-nav-item.is-alert-active .app-nav-item-icon {
+  color: var(--danger);
+}
+
+:root.light .app-nav-item.is-alert-active:not(.is-active)::before {
+  background: var(--danger);
 }
 
 :root.light .app-nav-badge.is-unread {

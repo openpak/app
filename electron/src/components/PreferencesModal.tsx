@@ -164,8 +164,10 @@ export function PreferencesModal() {
     preferencesTab,
     setRoute,
     equippedTheme,
-    refreshTheme,
-    setPreviewTheme,
+    ownedThemes,
+    switchingTheme,
+    selectShopTheme,
+    refreshRewards,
     refreshAll,
     refreshCommunity,
     refreshFriends,
@@ -266,44 +268,19 @@ export function PreferencesModal() {
   const [updateState, setUpdateState] = useState<UpdateState | null>(null);
   const [checkingUpdate, setCheckingUpdate] = useState(false);
 
-  // Owned shop themes (for Appearance tab)
-  const [ownedThemes, setOwnedThemes] = useState<Array<{ id: string; name: string; equipped?: boolean }>>([]);
-  const [switchingTheme, setSwitchingTheme] = useState(false);
-
+  // Keep owned shop themes fresh whenever Appearance tab opens
   useEffect(() => {
     if (!preferencesOpen || tab !== 'appearance') return;
-    let alive = true;
-    client
-      .getRewards()
-      .then((snap) => {
-        if (!alive) return;
-        const list: Array<{ id: string; name: string; equipped?: boolean }> = [];
-        for (const grp of snap.mine ?? []) {
-          for (const it of grp.items ?? []) {
-            if (it.kind === 'theme') list.push({ id: it.id, name: it.name, equipped: it.equipped });
-          }
-        }
-        setOwnedThemes(list);
-      })
-      .catch(() => {});
-    return () => {
-      alive = false;
-    };
-  }, [client, preferencesOpen, tab]);
+    void refreshRewards();
+  }, [preferencesOpen, refreshRewards, tab]);
 
   const handleSelectShopTheme = async (themeId: string) => {
-    setSwitchingTheme(true);
     setStatusMsg(null);
     try {
-      await client.equipReward('theme', themeId);
-      setPreviewTheme(null);
-      await refreshTheme();
-      setOwnedThemes((prev) => prev.map((it) => ({ ...it, equipped: it.id === themeId })));
+      await selectShopTheme(themeId);
       setStatusMsg({ kind: 'ok', text: themeId ? 'Shop theme applied.' : 'Reverted to default OpenPak theme.' });
     } catch (err: any) {
       setStatusMsg({ kind: 'err', text: err?.message || 'Could not update shop theme.' });
-    } finally {
-      setSwitchingTheme(false);
     }
   };
 
@@ -1939,30 +1916,12 @@ export function PreferencesModal() {
             {/* 5. Appearance & Notifications */}
             {tab === 'appearance' && (
               <>
-                <div className="surface-card" style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-                  <div style={{ fontWeight: 600, fontSize: 13 }}>Theme mode</div>
-                  <div style={{ display: 'flex', gap: 8 }}>
-                    {(['dark', 'light'] as const).map((t) => (
-                      <button
-                        key={t}
-                        type="button"
-                        className={`chip${prefs.theme === t ? ' is-active' : ''}`}
-                        onClick={() => updatePrefs({ theme: t })}
-                        style={{ textTransform: 'capitalize' }}
-                      >
-                        {prefs.theme === t && <Check size={12} />}
-                        {t}
-                      </button>
-                    ))}
-                  </div>
-                </div>
-
-                <div className="surface-card" style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+                <div className="surface-card" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
                   <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
                     <div>
-                      <div style={{ fontWeight: 600, fontSize: 13 }}>Rewards shop theme</div>
+                      <div style={{ fontWeight: 600, fontSize: 13 }}>App theme</div>
                       <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>
-                        Active: <strong>{equippedTheme ? equippedTheme.name : 'Default (OpenPak)'}</strong>
+                        Switch between the default theme and any theme purchased in the Rewards shop.
                       </div>
                     </div>
                     <button
@@ -1976,32 +1935,42 @@ export function PreferencesModal() {
                       Browse shop
                     </button>
                   </div>
-                  <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
-                    <button
-                      type="button"
-                      className={`chip${!equippedTheme ? ' is-active' : ''}`}
-                      disabled={switchingTheme}
-                      onClick={() => void handleSelectShopTheme('')}
-                    >
-                      {!equippedTheme && <Check size={12} />}
-                      Default
-                    </button>
-                    {ownedThemes.map((th) => {
-                      const active = equippedTheme?.id === th.id;
-                      return (
-                        <button
-                          key={th.id}
-                          type="button"
-                          className={`chip${active ? ' is-active' : ''}`}
-                          disabled={switchingTheme}
-                          onClick={() => void handleSelectShopTheme(th.id)}
-                        >
-                          {active && <Check size={12} />}
-                          {th.name}
-                        </button>
-                      );
-                    })}
+                  <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) 160px', gap: 10 }}>
+                    <label style={{ display: 'flex', flexDirection: 'column', gap: 5 }}>
+                      <span style={{ fontSize: 11.5, fontWeight: 600, color: 'var(--text-muted)' }}>Theme</span>
+                      <select
+                        aria-label="App theme"
+                        className="input"
+                        value={equippedTheme?.id ?? ''}
+                        disabled={switchingTheme}
+                        onChange={(e) => void handleSelectShopTheme(e.target.value)}
+                      >
+                        <option value="">Default (OpenPak)</option>
+                        {ownedThemes.map((th) => (
+                          <option key={th.id} value={th.id}>
+                            {th.name}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+                    <label style={{ display: 'flex', flexDirection: 'column', gap: 5 }}>
+                      <span style={{ fontSize: 11.5, fontWeight: 600, color: 'var(--text-muted)' }}>Color mode</span>
+                      <select
+                        aria-label="Color mode"
+                        className="input"
+                        value={prefs.theme}
+                        onChange={(e) => updatePrefs({ theme: e.target.value as 'dark' | 'light' })}
+                      >
+                        <option value="dark">Dark</option>
+                        <option value="light">Light</option>
+                      </select>
+                    </label>
                   </div>
+                  {ownedThemes.length === 0 && (
+                    <div style={{ fontSize: 12, color: 'var(--text-faint)' }}>
+                      Purchased shop themes automatically appear here.
+                    </div>
+                  )}
                 </div>
 
                 <div className="surface-card" style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>

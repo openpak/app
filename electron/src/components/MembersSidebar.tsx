@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { BadgeCheck } from 'lucide-react';
 import { useApp } from '../state/AppContext';
 import type { CommunityMember } from '../api/types';
-import { PLATFORM_CATALOGUE, UserAvatar } from './BrandIcons';
+import { isPakkaAuthor, PLATFORM_CATALOGUE, UserAvatar } from './BrandIcons';
 
 type OnlineRoleKey = 'bot' | 'admin' | 'developer' | 'moderator' | 'online';
 
@@ -31,7 +31,7 @@ const PAKKA_ROSTER_ENTRY: RosterEntry = {
 };
 
 function isPakkaEntry(entry: RosterEntry): boolean {
-  return entry.account_id === 'pakka' || entry.handle.trim().toLowerCase() === 'pakka';
+  return isPakkaAuthor(entry.account_id, entry.handle, normalizeRole(entry.role) === 'bot');
 }
 
 function isStaffRole(role?: string): boolean {
@@ -147,6 +147,10 @@ export function MembersSidebar() {
     const byId = new Map<string, RosterEntry>();
 
     for (const m of members) {
+      if (isPakkaEntry(m)) {
+        byId.set(PAKKA_ROSTER_ENTRY.account_id, { ...PAKKA_ROSTER_ENTRY });
+        continue;
+      }
       if (m.status === 'invisible') continue;
       byId.set(m.account_id, { ...m });
     }

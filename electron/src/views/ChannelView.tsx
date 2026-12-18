@@ -54,7 +54,7 @@ import {
   ZoomOut,
 } from 'lucide-react';
 import { useApp } from '../state/AppContext';
-import { PakkaBadge, PLATFORM_CATALOGUE, UserAvatar } from '../components/BrandIcons';
+import { isPakkaAuthor, PakkaBadge, PLATFORM_CATALOGUE, UserAvatar } from '../components/BrandIcons';
 import { MentionAutocomplete } from '../components/MentionAutocomplete';
 import { MediaPicker } from '../components/MediaPicker';
 import {
@@ -873,6 +873,15 @@ export function ChannelView({ channelName }: ChannelViewProps) {
   // Author resolution
   const resolvePostAuthor = useCallback(
     (post: CommunityPost) => {
+      if (isPakkaAuthor(post.author, post.handle, post.official)) {
+        return {
+          accountId: post.author,
+          label: 'Pakka',
+          avatarUrl: './pakka.png',
+          isSelf: false,
+          isOfficial: true,
+        };
+      }
       const isSelf =
         post.own === true || (Boolean(account?.account_id) && post.author === account?.account_id);
       if (isSelf && account) {
@@ -881,6 +890,7 @@ export function ChannelView({ channelName }: ChannelViewProps) {
           label: formatHandle(account.handle, account.display_name || 'You'),
           avatarUrl: account.avatar_url ?? null,
           isSelf: true,
+          isOfficial: false,
         };
       }
       const m = members.find((x) => x.account_id === post.author);
@@ -891,6 +901,7 @@ export function ChannelView({ channelName }: ChannelViewProps) {
         label: formatHandle(handle, 'Community member'),
         avatarUrl: post.avatar_url || m?.avatar_url || f?.avatar_url || null,
         isSelf: false,
+        isOfficial: Boolean(post.official),
       };
     },
     [account, friends, members],
@@ -929,7 +940,9 @@ export function ChannelView({ channelName }: ChannelViewProps) {
     }
     for (const p of posts) {
       const clean = String(p.handle || '').trim().replace(/^@+/, '');
-      if (clean && !p.official) list.push({ handle: clean, avatarUrl: p.avatar_url });
+      if (clean && !isPakkaAuthor(p.author, p.handle, p.official)) {
+        list.push({ handle: clean, avatarUrl: p.avatar_url });
+      }
     }
     return list;
   }, [posts, versePostsOrdered]);
@@ -2363,7 +2376,7 @@ export function ChannelView({ channelName }: ChannelViewProps) {
         {activeEvents.map(renderEventCard)}
 
         {posts.map((p) => {
-          const { accountId, label: authorLabel, avatarUrl, isSelf } = resolvePostAuthor(p);
+          const { accountId, label: authorLabel, avatarUrl, isSelf, isOfficial } = resolvePostAuthor(p);
           const created = parseTimestamp(p.created || p.at);
           const createdMs = created?.getTime() ?? 0;
           const day = formatDayLabel(created);
@@ -2421,7 +2434,7 @@ export function ChannelView({ channelName }: ChannelViewProps) {
                         label={authorLabel}
                         url={avatarUrl}
                         size={32}
-                        isPakka={p.official === true}
+                        isPakka={isOfficial}
                       />
                     </button>
                   )}
@@ -2448,7 +2461,7 @@ export function ChannelView({ channelName }: ChannelViewProps) {
                       >
                         {authorLabel}
                       </button>
-                      {p.official && <PakkaBadge />}
+                      {isOfficial && <PakkaBadge />}
                       {created && <span className="msg-time">{formatClock(created)}</span>}
                       {p.pinned && (
                         <span className="badge badge-teal">

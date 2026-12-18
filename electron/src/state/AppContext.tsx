@@ -26,10 +26,12 @@ import type {
   GameInvitation,
   LayoutPreferences,
   MentionItem,
+  NetworkStatusData,
   PresenceMode,
   PrivateGroup,
   RewardsSnapshot,
   ShopThemeTokens,
+  StaffLogEvent,
 } from '../api/types';
 import { resolveLanguage, translate, type ResolvedLanguage, type TranslationKey } from '../i18n';
 import { platformBridge } from '../platform/bridge';
@@ -81,6 +83,110 @@ function normalizePlatformSlugs(list: string[]): string[] {
 
 const IDLE_TIMEOUT_MS = 5 * 60 * 1000;
 
+export interface OwnedShopTheme {
+  id: string;
+  name: string;
+  equipped?: boolean;
+}
+
+export function countDownServices(status: NetworkStatusData | null | undefined): number {
+  if (!status) return 0;
+  let down = 0;
+  let hasRows = false;
+  for (const net of status.Networks ?? []) {
+    for (const cat of net.Cats ?? []) {
+      for (const row of cat.Rows ?? []) {
+        hasRows = true;
+        if (!row.Up) down += 1;
+      }
+    }
+  }
+  if (hasRows) return down;
+  const fallback = Number(status.Down ?? 0);
+  return Number.isFinite(fallback) && fallback > 0 ? Math.trunc(fallback) : 0;
+}
+
+interface LogsWatermark {
+  maxAtMs: number;
+  keysAtMax: string[];
+}
+
+function staffLogsStorageKey(accountId: string): string {
+  return `openpak.staffLogsLastSeen.${accountId}`;
+}
+
+function staffLogEventMs(ev: StaffLogEvent): number {
+  const parsed = Date.parse(ev.at);
+  return Number.isFinite(parsed) ? parsed : 0;
+}
+
+function staffLogEventKey(ev: StaffLogEvent): string {
+  return `${ev.at}|${ev.kind}|${ev.message}`;
+}
+
+function readLogsWatermark(accountId?: string | null): LogsWatermark | null {
+  if (!accountId) return null;
+  try {
+    const raw = localStorage.getItem(staffLogsStorageKey(accountId));
+    if (!raw) return null;
+    const parsed = JSON.parse(raw);
+    if (
+      parsed &&
+      typeof parsed.maxAtMs === 'number' &&
+      Number.isFinite(parsed.maxAtMs) &&
+      Array.isArray(parsed.keysAtMax)
+    ) {
+      return {
+        maxAtMs: parsed.maxAtMs,
+        keysAtMax: parsed.keysAtMax.filter((k: unknown): k is string => typeof k === 'string'),
+      };
+    }
+    return null;
+  } catch {
+    return null;
+  }
+}
+
+function writeLogsWatermark(accountId: string, watermark: LogsWatermark): void {
+  try {
+    localStorage.setItem(staffLogsStorageKey(accountId), JSON.stringify(watermark));
+  } catch {
+    // ignore storage quota errors
+  }
+}
+
+export function buildStaffLogsWatermark(events: StaffLogEvent[]): LogsWatermark | null {
+  if (events.length === 0) return null;
+  let maxAtMs = -Infinity;
+  for (const ev of events) {
+    const ms = staffLogEventMs(ev);
+    if (ms > maxAtMs) maxAtMs = ms;
+  }
+  const keysAtMax: string[] = [];
+  for (const ev of events) {
+    if (staffLogEventMs(ev) === maxAtMs) {
+      const k = staffLogEventKey(ev);
+      if (!keysAtMax.includes(k)) keysAtMax.push(k);
+    }
+  }
+  return { maxAtMs, keysAtMax };
+}
+
+export function countUnseenStaffLogs(events: StaffLogEvent[], watermark: LogsWatermark | null): number {
+  if (events.length === 0) return 0;
+  if (watermark === null) return events.length;
+  let count = 0;
+  for (const ev of events) {
+    const ms = staffLogEventMs(ev);
+    if (ms > watermark.maxAtMs) {
+      count += 1;
+    } else if (ms === watermark.maxAtMs && !watermark.keysAtMax.includes(staffLogEventKey(ev))) {
+      count += 1;
+    }
+  }
+  return count;
+}
+
 export interface ProfilePopoverTarget {
   accountId: string;
   fallbackHandle?: string;
@@ -117,12 +223,26 @@ export interface AppContextValue {
   invitations: GameInvitation[];
   rewardsReadyCount: number;
   equippedBadge: { id?: string; name?: string; img?: string } | null;
+  ownedThemes: OwnedShopTheme[];
+  switchingTheme: boolean;
+  selectShopTheme: (themeId: string) => Promise<void>;
   refreshRewards: () => Promise<void>;
-  syncRewardsSnapshot: (snap: Pick<RewardsSnapshot, 'ready' | 'badge'>) => void;
+  syncRewardsSnapshot: (
+    snap: Pick<RewardsSnapshot, 'ready' | 'badge'> & Partial<Pick<RewardsSnapshot, 'mine'>>,
+  ) => void;
   equippedTheme: ShopThemeTokens | null;
   previewTheme: ShopThemeTokens | null;
   setPreviewTheme: (theme: ShopThemeTokens | null) => void;
   refreshTheme: () => Promise<void>;
+  serviceAlertCount: number;
+  refreshServiceAlerts: () => Promise<void>;
+  syncNetworkStatus: (status: NetworkStatusData) => void;
+  staffLogsUnreadCount: number;
+  refreshStaffLogs: () => Promise<void>;
+  markStaffLogsSeen: (events?: StaffLogEvent[]) => void;
+  staffOpenTicketsCount: number;
+  refreshStaffTicketsCount: () => Promise<void>;
+  syncStaffTicketsCount: (openCount: number) => void;
   dmConversations: DmConversation[];
   groups: PrivateGroup[];
   mentions: MentionItem[];
@@ -202,6 +322,11 @@ export function AppProvider({
   const [invitations, setInvitations] = useState<GameInvitation[]>([]);
   const [rewardsReadyCount, setRewardsReadyCount] = useState(0);
   const [equippedBadge, setEquippedBadge] = useState<{ id?: string; name?: string; img?: string } | null>(null);
+  const [ownedThemes, setOwnedThemes] = useState<OwnedShopTheme[]>([]);
+  const [switchingTheme, setSwitchingTheme] = useState(false);
+  const [serviceAlertCount, setServiceAlertCount] = useState(0);
+  const [staffLogsUnreadCount, setStaffLogsUnreadCount] = useState(0);
+  const [staffOpenTicketsCount, setStaffOpenTicketsCount] = useState(0);
   const [equippedTheme, setEquippedTheme] = useState<ShopThemeTokens | null>(() => {
     try {
       const raw = localStorage.getItem('openpak.equippedTheme');
@@ -260,6 +385,7 @@ export function AppProvider({
   const mentionAlertTimerRef = useRef<number | null>(null);
   const routeRef = useRef<AppRoute>(route);
   routeRef.current = route;
+  const latestStaffLogsRef = useRef<StaffLogEvent[]>([]);
 
   const dismissMentionAlert = useCallback(() => {
     if (mentionAlertTimerRef.current !== null) {
@@ -288,6 +414,11 @@ export function AppProvider({
     setEquippedTheme(null);
     setPreviewTheme(null);
     setEquippedBadge(null);
+    setOwnedThemes([]);
+    setServiceAlertCount(0);
+    setStaffLogsUnreadCount(0);
+    setStaffOpenTicketsCount(0);
+    latestStaffLogsRef.current = [];
     try { localStorage.removeItem('openpak.equippedTheme'); } catch {}
     void platformBridge.clearToken();
   }, []);
@@ -519,10 +650,97 @@ export function AppProvider({
     }
   }, [client]);
 
-  const syncRewardsSnapshot = useCallback((r: Pick<RewardsSnapshot, 'ready' | 'badge'>) => {
-    setRewardsReadyCount(Number(r?.ready ?? 0));
-    setEquippedBadge(r?.badge ?? null);
+  const syncRewardsSnapshot = useCallback(
+    (r: Pick<RewardsSnapshot, 'ready' | 'badge'> & Partial<Pick<RewardsSnapshot, 'mine'>>) => {
+      setRewardsReadyCount(Number(r?.ready ?? 0));
+      setEquippedBadge(r?.badge ?? null);
+      if (Array.isArray(r?.mine)) {
+        const list: OwnedShopTheme[] = [];
+        for (const grp of r.mine) {
+          for (const it of grp.items ?? []) {
+            if (it.kind === 'theme') {
+              list.push({ id: it.id, name: it.name, equipped: it.equipped });
+            }
+          }
+        }
+        setOwnedThemes(list);
+      }
+    },
+    [],
+  );
+
+  const selectShopTheme = useCallback(
+    async (themeId: string) => {
+      setSwitchingTheme(true);
+      try {
+        await client.equipReward('theme', themeId);
+        setPreviewTheme(null);
+        await refreshTheme();
+        setOwnedThemes((prev) => prev.map((it) => ({ ...it, equipped: it.id === themeId })));
+      } finally {
+        setSwitchingTheme(false);
+      }
+    },
+    [client, refreshTheme],
+  );
+
+  const syncNetworkStatus = useCallback((status: NetworkStatusData) => {
+    setServiceAlertCount(countDownServices(status));
   }, []);
+
+  const refreshServiceAlerts = useCallback(async () => {
+    try {
+      const status = await client.getNetworkStatus();
+      setServiceAlertCount(countDownServices(status));
+    } catch {
+      // ignore transient network errors
+    }
+  }, [client]);
+
+  const markStaffLogsSeen = useCallback((events?: StaffLogEvent[]) => {
+    const list = events ?? latestStaffLogsRef.current;
+    if (events) latestStaffLogsRef.current = events;
+    const uid = accountRef.current?.account_id;
+    if (uid) {
+      const watermark = buildStaffLogsWatermark(list) ?? { maxAtMs: Date.now(), keysAtMax: [] };
+      writeLogsWatermark(uid, watermark);
+    }
+    setStaffLogsUnreadCount(0);
+  }, []);
+
+  const refreshStaffLogs = useCallback(async () => {
+    try {
+      const res = await client.getStaffLogs();
+      const events = res.events ?? [];
+      latestStaffLogsRef.current = events;
+      if (
+        routeRef.current.kind === 'staff' &&
+        routeRef.current.tool === 'logs' &&
+        document.visibilityState === 'visible'
+      ) {
+        markStaffLogsSeen(events);
+        return;
+      }
+      setStaffLogsUnreadCount(
+        countUnseenStaffLogs(events, readLogsWatermark(accountRef.current?.account_id)),
+      );
+    } catch {
+      // ignore if staff logs are unavailable for this role
+    }
+  }, [client, markStaffLogsSeen]);
+
+  const syncStaffTicketsCount = useCallback((openCount: number) => {
+    setStaffOpenTicketsCount(Math.max(0, Math.trunc(Number(openCount) || 0)));
+  }, []);
+
+  const refreshStaffTicketsCount = useCallback(async () => {
+    try {
+      const res = await client.listStaffTickets('open');
+      setStaffOpenTicketsCount((res?.tickets ?? []).length);
+    } catch {
+      // ignore if tickets endpoint is unavailable
+    }
+  }, [client]);
 
   const refreshRewards = useCallback(async () => {
     try {
@@ -863,6 +1081,7 @@ export function AppProvider({
   const markAllRead = useCallback(async () => {
     setChannels((prev) => prev.map((c) => ({ ...c, unread: false, unread_count: 0 })));
     setGameUnreads({});
+    markStaffLogsSeen();
     await Promise.allSettled([
       client.community({ action: 'read_all' }),
       ...dmConversations
@@ -873,7 +1092,7 @@ export function AppProvider({
         .map((g) => client.chatGroups({ action: 'read', room: g.id, through: g.latest!.id })),
     ]);
     await Promise.all([refreshCommunity(), refreshDmsAndGroups()]);
-  }, [client, dmConversations, groups, refreshCommunity, refreshDmsAndGroups]);
+  }, [client, dmConversations, groups, markStaffLogsSeen, refreshCommunity, refreshDmsAndGroups]);
 
   useEffect(() => {
     return platformBridge.onTrayAction((action) => {
@@ -941,6 +1160,11 @@ export function AppProvider({
     setDmConversations([]);
     setGroups([]);
     setMembers([]);
+    setOwnedThemes([]);
+    setServiceAlertCount(0);
+    setStaffLogsUnreadCount(0);
+    setStaffOpenTicketsCount(0);
+    latestStaffLogsRef.current = [];
     setPreferencesOpen(false);
     setProfilePopover(null);
   }, [client]);
@@ -1009,6 +1233,43 @@ export function AppProvider({
     [channels, roles],
   );
 
+  // Live staff badges: Alerts (down services), Activity logs (unseen entries), Tickets (open count)
+  useEffect(() => {
+    if (!accountId || !isStaff) {
+      setServiceAlertCount(0);
+      setStaffLogsUnreadCount(0);
+      setStaffOpenTicketsCount(0);
+      latestStaffLogsRef.current = [];
+      return;
+    }
+
+    const pollStaff = () => {
+      void refreshServiceAlerts();
+      void refreshStaffLogs();
+      if (canManageTickets) void refreshStaffTicketsCount();
+    };
+
+    pollStaff();
+    const timer = window.setInterval(() => {
+      if (document.visibilityState === 'visible') pollStaff();
+    }, 35000);
+    const onVisibility = () => {
+      if (document.visibilityState === 'visible') pollStaff();
+    };
+    document.addEventListener('visibilitychange', onVisibility);
+    return () => {
+      window.clearInterval(timer);
+      document.removeEventListener('visibilitychange', onVisibility);
+    };
+  }, [
+    accountId,
+    canManageTickets,
+    isStaff,
+    refreshServiceAlerts,
+    refreshStaffLogs,
+    refreshStaffTicketsCount,
+  ]);
+
   const effectiveStatus = presenceMode === 'online' && isIdle ? 'away' : presenceMode;
 
   const value: AppContextValue = {
@@ -1036,12 +1297,24 @@ export function AppProvider({
     invitations,
     rewardsReadyCount,
     equippedBadge,
+    ownedThemes,
+    switchingTheme,
+    selectShopTheme,
     refreshRewards,
     syncRewardsSnapshot,
     equippedTheme,
     previewTheme,
     setPreviewTheme,
     refreshTheme,
+    serviceAlertCount,
+    refreshServiceAlerts,
+    syncNetworkStatus,
+    staffLogsUnreadCount,
+    refreshStaffLogs,
+    markStaffLogsSeen,
+    staffOpenTicketsCount,
+    refreshStaffTicketsCount,
+    syncStaffTicketsCount,
     dmConversations,
     groups,
     mentions,

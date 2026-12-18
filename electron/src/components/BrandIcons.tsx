@@ -21,6 +21,19 @@ export function OpenPakMark({ size = 20 }: { size?: number }) {
   );
 }
 
+export const PAKKA_OFFICIAL_ID = '5904a05f-bd4e-4bb6-ac01-444247624e29';
+
+export function isPakkaAuthor(
+  authorId?: string | null,
+  handle?: string | null,
+  official?: boolean,
+): boolean {
+  if (official === true) return true;
+  if (authorId === 'pakka' || authorId === PAKKA_OFFICIAL_ID) return true;
+  const clean = (handle || '').replace(/^@+/, '').trim().toLowerCase();
+  return clean === 'pakka' || clean === 'pakkaofficial';
+}
+
 export function PakkaBadge() {
   return (
     <span className="badge badge-teal" title="Verified official Pakka service">
