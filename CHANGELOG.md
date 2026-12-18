@@ -11,6 +11,16 @@
 Generated from git history on 2026-09-15. `git log` stays the source
 of truth; this file is the readable summary.
 
+## v0.41.0 — 2026-12-18
+
+**OpenPak Community v0.41.0** ships across desktop, web, **Android**, and **iOS** with built-in Video guides and OpenCrossing integration.
+
+- **Video guides (15 guides in 10 languages):** Added the built-in **Troubleshooting → Video guides** view (`openpak://guides`) featuring 15 short voiced walkthroughs with burned-in captions covering Switch Patcher setup, safe firmware updates, common error codes (`2123-0011`, `2321-4992`, `2618-0201`, `2810-1224`, `2124-3001`), OpenPak Rewards, and bug reporting, searchable by topic or error code across all 10 Community languages (`en`, `es`, `pt`, `de`, `fr`, `it`, `ja`, `ko`, `pl`, `nl`).
+- **OpenCrossing integration:** Registered OpenCrossing across all seven locales, linked Animal Crossing: New Horizons, and added an in-app OpenCrossing designs browser for Custom Designs, Dream Islands, and Happy Home Network listings.
+- **All-platform packages:** Linux x64/ARM64 (`.AppImage`, `.deb`, `.tar.gz`), Windows x64/ARM64 (`.exe`, `.zip`), macOS Intel/Apple Silicon (`.dmg`, `.zip`), shared web bundle, signed Android APK (`versionCode` `14100`, plus `app-<abi>-release.apk` aliases for in-place upgrades), and unsigned arm64 iOS `.ipa`.
+
+[App guide](https://docs.openpak.org/players/app/) · [Desktop updates](https://docs.openpak.org/players/friends/#desktop-release-updates)
+
 ## v0.40.0 — 2026-12-17
 
 **OpenPak Community v0.40.0** ships across desktop, web, **Android**, and **iOS** with categorized Rewards Shop browsing, cross-device channel sync, unread message count badges, and streamlined game presence.
