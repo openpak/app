@@ -277,6 +277,10 @@ void main() {
         'https://kart.openpak.org',
       );
       expect(siteFor('Super Mario Maker', '3DS')!.name, 'OpenMaker');
+      expect(
+        siteFor('Animal Crossing: New Horizons', 'Switch')!.url,
+        'https://crossing.openpak.org',
+      );
       expect(siteFor('Splatoon', 'Switch'), isNull);
       expect(siteFor('Outbound', 'Switch'), isNull);
       expect(openSites.map((s) => s.key), [
@@ -284,6 +288,7 @@ void main() {
         'opensplat',
         'openkart',
         'openmaker',
+        'opencrossing',
         'openverse',
       ]);
       expect(openSites.first.mark, '/static/sites/community.svg');

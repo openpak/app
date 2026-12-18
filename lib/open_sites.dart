@@ -26,6 +26,7 @@ const openSites = [
   OpenSite('opensplat', 'OpenSplat', 'https://splat.openpak.org'),
   OpenSite('openkart', 'OpenKart', 'https://kart.openpak.org'),
   OpenSite('openmaker', 'OpenMaker', 'https://maker.openpak.org'),
+  OpenSite('opencrossing', 'OpenCrossing', 'https://crossing.openpak.org'),
   OpenSite('openverse', 'OpenVerse', 'https://verse.openpak.org'),
 ];
 
@@ -40,6 +41,7 @@ const _titleSites = {
   ('Super Mario Maker for Nintendo 3DS', '3DS'): 'openmaker',
   ('Super Mario Maker', '3DS'): 'openmaker',
   ('Super Mario Maker 2', 'Switch'): 'openmaker',
+  ('Animal Crossing: New Horizons', 'Switch'): 'opencrossing',
 };
 
 /// The Open site for a title, null when it has none.

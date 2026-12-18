@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 
 import 'api.dart';
+import 'crossing_page.dart';
 import 'l10n.dart';
 import 'open_sites.dart';
 import 'open_url.dart';
@@ -16,6 +17,7 @@ String siteLine(AppLocalizations l, String key) => switch (key) {
   'opensplat' => l.sitesOpensplatLine,
   'openkart' => l.sitesOpenkartLine,
   'openmaker' => l.sitesOpenmakerLine,
+  'opencrossing' => l.sitesOpencrossingLine,
   'openverse' => l.sitesOpenverseLine,
   _ => '',
 };
@@ -24,6 +26,7 @@ String siteGames(AppLocalizations l, String key) => switch (key) {
   'opensplat' => l.sitesOpensplatGames,
   'openkart' => l.sitesOpenkartGames,
   'openmaker' => l.sitesOpenmakerGames,
+  'opencrossing' => l.sitesOpencrossingGames,
   'openverse' => l.sitesOpenverseGames,
   _ => '',
 };
@@ -128,11 +131,26 @@ class SitesPage extends StatelessWidget {
                         ],
                       ),
                       const SizedBox(height: 12),
-                      FilledButton(
-                        onPressed: () => openSite(s),
-                        child: Text(
-                          l.sitesOpen(s == communitySite ? 'Fluxer' : s.name),
-                        ),
+                      Wrap(
+                        spacing: 8,
+                        runSpacing: 8,
+                        children: [
+                          FilledButton(
+                            onPressed: () => openSite(s),
+                            child: Text(
+                              l.sitesOpen(s == communitySite ? 'Fluxer' : s.name),
+                            ),
+                          ),
+                          if (s.key == 'opencrossing')
+                            OutlinedButton(
+                              onPressed: () => Navigator.of(context).push(
+                                MaterialPageRoute<void>(
+                                  builder: (_) => const CrossingBrowserPage(),
+                                ),
+                              ),
+                              child: const Text('Browse in app'),
+                            ),
+                        ],
                       ),
                     ],
                   ),

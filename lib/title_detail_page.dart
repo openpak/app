@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 
 import 'api.dart';
+import 'crossing_page.dart';
 import 'open_url.dart';
 import 'title_art.dart';
 import 'companion_widgets.dart';
@@ -307,6 +308,18 @@ class _Overview extends StatelessWidget {
             icon: const Icon(Icons.open_in_new),
             label: Text(l.sitesOpen(site!.name)),
           ),
+        if (site?.key == 'opencrossing') ...[
+          const SizedBox(height: 10),
+          OutlinedButton.icon(
+            onPressed: () => Navigator.of(context).push(
+              MaterialPageRoute<void>(
+                builder: (_) => const CrossingBrowserPage(initialCategory: 'design'),
+              ),
+            ),
+            icon: const Icon(Icons.palette_outlined),
+            label: const Text('Browse Custom Designs'),
+          ),
+        ],
         if (verseUrl.isNotEmpty) ...[
           if (site != null) const SizedBox(height: 10),
           OutlinedButton.icon(
