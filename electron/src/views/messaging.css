@@ -926,6 +926,22 @@
   height: 25px;
 }
 
+@media (hover: none), (pointer: coarse) {
+  .msg-actions {
+    position: static;
+    display: inline-flex;
+    align-self: flex-start;
+    margin-top: 6px;
+    box-shadow: none;
+  }
+  .msg-actions .icon-btn {
+    width: 34px;
+    height: 34px;
+    min-width: 34px;
+    min-height: 34px;
+  }
+}
+
 /* Reactions & Footer */
 
 .msg-foot {

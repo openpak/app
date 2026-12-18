@@ -22,6 +22,7 @@ export function OpenPakMark({ size = 20 }: { size?: number }) {
 }
 
 export const PAKKA_OFFICIAL_ID = '5904a05f-bd4e-4bb6-ac01-444247624e29';
+export const PAKKA_OFFICIAL_HANDLE = 'PakkaOfficial';
 
 export function isPakkaAuthor(
   authorId?: string | null,

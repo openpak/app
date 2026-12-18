@@ -71,6 +71,7 @@ export function VoiceProvider({ children }: { children: ReactNode }) {
   const [pttActive, setPttActive] = useState(false);
 
   const wsRef = useRef<WebSocket | null>(null);
+  const joinEpochRef = useRef(0);
   const localAudioRef = useRef<MediaStream | null>(null);
   const pcsRef = useRef<Map<string, RTCPeerConnection>>(new Map());
   const audioElsRef = useRef<Map<string, HTMLAudioElement>>(new Map());
@@ -119,15 +120,7 @@ export function VoiceProvider({ children }: { children: ReactNode }) {
     setScreenOn(false);
   }, []);
 
-  const leaveRoom = useCallback(() => {
-    if (wsRef.current) {
-      try {
-        wsRef.current.close(1000, 'leave');
-      } catch {
-        // ignore
-      }
-      wsRef.current = null;
-    }
+  const teardownMediaAndPeers = useCallback(() => {
     for (const pc of pcsRef.current.values()) {
       try {
         pc.close();
@@ -151,9 +144,27 @@ export function VoiceProvider({ children }: { children: ReactNode }) {
     setRoom(null);
     setSelfId(null);
     setSpeaking(false);
+  }, [stopCamera, stopScreenShare]);
+
+  const leaveRoom = useCallback(() => {
+    joinEpochRef.current += 1;
+    if (wsRef.current) {
+      const old = wsRef.current;
+      wsRef.current = null;
+      old.onopen = null;
+      old.onmessage = null;
+      old.onerror = null;
+      old.onclose = null;
+      try {
+        old.close(1000, 'leave');
+      } catch {
+        // ignore
+      }
+    }
+    teardownMediaAndPeers();
     setStatus('idle');
     setError(null);
-  }, [stopCamera, stopScreenShare]);
+  }, [teardownMediaAndPeers]);
 
   // Tear down voice on sign-out
   useEffect(() => {
@@ -348,6 +359,7 @@ export function VoiceProvider({ children }: { children: ReactNode }) {
   const joinRoom = useCallback(
     async (code: string, opts: { answer?: boolean; title?: string } = {}) => {
       leaveRoom();
+      const epoch = ++joinEpochRef.current;
       setStatus('connecting');
       setError(null);
 
@@ -374,12 +386,19 @@ export function VoiceProvider({ children }: { children: ReactNode }) {
             audio: prefs.audioInputId ? { deviceId: { exact: prefs.audioInputId } } : true,
             video: false,
           });
+          if (epoch !== joinEpochRef.current) {
+            stream.getTracks().forEach((t) => t.stop());
+            return;
+          }
           localAudioRef.current = stream;
           applyMicTrackState();
         }
       } catch {
+        if (epoch !== joinEpochRef.current) return;
         setError('Microphone permission unavailable — joined listen-only.');
       }
+
+      if (epoch !== joinEpochRef.current) return;
 
       const ws = new WebSocket(client.voiceWsUrl(code, opts.answer), [
         'openpak-voice',
@@ -451,11 +470,12 @@ export function VoiceProvider({ children }: { children: ReactNode }) {
       ws.onclose = () => {
         if (wsRef.current === ws) {
           wsRef.current = null;
-          setStatus((s) => (s === 'connected' ? 'idle' : s));
+          teardownMediaAndPeers();
+          setStatus((s) => (s === 'error' ? s : 'idle'));
         }
       };
     },
-    [account?.account_id, applyMicTrackState, client, createPeerConnection, isDemo, leaveRoom, prefs.audioInputId],
+    [account?.account_id, applyMicTrackState, client, createPeerConnection, isDemo, leaveRoom, prefs.audioInputId, teardownMediaAndPeers],
   );
 
   const toggleMute = useCallback(() => {

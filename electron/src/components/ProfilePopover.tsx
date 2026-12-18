@@ -23,7 +23,7 @@ import {
 import { useApp } from '../state/AppContext';
 import { useVoice } from '../state/VoiceContext';
 import type { PlayerCardData } from '../api/types';
-import { isPakkaAuthor, PakkaBadge, UserAvatar } from './BrandIcons';
+import { isPakkaAuthor, PAKKA_OFFICIAL_HANDLE, PAKKA_OFFICIAL_ID, PakkaBadge, UserAvatar } from './BrandIcons';
 
 function formatPlaytime(minutes: number): string {
   if (!minutes || minutes < 1) return '<1m';
@@ -124,11 +124,12 @@ export function ProfilePopover() {
 
   const isBotPopover = Boolean(
     profilePopover &&
-      isPakkaAuthor(
+      (isPakkaAuthor(
         profilePopover.accountId,
         profilePopover.fallbackHandle,
         (profilePopover.role || '').toLowerCase() === 'bot',
-      ),
+      ) ||
+        friends.some((f) => f.account_id === profilePopover.accountId && f.is_official)),
   );
 
   useEffect(() => {
@@ -146,7 +147,7 @@ export function ProfilePopover() {
       return;
     }
     if (isBotPopover) {
-      setCard({ account_id: 'pakka', handle: 'Pakka', relationship: 'official', recent: [] });
+      setCard({ account_id: PAKKA_OFFICIAL_ID, handle: PAKKA_OFFICIAL_HANDLE, relationship: 'official', recent: [] });
       setLoading(false);
       setError(null);
       setStaffNotice(null);
@@ -208,15 +209,15 @@ export function ProfilePopover() {
 
   if (!profilePopover) return null;
 
-  const accountId = profilePopover.accountId;
-  const handle = card?.handle || profilePopover.fallbackHandle || accountId;
-  const avatarUrl = card?.avatar_url ?? profilePopover.fallbackAvatarUrl;
   const isSelf = derivedRelationship === 'self';
   const isOfficial = derivedRelationship === 'official';
+  const accountId = isOfficial ? PAKKA_OFFICIAL_ID : profilePopover.accountId;
+  const handle = card?.handle || profilePopover.fallbackHandle || accountId;
+  const avatarUrl = card?.avatar_url ?? profilePopover.fallbackAvatarUrl;
   const staff = isOfficial ? undefined : card?.staff;
   const hasStaffView = Boolean(staff);
   const displayName = isOfficial ? 'Pakka' : staff?.display_name?.trim() || handle;
-  const atHandle = isOfficial ? 'pakka' : handle.replace(/^@+/, '');
+  const atHandle = isOfficial ? PAKKA_OFFICIAL_HANDLE : handle.replace(/^@+/, '');
   const isFriend = derivedRelationship === 'friends';
   const isPrivateProfile = !isSelf && !isOfficial && !hasStaffView && !isFriend && derivedRelationship !== 'blocked';
   const recentGames = (card?.recent ?? []).slice(0, hasStaffView ? 6 : 4);

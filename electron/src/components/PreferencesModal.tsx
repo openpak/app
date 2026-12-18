@@ -697,22 +697,9 @@ export function PreferencesModal() {
           </button>
         </div>
 
-        <div style={{ display: 'flex', flex: 1, minHeight: 0, overflow: 'hidden' }}>
+        <div className="prefs-layout">
           {/* Left sidebar tabs */}
-          <nav
-            aria-label="Preference sections"
-            style={{
-              width: 218,
-              flexShrink: 0,
-              borderRight: '1px solid var(--border-subtle)',
-              background: 'var(--bg-sidebar)',
-              padding: 10,
-              display: 'flex',
-              flexDirection: 'column',
-              gap: 6,
-              overflowY: 'auto',
-            }}
-          >
+          <nav aria-label="Preference sections" className="prefs-nav">
             <div style={{ position: 'relative', display: 'flex', alignItems: 'center' }}>
               <Search size={13} style={{ position: 'absolute', left: 9, color: 'var(--text-muted)', pointerEvents: 'none' }} />
               <input
@@ -725,7 +712,7 @@ export function PreferencesModal() {
               />
             </div>
 
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
+            <div className="prefs-nav-list">
               {filteredTabs.map((t) => (
                 <button
                   key={t.id}

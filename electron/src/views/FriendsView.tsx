@@ -17,7 +17,7 @@ import {
 } from 'lucide-react';
 import { useApp } from '../state/AppContext';
 import { useVoice } from '../state/VoiceContext';
-import { UserAvatar } from '../components/BrandIcons';
+import { isPakkaAuthor, PAKKA_OFFICIAL_HANDLE, PakkaBadge, UserAvatar } from '../components/BrandIcons';
 import type { BlockedAccount, Friend } from '../api/types';
 import './messaging.css';
 
@@ -239,12 +239,15 @@ export function FriendsView() {
   };
 
   const openProfile = (f: Friend) => {
+    const rawHandle = friendHandle(f);
+    const isOfficial = Boolean(f.is_official) || isPakkaAuthor(f.account_id, rawHandle);
     const deviceLabel = f.online ? friendDeviceLabel(f) : '';
     setProfilePopover({
       accountId: f.account_id,
-      fallbackHandle: f.handle || f.display_name,
+      fallbackHandle: isOfficial ? PAKKA_OFFICIAL_HANDLE : f.handle || f.display_name,
       fallbackAvatarUrl: f.avatar_url ?? null,
-      status: presenceStatusOf(f),
+      role: isOfficial ? 'bot' : undefined,
+      status: isOfficial && !f.online ? 'online' : presenceStatusOf(f),
       game: f.online ? f.title_name : undefined,
       gameActivity: f.online ? f.game_activity : undefined,
       console: deviceLabel || undefined,
@@ -447,7 +450,12 @@ export function FriendsView() {
                 </div>
                 {visibleFriends.map((f) => {
                   const status = presenceStatusOf(f);
-                  const handle = friendHandle(f);
+                  const rawHandle = friendHandle(f);
+                  const isOfficial = Boolean(f.is_official) || isPakkaAuthor(f.account_id, rawHandle);
+                  const handle =
+                    isOfficial && (!rawHandle || rawHandle.toLowerCase() === 'pakka' || rawHandle === 'Player')
+                      ? PAKKA_OFFICIAL_HANDLE
+                      : rawHandle;
                   const isBusy = busyIds.has(f.account_id);
                   const isLobby = f.game_activity === 'lobby';
                   const deviceLabel = f.online ? friendDeviceLabel(f) : '';
@@ -465,7 +473,8 @@ export function FriendsView() {
                           label={handle}
                           url={f.avatar_url}
                           size={34}
-                          status={status}
+                          status={isOfficial && status === 'offline' ? 'online' : status}
+                          isPakka={isOfficial}
                         />
                       </button>
 
@@ -478,6 +487,7 @@ export function FriendsView() {
                           >
                             {handle}
                           </button>
+                          {isOfficial && <PakkaBadge />}
                           {f.display_name &&
                             f.handle &&
                             f.display_name.toLowerCase() !== f.handle.toLowerCase() && (
@@ -502,6 +512,8 @@ export function FriendsView() {
                               <Gamepad2 size={11} />
                               Online on {deviceLabel}
                             </span>
+                          ) : isOfficial ? (
+                            <span>Official Bot</span>
                           ) : (
                             <span>{presenceLabel(status)}</span>
                           )}
@@ -509,7 +521,17 @@ export function FriendsView() {
                       </div>
 
                       <div className="msg-friend-actions">
-                        {isConfirming ? (
+                        {isOfficial ? (
+                          <button
+                            type="button"
+                            className="icon-btn"
+                            title="View profile"
+                            aria-label={`View profile for ${handle}`}
+                            onClick={() => openProfile(f)}
+                          >
+                            <User size={15} />
+                          </button>
+                        ) : isConfirming ? (
                           <div className="msg-inline-confirm">
                             <span>
                               {confirming.action === 'remove' ? 'Remove friend?' : 'Block player?'}

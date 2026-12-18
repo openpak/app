@@ -18,8 +18,8 @@ import { TrayManager, type TraySyncPayload } from './tray';
 import { DesktopUpdater } from './updater';
 
 const APP_ID = 'org.openpak.community';
-const DEV_SERVER_URL = process.env.VITE_DEV_SERVER_URL?.trim() || '';
-const DEMO_MODE = process.env.OPENPAK_DEMO === '1';
+const DEV_SERVER_URL = app.isPackaged ? '' : (process.env.VITE_DEV_SERVER_URL?.trim() || '');
+const DEMO_MODE = !app.isPackaged && process.env.OPENPAK_DEMO === '1';
 const PREF_TRAY_NOTICE_SHOWN = 'tray.closeNoticeShown';
 const MAX_TOKEN_LEN = 8192;
 const MAX_NOTIFY_TITLE_LEN = 80;
@@ -97,11 +97,35 @@ function parseSafeExternalUrl(rawUrl: string): string | null {
   }
   try {
     const parsed = new URL(rawUrl);
+    if (parsed.protocol === 'https:') {
+      return parsed.toString();
+    }
     if (
-      parsed.protocol !== 'https:' &&
-      parsed.protocol !== 'http:' &&
+      !app.isPackaged &&
+      parsed.protocol === 'http:' &&
+      (parsed.hostname === 'localhost' || parsed.hostname === '127.0.0.1')
+    ) {
+      return parsed.toString();
+    }
+    return null;
+  } catch {
+    return null;
+  }
+}
+
+function parseSafeT3Url(rawUrl: string): string | null {
+  if (typeof rawUrl !== 'string' || rawUrl.length === 0 || rawUrl.length > 4096) {
+    return null;
+  }
+  if (/[\u0000-\u001f\u007f]/.test(rawUrl)) {
+    return null;
+  }
+  try {
+    const parsed = new URL(rawUrl);
+    if (
       parsed.protocol !== 't3code:' &&
-      parsed.protocol !== 't3-thread:'
+      parsed.protocol !== 't3-thread:' &&
+      parsed.protocol !== 'https:'
     ) {
       return null;
     }
@@ -172,7 +196,7 @@ function buildCspHeader(): string {
     "style-src 'self' 'unsafe-inline'",
     "img-src 'self' data: blob: https://openpak.org https://verse.openpak.org",
     "media-src 'self' blob: https://openpak.org https://verse.openpak.org",
-    "connect-src 'self' https://openpak.org wss://openpak.org https://status.openpak.org https://verse.openpak.org https://api.github.com http://127.0.0.1:* ws://127.0.0.1:* http://localhost:* ws://localhost:*",
+    "connect-src 'self' https://openpak.org wss://openpak.org https://status.openpak.org https://verse.openpak.org https://api.github.com",
     "font-src 'self' data:",
     "object-src 'none'",
     "base-uri 'self'",
@@ -356,6 +380,14 @@ function registerIpcHandlers(): void {
   ipcMain.handle('openpak:open-external', async (event, rawUrl: unknown) => {
     assertAuthorizedSender(event);
     const safeUrl = parseSafeExternalUrl(typeof rawUrl === 'string' ? rawUrl : '');
+    if (safeUrl) {
+      await shell.openExternal(safeUrl);
+    }
+  });
+
+  ipcMain.handle('openpak:open-t3-thread', async (event, rawUrl: unknown) => {
+    assertAuthorizedSender(event);
+    const safeUrl = parseSafeT3Url(typeof rawUrl === 'string' ? rawUrl : '');
     if (safeUrl) {
       await shell.openExternal(safeUrl);
     }

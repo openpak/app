@@ -46,6 +46,7 @@ export interface OpenPakDesktopBridge {
   getPrefs<T>(key: string): Promise<T | null>;
   setPrefs(key: string, value: unknown): Promise<void>;
   openExternal(url: string): Promise<void>;
+  openT3Thread(url: string): Promise<void>;
   notify(title: string, body: string): Promise<void>;
   syncTray(state: TraySyncPayload): Promise<void>;
   getScreenSources(): Promise<ScreenSourceInfo[]>;
@@ -177,8 +178,15 @@ export const platformBridge = {
     if (isCapacitorNative() && persist) {
       try {
         await Preferences.set({ key: TOKEN_STORAGE_KEY, value: token });
+        try {
+          localStorage.removeItem(TOKEN_STORAGE_KEY);
+          sessionStorage.removeItem(TOKEN_STORAGE_KEY);
+        } catch {
+          // storage blocked
+        }
+        return;
       } catch {
-        // ignore native pref failure
+        // ignore native pref failure and fall back to web storage
       }
     }
     try {
@@ -256,12 +264,33 @@ export const platformBridge = {
     try {
       if (/[\u0000-\u001f\u007f]/.test(url)) return;
       const parsed = new URL(url);
-      const isHttp = parsed.protocol === 'https:' || parsed.protocol === 'http:';
-      const isT3 = parsed.protocol === 't3code:' || parsed.protocol === 't3-thread:';
-      if (!isHttp && !isT3) return;
+      const isHttps = parsed.protocol === 'https:';
+      const isDevHttp =
+        parsed.protocol === 'http:' &&
+        (parsed.hostname === 'localhost' || parsed.hostname === '127.0.0.1');
+      if (!isHttps && !isDevHttp) return;
       if (isElectronApp()) {
         await window.openpakDesktop!.openExternal(parsed.toString());
-      } else if (isCapacitorNative() && isHttp) {
+      } else if (isCapacitorNative()) {
+        await Browser.open({ url: parsed.toString() });
+      } else {
+        window.open(parsed.toString(), '_blank', 'noopener,noreferrer');
+      }
+    } catch {
+      // invalid url
+    }
+  },
+
+  async openT3Thread(url: string): Promise<void> {
+    try {
+      if (/[\u0000-\u001f\u007f]/.test(url)) return;
+      const parsed = new URL(url);
+      const isT3 = parsed.protocol === 't3code:' || parsed.protocol === 't3-thread:';
+      const isHttps = parsed.protocol === 'https:';
+      if (!isT3 && !isHttps) return;
+      if (isElectronApp()) {
+        await window.openpakDesktop!.openT3Thread(parsed.toString());
+      } else if (isCapacitorNative() && isHttps) {
         await Browser.open({ url: parsed.toString() });
       } else if (isT3) {
         window.location.href = parsed.toString();

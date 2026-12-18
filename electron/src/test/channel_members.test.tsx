@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import App from '../App';
 import { DemoOpenPakClient } from '../api/mock';
+import { PAKKA_OFFICIAL_ID } from '../components/BrandIcons';
 
 function seedDemoWithMixedRoster(demo: DemoOpenPakClient, viewerRole: 'admin' | 'member' = 'admin') {
   const baseGetMe = demo.getMe.bind(demo);
@@ -166,7 +167,7 @@ describe('Channel-scoped MembersSidebar filtering (games & platforms)', () => {
     expect(within(membersAside).getAllByText('nora').length).toBeGreaterThan(0);
   });
 
-  it('lists Pakka in a Bot section above Admin across channels and opens an official bot profile popover', async () => {
+  it('lists PakkaOfficial in a Bot section above Admin across channels and opens an official bot profile popover', async () => {
     const demo = new DemoOpenPakClient();
     seedDemoWithMixedRoster(demo, 'admin');
     const cardSpy = vi.spyOn(demo, 'getPlayerCard');
@@ -185,32 +186,82 @@ describe('Channel-scoped MembersSidebar filtering (games & platforms)', () => {
       expect(titles.indexOf('Admin — 1')).toBeGreaterThan(titles.indexOf('Bot — 1'));
     });
 
-    const pakkaRow = within(membersAside).getByText('Pakka').closest('.app-member-row') as HTMLElement;
+    const pakkaRow = within(membersAside).getByText('PakkaOfficial').closest('.app-member-row') as HTMLElement;
     expect(pakkaRow).not.toBeNull();
     expect(within(pakkaRow).getByText('BOT')).toHaveClass('app-member-bot-badge');
     const pakkaImg = pakkaRow.querySelector('img');
     expect(pakkaImg).toHaveAttribute('src', './pakka.png');
 
-    // Pakka remains visible when switching into platform and game channels.
+    // PakkaOfficial remains visible when switching into platform and game channels.
     fireEvent.click(await within(nav).findByText('Nintendo Switch'));
     await waitFor(() => {
       expect(within(membersAside).getByText('Bot — 1')).toBeInTheDocument();
-      expect(within(membersAside).getByText('Pakka')).toBeInTheDocument();
+      expect(within(membersAside).getByText('PakkaOfficial')).toBeInTheDocument();
     });
 
     fireEvent.click(await within(nav).findByText('Mario Kart 8 Deluxe'));
     await waitFor(() => {
       expect(within(membersAside).getByText('Bot — 1')).toBeInTheDocument();
-      expect(within(membersAside).getByText('Pakka')).toBeInTheDocument();
+      expect(within(membersAside).getByText('PakkaOfficial')).toBeInTheDocument();
     });
 
-    // Clicking Pakka opens the official bot profile dialog without fetching getPlayerCard.
-    fireEvent.click(within(membersAside).getByText('Pakka'));
-    const dialog = await screen.findByRole('dialog', { name: 'Player profile for @pakka' });
+    // Clicking PakkaOfficial opens the official bot profile dialog without fetching getPlayerCard.
+    fireEvent.click(within(membersAside).getByText('PakkaOfficial'));
+    const dialog = await screen.findByRole('dialog', { name: 'Player profile for @PakkaOfficial' });
     expect(within(dialog).getByText('Official Bot')).toBeInTheDocument();
+    expect(within(dialog).getByText('@PakkaOfficial')).toBeInTheDocument();
     expect(within(dialog).queryByText('Private Profile')).not.toBeInTheDocument();
     expect(within(dialog).queryByRole('button', { name: 'Add friend' })).not.toBeInTheDocument();
-    expect(within(dialog).queryByPlaceholderText('Message @pakka')).not.toBeInTheDocument();
+    expect(within(dialog).queryByPlaceholderText('Message @PakkaOfficial')).not.toBeInTheDocument();
     expect(cardSpy).not.toHaveBeenCalled();
+  });
+
+  it('keeps auto-friended official PakkaOfficial in Bot above Admin and protects it in FriendsView', async () => {
+    const demo = new DemoOpenPakClient();
+    seedDemoWithMixedRoster(demo, 'admin');
+    vi.spyOn(demo, 'getFriends').mockResolvedValue({
+      friends: [
+        {
+          account_id: PAKKA_OFFICIAL_ID,
+          display_name: 'PakkaOfficial',
+          is_official: true,
+          online: false,
+        },
+      ],
+    });
+    vi.spyOn(demo, 'getChannelSubscribers').mockResolvedValue({ account_ids: [] });
+
+    render(<App clientOverride={demo} />);
+
+    const nav = await screen.findByRole('complementary', { name: 'Primary navigation' });
+    const membersAside = await screen.findByRole('complementary', { name: 'Members' });
+
+    await waitFor(() => {
+      const titles = Array.from(membersAside.querySelectorAll('.app-members-group-title')).map((el) =>
+        (el.textContent || '').trim(),
+      );
+      expect(titles.indexOf('Bot — 1')).toBeGreaterThanOrEqual(0);
+      expect(titles.indexOf('Admin — 1')).toBeGreaterThan(titles.indexOf('Bot — 1'));
+      expect(within(membersAside).getAllByText('PakkaOfficial')).toHaveLength(1);
+    });
+
+    const pakkaRow = within(membersAside).getByText('PakkaOfficial').closest('.app-member-row') as HTMLElement;
+    expect(within(pakkaRow).getByText('BOT')).toHaveClass('app-member-bot-badge');
+    expect(pakkaRow.closest('.app-members-section')?.querySelector('.app-members-group-title')?.textContent?.trim()).toBe('Bot — 1');
+
+    // FriendsView displays PakkaOfficial with the Pakka badge and hides destructive/DM/call actions.
+    fireEvent.click(await within(nav).findByText('Friends'));
+    const friendsMain = await screen.findByRole('region', { name: 'Friends' });
+    await waitFor(() => {
+      expect(within(friendsMain).getByText('PakkaOfficial')).toBeInTheDocument();
+    });
+    const friendRow = within(friendsMain).getByText('PakkaOfficial').closest('.msg-friend-row') as HTMLElement;
+    expect(within(friendRow).getByTitle('Verified official Pakka service')).toBeInTheDocument();
+    expect(within(friendRow).getByText('Official Bot')).toBeInTheDocument();
+    expect(within(friendRow).getAllByRole('button', { name: 'View profile for PakkaOfficial' })).toHaveLength(2);
+    expect(within(friendRow).queryByRole('button', { name: /Remove PakkaOfficial/i })).not.toBeInTheDocument();
+    expect(within(friendRow).queryByRole('button', { name: /Block PakkaOfficial/i })).not.toBeInTheDocument();
+    expect(within(friendRow).queryByRole('button', { name: /Message PakkaOfficial/i })).not.toBeInTheDocument();
+    expect(within(friendRow).queryByRole('button', { name: /Voice call PakkaOfficial/i })).not.toBeInTheDocument();
   });
 });

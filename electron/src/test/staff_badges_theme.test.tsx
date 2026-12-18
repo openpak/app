@@ -292,12 +292,14 @@ describe('Staff alerts, activity logs, channel badges, theme dropdowns, and Pakk
     const avatarImg = within(msgRow).getByRole('img', { name: 'Pakka' });
     expect(avatarImg).toHaveAttribute('src', './pakka.png');
 
-    // Verify Pakka appears exactly once in MembersSidebar (under BOT, not duplicated offline)
+    // Verify PakkaOfficial appears exactly once in MembersSidebar (under BOT, not duplicated offline)
     const membersAside = screen.getByRole('complementary', { name: /Members/i });
     await waitFor(() => {
-      const pakkaRows = within(membersAside).getAllByText('Pakka');
+      const pakkaRows = within(membersAside).getAllByText('PakkaOfficial');
       expect(pakkaRows).toHaveLength(1);
     });
-    expect(within(membersAside).queryByText('PakkaOfficial')).not.toBeInTheDocument();
+    const pakkaRow = within(membersAside).getByText('PakkaOfficial').closest('.app-member-row') as HTMLElement;
+    expect(within(pakkaRow).getByText('BOT')).toHaveClass('app-member-bot-badge');
+    expect(pakkaRow.closest('.app-members-section')?.querySelector('.app-members-group-title')?.textContent?.trim()).toBe('Bot — 1');
   });
 });

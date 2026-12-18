@@ -261,12 +261,24 @@ export class OpenPakClient {
   }
 
   async logout() {
+    const tok = this.token;
+    this.token = null;
+    if (!tok) return;
+    const ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
+    const timer = ctrl ? setTimeout(() => ctrl.abort(), 2500) : null;
     try {
-      if (this.token) {
-        await this.request('DELETE', '/api/v1/token', { signOutOn401: false });
-      }
+      await fetch(`${this.baseUrl}/api/v1/token`, {
+        method: 'DELETE',
+        headers: {
+          Authorization: `Bearer ${tok}`,
+          Accept: 'application/json',
+        },
+        ...(ctrl ? { signal: ctrl.signal } : {}),
+      });
+    } catch {
+      // Offline, timed out, or token already expired — local session is still cleared.
     } finally {
-      this.token = null;
+      if (timer !== null) clearTimeout(timer);
     }
   }
 

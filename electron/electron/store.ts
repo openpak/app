@@ -10,6 +10,8 @@ const PREFS_FILE = 'openpak-prefs.json';
 const MAGIC_SAFE_STORAGE = Buffer.from('OPK1', 'ascii');
 const MAGIC_LOCAL_FALLBACK = Buffer.from('OPK2', 'ascii');
 const MAX_PREF_KEY_LEN = 128;
+const MAX_PREF_VALUE_BYTES = 32768;
+const MAX_PREFS_FILE_BYTES = 262144;
 
 function userDataDir(): string {
   const dir = app.getPath('userData');
@@ -174,8 +176,20 @@ export function setPref(key: string, value: unknown): void {
   if (value === undefined) {
     delete all[key];
   } else {
+    let encoded: string;
+    try {
+      encoded = JSON.stringify(value);
+    } catch {
+      return;
+    }
+    if (Buffer.byteLength(encoded, 'utf8') > MAX_PREF_VALUE_BYTES) {
+      throw new Error(`Preference value for "${key}" exceeds ${MAX_PREF_VALUE_BYTES} bytes`);
+    }
     all[key] = value;
   }
   const serialized = JSON.stringify(all, null, 2) + '\n';
+  if (Buffer.byteLength(serialized, 'utf8') > MAX_PREFS_FILE_BYTES) {
+    throw new Error(`Preferences file exceeds ${MAX_PREFS_FILE_BYTES} bytes`);
+  }
   atomicWriteFile(prefsPath(), serialized, 0o600);
 }

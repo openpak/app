@@ -84,6 +84,7 @@ import './messaging.css';
 
 export interface ChannelViewProps {
   channelName: string;
+  highlightPostId?: number;
 }
 
 interface PendingAttachment {
@@ -112,7 +113,13 @@ const MAX_MEDIA_ATTACHMENT_BYTES = 4 * 1024 * 1024; // 4 MiB
 const SAFE_FILENAME_RE = /^[a-zA-Z0-9][a-zA-Z0-9_. ()-]*\.(png|jpe?g|gif|log|txt)$/i;
 const IMAGE_FILENAME_RE = /\.(png|jpe?g|gif)$/i;
 const REDUNDANT_ATTACHMENT_BODY_RE = /^Attachment(?::\s*.+)?$/;
-const POST_LINK_RE = /(^|\n)openpak:\/\/post\/([1-9][0-9]{0,18})$/;
+const POST_LINK_RE = /(^|\n)openpak:\/\/post\/(?:[^/\s]+\/)?([1-9][0-9]{0,18})$/;
+
+const channelDrafts = new Map<string, string>();
+
+export function clearChannelDrafts(): void {
+  channelDrafts.clear();
+}
 const SPOILER_RE = /\|\|([\s\S]*?)(?:\|\||$)/g;
 const VERSE_ID_RE = /^[a-zA-Z0-9_-]{1,128}$/;
 
@@ -472,7 +479,7 @@ function PakkaNewsImage({
   );
 }
 
-export function ChannelView({ channelName }: ChannelViewProps) {
+export function ChannelView({ channelName, highlightPostId }: ChannelViewProps) {
   const {
     client,
     account,
@@ -580,7 +587,18 @@ export function ChannelView({ channelName }: ChannelViewProps) {
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
 
   // Composer state
-  const [draft, setDraft] = useState('');
+  const [draft, setDraftState] = useState(() => channelDrafts.get(channelName) ?? '');
+  const setDraft = useCallback(
+    (next: string | ((prev: string) => string)) => {
+      setDraftState((prev) => {
+        const value = typeof next === 'function' ? next(prev) : next;
+        if (value) channelDrafts.set(channelName, value);
+        else channelDrafts.delete(channelName);
+        return value;
+      });
+    },
+    [channelName],
+  );
   const [composerCursor, setComposerCursor] = useState(0);
   const [mentionIdx, setMentionIdx] = useState(0);
   const [mentionDismissedAt, setMentionDismissedAt] = useState<number | null>(null);
@@ -622,7 +640,7 @@ export function ChannelView({ channelName }: ChannelViewProps) {
     setVerseThread(null);
     setVerseSpoiler(false);
     setVerseFile(null);
-    setDraft('');
+    setDraftState(channelDrafts.get(channelName) ?? '');
     setComposerCursor(0);
     setMentionIdx(0);
     setMentionDismissedAt(null);
@@ -758,6 +776,16 @@ export function ChannelView({ channelName }: ChannelViewProps) {
               for (const p of prev) byId.set(p.id, p);
               return Array.from(byId.values()).sort((a, b) => a.id - b.id);
             }
+            if (opts.background && prev.length > 0 && sorted.length > 0) {
+              const oldestFreshId = sorted[0].id;
+              const earlier = prev.filter((p) => p.id < oldestFreshId);
+              if (earlier.length > 0) {
+                const byId = new Map<number, CommunityPost>();
+                for (const p of earlier) byId.set(p.id, p);
+                for (const p of sorted) byId.set(p.id, p);
+                return Array.from(byId.values()).sort((a, b) => a.id - b.id);
+              }
+            }
             return sorted;
           });
 
@@ -796,6 +824,14 @@ export function ChannelView({ channelName }: ChannelViewProps) {
   useEffect(() => {
     void loadChannel();
   }, [loadChannel]);
+
+  // Focus post linked via openpak://post/<channel>/<id>
+  useEffect(() => {
+    if (!highlightPostId || loading) return;
+    if (!posts.some((p) => p.id === highlightPostId)) return;
+    shouldSnapBottomRef.current = false;
+    focusMessageById(highlightPostId);
+  }, [focusMessageById, highlightPostId, loading, posts]);
 
   // Live updates
   useEffect(() => {
@@ -1447,7 +1483,7 @@ export function ChannelView({ channelName }: ChannelViewProps) {
     setShareError(null);
     try {
       const note = shareNote.trim();
-      const link = `openpak://post/${shareModal.post.id}`;
+      const link = `openpak://post/${encodeURIComponent(channelName)}/${shareModal.post.id}`;
       const body = note ? `${note}\n${link}` : link;
       await client.community({
         action: 'send',
@@ -1804,10 +1840,10 @@ export function ChannelView({ channelName }: ChannelViewProps) {
                       label={authorLabel}
                       url={avatarUrl}
                       size={26}
-                      isPakka={isOfficial && authorLabel.toLowerCase() === '@pakka'}
+                      isPakka={isPakkaAuthor(undefined, authorLabel, isOfficial)}
                     />
                     <strong style={{ fontSize: 13 }}>
-                      {isOfficial && authorLabel.toLowerCase() === '@pakka' ? 'Pakka' : authorLabel}
+                      {isPakkaAuthor(undefined, authorLabel, isOfficial) ? 'Pakka' : authorLabel}
                     </strong>
                     {isOfficial && <PakkaBadge />}
                     {date && <span className="msg-time">{formatDateTime(date)}</span>}
@@ -2068,7 +2104,7 @@ export function ChannelView({ channelName }: ChannelViewProps) {
                       label={authorLabel}
                       url={avatarUrl}
                       size={32}
-                      isPakka={isOfficial && authorLabel.toLowerCase() === '@pakka'}
+                      isPakka={isPakkaAuthor(undefined, authorLabel, isOfficial)}
                     />
                   </button>
                 </div>

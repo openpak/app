@@ -117,7 +117,7 @@ describe('OpenVerse inline threaded replies', () => {
 describe('Staff Tickets Create T3 Code thread workflow', () => {
   it('creates a linked T3 Code thread with an optional note and opens t3code link', async () => {
     const demo = new DemoOpenPakClient();
-    const openExtSpy = vi.spyOn(platformBridge, 'openExternal').mockResolvedValue();
+    const openT3Spy = vi.spyOn(platformBridge, 'openT3Thread').mockResolvedValue();
     render(<App clientOverride={demo} />);
 
     await waitFor(() => expect(screen.getByText('Tickets')).toBeInTheDocument());
@@ -139,7 +139,7 @@ describe('Staff Tickets Create T3 Code thread workflow', () => {
     });
     const openBtns = screen.getAllByRole('button', { name: /Open in T3 Code/i });
     fireEvent.click(openBtns[0]);
-    expect(openExtSpy).toHaveBeenCalledWith(expect.stringMatching(/^t3code:\/\//));
-    openExtSpy.mockRestore();
+    expect(openT3Spy).toHaveBeenCalledWith(expect.stringMatching(/^t3code:\/\//));
+    openT3Spy.mockRestore();
   });
 });

@@ -28,6 +28,20 @@ const MANAGED_VARS = [
   '--warn-soft',
 ] as const;
 
+const HEX_COLOR_RE = /^#(?:[0-9a-f]{3}|[0-9a-f]{4}|[0-9a-f]{6}|[0-9a-f]{8})$/i;
+const FUNC_COLOR_RE = /^(?:rgb|rgba|hsl|hsla|oklch|oklab)\([0-9a-zA-Z.,%\s/+\-]+\)$/;
+
+export function sanitizeCssColor(val?: string): string | undefined {
+  if (!val || typeof val !== 'string') return undefined;
+  const trimmed = val.trim();
+  if (!trimmed || trimmed.length > 96) return undefined;
+  if (/[;{}<>\\]|url\(|expression\(|var\(/i.test(trimmed)) return undefined;
+  if (HEX_COLOR_RE.test(trimmed) || FUNC_COLOR_RE.test(trimmed)) {
+    return trimmed;
+  }
+  return undefined;
+}
+
 export function applyShopTheme(theme: ShopThemeTokens | null, mode: 'dark' | 'light'): void {
   if (typeof document === 'undefined') return;
   const root = document.documentElement;
@@ -48,6 +62,8 @@ export function applyShopTheme(theme: ShopThemeTokens | null, mode: 'dark' | 'li
     return;
   }
 
+  const safeColor = (key: string): string | undefined => sanitizeCssColor(p[key]);
+
   const set = (name: (typeof MANAGED_VARS)[number], val?: string) => {
     if (val && typeof val === 'string') {
       root.style.setProperty(name, val);
@@ -56,38 +72,41 @@ export function applyShopTheme(theme: ShopThemeTokens | null, mode: 'dark' | 'li
     }
   };
 
+  const raised = safeColor('raised');
+  const ink = safeColor('ink');
+
   // Surface hierarchy mapped from OpenPak's validated theme palette
-  set('--bg-base', p['sunk'] || p['paper']);
-  set('--bg-sidebar', p['paper']);
-  set('--bg-panel', p['paper-2'] || p['paper']);
-  set('--bg-surface', p['raised'] || p['paper-2']);
-  set('--bg-raised', p['raised']);
-  set('--bg-hover', p['raised'] ? `color-mix(in srgb, ${p['raised']} 84%, ${p['ink'] || '#fff'} 16%)` : undefined);
-  set('--bg-active', p['accent-weak'] || p['raised']);
-  set('--bg-input', p['sunk']);
+  set('--bg-base', safeColor('sunk') || safeColor('paper'));
+  set('--bg-sidebar', safeColor('paper'));
+  set('--bg-panel', safeColor('paper-2') || safeColor('paper'));
+  set('--bg-surface', raised || safeColor('paper-2'));
+  set('--bg-raised', raised);
+  set('--bg-hover', raised ? `color-mix(in srgb, ${raised} 84%, ${ink || '#fff'} 16%)` : undefined);
+  set('--bg-active', safeColor('accent-weak') || raised);
+  set('--bg-input', safeColor('sunk'));
 
   // Borders
-  set('--border-subtle', p['line']);
-  set('--border-default', p['line-2'] || p['line']);
-  set('--border-strong', p['faint'] || p['line-2']);
+  set('--border-subtle', safeColor('line'));
+  set('--border-default', safeColor('line-2') || safeColor('line'));
+  set('--border-strong', safeColor('faint') || safeColor('line-2'));
 
   // Typography
-  set('--text-primary', p['ink']);
-  set('--text-secondary', p['ink-2'] || p['ink']);
-  set('--text-muted', p['muted']);
-  set('--text-faint', p['faint'] || p['muted']);
+  set('--text-primary', ink);
+  set('--text-secondary', safeColor('ink-2') || ink);
+  set('--text-muted', safeColor('muted'));
+  set('--text-faint', safeColor('faint') || safeColor('muted'));
 
   // Brand / accent
-  set('--teal', p['accent']);
-  set('--teal-strong', p['accent-2'] || p['accent']);
-  set('--teal-soft', p['accent-weak']);
-  set('--teal-border', p['accent-line']);
-  set('--teal-on', p['on-accent']);
+  set('--teal', safeColor('accent'));
+  set('--teal-strong', safeColor('accent-2') || safeColor('accent'));
+  set('--teal-soft', safeColor('accent-weak'));
+  set('--teal-border', safeColor('accent-line'));
+  set('--teal-on', safeColor('on-accent'));
 
   // Semantic states
-  set('--status-online', p['ok']);
-  set('--danger', p['bad']);
-  set('--danger-soft', p['bad-weak']);
+  set('--status-online', safeColor('ok'));
+  set('--danger', safeColor('bad'));
+  set('--danger-soft', safeColor('bad-weak'));
   set('--warn', p['warn']);
   set('--warn-soft', p['warn-weak']);
 

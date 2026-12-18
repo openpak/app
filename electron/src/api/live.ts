@@ -77,12 +77,17 @@ export class LiveSocket {
       this.retryTimer = null;
     }
     if (this.ws) {
+      const old = this.ws;
+      this.ws = null;
+      old.onopen = null;
+      old.onmessage = null;
+      old.onerror = null;
+      old.onclose = null;
       try {
-        this.ws.close(1000, 'closing');
+        old.close(1000, 'closing');
       } catch {
         // ignore
       }
-      this.ws = null;
     }
     this.setConnected(false);
   }
@@ -101,11 +106,13 @@ export class LiveSocket {
       this.ws = ws;
 
       ws.onopen = () => {
+        if (this.ws !== ws) return;
         this.attempt = 0;
         this.setConnected(true);
       };
 
       ws.onmessage = (ev) => {
+        if (this.ws !== ws) return;
         if (typeof ev.data !== 'string') return;
         const parsed = parseLiveFrame(ev.data);
         if (!parsed) return;
@@ -116,10 +123,12 @@ export class LiveSocket {
       };
 
       ws.onerror = () => {
+        if (this.ws !== ws) return;
         // onclose handles reconnect
       };
 
       ws.onclose = () => {
+        if (this.ws !== ws) return;
         this.ws = null;
         this.setConnected(false);
         if (!this.closed) this.scheduleReconnect();

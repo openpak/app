@@ -139,6 +139,12 @@ const sessionDrafts = new Map<string, string>();
 const sessionDmCache = new Map<string, DirectMessage[]>();
 const sessionGroupCache = new Map<string, PrivateGroupHistory>();
 
+export function clearDmSessionCaches(): void {
+  sessionDrafts.clear();
+  sessionDmCache.clear();
+  sessionGroupCache.clear();
+}
+
 function threadKey(target: ActiveTarget): string {
   return target.kind === 'dm' ? `dm:${target.peer}` : `group:${target.groupId}`;
 }
@@ -649,6 +655,9 @@ export function DirectMessagesView({ initialPeer, initialGroupId }: DirectMessag
     [client, refreshDmsAndGroups],
   );
 
+  const groupsRef = useRef(groups);
+  groupsRef.current = groups;
+
   // Load active DM or Group history
   const loadActiveThread = useCallback(
     async (opts: { background?: boolean; before?: number } = {}) => {
@@ -691,6 +700,21 @@ export function DirectMessagesView({ initialPeer, initialGroupId }: DirectMessag
               sessionGroupCache.set(active.groupId, merged);
               return merged;
             }
+            if (opts.background && prev && sortedMsgs.length > 0) {
+              const oldestFreshId = sortedMsgs[0].id;
+              const earlier = prev.messages.filter((m) => m.id < oldestFreshId);
+              if (earlier.length > 0) {
+                const byId = new Map<number, PrivateGroupMessage>();
+                for (const m of earlier) byId.set(m.id, m);
+                for (const m of sortedMsgs) byId.set(m.id, m);
+                const merged: PrivateGroupHistory = {
+                  ...hist,
+                  messages: Array.from(byId.values()).sort((a, b) => a.id - b.id),
+                };
+                sessionGroupCache.set(active.groupId, merged);
+                return merged;
+              }
+            }
             const nextHist: PrivateGroupHistory = { ...hist, messages: sortedMsgs };
             sessionGroupCache.set(active.groupId, nextHist);
             return nextHist;
@@ -698,7 +722,7 @@ export function DirectMessagesView({ initialPeer, initialGroupId }: DirectMessag
           setCacheVersion((v) => v + 1);
 
           const maxId = sortedMsgs[sortedMsgs.length - 1]?.id ?? 0;
-          const grp = groups.find((g) => g.id === active.groupId);
+          const grp = groupsRef.current.find((g) => g.id === active.groupId);
           if (grp && grp.unread > 0 && maxId > 0) {
             markReadIfEligible(active, maxId);
           }
@@ -711,7 +735,7 @@ export function DirectMessagesView({ initialPeer, initialGroupId }: DirectMessag
         if (seq === loadSeqRef.current) setLoadingThread(false);
       }
     },
-    [active, client, groups, markReadIfEligible],
+    [active, client, markReadIfEligible],
   );
 
   useEffect(() => {

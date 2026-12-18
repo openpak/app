@@ -43,7 +43,7 @@ import {
   X,
 } from 'lucide-react';
 import type { CalendarEvent, GameReportOption, GifItem, VerseFeed, VersePost } from '../api/types';
-import { GameArt, PakkaBadge, UserAvatar } from '../components/BrandIcons';
+import { GameArt, isPakkaAuthor, PakkaBadge, UserAvatar } from '../components/BrandIcons';
 import { GameHeroCard } from '../components/GameDetailCard';
 import { MediaPicker } from '../components/MediaPicker';
 import { MentionAutocomplete } from '../components/MentionAutocomplete';
@@ -1674,7 +1674,7 @@ export function OpenVerseView({ gameId }: { gameId: number }) {
                           label={authorDisplay}
                           url={avatarUrl}
                           size={opts.isReply ? 26 : 32}
-                          isPakka={targetPost.official === true && cleanAuthor.toLowerCase() === 'pakka'}
+                          isPakka={isPakkaAuthor(undefined, cleanAuthor, targetPost.official)}
                         />
                       </button>
 

@@ -13,7 +13,7 @@ import {
   Users,
 } from 'lucide-react';
 import { useApp } from '../state/AppContext';
-import { PakkaBadge, UserAvatar } from '../components/BrandIcons';
+import { isPakkaAuthor, PakkaBadge, UserAvatar } from '../components/BrandIcons';
 import { FormattedText } from '../components/RichMessage';
 import type { MentionItem } from '../api/types';
 import {
@@ -243,9 +243,7 @@ export function MentionsView() {
             {items.map((item) => {
               const dest = resolveDestination(item);
               const authorLabel = formatHandle(item.author);
-              const isPakka = Boolean(
-                item.official || authorLabel.toLowerCase() === '@pakka',
-              );
+              const isPakka = isPakkaAuthor(item.author, authorLabel, item.official);
               const targetBadge = formatMentionTargetLabel(item.target, gameIndex);
               const isHiddenSpoiler = Boolean(item.spoiler) && !revealedSpoilers.has(item.post);
 

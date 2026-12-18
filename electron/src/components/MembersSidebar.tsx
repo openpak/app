@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { BadgeCheck } from 'lucide-react';
 import { useApp } from '../state/AppContext';
 import type { CommunityMember } from '../api/types';
-import { isPakkaAuthor, PLATFORM_CATALOGUE, UserAvatar } from './BrandIcons';
+import { isPakkaAuthor, PAKKA_OFFICIAL_HANDLE, PAKKA_OFFICIAL_ID, PLATFORM_CATALOGUE, UserAvatar } from './BrandIcons';
 
 type OnlineRoleKey = 'bot' | 'admin' | 'developer' | 'moderator' | 'online';
 
@@ -24,14 +24,32 @@ function normalizeRole(role?: string): OnlineRoleKey {
 }
 
 const PAKKA_ROSTER_ENTRY: RosterEntry = {
-  account_id: 'pakka',
-  handle: 'pakka',
+  account_id: PAKKA_OFFICIAL_ID,
+  handle: PAKKA_OFFICIAL_HANDLE,
   role: 'bot',
   status: 'online',
+  is_official: true,
 };
 
 function isPakkaEntry(entry: RosterEntry): boolean {
-  return isPakkaAuthor(entry.account_id, entry.handle, normalizeRole(entry.role) === 'bot');
+  return isPakkaAuthor(entry.account_id, entry.handle, Boolean(entry.is_official) || normalizeRole(entry.role) === 'bot');
+}
+
+function mergePakkaEntry(existing: RosterEntry | undefined, incoming: Partial<RosterEntry>): RosterEntry {
+  return {
+    ...(existing ?? {}),
+    account_id: PAKKA_OFFICIAL_ID,
+    handle: PAKKA_OFFICIAL_HANDLE,
+    role: 'bot',
+    status: 'online',
+    is_official: true,
+    avatar_url: incoming.avatar_url ?? existing?.avatar_url,
+    game: incoming.game ?? existing?.game,
+    game_activity: incoming.game_activity ?? existing?.game_activity,
+    console: incoming.console ?? existing?.console,
+    platform: incoming.platform ?? existing?.platform,
+    client: incoming.client ?? existing?.client,
+  };
 }
 
 function isStaffRole(role?: string): boolean {
@@ -148,7 +166,7 @@ export function MembersSidebar() {
 
     for (const m of members) {
       if (isPakkaEntry(m)) {
-        byId.set(PAKKA_ROSTER_ENTRY.account_id, { ...PAKKA_ROSTER_ENTRY });
+        byId.set(PAKKA_OFFICIAL_ID, mergePakkaEntry(byId.get(PAKKA_OFFICIAL_ID), m));
         continue;
       }
       if (m.status === 'invisible') continue;
@@ -156,8 +174,24 @@ export function MembersSidebar() {
     }
 
     for (const f of friends) {
-      const existing = byId.get(f.account_id);
       const handle = f.handle || f.display_name || f.account_id;
+      if (Boolean(f.is_official) || isPakkaAuthor(f.account_id, f.handle || f.display_name)) {
+        byId.set(
+          PAKKA_OFFICIAL_ID,
+          mergePakkaEntry(byId.get(PAKKA_OFFICIAL_ID), {
+            account_id: f.account_id,
+            handle: f.handle || f.display_name,
+            avatar_url: f.avatar_url,
+            game: f.online ? f.title_name : undefined,
+            game_activity: f.online ? f.game_activity : undefined,
+            console: f.online ? (f.label || f.platform) : undefined,
+            platform: f.online ? f.platform : undefined,
+            client: f.online ? f.client : undefined,
+          }),
+        );
+        continue;
+      }
+      const existing = byId.get(f.account_id);
       if (existing) {
         if (!existing.avatar_url && f.avatar_url) existing.avatar_url = f.avatar_url;
         if (f.online && !isOnlineStatus(existing.status)) {
@@ -198,8 +232,8 @@ export function MembersSidebar() {
       }
     }
 
-    if (!Array.from(byId.values()).some((m) => isPakkaEntry(m))) {
-      byId.set(PAKKA_ROSTER_ENTRY.account_id, { ...PAKKA_ROSTER_ENTRY });
+    if (!byId.has(PAKKA_OFFICIAL_ID)) {
+      byId.set(PAKKA_OFFICIAL_ID, { ...PAKKA_ROSTER_ENTRY });
     }
 
     return Array.from(byId.values());
@@ -325,7 +359,7 @@ export function MembersSidebar() {
                       }}
                     >
                       <UserAvatar
-                        label={isPakka ? 'Pakka' : m.handle}
+                        label={isPakka ? PAKKA_OFFICIAL_HANDLE : m.handle}
                         url={m.avatar_url}
                         size={28}
                         status={m.status}
@@ -337,7 +371,7 @@ export function MembersSidebar() {
                             className="app-member-name"
                             style={{ color: key === 'online' ? 'var(--text-primary)' : colorVar }}
                           >
-                            {isPakka ? 'Pakka' : m.handle.replace(/^@+/, '')}
+                            {isPakka ? PAKKA_OFFICIAL_HANDLE : m.handle.replace(/^@+/, '')}
                           </span>
                           {isBot && (
                             <span className="app-member-bot-badge" title="Verified official OpenPak bot">

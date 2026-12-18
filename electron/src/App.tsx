@@ -57,7 +57,7 @@ function ActiveView() {
     case 'channel':
       if (route.channel === 'suggestions') return <SuggestionsForumView />;
       if (route.channel === 'bugs') return <SupportTicketsView mode="bugs" />;
-      return <ChannelView key={route.channel} channelName={route.channel} />;
+      return <ChannelView key={route.channel} channelName={route.channel} highlightPostId={route.postId} />;
     case 'game':
       return <OpenVerseView key={route.gameId} gameId={route.gameId} />;
     case 'staff':

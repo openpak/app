@@ -669,7 +669,7 @@ function StaffTicketsTool({ canManageTickets }: { canManageTickets: boolean }) {
                 <button
                   type="button"
                   className="btn btn-sm btn-primary"
-                  onClick={() => void platformBridge.openExternal(t3Url)}
+                  onClick={() => void platformBridge.openT3Thread(t3Url)}
                 >
                   Open in T3 Code <ArrowUpRight size={13} />
                 </button>
@@ -719,7 +719,7 @@ function StaffTicketsTool({ canManageTickets }: { canManageTickets: boolean }) {
                   <button
                     type="button"
                     className="btn btn-sm btn-primary"
-                    onClick={() => void platformBridge.openExternal(t3Url)}
+                    onClick={() => void platformBridge.openT3Thread(t3Url)}
                   >
                     Open in T3 Code <ArrowUpRight size={12} />
                   </button>
@@ -755,7 +755,7 @@ function StaffTicketsTool({ canManageTickets }: { canManageTickets: boolean }) {
                   <button
                     type="button"
                     className="btn btn-sm btn-primary"
-                    onClick={() => void platformBridge.openExternal(t3Url)}
+                    onClick={() => void platformBridge.openT3Thread(t3Url)}
                   >
                     Open in T3 Code <ArrowUpRight size={12} />
                   </button>

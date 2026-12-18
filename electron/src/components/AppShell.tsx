@@ -32,7 +32,7 @@ import {
 import { useApp } from '../state/AppContext';
 import { useVoice } from '../state/VoiceContext';
 import { platformBridge } from '../platform/bridge';
-import { OpenPakMark, PLATFORM_CATALOGUE, PakkaBadge } from './BrandIcons';
+import { isPakkaAuthor, OpenPakMark, PLATFORM_CATALOGUE, PakkaBadge } from './BrandIcons';
 import { Sidebar } from './Sidebar';
 import { MembersSidebar } from './MembersSidebar';
 import { ProfilePopover } from './ProfilePopover';
@@ -192,7 +192,8 @@ export function AppShell({ children }: { children: ReactNode }) {
         const parsed = new URL(rawUrl);
         if (parsed.protocol !== 'openpak:') return;
         const host = parsed.hostname.toLowerCase();
-        const seg = parsed.pathname.replace(/^\/+/, '').split('/')[0] || '';
+        const segs = parsed.pathname.replace(/^\/+/, '').split('/').filter(Boolean);
+        const seg = segs[0] || '';
         setMobileDrawerOpen(false);
         switch (host) {
           case 'friends':
@@ -208,6 +209,39 @@ export function AppShell({ children }: { children: ReactNode }) {
           case 'profile':
             setPreferencesOpen(true);
             break;
+          case 'channel': {
+            const chan = decodeURIComponent(seg);
+            if (chan) {
+              setRoute({ kind: 'channel', channel: chan });
+            } else {
+              setRoute({ kind: 'updates' });
+            }
+            break;
+          }
+          case 'dm': {
+            const peer = decodeURIComponent(seg);
+            setRoute({ kind: 'dms', peer: peer || undefined });
+            break;
+          }
+          case 'post': {
+            if (segs.length >= 2) {
+              const chan = decodeURIComponent(segs[0]);
+              const postId = Number.parseInt(segs[1], 10);
+              setRoute({
+                kind: 'channel',
+                channel: chan || 'updates',
+                ...(Number.isFinite(postId) && postId > 0 ? { postId } : {}),
+              });
+            } else {
+              const postId = Number.parseInt(seg, 10);
+              setRoute({
+                kind: 'channel',
+                channel: 'updates',
+                ...(Number.isFinite(postId) && postId > 0 ? { postId } : {}),
+              });
+            }
+            break;
+          }
           case 'titles': {
             const id = Number.parseInt(seg, 10);
             if (Number.isFinite(id) && id > 0) {
@@ -569,8 +603,7 @@ export function AppShell({ children }: { children: ReactNode }) {
         const cleanAuthor = mentionAlert.author.startsWith('@')
           ? mentionAlert.author
           : `@${mentionAlert.author}`;
-        const isPakka =
-          Boolean(mentionAlert.official) || cleanAuthor.toLowerCase() === '@pakka';
+        const isPakka = isPakkaAuthor(undefined, cleanAuthor, mentionAlert.official);
         return (
           <div className="app-mention-toast" role="status" aria-live="polite" aria-label="New mention">
             <div className="app-mention-toast-head">

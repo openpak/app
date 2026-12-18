@@ -10,7 +10,9 @@ import {
 } from 'react';
 import { OpenPakClient, type LoginResult } from '../api/client';
 import { LiveSocket, type LiveEvent } from '../api/live';
-import { DemoOpenPakClient, isDemoMode } from '../api/mock';
+import { isDemoMode } from '../api/demoMode';
+import { clearChannelDrafts } from '../views/ChannelView';
+import { clearDmSessionCaches } from '../views/DirectMessagesView';
 import { createPanelApi } from '../api/adapter';
 import type {
   Account,
@@ -369,6 +371,10 @@ export function AppProvider({
   const [incomingRing, setIncomingRing] = useState<{ code: string; receivedAt: number } | null>(null);
 
   const liveRef = useRef<LiveSocket | null>(null);
+  const liveListenersRef = useRef<Set<(ev: LiveEvent) => void>>(new Set());
+  const liveConnectedRef = useRef(false);
+  liveConnectedRef.current = liveConnected;
+  const sessionEpochRef = useRef(0);
   const catalogueRef = useRef<CatalogueGame[]>([]);
   catalogueRef.current = catalogue;
   const accountRef = useRef<Account | null>(null);
@@ -395,11 +401,50 @@ export function AppProvider({
     setMentionAlert(null);
   }, []);
 
+  const demoRequested = !clientOverride && isDemoMode();
+  const [demoClient, setDemoClient] = useState<OpenPakClient | null>(null);
+  const resetSessionRef = useRef<() => Promise<void>>(async () => {});
   const handleUnauthorized = useCallback(() => {
+    void resetSessionRef.current();
+  }, []);
+
+  useEffect(() => {
+    if (!demoRequested || demoClient) return;
+    let alive = true;
+    if (import.meta.env.DEV) {
+      void import('../api/mock').then(({ DemoOpenPakClient }) => {
+        if (!alive) return;
+        const demo = new DemoOpenPakClient();
+        demo.onUnauthorized = handleUnauthorized;
+        setDemoClient(demo);
+      });
+    }
+    return () => {
+      alive = false;
+    };
+  }, [demoClient, demoRequested, handleUnauthorized]);
+
+  const client = useMemo(() => {
+    if (clientOverride) {
+      clientOverride.onUnauthorized = handleUnauthorized;
+      return clientOverride;
+    }
+    if (demoClient) {
+      demoClient.onUnauthorized = handleUnauthorized;
+      return demoClient;
+    }
+    return new OpenPakClient({ onUnauthorized: handleUnauthorized });
+  }, [clientOverride, demoClient, handleUnauthorized]);
+
+  const resetSession = useCallback(async () => {
     liveRef.current?.stop();
+    sessionEpochRef.current += 1;
     channelPrefsSeqRef.current += 1;
     knownMentionPostsRef.current = null;
     dismissMentionAlert();
+    client.setToken(null);
+    clearDmSessionCaches();
+    clearChannelDrafts();
     accountRef.current = null;
     prefsRef.current = { ...prefsRef.current, subscribedGames: [], subscribedPlatforms: [] };
     setPrefs((prev) => ({ ...prev, subscribedGames: [], subscribedPlatforms: [] }));
@@ -407,9 +452,16 @@ export function AppProvider({
     setChannels([]);
     setGameUnreads({});
     setSnapshot(null);
+    setRoles([]);
     setFriends([]);
+    setIncomingRequests([]);
+    setOutgoingRequests([]);
+    setBlocked([]);
+    setInvitations([]);
+    setRewardsReadyCount(0);
     setDmConversations([]);
     setGroups([]);
+    setMentions([]);
     setMembers([]);
     setEquippedTheme(null);
     setPreviewTheme(null);
@@ -419,22 +471,16 @@ export function AppProvider({
     setStaffLogsUnreadCount(0);
     setStaffOpenTicketsCount(0);
     latestStaffLogsRef.current = [];
+    setPreferencesOpenState(false);
+    setPreferencesTab(null);
+    setProfilePopover(null);
+    setQuickSwitcherOpen(false);
+    setCataloguePickerMode(null);
     try { localStorage.removeItem('openpak.equippedTheme'); } catch {}
-    void platformBridge.clearToken();
-  }, []);
+    await platformBridge.clearToken();
+  }, [client, dismissMentionAlert]);
 
-  const client = useMemo(() => {
-    if (clientOverride) {
-      clientOverride.onUnauthorized = handleUnauthorized;
-      return clientOverride;
-    }
-    if (isDemoMode()) {
-      const demo = new DemoOpenPakClient();
-      demo.onUnauthorized = handleUnauthorized;
-      return demo;
-    }
-    return new OpenPakClient({ onUnauthorized: handleUnauthorized });
-  }, [clientOverride, handleUnauthorized]);
+  resetSessionRef.current = resetSession;
 
   const panelApi = useMemo(() => createPanelApi(client, () => catalogueRef.current), [client]);
 
@@ -842,11 +888,14 @@ export function AppProvider({
 
   const hydrateSession = useCallback(
     async (token: string) => {
+      const epoch = ++sessionEpochRef.current;
       client.setToken(token);
       const me = await client.getMe();
+      if (epoch !== sessionEpochRef.current) return;
       accountRef.current = me;
       setAccount(me);
       const loaded = await loadAccountPrefs(me.account_id);
+      if (epoch !== sessionEpochRef.current) return;
       await Promise.all([
         refreshAllInternal(false, false),
         syncChannelPrefs({
@@ -860,10 +909,15 @@ export function AppProvider({
 
   // Initial boot
   useEffect(() => {
+    if (demoRequested && !demoClient) return;
     let alive = true;
     async function boot() {
       try {
-        if (isDemo) {
+        if (clientOverride) {
+          await hydrateSession('client-override-token');
+          return;
+        }
+        if (import.meta.env.DEV && demoRequested) {
           await hydrateSession('demo-token-468');
           return;
         }
@@ -884,7 +938,7 @@ export function AppProvider({
     return () => {
       alive = false;
     };
-  }, [hydrateSession, isDemo]);
+  }, [demoClient, demoRequested, hydrateSession, isDemo]);
 
   const accountId = account?.account_id ?? null;
 
@@ -934,6 +988,7 @@ export function AppProvider({
           setIncomingRing((prev) => (prev?.code === ev.code ? null : prev));
           break;
       }
+      for (const fn of liveListenersRef.current) fn(ev);
     });
     socket.start(client.liveWsUrl(), client.token);
     return () => {
@@ -994,7 +1049,7 @@ export function AppProvider({
     for (const ev of events) window.addEventListener(ev, resetIdle, { passive: true });
     const heartbeat = window.setInterval(() => {
       void refreshPresence();
-      if (document.visibilityState === 'visible') {
+      if (document.visibilityState === 'visible' && !liveConnectedRef.current) {
         void refreshFriends();
         void refreshCommunity();
         void refreshDmsAndGroups();
@@ -1143,31 +1198,14 @@ export function AppProvider({
   );
 
   const signOut = useCallback(async () => {
-    liveRef.current?.stop();
-    channelPrefsSeqRef.current += 1;
-    knownMentionPostsRef.current = null;
-    dismissMentionAlert();
-    accountRef.current = null;
-    prefsRef.current = { ...prefsRef.current, subscribedGames: [], subscribedPlatforms: [] };
-    setPrefs((prev) => ({ ...prev, subscribedGames: [], subscribedPlatforms: [] }));
-    await client.logout();
-    await platformBridge.clearToken();
-    setAccount(null);
-    setChannels([]);
-    setGameUnreads({});
-    setSnapshot(null);
-    setFriends([]);
-    setDmConversations([]);
-    setGroups([]);
-    setMembers([]);
-    setOwnedThemes([]);
-    setServiceAlertCount(0);
-    setStaffLogsUnreadCount(0);
-    setStaffOpenTicketsCount(0);
-    latestStaffLogsRef.current = [];
-    setPreferencesOpen(false);
-    setProfilePopover(null);
-  }, [client]);
+    try {
+      await client.logout();
+    } catch {
+      // Offline or expired session still resets locally.
+    } finally {
+      await resetSession();
+    }
+  }, [client, resetSession]);
 
   const setPresence = useCallback(
     async (mode: PresenceMode) => {
@@ -1217,8 +1255,10 @@ export function AppProvider({
   );
 
   const subscribeLive = useCallback((fn: (ev: LiveEvent) => void) => {
-    if (!liveRef.current) return () => {};
-    return liveRef.current.subscribe(fn);
+    liveListenersRef.current.add(fn);
+    return () => {
+      liveListenersRef.current.delete(fn);
+    };
   }, []);
 
   const isStaff = useMemo(

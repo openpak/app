@@ -5,6 +5,7 @@ import { platformBridge } from '../platform/bridge';
 import { useOptionalApp, type AppContextValue } from '../state/AppContext';
 import { buildGameMentionIndex, findChannelMention } from '../utils/mentions';
 import { resolveStickerAsset, STANDALONE_STICKER_RE, STICKER_TOKEN_RE } from '../utils/stickers';
+import { isPakkaAuthor, PAKKA_OFFICIAL_HANDLE, PAKKA_OFFICIAL_ID } from './BrandIcons';
 
 function StickerGraphic({ tokenId, solo, baseUrl }: { tokenId: string; solo: boolean; baseUrl?: string }) {
   const resolved = resolveStickerAsset(tokenId, baseUrl);
@@ -214,7 +215,7 @@ function safeParseHttpUrl(raw: string): URL | null {
 }
 
 const INLINE_TOKEN_RE =
-  /(`[^`\n]+`|\|\|.+?\|\||\*\*[^*\n]+?\*\*|__[^_\n]+?__|~~[^~\n]+?~~|\*(?!\s)[^*\n]+?(?<!\s)\*|\[[^\]\n]+\]\(<?https?:\/\/[^\s<>)]+>?\)?|<https?:\/\/[^\s<>]+>|https?:\/\/[^\s<>]+|@[\p{L}\p{N}][\p{L}\p{N}_.-]{1,47})/gu;
+  /(`[^`\n]+`|\|\|.+?\|\||\*\*[^*\n]+?\*\*|__[^_\n]+?__|~~[^~\n]+?~~|\*(?!\s)[^*\n]+?(?<!\s)\*|\[[^\]\n]+\]\(<?https?:\/\/[^\s<>)]+>?\)?|<https?:\/\/[^\s<>]+>|https?:\/\/[^\s<>]+|openpak:\/\/(?:post|channel|dm)\/[^\s<>)\]]+|@[\p{L}\p{N}][\p{L}\p{N}_.-]{1,47})/gu;
 
 function openHrefInAppOrExternal(parsed: URL, app: AppContextValue | null) {
   if (app && parsed.origin === 'https://verse.openpak.org') {
@@ -315,10 +316,24 @@ function renderInline(
         if (!suppressed && !linksOut.some((u) => u.href === parsed.href)) {
           linksOut.push(parsed);
         }
+        const rawLabel = mdLink[1].trim();
+        let spoofedHost = false;
+        if (/^https?:\/\//i.test(rawLabel)) {
+          try {
+            const claimed = new URL(rawLabel);
+            spoofedHost = claimed.hostname.toLowerCase() !== parsed.hostname.toLowerCase();
+          } catch {
+            spoofedHost = true;
+          }
+        } else if (/^[a-z0-9-]+(?:\.[a-z0-9-]+)+(?:\/.*)?$/i.test(rawLabel)) {
+          const claimedHost = rawLabel.split('/')[0].toLowerCase();
+          spoofedHost = claimedHost !== parsed.hostname.toLowerCase();
+        }
         nodes.push(
           <a
             key={`a-${keyCounter++}`}
             href={parsed.toString()}
+            title={parsed.toString()}
             target="_blank"
             rel="noopener noreferrer"
             onClick={(e) => {
@@ -327,6 +342,7 @@ function renderInline(
             }}
           >
             {highlightQuery(mdLink[1], query)}
+            {spoofedHost ? ` (${parsed.hostname})` : null}
           </a>,
         );
       } else {
@@ -380,6 +396,60 @@ function renderInline(
           nodes.push(<Fragment key={`tr-${keyCounter++}`}>{trailing}</Fragment>);
         }
       } else {
+        nodes.push(<Fragment key={`raw-${keyCounter++}`}>{highlightQuery(token, query)}</Fragment>);
+      }
+    } else if (token.startsWith('openpak://')) {
+      try {
+        const parsed = new URL(token);
+        const host = parsed.hostname.toLowerCase();
+        const segs = parsed.pathname.replace(/^\/+/, '').split('/').filter(Boolean);
+        let label = token;
+        let onNav: (() => void) | null = null;
+        if (host === 'post' && segs.length >= 2) {
+          const chan = decodeURIComponent(segs[0]);
+          const postId = Number.parseInt(segs[1], 10);
+          label = `#${chan} post #${segs[1]}`;
+          onNav = () =>
+            app?.setRoute({
+              kind: 'channel',
+              channel: chan || 'updates',
+              ...(Number.isFinite(postId) && postId > 0 ? { postId } : {}),
+            });
+        } else if (host === 'post' && segs.length === 1) {
+          const postId = Number.parseInt(segs[0], 10);
+          label = `Post #${segs[0]}`;
+          onNav = () =>
+            app?.setRoute({
+              kind: 'channel',
+              channel: 'updates',
+              ...(Number.isFinite(postId) && postId > 0 ? { postId } : {}),
+            });
+        } else if (host === 'channel' && segs[0]) {
+          const chan = decodeURIComponent(segs[0]);
+          label = `#${chan}`;
+          onNav = () => app?.setRoute({ kind: 'channel', channel: chan });
+        } else if (host === 'dm' && segs[0]) {
+          const peer = decodeURIComponent(segs[0]);
+          label = `DM`;
+          onNav = () => app?.setRoute({ kind: 'dms', peer });
+        }
+        if (onNav && app) {
+          nodes.push(
+            <a
+              key={`opk-${keyCounter++}`}
+              href={token}
+              onClick={(e) => {
+                e.preventDefault();
+                onNav?.();
+              }}
+            >
+              {highlightQuery(label, query)}
+            </a>,
+          );
+        } else {
+          nodes.push(<Fragment key={`raw-${keyCounter++}`}>{highlightQuery(token, query)}</Fragment>);
+        }
+      } catch {
         nodes.push(<Fragment key={`raw-${keyCounter++}`}>{highlightQuery(token, query)}</Fragment>);
       }
     } else if (token.startsWith('@')) {
@@ -461,7 +531,16 @@ function renderInline(
                 data-mention-kind="user"
                 onClick={(e) => {
                   e.stopPropagation();
-                  if (!app || lower === 'pakka') return;
+                  if (!app) return;
+                  if (isPakkaAuthor(undefined, lower)) {
+                    app.setProfilePopover({
+                      accountId: PAKKA_OFFICIAL_ID,
+                      fallbackHandle: PAKKA_OFFICIAL_HANDLE,
+                      role: 'bot',
+                      status: 'online',
+                    });
+                    return;
+                  }
                   app.setProfilePopover({
                     accountId: matchedFriend?.account_id || matchedMember?.account_id || tag,
                     fallbackHandle: tag,
@@ -762,9 +841,11 @@ export function FormattedText({ text, query }: { text: string; query?: string })
 export function EmojiPicker({
   onSelect,
   onClose,
+  embedded = false,
 }: {
   onSelect: (emoji: string) => void;
   onClose: () => void;
+  embedded?: boolean;
 }) {
   const [search, setSearch] = useState('');
   const [activeCategory, setActiveCategory] = useState<EmojiCategory | 'All'>('All');
@@ -773,6 +854,7 @@ export function EmojiPicker({
 
   useEffect(() => {
     inputRef.current?.focus();
+    if (embedded) return;
     const onDocDown = (e: MouseEvent) => {
       if (rootRef.current && !rootRef.current.contains(e.target as Node)) {
         onClose();
@@ -787,7 +869,7 @@ export function EmojiPicker({
       document.removeEventListener('mousedown', onDocDown);
       window.removeEventListener('keydown', onKey);
     };
-  }, [onClose]);
+  }, [embedded, onClose]);
 
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase().replace(/^:/, '');

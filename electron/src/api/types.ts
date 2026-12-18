@@ -57,6 +57,7 @@ export interface Friend {
   since?: string;
   avatar_url?: string;
   game_activity?: 'connected' | 'lobby' | string;
+  is_official?: boolean;
 }
 
 export interface BlockedAccount {
@@ -158,6 +159,7 @@ export interface CommunityMember {
   platform?: string;
   client?: string;
   console?: string;
+  is_official?: boolean;
 }
 
 export interface PresenceSnapshot {
@@ -922,7 +924,7 @@ export type AppRoute =
   | { kind: 'support' }
   | { kind: 'guides'; slug?: string }
   | { kind: 'voice' }
-  | { kind: 'channel'; channel: string }
+  | { kind: 'channel'; channel: string; postId?: number }
   | { kind: 'game'; gameId: number }
   | { kind: 'staff'; tool: 'staff-chat' | 'tickets' | 'alerts' | 'logs' | 'moderation' | 'roles' };
 

@@ -18,6 +18,7 @@ interface OpenPakDesktopBridge {
   getPrefs<T>(key: string): Promise<T | null>;
   setPrefs(key: string, value: unknown): Promise<void>;
   openExternal(url: string): Promise<void>;
+  openT3Thread(url: string): Promise<void>;
   notify(title: string, body: string): Promise<void>;
   syncTray(state: TraySyncPayload): Promise<void>;
   getScreenSources(): Promise<ScreenSourceInfo[]>;
@@ -72,6 +73,10 @@ const desktopBridge: OpenPakDesktopBridge = {
 
   openExternal(url: string): Promise<void> {
     return ipcRenderer.invoke('openpak:open-external', url);
+  },
+
+  openT3Thread(url: string): Promise<void> {
+    return ipcRenderer.invoke('openpak:open-t3-thread', url);
   },
 
   notify(title: string, body: string): Promise<void> {

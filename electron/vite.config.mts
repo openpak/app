@@ -1,8 +1,21 @@
-import { defineConfig } from 'vite';
+import { defineConfig, type Plugin } from 'vite';
 import react from '@vitejs/plugin-react';
 
+function devLocalhostCsp(): Plugin {
+  return {
+    name: 'openpak-dev-localhost-csp',
+    transformIndexHtml(html, ctx) {
+      if (!ctx.server) return html;
+      return html.replace(
+        'https://api.github.com;',
+        'https://api.github.com http://127.0.0.1:* ws://127.0.0.1:* http://localhost:* ws://localhost:*;',
+      );
+    },
+  };
+}
+
 export default defineConfig({
-  plugins: [react()],
+  plugins: [react(), devLocalhostCsp()],
   base: process.env.ELECTRON_RENDERER_BASE || '/',
   build: {
     outDir: 'dist/web',

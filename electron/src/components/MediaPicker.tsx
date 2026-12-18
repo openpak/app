@@ -100,9 +100,11 @@ export function MediaPicker({
       }
     };
     const onDown = (e: MouseEvent) => {
-      if (rootRef.current && !rootRef.current.contains(e.target as Node)) {
-        onClose();
-      }
+      const target = e.target as Node;
+      if (rootRef.current?.contains(target)) return;
+      const anchor = rootRef.current?.closest('.msg-picker-anchor');
+      if (anchor?.contains(target)) return;
+      onClose();
     };
     window.addEventListener('keydown', onKey);
     document.addEventListener('mousedown', onDown);
@@ -279,6 +281,7 @@ export function MediaPicker({
           <EmojiPicker
             onSelect={(emoji) => onSelectEmoji(emoji)}
             onClose={onClose}
+            embedded
           />
         </div>
       )}
@@ -332,7 +335,11 @@ export function MediaPicker({
               <>
                 <div className="media-picker-gif-grid">
                   {gifItems.map((item) => {
-                    const previewSrc = app?.client.mediaUrl(item.preview_url) || item.preview_url;
+                    const previewSrc =
+                      item.preview_url.startsWith('./stickers/')
+                        ? item.preview_url
+                        : app?.client.mediaUrl(item.preview_url) || null;
+                    if (!previewSrc) return null;
                     const busy = pickingGifId === item.id;
                     return (
                       <button

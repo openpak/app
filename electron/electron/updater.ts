@@ -5,6 +5,15 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { Readable } from 'node:stream';
 import { getPref, setPref } from './store';
+import {
+  isAllowedDownloadUrl,
+  isNewerVersion,
+  normalizeVersion,
+  parseChecksumText,
+  parseSemver,
+} from './updater_utils';
+
+export { isAllowedDownloadUrl, isNewerVersion, normalizeVersion, parseChecksumText, parseSemver };
 
 export interface UpdateState {
   managed: boolean;
@@ -33,33 +42,10 @@ interface GitHubRelease {
 }
 
 const RELEASES_LATEST_URL = 'https://api.github.com/repos/openpak/app/releases/latest';
+const INITIAL_CHECK_DELAY_MS = 10 * 1000;
 const CHECK_INTERVAL_MS = 60 * 60 * 1000;
 const PREF_AUTO_DOWNLOAD = 'updater.autoDownload';
 const SHA256_RE = /^[a-f0-9]{64}$/i;
-
-function normalizeVersion(raw: string): string {
-  return raw.trim().replace(/^v/i, '');
-}
-
-function parseSemver(raw: string): [number, number, number, string] | null {
-  const clean = normalizeVersion(raw);
-  const match = clean.match(/^(\d+)\.(\d+)\.(\d+)(?:-(.+))?$/);
-  if (!match) return null;
-  return [Number(match[1]), Number(match[2]), Number(match[3]), match[4] ?? ''];
-}
-
-function isNewerVersion(candidate: string, current: string): boolean {
-  const a = parseSemver(candidate);
-  const b = parseSemver(current);
-  if (!a || !b) return normalizeVersion(candidate) !== normalizeVersion(current);
-  for (let i = 0; i < 3; i++) {
-    if (a[i] !== b[i]) return (a[i] as number) > (b[i] as number);
-  }
-  if (a[3] === b[3]) return false;
-  if (a[3] === '') return true;
-  if (b[3] === '') return false;
-  return a[3] > b[3];
-}
 
 function isExternallyManaged(): boolean {
   return Boolean(process.env.FLATPAK_ID || process.env.SNAP);
@@ -69,22 +55,6 @@ function updatesDir(): string {
   const dir = path.join(app.getPath('userData'), 'updates');
   fs.mkdirSync(dir, { recursive: true, mode: 0o700 });
   return dir;
-}
-
-function isAllowedDownloadUrl(rawUrl: string): boolean {
-  try {
-    const u = new URL(rawUrl);
-    if (u.protocol !== 'https:') return false;
-    const host = u.hostname.toLowerCase();
-    return (
-      host === 'github.com' ||
-      host === 'objects.githubusercontent.com' ||
-      host === 'release-assets.githubusercontent.com' ||
-      host.endsWith('.githubusercontent.com')
-    );
-  } catch {
-    return false;
-  }
 }
 
 function selectAssetForPlatform(assets: GitHubAsset[]): GitHubAsset | null {
@@ -145,24 +115,7 @@ function selectAssetForPlatform(assets: GitHubAsset[]): GitHubAsset | null {
   return null;
 }
 
-function parseChecksumText(text: string, assetName: string): string | null {
-  const lines = text.split(/\r?\n/);
-  const baseName = path.basename(assetName);
-  for (const rawLine of lines) {
-    const line = rawLine.trim();
-    if (!line) continue;
-    // Matches "<64-hex>  <filename>" or "<64-hex> *<filename>" or standalone "<64-hex>"
-    const pair = line.match(/^([a-f0-9]{64})\s+\*?(.+)$/i);
-    if (pair) {
-      const hash = pair[1].toLowerCase();
-      const file = path.basename(pair[2].trim());
-      if (file === baseName) return hash;
-    } else if (SHA256_RE.test(line) && lines.filter((l) => l.trim().length > 0).length === 1) {
-      return line.toLowerCase();
-    }
-  }
-  return null;
-}
+
 
 async function resolveExpectedSha256(asset: GitHubAsset, allAssets: GitHubAsset[]): Promise<string | null> {
   if (typeof asset.digest === 'string') {
@@ -221,6 +174,7 @@ function digestsEqual(aHex: string, bHex: string): boolean {
 
 export class DesktopUpdater {
   private state: UpdateState;
+  private initialTimer: NodeJS.Timeout | null = null;
   private timer: NodeJS.Timeout | null = null;
   private checkInFlight: Promise<UpdateState> | null = null;
   private downloadInFlight: Promise<void> | null = null;
@@ -238,7 +192,12 @@ export class DesktopUpdater {
   }
 
   start(): void {
-    if (!this.state.managed || this.timer) return;
+    if (!this.state.managed || this.timer || this.initialTimer) return;
+    this.initialTimer = setTimeout(() => {
+      this.initialTimer = null;
+      void this.checkForUpdates();
+    }, INITIAL_CHECK_DELAY_MS);
+    this.initialTimer.unref?.();
     this.timer = setInterval(() => {
       void this.checkForUpdates();
     }, CHECK_INTERVAL_MS);
@@ -246,6 +205,10 @@ export class DesktopUpdater {
   }
 
   dispose(): void {
+    if (this.initialTimer) {
+      clearTimeout(this.initialTimer);
+      this.initialTimer = null;
+    }
     if (this.timer) {
       clearInterval(this.timer);
       this.timer = null;

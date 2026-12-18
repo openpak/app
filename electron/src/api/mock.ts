@@ -49,11 +49,7 @@ import type {
   WebSession,
 } from './types';
 
-export function isDemoMode(): boolean {
-  if (typeof window === 'undefined') return false;
-  const params = new URLSearchParams(window.location.search);
-  return params.get('demo') === '1' || import.meta.env?.VITE_DEMO_MODE === '1';
-}
+export { isDemoMode } from './demoMode';
 
 export class DemoOpenPakClient extends OpenPakClient {
   private presenceMode: PresenceMode = 'online';
