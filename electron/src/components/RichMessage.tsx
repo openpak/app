@@ -1,7 +1,9 @@
 import { Fragment, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { ExternalLink, Search, X } from 'lucide-react';
+import type { CatalogueGame } from '../api/types';
 import { platformBridge } from '../platform/bridge';
 import { useOptionalApp, type AppContextValue } from '../state/AppContext';
+import { buildGameMentionIndex, findChannelMention } from '../utils/mentions';
 
 export type EmojiCategory = 'Smileys' | 'Gaming' | 'Gestures' | 'Objects' | 'Symbols';
 
@@ -179,7 +181,7 @@ function safeParseHttpUrl(raw: string): URL | null {
 }
 
 const INLINE_TOKEN_RE =
-  /(`[^`\n]+`|\|\|.+?\|\||\*\*[^*\n]+?\*\*|__[^_\n]+?__|~~[^~\n]+?~~|\*(?!\s)[^*\n]+?(?<!\s)\*|\[[^\]\n]+\]\(<?https?:\/\/[^\s<>)]+>?\)?|<https?:\/\/[^\s<>]+>|https?:\/\/[^\s<>]+|@[a-zA-Z0-9_.-]{2,32})/g;
+  /(`[^`\n]+`|\|\|.+?\|\||\*\*[^*\n]+?\*\*|__[^_\n]+?__|~~[^~\n]+?~~|\*(?!\s)[^*\n]+?(?<!\s)\*|\[[^\]\n]+\]\(<?https?:\/\/[^\s<>)]+>?\)?|<https?:\/\/[^\s<>]+>|https?:\/\/[^\s<>]+|@[\p{L}\p{N}][\p{L}\p{N}_.-]{1,47})/gu;
 
 function openHrefInAppOrExternal(parsed: URL, app: AppContextValue | null) {
   if (app && parsed.origin === 'https://verse.openpak.org') {
@@ -208,12 +210,13 @@ function renderInline(
   query: string | undefined,
   linksOut: URL[],
   app: AppContextValue | null,
+  gameIndex: Map<string, CatalogueGame>,
   depth = 0,
 ): ReactNode[] {
   if (!text || depth > 4) return [highlightQuery(text, query)];
   const nodes: ReactNode[] = [];
   let lastIdx = 0;
-  const re = new RegExp(INLINE_TOKEN_RE.source, 'g');
+  const re = new RegExp(INLINE_TOKEN_RE.source, 'gu');
 
   let match: RegExpExecArray | null;
   let keyCounter = 0;
@@ -244,31 +247,31 @@ function renderInline(
     } else if (token.startsWith('||') && token.endsWith('||') && token.length > 4) {
       nodes.push(
         <SpoilerSpan key={`sp-${keyCounter++}`}>
-          {renderInline(token.slice(2, -2), query, linksOut, app, depth + 1)}
+          {renderInline(token.slice(2, -2), query, linksOut, app, gameIndex, depth + 1)}
         </SpoilerSpan>,
       );
     } else if (token.startsWith('**') && token.endsWith('**') && token.length > 4) {
       nodes.push(
         <strong key={`b-${keyCounter++}`}>
-          {renderInline(token.slice(2, -2), query, linksOut, app, depth + 1)}
+          {renderInline(token.slice(2, -2), query, linksOut, app, gameIndex, depth + 1)}
         </strong>,
       );
     } else if (token.startsWith('__') && token.endsWith('__') && token.length > 4) {
       nodes.push(
         <u key={`u-${keyCounter++}`}>
-          {renderInline(token.slice(2, -2), query, linksOut, app, depth + 1)}
+          {renderInline(token.slice(2, -2), query, linksOut, app, gameIndex, depth + 1)}
         </u>,
       );
     } else if (token.startsWith('~~') && token.endsWith('~~') && token.length > 4) {
       nodes.push(
         <s key={`s-${keyCounter++}`} style={{ opacity: 0.78 }}>
-          {renderInline(token.slice(2, -2), query, linksOut, app, depth + 1)}
+          {renderInline(token.slice(2, -2), query, linksOut, app, gameIndex, depth + 1)}
         </s>,
       );
     } else if (token.startsWith('*') && token.endsWith('*') && token.length > 2) {
       nodes.push(
         <em key={`i-${keyCounter++}`}>
-          {renderInline(token.slice(1, -1), query, linksOut, app, depth + 1)}
+          {renderInline(token.slice(1, -1), query, linksOut, app, gameIndex, depth + 1)}
         </em>,
       );
     } else if (token.startsWith('[')) {
@@ -347,21 +350,102 @@ function renderInline(
         nodes.push(<Fragment key={`raw-${keyCounter++}`}>{highlightQuery(token, query)}</Fragment>);
       }
     } else if (token.startsWith('@')) {
-      nodes.push(
-        <span
-          key={`m-${keyCounter++}`}
-          style={{
-            display: 'inline-block',
-            padding: '0 4px',
-            borderRadius: 'var(--radius-xs)',
-            background: 'var(--teal-soft)',
-            color: 'var(--teal)',
-            fontWeight: 550,
-          }}
-        >
-          {highlightQuery(token, query)}
-        </span>,
-      );
+      const boundaryOk = start === 0 || /[\s([{<'"]/.test(text[start - 1]);
+      const trailingDot = token.match(/[.-]+$/)?.[0] ?? '';
+      const cleanToken = trailingDot ? token.slice(0, -trailingDot.length) : token;
+      const tag = cleanToken.slice(1);
+      const lower = tag.toLowerCase();
+
+      if (!boundaryOk || tag.length < 2) {
+        nodes.push(<Fragment key={`raw-${keyCounter++}`}>{highlightQuery(token, query)}</Fragment>);
+      } else if (lower === 'everyone') {
+        nodes.push(
+          <span
+            key={`m-${keyCounter++}`}
+            className="opk-mention-pill is-everyone"
+            data-mention-kind="everyone"
+            title="Broadcast mention"
+          >
+            {highlightQuery(cleanToken, query)}
+          </span>,
+        );
+        if (trailingDot) nodes.push(<Fragment key={`td-${keyCounter++}`}>{trailingDot}</Fragment>);
+      } else {
+        const matchedGame = gameIndex.get(lower);
+        if (matchedGame) {
+          const titleLabel = matchedGame.console
+            ? `${matchedGame.name} (${matchedGame.console}) · OpenVerse`
+            : `${matchedGame.name} · OpenVerse`;
+          nodes.push(
+            <button
+              key={`m-${keyCounter++}`}
+              type="button"
+              className="opk-mention-pill is-game"
+              data-mention-kind="game"
+              title={titleLabel}
+              onClick={(e) => {
+                e.stopPropagation();
+                app?.setRoute({ kind: 'game', gameId: matchedGame.id });
+              }}
+            >
+              {highlightQuery(cleanToken, query)}
+            </button>,
+          );
+          if (trailingDot) nodes.push(<Fragment key={`td-${keyCounter++}`}>{trailingDot}</Fragment>);
+        } else {
+          const matchedChannel = findChannelMention(lower, app?.channels ?? []);
+          if (matchedChannel) {
+            nodes.push(
+              <button
+                key={`m-${keyCounter++}`}
+                type="button"
+                className="opk-mention-pill is-channel"
+                data-mention-kind="channel"
+                title={`Open #${matchedChannel}`}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  if (!app) return;
+                  if (matchedChannel === 'updates') app.setRoute({ kind: 'updates' });
+                  else if (matchedChannel === 'rules') app.setRoute({ kind: 'rules' });
+                  else if (matchedChannel === 'staff' && app.isStaff) app.setRoute({ kind: 'staff', tool: 'staff-chat' });
+                  else app.setRoute({ kind: 'channel', channel: matchedChannel });
+                }}
+              >
+                {highlightQuery(cleanToken, query)}
+              </button>,
+            );
+            if (trailingDot) nodes.push(<Fragment key={`td-${keyCounter++}`}>{trailingDot}</Fragment>);
+          } else {
+            const selfLower = app?.account?.handle?.replace(/^@+/, '').toLowerCase();
+            const isSelf = Boolean(selfLower && selfLower === lower);
+            const matchedFriend = app?.friends.find((f) => (f.handle || '').toLowerCase() === lower);
+            const matchedMember = app?.members.find((m) => m.handle.toLowerCase() === lower);
+            nodes.push(
+              <button
+                key={`m-${keyCounter++}`}
+                type="button"
+                className={`opk-mention-pill is-user${isSelf ? ' is-self' : ''}`}
+                data-mention-kind="user"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  if (!app || lower === 'pakka') return;
+                  app.setProfilePopover({
+                    accountId: matchedFriend?.account_id || matchedMember?.account_id || tag,
+                    fallbackHandle: tag,
+                    fallbackAvatarUrl: matchedFriend?.avatar_url || matchedMember?.avatar_url || null,
+                    role: matchedMember?.role,
+                    status: matchedMember?.status || matchedFriend?.status,
+                    game: matchedMember?.game || matchedFriend?.title_name,
+                  });
+                }}
+              >
+                {highlightQuery(cleanToken, query)}
+              </button>,
+            );
+            if (trailingDot) nodes.push(<Fragment key={`td-${keyCounter++}`}>{trailingDot}</Fragment>);
+          }
+        }
+      }
     } else {
       nodes.push(<Fragment key={`f-${keyCounter++}`}>{highlightQuery(token, query)}</Fragment>);
     }
@@ -402,6 +486,10 @@ function splitFencedBlocks(input: string): TextSegment[] {
 
 export function FormattedText({ text, query }: { text: string; query?: string }) {
   const app = useOptionalApp();
+  const gameIndex = useMemo(
+    () => buildGameMentionIndex(app?.catalogue ?? []),
+    [app?.catalogue],
+  );
   const { blocks, links } = useMemo(() => {
     const foundLinks: URL[] = [];
     const segments = splitFencedBlocks(text || '');
@@ -458,7 +546,7 @@ export function FormattedText({ text, query }: { text: string; query?: string })
               }}
             >
               {quoteLines.map((ql, qi) => (
-                <div key={qi}>{renderInline(ql, query, foundLinks, app)}</div>
+                <div key={qi}>{renderInline(ql, query, foundLinks, app, gameIndex)}</div>
               ))}
             </blockquote>,
           );
@@ -478,7 +566,7 @@ export function FormattedText({ text, query }: { text: string; query?: string })
               style={{ margin: '4px 0', paddingLeft: 18, display: 'flex', flexDirection: 'column', gap: 2 }}
             >
               {items.map((item, ii) => (
-                <li key={ii}>{renderInline(item, query, foundLinks, app)}</li>
+                <li key={ii}>{renderInline(item, query, foundLinks, app, gameIndex)}</li>
               ))}
             </ul>,
           );
@@ -495,7 +583,7 @@ export function FormattedText({ text, query }: { text: string; query?: string })
               key={`h-${segIdx}-${i}`}
               style={{ fontSize: size, fontWeight: 650, margin: '6px 0 3px', color: 'var(--text-primary)' }}
             >
-              {renderInline(headingMatch[2], query, foundLinks, app)}
+              {renderInline(headingMatch[2], query, foundLinks, app, gameIndex)}
             </div>,
           );
           i++;
@@ -512,7 +600,7 @@ export function FormattedText({ text, query }: { text: string; query?: string })
 
         renderedBlocks.push(
           <div key={`p-${segIdx}-${i}`} style={{ whiteSpace: 'pre-wrap', wordBreak: 'break-word' }}>
-            {renderInline(line, query, foundLinks, app)}
+            {renderInline(line, query, foundLinks, app, gameIndex)}
           </div>,
         );
         i++;
@@ -520,7 +608,7 @@ export function FormattedText({ text, query }: { text: string; query?: string })
     });
 
     return { blocks: renderedBlocks, links: foundLinks.slice(0, 3) };
-  }, [app, query, text]);
+  }, [app, gameIndex, query, text]);
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>

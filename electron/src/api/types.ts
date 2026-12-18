@@ -274,8 +274,10 @@ export interface PrivateGroupHistory {
 
 export interface MentionItem {
   post: string;
-  source: 'dm' | 'group' | 'verse' | string;
+  source: 'dm' | 'group' | 'verse' | 'channel' | 'announcement' | string;
   author: string;
+  official?: boolean;
+  target?: string;
   name?: string;
   preview: string;
   spoiler?: boolean;
@@ -334,6 +336,8 @@ export interface CatalogueGame {
   kind: 'title';
   art_url: string;
   verse_url: string;
+  mention_tag?: string;
+  mention_aliases?: string[];
   status?: string;
   backend?: string;
   category?: string;

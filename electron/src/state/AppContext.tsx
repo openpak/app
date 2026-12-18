@@ -126,6 +126,8 @@ export interface AppContextValue {
   dmConversations: DmConversation[];
   groups: PrivateGroup[];
   mentions: MentionItem[];
+  mentionAlert: MentionItem | null;
+  dismissMentionAlert: () => void;
   members: CommunityMember[];
   presenceMode: PresenceMode;
   effectiveStatus: string;
@@ -214,6 +216,7 @@ export function AppProvider({
   const [dmConversations, setDmConversations] = useState<DmConversation[]>([]);
   const [groups, setGroups] = useState<PrivateGroup[]>([]);
   const [mentions, setMentions] = useState<MentionItem[]>([]);
+  const [mentionAlert, setMentionAlert] = useState<MentionItem | null>(null);
   const [members, setMembers] = useState<CommunityMember[]>([]);
 
   const [presenceMode, setPresenceMode] = useState<PresenceMode>('online');
@@ -253,10 +256,24 @@ export function AppProvider({
   prefsRef.current = prefs;
   const channelPrefsSeqRef = useRef(0);
   const prevUnreadRef = useRef(0);
+  const knownMentionPostsRef = useRef<Set<string> | null>(null);
+  const mentionAlertTimerRef = useRef<number | null>(null);
+  const routeRef = useRef<AppRoute>(route);
+  routeRef.current = route;
+
+  const dismissMentionAlert = useCallback(() => {
+    if (mentionAlertTimerRef.current !== null) {
+      window.clearTimeout(mentionAlertTimerRef.current);
+      mentionAlertTimerRef.current = null;
+    }
+    setMentionAlert(null);
+  }, []);
 
   const handleUnauthorized = useCallback(() => {
     liveRef.current?.stop();
     channelPrefsSeqRef.current += 1;
+    knownMentionPostsRef.current = null;
+    dismissMentionAlert();
     accountRef.current = null;
     prefsRef.current = { ...prefsRef.current, subscribedGames: [], subscribedPlatforms: [] };
     setPrefs((prev) => ({ ...prev, subscribedGames: [], subscribedPlatforms: [] }));
@@ -408,7 +425,41 @@ export function AppProvider({
   const refreshMentions = useCallback(async () => {
     try {
       const res = await client.getMentions({ private: true });
-      setMentions(res.mentions ?? []);
+      const list = res.mentions ?? [];
+      setMentions(list);
+      const known = knownMentionPostsRef.current;
+      if (known === null) {
+        knownMentionPostsRef.current = new Set(list.map((m) => m.post));
+        return;
+      }
+      const fresh = list.find((m) => !m.seen && !known.has(m.post));
+      for (const m of list) known.add(m.post);
+      if (
+        fresh &&
+        accountRef.current &&
+        prefsRef.current.desktopNotifications &&
+        presenceModeRef.current !== 'dnd'
+      ) {
+        const cleanAuthor = fresh.author.startsWith('@') ? fresh.author : `@${fresh.author}`;
+        const actionLabel = fresh.target ? `tagged ${fresh.target}` : 'mentioned you';
+        const whereLabel = fresh.name ? ` in ${fresh.name}` : '';
+        const title = `${cleanAuthor} ${actionLabel}${whereLabel}`;
+        const body = fresh.spoiler
+          ? 'Open Mentions to reveal spoiler preview'
+          : (fresh.preview || '').slice(0, 140);
+        if (document.hidden) {
+          void platformBridge.notify(title, body);
+        } else if (routeRef.current.kind !== 'mentions') {
+          setMentionAlert(fresh);
+          if (mentionAlertTimerRef.current !== null) {
+            window.clearTimeout(mentionAlertTimerRef.current);
+          }
+          mentionAlertTimerRef.current = window.setTimeout(() => {
+            setMentionAlert(null);
+            mentionAlertTimerRef.current = null;
+          }, 6500);
+        }
+      }
     } catch {
       // ignore
     }
@@ -866,6 +917,8 @@ export function AppProvider({
   const signOut = useCallback(async () => {
     liveRef.current?.stop();
     channelPrefsSeqRef.current += 1;
+    knownMentionPostsRef.current = null;
+    dismissMentionAlert();
     accountRef.current = null;
     prefsRef.current = { ...prefsRef.current, subscribedGames: [], subscribedPlatforms: [] };
     setPrefs((prev) => ({ ...prev, subscribedGames: [], subscribedPlatforms: [] }));
@@ -983,6 +1036,8 @@ export function AppProvider({
     dmConversations,
     groups,
     mentions,
+    mentionAlert,
+    dismissMentionAlert,
     members,
     presenceMode,
     effectiveStatus,

@@ -32,13 +32,18 @@ import {
 import { useApp } from '../state/AppContext';
 import { useVoice } from '../state/VoiceContext';
 import { platformBridge } from '../platform/bridge';
-import { OpenPakMark, PLATFORM_CATALOGUE } from './BrandIcons';
+import { OpenPakMark, PLATFORM_CATALOGUE, PakkaBadge } from './BrandIcons';
 import { Sidebar } from './Sidebar';
 import { MembersSidebar } from './MembersSidebar';
 import { ProfilePopover } from './ProfilePopover';
 import { QuickSwitcher } from './QuickSwitcher';
 import { CataloguePicker } from './CataloguePicker';
 import { PreferencesModal } from './PreferencesModal';
+import {
+  buildGameMentionIndex,
+  formatMentionTargetLabel,
+  resolveMentionDestination,
+} from '../utils/mentions';
 
 export function AppShell({ children }: { children: ReactNode }) {
   const {
@@ -55,7 +60,11 @@ export function AppShell({ children }: { children: ReactNode }) {
     dmConversations,
     groups,
     mentionUnreadTotal,
+    mentionAlert,
+    dismissMentionAlert,
+    refreshMentions,
     dmUnreadTotal,
+    isStaff,
     mobileDrawerOpen,
     setMobileDrawerOpen,
     setPreferencesOpen,
@@ -553,6 +562,74 @@ export function AppShell({ children }: { children: ReactNode }) {
       <QuickSwitcher />
       <CataloguePicker />
       <PreferencesModal />
+      {mentionAlert && (() => {
+        const dest = resolveMentionDestination(mentionAlert, catalogue, isStaff);
+        const gameIndex = buildGameMentionIndex(catalogue);
+        const targetBadge = formatMentionTargetLabel(mentionAlert.target, gameIndex);
+        const cleanAuthor = mentionAlert.author.startsWith('@')
+          ? mentionAlert.author
+          : `@${mentionAlert.author}`;
+        const isPakka =
+          Boolean(mentionAlert.official) || cleanAuthor.toLowerCase() === '@pakka';
+        return (
+          <div className="app-mention-toast" role="status" aria-live="polite" aria-label="New mention">
+            <div className="app-mention-toast-head">
+              <AtSign size={14} style={{ color: 'var(--teal)', flexShrink: 0 }} />
+              <strong className="truncate">{cleanAuthor}</strong>
+              {isPakka && <PakkaBadge />}
+              {targetBadge && (
+                <span className={`msg-mention-target-badge${targetBadge.isEveryone ? ' is-everyone' : ''}`}>
+                  {targetBadge.text}
+                </span>
+              )}
+              <span style={{ color: 'var(--text-faint)', marginLeft: 'auto', fontSize: 11 }}>
+                {dest.label}
+              </span>
+              <button
+                type="button"
+                className="icon-btn"
+                style={{ width: 20, height: 20 }}
+                aria-label="Dismiss alert"
+                onClick={dismissMentionAlert}
+              >
+                <X size={12} />
+              </button>
+            </div>
+            <div className="app-mention-toast-preview">
+              {mentionAlert.spoiler
+                ? 'Spoiler content — open Mentions to reveal'
+                : mentionAlert.preview || 'New mention'}
+            </div>
+            <div className="app-mention-toast-actions">
+              <button
+                type="button"
+                className="btn btn-primary btn-sm"
+                onClick={() => {
+                  const postId = mentionAlert.post;
+                  dismissMentionAlert();
+                  setRoute(dest.route);
+                  void client
+                    .markMentionsRead([postId])
+                    .then(() => refreshMentions())
+                    .catch(() => {});
+                }}
+              >
+                Open {dest.label}
+              </button>
+              <button
+                type="button"
+                className="btn btn-sm"
+                onClick={() => {
+                  dismissMentionAlert();
+                  setRoute({ kind: 'mentions' });
+                }}
+              >
+                Inbox
+              </button>
+            </div>
+          </div>
+        );
+      })()}
     </div>
   );
 }

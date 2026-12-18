@@ -55,12 +55,20 @@ import {
 } from 'lucide-react';
 import { useApp } from '../state/AppContext';
 import { PakkaBadge, PLATFORM_CATALOGUE, UserAvatar } from '../components/BrandIcons';
+import { MentionAutocomplete } from '../components/MentionAutocomplete';
 import {
   EmojiPicker,
   FormattedText,
   applyFormattingShortcut,
 } from '../components/RichMessage';
 import { platformBridge } from '../platform/bridge';
+import {
+  buildMentionCandidates,
+  detectMentionQuery,
+  replaceMentionRange,
+  type ExtraMentionUser,
+  type MentionCandidate,
+} from '../utils/mentions';
 import type {
   CalendarEvent,
   CommunityAnnouncement,
@@ -464,9 +472,11 @@ export function ChannelView({ channelName }: ChannelViewProps) {
     client,
     account,
     channels,
+    catalogue,
     members,
     friends,
     prefs,
+    isStaff,
     setProfilePopover,
     refreshCommunity,
     clearChannelUnread,
@@ -565,6 +575,9 @@ export function ChannelView({ channelName }: ChannelViewProps) {
 
   // Composer state
   const [draft, setDraft] = useState('');
+  const [composerCursor, setComposerCursor] = useState(0);
+  const [mentionIdx, setMentionIdx] = useState(0);
+  const [mentionDismissedAt, setMentionDismissedAt] = useState<number | null>(null);
   const [replyTo, setReplyTo] = useState<{ id: number; author: string; preview: string } | null>(
     null,
   );
@@ -602,6 +615,9 @@ export function ChannelView({ channelName }: ChannelViewProps) {
     setVerseSpoiler(false);
     setVerseFile(null);
     setDraft('');
+    setComposerCursor(0);
+    setMentionIdx(0);
+    setMentionDismissedAt(null);
     setReplyTo(null);
     setAttachment(null);
     setSendError(null);
@@ -877,6 +893,54 @@ export function ChannelView({ channelName }: ChannelViewProps) {
     return list;
   }, [verseFeed, verseSort, verseThread]);
 
+  const channelExtraHandles = useMemo<ExtraMentionUser[]>(() => {
+    const list: ExtraMentionUser[] = [];
+    for (const p of versePostsOrdered) {
+      const clean = String(p.author || '').trim().replace(/^@+/, '');
+      if (clean && !p.official) list.push({ handle: clean, avatarUrl: p.avatar });
+    }
+    for (const p of posts) {
+      const clean = String(p.handle || '').trim().replace(/^@+/, '');
+      if (clean && !p.official) list.push({ handle: clean, avatarUrl: p.avatar_url });
+    }
+    return list;
+  }, [posts, versePostsOrdered]);
+
+  const mentionMatch = useMemo(() => detectMentionQuery(draft, composerCursor), [composerCursor, draft]);
+  const mentionSuggestions = useMemo(() => {
+    if (!mentionMatch || mentionMatch.start === mentionDismissedAt) return [];
+    return buildMentionCandidates({
+      query: mentionMatch.query,
+      isStaff,
+      allowBroadcast: true,
+      selfHandle: account?.handle,
+      members,
+      friends,
+      extraHandles: channelExtraHandles,
+      catalogue,
+      channels,
+    });
+  }, [account?.handle, catalogue, channelExtraHandles, channels, friends, isStaff, members, mentionDismissedAt, mentionMatch]);
+
+  const applyMention = (candidate: MentionCandidate) => {
+    if (!mentionMatch) return;
+    const { nextText, nextCursor } = replaceMentionRange(
+      draft,
+      mentionMatch.start,
+      mentionMatch.end,
+      candidate.tag,
+    );
+    setDraft(nextText);
+    setComposerCursor(nextCursor);
+    setMentionIdx(0);
+    setMentionDismissedAt(null);
+    nonceRef.current = null;
+    requestAnimationFrame(() => {
+      composerRef.current?.focus();
+      composerRef.current?.setSelectionRange(nextCursor, nextCursor);
+    });
+  };
+
   // Active & upcoming events for matching game/platform channel (never Updates — events live in Calendar)
   const activeEvents = useMemo<CalendarEvent[]>(() => {
     if (isUpdates || isRules) return [];
@@ -1142,6 +1206,29 @@ export function ChannelView({ channelName }: ChannelViewProps) {
   };
 
   const handleComposerKeyDown = (e: KeyboardEvent<HTMLTextAreaElement>) => {
+    if (mentionSuggestions.length > 0 && mentionMatch) {
+      if (e.key === 'ArrowDown') {
+        e.preventDefault();
+        setMentionIdx((i) => (i + 1) % mentionSuggestions.length);
+        return;
+      }
+      if (e.key === 'ArrowUp') {
+        e.preventDefault();
+        setMentionIdx((i) => (i - 1 + mentionSuggestions.length) % mentionSuggestions.length);
+        return;
+      }
+      if (e.key === 'Tab' || (e.key === 'Enter' && !e.shiftKey && !e.ctrlKey && !e.metaKey)) {
+        e.preventDefault();
+        applyMention(mentionSuggestions[mentionIdx % mentionSuggestions.length]);
+        return;
+      }
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        e.stopPropagation();
+        setMentionDismissedAt(mentionMatch.start);
+        return;
+      }
+    }
     if ((e.ctrlKey || e.metaKey) && composerRef.current) {
       const handled = applyFormattingShortcut(
         composerRef.current,
@@ -2602,6 +2689,11 @@ export function ChannelView({ channelName }: ChannelViewProps) {
       {/* Composer (strictly omitted for updates, rules, and read-only channels) */}
       {showComposer && (
         <div className="msg-composer-wrap">
+          <MentionAutocomplete
+            items={mentionSuggestions}
+            selectedIndex={mentionIdx}
+            onSelect={applyMention}
+          />
           {sendError && (
             <div
               className="msg-composer-meta-row"
@@ -2682,7 +2774,16 @@ export function ChannelView({ channelName }: ChannelViewProps) {
               value={draft}
               onChange={(e) => {
                 setDraft(e.target.value);
+                setComposerCursor(e.target.selectionStart ?? e.target.value.length);
+                setMentionIdx(0);
+                setMentionDismissedAt(null);
                 nonceRef.current = null;
+              }}
+              onClick={(e) => {
+                setComposerCursor(e.currentTarget.selectionStart ?? draft.length);
+              }}
+              onKeyUp={(e) => {
+                setComposerCursor(e.currentTarget.selectionStart ?? draft.length);
               }}
               onKeyDown={handleComposerKeyDown}
               onPaste={handlePaste}

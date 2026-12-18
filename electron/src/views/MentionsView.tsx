@@ -6,14 +6,21 @@ import {
   Eye,
   Gamepad2,
   Hash,
+  Megaphone,
   MessageSquare,
   RefreshCw,
+  ScrollText,
   Users,
 } from 'lucide-react';
 import { useApp } from '../state/AppContext';
-import { UserAvatar } from '../components/BrandIcons';
+import { PakkaBadge, UserAvatar } from '../components/BrandIcons';
 import { FormattedText } from '../components/RichMessage';
 import type { MentionItem } from '../api/types';
+import {
+  buildGameMentionIndex,
+  formatMentionTargetLabel,
+  resolveMentionDestination,
+} from '../utils/mentions';
 import './messaging.css';
 
 function formatRelativeTime(raw?: string): string {
@@ -39,11 +46,14 @@ export function MentionsView() {
     catalogue,
     members,
     friends,
+    isStaff,
     setRoute,
     setProfilePopover,
     refreshMentions,
     subscribeLive,
   } = useApp();
+
+  const gameIndex = useMemo(() => buildGameMentionIndex(catalogue), [catalogue]);
 
   const [filter, setFilter] = useState<'all' | 'unread'>('all');
   const [items, setItems] = useState<MentionItem[]>([]);
@@ -115,53 +125,25 @@ export function MentionsView() {
   };
 
   const resolveDestination = (m: MentionItem) => {
-    if (m.source === 'dm' && m.peer) {
-      return {
-        label: m.name ? `DM · ${m.name}` : 'Direct Message',
-        icon: <MessageSquare size={11} />,
-        navigate: () => setRoute({ kind: 'dms', peer: m.peer }),
-      };
-    }
-    if (m.source === 'group' && m.room) {
-      return {
-        label: m.name || 'Private Group',
-        icon: <Users size={11} />,
-        navigate: () => setRoute({ kind: 'dms', groupId: m.room }),
-      };
-    }
-    if (typeof m.game === 'number' && m.game > 0) {
-      const game = catalogue.find((g) => g.id === m.game);
-      return {
-        label: m.name || game?.name || `Game #${m.game}`,
-        icon: <Gamepad2 size={11} />,
-        navigate: () => setRoute({ kind: 'game', gameId: m.game! }),
-      };
-    }
-    if (m.channel === 'updates') {
-      return {
-        label: '#updates',
-        icon: <Hash size={11} />,
-        navigate: () => setRoute({ kind: 'updates' }),
-      };
-    }
-    if (m.channel === 'rules') {
-      return {
-        label: '#rules',
-        icon: <Hash size={11} />,
-        navigate: () => setRoute({ kind: 'rules' }),
-      };
-    }
-    if (m.channel) {
-      return {
-        label: `#${m.channel}`,
-        icon: <Hash size={11} />,
-        navigate: () => setRoute({ kind: 'channel', channel: m.channel! }),
-      };
-    }
+    const dest = resolveMentionDestination(m, catalogue, isStaff);
+    const icon =
+      dest.kind === 'dm' ? (
+        <MessageSquare size={11} />
+      ) : dest.kind === 'group' ? (
+        <Users size={11} />
+      ) : dest.kind === 'game' ? (
+        <Gamepad2 size={11} />
+      ) : dest.kind === 'updates' ? (
+        <Megaphone size={11} />
+      ) : dest.kind === 'rules' ? (
+        <ScrollText size={11} />
+      ) : (
+        <Hash size={11} />
+      );
     return {
-      label: m.name || 'Community',
-      icon: <AtSign size={11} />,
-      navigate: () => setRoute({ kind: 'updates' }),
+      label: dest.label,
+      icon,
+      navigate: () => setRoute(dest.route),
     };
   };
 
@@ -261,6 +243,10 @@ export function MentionsView() {
             {items.map((item) => {
               const dest = resolveDestination(item);
               const authorLabel = formatHandle(item.author);
+              const isPakka = Boolean(
+                item.official || authorLabel.toLowerCase() === '@pakka',
+              );
+              const targetBadge = formatMentionTargetLabel(item.target, gameIndex);
               const isHiddenSpoiler = Boolean(item.spoiler) && !revealedSpoilers.has(item.post);
 
               return (
@@ -287,11 +273,11 @@ export function MentionsView() {
                     className="msg-avatar-btn"
                     onClick={(e) => {
                       e.stopPropagation();
-                      openAuthorProfile(item.author);
+                      if (!isPakka) openAuthorProfile(item.author);
                     }}
-                    aria-label={`View profile for ${authorLabel}`}
+                    aria-label={isPakka ? 'Pakka' : `View profile for ${authorLabel}`}
                   >
-                    <UserAvatar label={authorLabel} size={30} />
+                    <UserAvatar label={isPakka ? 'Pakka' : authorLabel} size={30} isPakka={isPakka} />
                   </button>
 
                   <div className="msg-mention-body">
@@ -301,11 +287,19 @@ export function MentionsView() {
                         className="msg-author"
                         onClick={(e) => {
                           e.stopPropagation();
-                          openAuthorProfile(item.author);
+                          if (!isPakka) openAuthorProfile(item.author);
                         }}
                       >
-                        {authorLabel}
+                        {isPakka ? 'Pakka' : authorLabel}
                       </button>
+                      {isPakka && <PakkaBadge />}
+                      {targetBadge && (
+                        <span
+                          className={`msg-mention-target-badge${targetBadge.isEveryone ? ' is-everyone' : ''}`}
+                        >
+                          {targetBadge.text}
+                        </span>
+                      )}
                       <span className="msg-mention-source">
                         {dest.icon}
                         {dest.label}

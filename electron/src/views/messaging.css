@@ -1302,10 +1302,84 @@
   color: var(--teal);
 }
 
+.msg-autocomplete-leading {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  flex-shrink: 0;
+}
+
+.msg-autocomplete-label {
+  font-weight: 600;
+  color: var(--text-primary);
+  flex-shrink: 0;
+}
+
+.msg-autocomplete-item.is-selected .msg-autocomplete-label,
+.msg-autocomplete-item:hover .msg-autocomplete-label {
+  color: var(--teal);
+}
+
 .msg-autocomplete-sub {
   margin-left: auto;
   font-size: 11px;
   color: var(--text-faint);
+  min-width: 0;
+  max-width: 150px;
+}
+
+.msg-autocomplete-badge {
+  font-size: 10px;
+  font-weight: 600;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: var(--bg-raised);
+  border: 1px solid var(--border-subtle);
+  color: var(--text-muted);
+  flex-shrink: 0;
+}
+
+/* ── Inline Mention Pills ────────────────────────────────────────────────── */
+
+.opk-mention-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 0 5px;
+  border-radius: var(--radius-xs);
+  background: var(--teal-soft);
+  color: var(--teal);
+  font-weight: 600;
+  line-height: 1.38;
+  border: 1px solid transparent;
+  vertical-align: baseline;
+  font-size: inherit;
+}
+
+button.opk-mention-pill {
+  cursor: pointer;
+}
+
+button.opk-mention-pill:hover {
+  border-color: var(--teal-border);
+  text-decoration: underline;
+}
+
+.opk-mention-pill.is-self {
+  background: color-mix(in srgb, var(--teal) 24%, transparent);
+  border-color: var(--teal-border);
+}
+
+.opk-mention-pill.is-everyone {
+  background: var(--warn-soft);
+  color: var(--warn);
+  border-color: rgb(251 191 36 / 32%);
+}
+
+.opk-mention-pill.is-game,
+.opk-mention-pill.is-channel {
+  background: color-mix(in srgb, var(--teal) 14%, var(--bg-raised));
 }
 
 /* ── Channel Special Cards (Updates / Rules / Events / OpenVerse) ────────── */
@@ -1643,6 +1717,25 @@
   color: var(--text-primary);
   line-height: 1.44;
   word-break: break-word;
+}
+
+.msg-mention-target-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 1px 6px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 600;
+  background: var(--teal-soft);
+  color: var(--teal);
+  border: 1px solid var(--teal-border);
+}
+
+.msg-mention-target-badge.is-everyone {
+  background: var(--warn-soft);
+  color: var(--warn);
+  border-color: rgb(251 191 36 / 32%);
 }
 
 /* ── Responsive Narrow Window Support ────────────────────────────────────── */

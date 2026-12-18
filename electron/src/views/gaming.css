@@ -1411,6 +1411,7 @@
   border-top: 1px solid var(--border-subtle);
   background: var(--bg-panel);
   flex-shrink: 0;
+  position: relative;
 }
 
 .gm-mention-hints {

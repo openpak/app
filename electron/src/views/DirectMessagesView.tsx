@@ -51,12 +51,19 @@ import {
 import { useApp } from '../state/AppContext';
 import { useVoice } from '../state/VoiceContext';
 import { UserAvatar } from '../components/BrandIcons';
+import { MentionAutocomplete } from '../components/MentionAutocomplete';
 import {
   EMOJI_SHORTCODES,
   EmojiPicker,
   FormattedText,
   applyFormattingShortcut,
 } from '../components/RichMessage';
+import {
+  buildMentionCandidates,
+  detectMentionQuery,
+  replaceMentionRange,
+  type MentionCandidate,
+} from '../utils/mentions';
 import type {
   DirectMessage,
   PrivateGroup,
@@ -1075,7 +1082,7 @@ export function DirectMessagesView({ initialPeer, initialGroupId }: DirectMessag
     focusMessageById(activeSearchMatches[next].id);
   };
 
-  // Participants for @mention autocomplete
+  // Participants for @mention autocomplete (scoped strictly to this conversation)
   const participants = useMemo(() => {
     const ids = new Set<string>();
     if (active?.kind === 'dm') {
@@ -1086,41 +1093,55 @@ export function DirectMessagesView({ initialPeer, initialGroupId }: DirectMessag
     if (account?.account_id) ids.delete(account.account_id);
     return Array.from(ids).map((id) => {
       const u = lookupUser(id);
-      return { id, handle: u.handle.replace(/^@+/, ''), displayName: u.displayName || '' };
+      return {
+        id,
+        handle: u.handle.replace(/^@+/, ''),
+        displayName: u.displayName || '',
+        avatarUrl: u.avatarUrl,
+        status: u.status,
+      };
     });
   }, [account?.account_id, active, groupHistory, lookupUser]);
 
+  const [composerCursor, setComposerCursor] = useState(0);
+  const [mentionDismissedAt, setMentionDismissedAt] = useState<number | null>(null);
+
   // Autocomplete detection for @mention and :shortcode at cursor
   const autocomplete = useMemo<{
+    kind: 'mention' | 'emoji';
     start: number;
     end: number;
-    items: AutocompleteCandidate[];
+    mentionItems: MentionCandidate[];
+    emojiItems: AutocompleteCandidate[];
   } | null>(() => {
-    const el = composerRef.current;
-    const cursor = el?.selectionStart ?? draft.length;
-    const before = draft.slice(0, cursor);
-
-    const mentionMatch = /(^|\s)@([a-zA-Z0-9_.-]{0,30})$/.exec(before);
-    if (mentionMatch) {
-      const q = mentionMatch[2].toLowerCase();
-      const start = cursor - mentionMatch[2].length - 1;
-      const items: AutocompleteCandidate[] = participants
-        .filter((p) => !q || p.handle.toLowerCase().includes(q) || p.displayName.toLowerCase().includes(q))
-        .slice(0, 6)
-        .map((p) => ({
+    const mentionQuery = detectMentionQuery(draft, composerCursor);
+    if (mentionQuery && mentionQuery.start !== mentionDismissedAt) {
+      const mentionItems = buildMentionCandidates({
+        query: mentionQuery.query,
+        isStaff: false,
+        allowBroadcast: false,
+        selfHandle: account?.handle,
+        extraHandles: participants,
+        limit: 6,
+      });
+      if (mentionItems.length > 0) {
+        return {
           kind: 'mention',
-          label: `@${p.handle}`,
-          sub: p.displayName,
-          insert: `@${p.handle} `,
-        }));
-      return items.length > 0 ? { start, end: cursor, items } : null;
+          start: mentionQuery.start,
+          end: mentionQuery.end,
+          mentionItems,
+          emojiItems: [],
+        };
+      }
     }
 
+    const cursor = Math.max(0, Math.min(composerCursor, draft.length));
+    const before = draft.slice(0, cursor);
     const emojiMatch = /(^|\s):([a-zA-Z0-9_]{2,24})$/.exec(before);
     if (emojiMatch) {
       const q = emojiMatch[2].toLowerCase();
       const start = cursor - emojiMatch[2].length - 1;
-      const items: AutocompleteCandidate[] = EMOJI_SHORTCODES.filter(
+      const emojiItems: AutocompleteCandidate[] = EMOJI_SHORTCODES.filter(
         (e) => e.code.includes(q) || e.name.includes(q),
       )
         .slice(0, 7)
@@ -1130,11 +1151,13 @@ export function DirectMessagesView({ initialPeer, initialGroupId }: DirectMessag
           sub: e.name,
           insert: `${e.emoji} `,
         }));
-      return items.length > 0 ? { start, end: cursor, items } : null;
+      return emojiItems.length > 0
+        ? { kind: 'emoji', start, end: cursor, mentionItems: [], emojiItems }
+        : null;
     }
 
     return null;
-  }, [draft, participants]);
+  }, [account?.handle, composerCursor, draft, mentionDismissedAt, participants]);
 
   const applyAutocomplete = (item: AutocompleteCandidate) => {
     if (!autocomplete) return;
@@ -1142,9 +1165,28 @@ export function DirectMessagesView({ initialPeer, initialGroupId }: DirectMessag
     updateDraft(next);
     setAutocompleteIdx(0);
     const caret = autocomplete.start + item.insert.length;
+    setComposerCursor(caret);
     requestAnimationFrame(() => {
       composerRef.current?.focus();
       composerRef.current?.setSelectionRange(caret, caret);
+    });
+  };
+
+  const applyMentionCandidate = (candidate: MentionCandidate) => {
+    if (!autocomplete) return;
+    const { nextText, nextCursor } = replaceMentionRange(
+      draft,
+      autocomplete.start,
+      autocomplete.end,
+      candidate.tag,
+    );
+    updateDraft(nextText);
+    setAutocompleteIdx(0);
+    setMentionDismissedAt(null);
+    setComposerCursor(nextCursor);
+    requestAnimationFrame(() => {
+      composerRef.current?.focus();
+      composerRef.current?.setSelectionRange(nextCursor, nextCursor);
     });
   };
 
@@ -1265,20 +1307,34 @@ export function DirectMessagesView({ initialPeer, initialGroupId }: DirectMessag
   };
 
   const handleComposerKeyDown = (e: KeyboardEvent<HTMLTextAreaElement>) => {
-    if (autocomplete && autocomplete.items.length > 0) {
+    const activeItems =
+      autocomplete?.kind === 'mention'
+        ? autocomplete.mentionItems
+        : autocomplete?.emojiItems ?? [];
+    if (autocomplete && activeItems.length > 0) {
       if (e.key === 'ArrowDown') {
         e.preventDefault();
-        setAutocompleteIdx((i) => (i + 1) % autocomplete.items.length);
+        setAutocompleteIdx((i) => (i + 1) % activeItems.length);
         return;
       }
       if (e.key === 'ArrowUp') {
         e.preventDefault();
-        setAutocompleteIdx((i) => (i - 1 + autocomplete.items.length) % autocomplete.items.length);
+        setAutocompleteIdx((i) => (i - 1 + activeItems.length) % activeItems.length);
         return;
       }
-      if (e.key === 'Tab' || e.key === 'Enter') {
+      if (e.key === 'Tab' || (e.key === 'Enter' && !e.shiftKey && !e.ctrlKey && !e.metaKey)) {
         e.preventDefault();
-        applyAutocomplete(autocomplete.items[autocompleteIdx % autocomplete.items.length]);
+        if (autocomplete.kind === 'mention') {
+          applyMentionCandidate(autocomplete.mentionItems[autocompleteIdx % activeItems.length]);
+        } else {
+          applyAutocomplete(autocomplete.emojiItems[autocompleteIdx % activeItems.length]);
+        }
+        return;
+      }
+      if (e.key === 'Escape' && autocomplete.kind === 'mention') {
+        e.preventDefault();
+        e.stopPropagation();
+        setMentionDismissedAt(autocomplete.start);
         return;
       }
     }
@@ -2501,15 +2557,23 @@ export function DirectMessagesView({ initialPeer, initialGroupId }: DirectMessag
 
             {/* Composer */}
             <div className="msg-composer-wrap">
-              {autocomplete && autocomplete.items.length > 0 && (
-                <div className="msg-autocomplete" role="listbox" aria-label="Suggestions">
-                  {autocomplete.items.map((item, idx) => (
+              {autocomplete?.kind === 'mention' && (
+                <MentionAutocomplete
+                  items={autocomplete.mentionItems}
+                  selectedIndex={autocompleteIdx}
+                  onSelect={applyMentionCandidate}
+                />
+              )}
+
+              {autocomplete?.kind === 'emoji' && autocomplete.emojiItems.length > 0 && (
+                <div className="msg-autocomplete" role="listbox" aria-label="Emoji suggestions">
+                  {autocomplete.emojiItems.map((item, idx) => (
                     <button
                       key={`${item.kind}-${item.label}`}
                       type="button"
                       role="option"
-                      aria-selected={idx === autocompleteIdx % autocomplete.items.length}
-                      className={`msg-autocomplete-item ${idx === autocompleteIdx % autocomplete.items.length ? 'is-selected' : ''}`}
+                      aria-selected={idx === autocompleteIdx % autocomplete.emojiItems.length}
+                      className={`msg-autocomplete-item ${idx === autocompleteIdx % autocomplete.emojiItems.length ? 'is-selected' : ''}`}
                       onMouseDown={(e) => {
                         e.preventDefault();
                         applyAutocomplete(item);
@@ -2599,8 +2663,16 @@ export function DirectMessagesView({ initialPeer, initialGroupId }: DirectMessag
                   value={draft}
                   onChange={(e) => {
                     updateDraft(e.target.value);
+                    setComposerCursor(e.target.selectionStart ?? e.target.value.length);
                     setAutocompleteIdx(0);
+                    setMentionDismissedAt(null);
                     maybeSendTyping();
+                  }}
+                  onClick={(e) => {
+                    setComposerCursor(e.currentTarget.selectionStart ?? draft.length);
+                  }}
+                  onKeyUp={(e) => {
+                    setComposerCursor(e.currentTarget.selectionStart ?? draft.length);
                   }}
                   onKeyDown={handleComposerKeyDown}
                   onPaste={handlePaste}

@@ -39,8 +39,16 @@ import {
 import type { GameReportOption, VerseFeed, VersePost } from '../api/types';
 import { GameArt, PakkaBadge, UserAvatar } from '../components/BrandIcons';
 import { GameHeroCard } from '../components/GameDetailCard';
+import { MentionAutocomplete } from '../components/MentionAutocomplete';
 import { EmojiPicker, FormattedText } from '../components/RichMessage';
 import { useApp } from '../state/AppContext';
+import {
+  buildMentionCandidates,
+  detectMentionQuery,
+  replaceMentionRange,
+  type ExtraMentionUser,
+  type MentionCandidate,
+} from '../utils/mentions';
 import './gaming.css';
 
 const VERSE_ORIGIN = 'https://verse.openpak.org';
@@ -200,14 +208,17 @@ function InlineMedia({
 export function OpenVerseView({ gameId }: { gameId: number }) {
   const {
     client,
+    account,
     booting,
     catalogue,
+    channels,
     prefs,
     gameUnreads,
     clearGameUnread,
     refreshCommunity,
     friends,
     members,
+    isStaff,
     toggleSubscribedGame,
     setProfilePopover,
     setRoute,
@@ -257,6 +268,9 @@ export function OpenVerseView({ gameId }: { gameId: number }) {
   // Composer state
   const draftKey = `game:${gameId}:${threadId ?? 'root'}`;
   const [draft, setDraft] = useState(() => sessionDrafts.get(draftKey)?.text ?? '');
+  const [composerCursor, setComposerCursor] = useState(0);
+  const [mentionIdx, setMentionIdx] = useState(0);
+  const [mentionDismissedAt, setMentionDismissedAt] = useState<number | null>(null);
   const [spoiler, setSpoiler] = useState(() => sessionDrafts.get(draftKey)?.spoiler ?? false);
   const [pickedFile, setPickedFile] = useState<File | null>(null);
   const [sending, setSending] = useState(false);
@@ -273,7 +287,11 @@ export function OpenVerseView({ gameId }: { gameId: number }) {
   // Sync draft when switching game or thread
   useEffect(() => {
     const saved = sessionDrafts.get(draftKey);
-    setDraft(saved?.text ?? '');
+    const nextText = saved?.text ?? '';
+    setDraft(nextText);
+    setComposerCursor(nextText.length);
+    setMentionIdx(0);
+    setMentionDismissedAt(null);
     setSpoiler(saved?.spoiler ?? false);
     setPickedFile(null);
     setComposerError(null);
@@ -522,39 +540,48 @@ export function OpenVerseView({ gameId }: { gameId: number }) {
   }, [feed]);
 
   // Visible author handles for @mention hints
-  const visibleAuthors = useMemo(() => {
-    const seen = new Set<string>();
-    const list: string[] = [];
+  const extraHandles = useMemo<ExtraMentionUser[]>(() => {
+    const list: ExtraMentionUser[] = [];
     for (const p of posts) {
       const clean = String(p.author || '').trim().replace(/^@+/, '');
-      if (!clean || p.official || seen.has(clean.toLowerCase())) continue;
-      seen.add(clean.toLowerCase());
-      list.push(clean);
+      if (!clean || p.official) continue;
+      list.push({ handle: clean, avatarUrl: p.avatar });
     }
     return list;
   }, [posts]);
 
-  const activeMentionToken = useMemo(() => {
-    const m = draft.match(/(?:^|\s)@([a-zA-Z0-9_.-]*)$/);
-    return m ? m[1].toLowerCase() : null;
-  }, [draft]);
-
+  const mentionMatch = useMemo(() => detectMentionQuery(draft, composerCursor), [composerCursor, draft]);
   const mentionSuggestions = useMemo(() => {
-    if (activeMentionToken === null) return [];
-    return visibleAuthors
-      .filter((h) => h.toLowerCase().startsWith(activeMentionToken))
-      .slice(0, 6);
-  }, [activeMentionToken, visibleAuthors]);
-
-  const insertMention = (handle: string) => {
-    setDraft((prev) => {
-      if (/(?:^|\s)@[a-zA-Z0-9_.-]*$/.test(prev)) {
-        return prev.replace(/@[a-zA-Z0-9_.-]*$/, `@${handle} `);
-      }
-      const sep = prev.length > 0 && !/\s$/.test(prev) ? ' ' : '';
-      return `${prev}${sep}@${handle} `;
+    if (!mentionMatch || mentionMatch.start === mentionDismissedAt) return [];
+    return buildMentionCandidates({
+      query: mentionMatch.query,
+      isStaff,
+      allowBroadcast: true,
+      selfHandle: account?.handle,
+      members,
+      friends,
+      extraHandles,
+      catalogue,
+      channels,
     });
-    composerRef.current?.focus();
+  }, [account?.handle, catalogue, channels, extraHandles, friends, isStaff, members, mentionDismissedAt, mentionMatch]);
+
+  const applyMention = (candidate: MentionCandidate) => {
+    if (!mentionMatch) return;
+    const { nextText, nextCursor } = replaceMentionRange(
+      draft,
+      mentionMatch.start,
+      mentionMatch.end,
+      candidate.tag,
+    );
+    setDraft(nextText);
+    setComposerCursor(nextCursor);
+    setMentionIdx(0);
+    setMentionDismissedAt(null);
+    requestAnimationFrame(() => {
+      composerRef.current?.focus();
+      composerRef.current?.setSelectionRange(nextCursor, nextCursor);
+    });
   };
 
   // In-feed search matches (strictly skips unrevealed spoilers)
@@ -673,6 +700,29 @@ export function OpenVerseView({ gameId }: { gameId: number }) {
   };
 
   const handleComposerKeyDown = (e: KeyboardEvent<HTMLTextAreaElement>) => {
+    if (mentionSuggestions.length > 0 && mentionMatch) {
+      if (e.key === 'ArrowDown') {
+        e.preventDefault();
+        setMentionIdx((i) => (i + 1) % mentionSuggestions.length);
+        return;
+      }
+      if (e.key === 'ArrowUp') {
+        e.preventDefault();
+        setMentionIdx((i) => (i - 1 + mentionSuggestions.length) % mentionSuggestions.length);
+        return;
+      }
+      if (e.key === 'Tab' || (e.key === 'Enter' && !e.shiftKey && !e.ctrlKey && !e.metaKey)) {
+        e.preventDefault();
+        applyMention(mentionSuggestions[mentionIdx % mentionSuggestions.length]);
+        return;
+      }
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        e.stopPropagation();
+        setMentionDismissedAt(mentionMatch.start);
+        return;
+      }
+    }
     if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) {
       e.preventDefault();
       void handlePublish();
@@ -1476,21 +1526,11 @@ export function OpenVerseView({ gameId }: { gameId: number }) {
             </div>
           )}
 
-          {mentionSuggestions.length > 0 && (
-            <div className="gm-mention-hints" aria-label="Mention suggestions">
-              <span>Mention:</span>
-              {mentionSuggestions.map((handle) => (
-                <button
-                  key={handle}
-                  type="button"
-                  className="gm-mention-btn"
-                  onClick={() => insertMention(handle)}
-                >
-                  @{handle}
-                </button>
-              ))}
-            </div>
-          )}
+          <MentionAutocomplete
+            items={mentionSuggestions}
+            selectedIndex={mentionIdx}
+            onSelect={applyMention}
+          />
 
           {pickedFile && (
             <div className="gm-file-chip">
@@ -1521,7 +1561,16 @@ export function OpenVerseView({ gameId }: { gameId: number }) {
               value={draft}
               onChange={(e) => {
                 setDraft(e.target.value);
+                setComposerCursor(e.target.selectionStart ?? e.target.value.length);
+                setMentionIdx(0);
+                setMentionDismissedAt(null);
                 if (composerError) setComposerError(null);
+              }}
+              onClick={(e) => {
+                setComposerCursor(e.currentTarget.selectionStart ?? draft.length);
+              }}
+              onKeyUp={(e) => {
+                setComposerCursor(e.currentTarget.selectionStart ?? draft.length);
               }}
               onKeyDown={handleComposerKeyDown}
               placeholder={

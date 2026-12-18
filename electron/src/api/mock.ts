@@ -422,6 +422,8 @@ export class DemoOpenPakClient extends OpenPakClient {
       art_url: '/titles/icon/0100152000022000',
       verse_url: 'https://verse.openpak.org/communities/29',
       status: 'live',
+      mention_tag: 'mk8d',
+      mention_aliases: ['mario-kart-8-deluxe', 'mk8dx'],
     },
     {
       id: 42,
@@ -431,6 +433,8 @@ export class DemoOpenPakClient extends OpenPakClient {
       art_url: '/titles/icon/0100C2500FC20000',
       verse_url: 'https://verse.openpak.org/communities/42',
       status: 'live',
+      mention_tag: 's3',
+      mention_aliases: ['splatoon-3', 'splat3'],
     },
     {
       id: 55,
@@ -440,6 +444,8 @@ export class DemoOpenPakClient extends OpenPakClient {
       art_url: '/titles/icon/01006A800016E000',
       verse_url: 'https://verse.openpak.org/communities/55',
       status: 'live',
+      mention_tag: 'ssbu',
+      mention_aliases: ['super-smash-bros-ultimate', 'smash-ultimate'],
     },
     {
       id: 71,
@@ -449,6 +455,8 @@ export class DemoOpenPakClient extends OpenPakClient {
       art_url: '/titles/icon/01006F8002326000',
       verse_url: 'https://verse.openpak.org/communities/71',
       status: 'beta',
+      mention_tag: 'acnh',
+      mention_aliases: ['animal-crossing-new-horizons'],
     },
     {
       id: 88,
@@ -458,6 +466,8 @@ export class DemoOpenPakClient extends OpenPakClient {
       art_url: '/static/art/titles/wii-u-mario-kart-8.jpg',
       verse_url: 'https://verse.openpak.org/communities/88',
       status: 'live',
+      mention_tag: 'mk8',
+      mention_aliases: ['mario-kart-8'],
     },
     {
       id: 94,
@@ -467,6 +477,8 @@ export class DemoOpenPakClient extends OpenPakClient {
       art_url: '/static/art/titles/wii-u-splatoon.jpg',
       verse_url: 'https://verse.openpak.org/communities/94',
       status: 'live',
+      mention_tag: 's1',
+      mention_aliases: ['splatoon', 'splat1'],
     },
     {
       id: 103,
@@ -796,6 +808,19 @@ export class DemoOpenPakClient extends OpenPakClient {
       created: new Date(Date.now() - 28 * 60000).toISOString(),
       game: 29,
       root: 'vp-101',
+    },
+    {
+      post: 'm-3',
+      source: 'announcement',
+      author: '@pakka',
+      official: true,
+      target: '@mk8d',
+      channel: 'updates',
+      name: '#updates',
+      preview: '@mk8d Weekend Cup 150cc practice rooms are open now!',
+      seen: false,
+      created: new Date(Date.now() - 15 * 60000).toISOString(),
+      root: 'mk-cup-48',
     },
     {
       post: 'm-2',

@@ -522,6 +522,8 @@ export class OpenPakClient {
         kind: 'title',
         art_url: typeof r.art_url === 'string' ? r.art_url : '',
         verse_url: typeof r.verse_url === 'string' ? r.verse_url : '',
+        mention_tag: typeof r.mention_tag === 'string' ? r.mention_tag : undefined,
+        mention_aliases: Array.isArray(r.mention_aliases) ? r.mention_aliases.map(String) : undefined,
         status: typeof r.status === 'string' ? r.status : undefined,
         backend: typeof r.backend === 'string' ? r.backend : undefined,
         category: typeof r.category === 'string' ? r.category : undefined,
