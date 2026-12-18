@@ -1214,6 +1214,22 @@ export function OpenVerseView({ gameId }: { gameId: number }) {
   };
 
   const canWrite = hasVerseCommunity && feed?.writable === true;
+
+  useEffect(() => {
+    if (!canWrite || searchOpen) return;
+    if (typeof window !== 'undefined' && window.matchMedia?.('(pointer: coarse)').matches) return;
+    if (typeof document !== 'undefined' && document.querySelector('[role="dialog"]')) return;
+    const raf = window.requestAnimationFrame(() => {
+      const el = composerRef.current;
+      if (!el || el.disabled) return;
+      if (document.querySelector('[role="dialog"]')) return;
+      el.focus({ preventScroll: true });
+      const end = el.value.length;
+      el.setSelectionRange(end, end);
+    });
+    return () => window.cancelAnimationFrame(raf);
+  }, [gameId, canWrite]);
+
   const canReact = feed?.canReact === true;
   const canReactEmoji = feed?.canReactEmoji === true;
   const hasMore = feed?.more === true && page < 10000;

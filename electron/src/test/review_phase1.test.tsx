@@ -237,3 +237,26 @@ describe('Spoofed markdown link disclosure (S10)', () => {
     expect(link.textContent).toContain('(evil.tld)');
   });
 });
+
+describe('Composer auto-focus on channel open', () => {
+  it('auto-focuses the channel composer when opening and switching writable channels', async () => {
+    const demo = new DemoOpenPakClient();
+    const { within } = await import('@testing-library/react');
+    const { default: App } = await import('../App');
+
+    render(<App clientOverride={demo} />);
+    const nav = await screen.findByRole('complementary', { name: 'Primary navigation' });
+
+    fireEvent.click(await within(nav).findByText('general'));
+    const generalBox = await screen.findByPlaceholderText(/Message #general/i);
+    await waitFor(() => {
+      expect(generalBox).toHaveFocus();
+    });
+
+    fireEvent.click(await within(nav).findByText('espanol'));
+    const espanolBox = await screen.findByPlaceholderText(/Message #espanol/i);
+    await waitFor(() => {
+      expect(espanolBox).toHaveFocus();
+    });
+  });
+});

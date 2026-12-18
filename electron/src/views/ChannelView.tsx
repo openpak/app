@@ -2861,6 +2861,22 @@ export function ChannelView({ channelName, highlightPostId }: ChannelViewProps) 
   };
 
   const showComposer = (mode === 'chat' && canWriteChat) || (mode === 'verse' && canWriteVerse);
+
+  useEffect(() => {
+    if (!showComposer || searchOpen) return;
+    if (typeof window !== 'undefined' && window.matchMedia?.('(pointer: coarse)').matches) return;
+    if (typeof document !== 'undefined' && document.querySelector('[role="dialog"]')) return;
+    const raf = window.requestAnimationFrame(() => {
+      const el = composerRef.current;
+      if (!el || el.disabled) return;
+      if (document.querySelector('[role="dialog"]')) return;
+      el.focus({ preventScroll: true });
+      const end = el.value.length;
+      el.setSelectionRange(end, end);
+    });
+    return () => window.cancelAnimationFrame(raf);
+  }, [channelName, mode, showComposer]);
+
   const maxChars = mode === 'verse' ? 280 : 1000;
   const charCount = countRunes(draft);
   const overLimit = charCount > maxChars;
