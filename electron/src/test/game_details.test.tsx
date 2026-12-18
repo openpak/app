@@ -1,7 +1,13 @@
 import { describe, expect, it, vi } from 'vitest';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { DemoOpenPakClient } from '../api/mock';
+import type { CalendarEvent } from '../api/types';
 import { AppProvider } from '../state/AppContext';
+import {
+  eventMatchesGame,
+  formatEventCountdown,
+  selectChannelEvents,
+} from '../utils/gameEvents';
 import { GameReportsView } from '../views/GameReportsView';
 import { OpenVerseView } from '../views/OpenVerseView';
 
@@ -100,7 +106,7 @@ describe('Detailed game progress & OpenVerse game views', () => {
     expect(screen.queryByRole('button', { name: /Vote · 0/i })).not.toBeInTheDocument();
   });
 
-  it('renders toggleable compact GameHeroCard above OpenVerse feed when verse_url exists', async () => {
+  it('renders collapsible compact GameHeroCard starting retracted above OpenVerse feed when verse_url exists', async () => {
     const demo = new DemoOpenPakClient();
     vi.spyOn(demo, 'getCatalogue').mockResolvedValue({
       items: [
@@ -157,19 +163,222 @@ describe('Detailed game progress & OpenVerse game views', () => {
       </AppProvider>,
     );
 
-    expect(await screen.findByLabelText('Mario Kart 8 Deluxe details')).toBeInTheDocument();
+    const card = await screen.findByLabelText('Mario Kart 8 Deluxe details');
+    expect(card).toHaveClass('is-collapsible');
+    expect(card).not.toHaveClass('is-expanded');
     expect(screen.getByLabelText('75% complete')).toBeInTheDocument();
     expect(await screen.findByText('3 players online')).toBeInTheDocument();
-    expect(screen.getByText('Online matchmaking')).toBeInTheDocument();
     expect(await screen.findByText('Clean lobby tonight!')).toBeInTheDocument();
     expect(screen.queryByText(/^0$/)).not.toBeInTheDocument();
+    // Retracted by default: expanded body content is hidden.
+    expect(within(card).queryByText('Online matchmaking')).not.toBeInTheDocument();
+    expect(within(card).queryByText('0100152000022000')).not.toBeInTheDocument();
 
+    // Expand via clicking the compact header trigger.
+    fireEvent.click(within(card).getByRole('button', { name: /Mario Kart 8 Deluxe/i }));
+    expect(card).toHaveClass('is-expanded');
+    expect(within(card).getByText('Online matchmaking')).toBeInTheDocument();
+    expect(within(card).getByText('0100152000022000')).toBeInTheDocument();
+
+    // Retract via toolbar Hide details button; compact header stays visible.
     fireEvent.click(screen.getByRole('button', { name: /Hide details/i }));
-    expect(screen.queryByLabelText('Mario Kart 8 Deluxe details')).not.toBeInTheDocument();
+    expect(card).not.toHaveClass('is-expanded');
+    expect(within(card).queryByText('Online matchmaking')).not.toBeInTheDocument();
     expect(screen.getByText('Clean lobby tonight!')).toBeInTheDocument();
 
-    fireEvent.click(screen.getByRole('button', { name: /Details/i }));
-    expect(screen.getByLabelText('Mario Kart 8 Deluxe details')).toBeInTheDocument();
+    // Re-expand via toolbar Details button.
+    fireEvent.click(screen.getByRole('button', { name: /^Details$/i }));
+    expect(within(card).getByText('Online matchmaking')).toBeInTheDocument();
+  });
+
+  it('displays live and soon-upcoming matching game events inside OpenVerse channel', async () => {
+    const now = Date.now();
+    const demo = new DemoOpenPakClient();
+    const baseCommunity = demo.community.bind(demo);
+    const liveCup: CalendarEvent = {
+      id: 'mk8d-cup-live',
+      game: 'Mario Kart 8 Deluxe · Switch',
+      title: 'Weekend Grand Prix #51',
+      detail: '150cc · Open tournament',
+      code: '5511-2200-8899',
+      channel: 'mario-kart',
+      start: new Date(now - 30 * 60000).toISOString(),
+      end: new Date(now + 2 * 3600000).toISOString(),
+      remind: false,
+    };
+    const wiiUCup: CalendarEvent = {
+      id: 'mk8-wiiu-live',
+      game: 'Mario Kart 8 · Wii U',
+      title: 'Wii U Only Cup',
+      channel: 'mario-kart',
+      start: new Date(now - 30 * 60000).toISOString(),
+      end: new Date(now + 2 * 3600000).toISOString(),
+    };
+    const endedCup: CalendarEvent = {
+      id: 'mk8d-cup-ended',
+      game: 'Mario Kart 8 Deluxe · Switch',
+      title: 'Last Week Cup',
+      channel: 'mario-kart',
+      start: new Date(now - 5 * 3600000).toISOString(),
+      end: new Date(now - 3600000).toISOString(),
+    };
+    const commSpy = vi.spyOn(demo, 'community').mockImplementation(async (cmd) => {
+      const snap = await baseCommunity(cmd);
+      return { ...snap, events: [liveCup, wiiUCup, endedCup] };
+    });
+    vi.spyOn(demo, 'getCatalogue').mockResolvedValue({
+      items: [
+        {
+          id: 29,
+          kind: 'title',
+          name: 'Mario Kart 8 Deluxe',
+          console: 'Switch',
+          status: 'live',
+          votable: false,
+          verse_url: '/game/29',
+          art_url: '/titles/icon/0100152000022000',
+          title_id: '0100152000022000',
+        },
+      ],
+    });
+    vi.spyOn(demo, 'getLobbies').mockResolvedValue({
+      staff_view: false,
+      online: 0,
+      networks: {},
+      games: [],
+    });
+    vi.spyOn(demo, 'verse').mockResolvedValue({
+      unavailable: 0,
+      posts: [],
+      writable: true,
+      canReact: true,
+    });
+
+    render(
+      <AppProvider clientOverride={demo}>
+        <OpenVerseView gameId={29} />
+      </AppProvider>,
+    );
+
+    const eventsBox = await screen.findByLabelText('Game events');
+    expect(within(eventsBox).getByText('Live now')).toBeInTheDocument();
+    expect(within(eventsBox).getByText('Weekend Grand Prix #51')).toBeInTheDocument();
+    expect(within(eventsBox).getByText('5511-2200-8899')).toBeInTheDocument();
+    expect(within(eventsBox).queryByText('Wii U Only Cup')).not.toBeInTheDocument();
+    expect(within(eventsBox).queryByText('Last Week Cup')).not.toBeInTheDocument();
+
+    fireEvent.click(within(eventsBox).getByRole('button', { name: /Remind me/i }));
+    await waitFor(() => {
+      expect(commSpy).toHaveBeenCalledWith({ action: 'remind', event: 'mk8d-cup-live' });
+    });
+
+    fireEvent.click(within(eventsBox).getByRole('button', { name: /Copy/i }));
+    expect(await within(eventsBox).findByRole('button', { name: /Copied/i })).toBeInTheDocument();
+    expect(within(eventsBox).getByRole('button', { name: /Calendar/i })).toBeInTheDocument();
+  });
+
+  it('matches events accurately by title, console, dual edition, and upcoming window', () => {
+    const now = Date.parse('2026-12-18T19:00:00Z');
+    const mk8dGame = { name: 'Mario Kart 8 Deluxe', console: 'Switch' };
+    const mk8WiiUGame = { name: 'Mario Kart 8', console: 'Wii U' };
+    const pokemonViolet = { name: 'Pokémon Violet', console: 'Switch' };
+    const splat3 = { name: 'Splatoon 3', console: 'Switch' };
+
+    expect(
+      eventMatchesGame(
+        {
+          id: '1',
+          game: 'Mario Kart 8 Deluxe · Switch',
+          title: 'Cup',
+          start: '2026-12-18T18:00:00Z',
+          end: '2026-12-18T21:00:00Z',
+        },
+        mk8dGame,
+      ),
+    ).toBe(true);
+    expect(
+      eventMatchesGame(
+        {
+          id: '2',
+          game: 'Mario Kart 8 · Wii U',
+          title: 'Cup',
+          start: '2026-12-18T18:00:00Z',
+          end: '2026-12-18T21:00:00Z',
+        },
+        mk8dGame,
+      ),
+    ).toBe(false);
+    expect(
+      eventMatchesGame(
+        {
+          id: '3',
+          game: 'Mario Kart 8 · Wii U',
+          title: 'Cup',
+          start: '2026-12-18T18:00:00Z',
+          end: '2026-12-18T21:00:00Z',
+        },
+        mk8WiiUGame,
+      ),
+    ).toBe(true);
+    expect(
+      eventMatchesGame(
+        {
+          id: '4',
+          game: 'Pokémon Scarlet & Violet',
+          title: 'Tera Raid',
+          start: '2026-12-18T18:00:00Z',
+          end: '2026-12-18T21:00:00Z',
+        },
+        pokemonViolet,
+      ),
+    ).toBe(true);
+
+    const splatSelected = selectChannelEvents(
+      [
+        {
+          id: 'rot-live',
+          game: 'Splatoon 3',
+          title: 'Stage rotation',
+          start: '2026-12-18T18:00:00Z',
+          end: '2026-12-18T20:00:00Z',
+        },
+        {
+          id: 'rot-upcoming',
+          game: 'Splatoon 3',
+          title: 'Stage rotation',
+          start: '2026-12-18T20:00:00Z',
+          end: '2026-12-18T22:00:00Z',
+        },
+        {
+          id: 'fest-live',
+          game: 'Splatoon 3',
+          title: 'Winter Fest',
+          start: '2026-12-18T12:00:00Z',
+          end: '2026-12-19T12:00:00Z',
+        },
+        {
+          id: 'too-far',
+          game: 'Splatoon 3',
+          title: 'Next Week Cup',
+          start: '2026-12-23T12:00:00Z',
+          end: '2026-12-23T18:00:00Z',
+        },
+      ],
+      splat3,
+      now,
+    );
+    expect(splatSelected.map((e) => e.event.id)).toEqual(['fest-live', 'rot-live']);
+    expect(formatEventCountdown(splatSelected[0], now)).toBe('Ends in 17h');
+    expect(
+      formatEventCountdown(
+        {
+          isLive: false,
+          startMs: Date.parse('2026-12-19T20:00:00Z'),
+          endMs: Date.parse('2026-12-19T22:00:00Z'),
+        },
+        now,
+      ),
+    ).toBe('Starts tomorrow');
   });
 
   it('renders full GameHeroCard without calling verse feed when verse_url is absent', async () => {

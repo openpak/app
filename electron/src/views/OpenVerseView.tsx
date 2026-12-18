@@ -10,9 +10,14 @@ import {
 import {
   AlertCircle,
   ArrowLeft,
+  Bell,
+  BellOff,
+  Calendar,
+  Check,
   ChevronDown,
   ChevronUp,
   Clock,
+  Copy,
   Eye,
   EyeOff,
   Flag,
@@ -33,15 +38,17 @@ import {
   ThumbsDown,
   ThumbsUp,
   Trash2,
+  Trophy,
   Video,
   X,
 } from 'lucide-react';
-import type { GameReportOption, VerseFeed, VersePost } from '../api/types';
+import type { CalendarEvent, GameReportOption, VerseFeed, VersePost } from '../api/types';
 import { GameArt, PakkaBadge, UserAvatar } from '../components/BrandIcons';
 import { GameHeroCard } from '../components/GameDetailCard';
 import { MentionAutocomplete } from '../components/MentionAutocomplete';
 import { EmojiPicker, FormattedText } from '../components/RichMessage';
 import { useApp } from '../state/AppContext';
+import { formatEventCountdown, selectChannelEvents } from '../utils/gameEvents';
 import {
   buildMentionCandidates,
   detectMentionQuery,
@@ -212,6 +219,7 @@ export function OpenVerseView({ gameId }: { gameId: number }) {
     booting,
     catalogue,
     channels,
+    snapshot,
     prefs,
     gameUnreads,
     clearGameUnread,
@@ -227,9 +235,15 @@ export function OpenVerseView({ gameId }: { gameId: number }) {
   const game = useMemo(() => catalogue.find((g) => g.id === gameId), [catalogue, gameId]);
   const hasVerseCommunity = !game || Boolean(game.verse_url);
   const isPinned = prefs.subscribedGames.includes(gameId);
-  const [showDetails, setShowDetails] = useState(true);
+  const [showDetails, setShowDetails] = useState(false);
   const [liveOnlineCount, setLiveOnlineCount] = useState(0);
   const [lightbox, setLightbox] = useState<{ url: string; alt: string; isDrawing: boolean } | null>(null);
+  const [copiedEventCodeId, setCopiedEventCodeId] = useState<string | null>(null);
+  const [remindingEventId, setRemindingEventId] = useState<string | null>(null);
+  const channelEvents = useMemo(
+    () => selectChannelEvents(snapshot?.events, game),
+    [snapshot?.events, game],
+  );
 
   // Compatibility voting strip state
   const [compatOptions, setCompatOptions] = useState<GameReportOption[]>([]);
@@ -306,6 +320,7 @@ export function OpenVerseView({ gameId }: { gameId: number }) {
     setSort('fresh');
     setPage(1);
     setThreadId(null);
+    setShowDetails(false);
     setRevealedSpoilers(new Set());
     setEmojiPickerPost(null);
     setConfirmDeleteId(null);
@@ -315,7 +330,37 @@ export function OpenVerseView({ gameId }: { gameId: number }) {
     setSearchIndex(0);
     setHighlightId(null);
     setLightbox(null);
+    setCopiedEventCodeId(null);
+    setRemindingEventId(null);
   }, [gameId]);
+
+  const handleCopyEventCode = useCallback((evId: string, code: string) => {
+    try {
+      void navigator.clipboard?.writeText(code);
+    } catch {
+      // Clipboard may be unavailable in restricted contexts.
+    }
+    setCopiedEventCodeId(evId);
+    window.setTimeout(() => {
+      setCopiedEventCodeId((cur) => (cur === evId ? null : cur));
+    }, 1800);
+  }, []);
+
+  const handleToggleEventRemind = useCallback(
+    async (ev: CalendarEvent) => {
+      if (remindingEventId) return;
+      setRemindingEventId(ev.id);
+      try {
+        await client.community({ action: ev.remind ? 'forget' : 'remind', event: ev.id });
+        await refreshCommunity();
+      } catch {
+        // Keep existing reminder state on transient failure.
+      } finally {
+        setRemindingEventId(null);
+      }
+    },
+    [client, refreshCommunity, remindingEventId],
+  );
 
   useEffect(() => {
     if (!lightbox) return;
@@ -1057,7 +1102,10 @@ export function OpenVerseView({ gameId }: { gameId: number }) {
               title="Refresh feed"
               aria-label="Refresh feed"
               disabled={loading || refreshing}
-              onClick={() => void loadFeed(true)}
+              onClick={() => {
+                void loadFeed(true);
+                void refreshCommunity();
+              }}
             >
               <RefreshCw size={14} className={refreshing ? 'gm-spin' : ''} />
             </button>
@@ -1141,9 +1189,79 @@ export function OpenVerseView({ gameId }: { gameId: number }) {
       {/* Main Feed Timeline */}
       <div className="gm-scroll" ref={feedScrollRef}>
         <div className="gm-inner">
-          {game && (showDetails || !hasVerseCommunity) && (
+          {game && (
             <div className="gm-verse-overview">
-              <GameHeroCard game={game} onlineCount={onlineCount} compact={hasVerseCommunity} />
+              {hasVerseCommunity ? (
+                <GameHeroCard
+                  game={game}
+                  onlineCount={onlineCount}
+                  collapsible
+                  expanded={showDetails}
+                  onToggleExpanded={() => setShowDetails((prev) => !prev)}
+                />
+              ) : (
+                <GameHeroCard game={game} onlineCount={onlineCount} />
+              )}
+            </div>
+          )}
+
+          {game && hasVerseCommunity && channelEvents.length > 0 && (
+            <div className="gm-channel-events" aria-label="Game events">
+              {channelEvents.map(({ event: ev, isLive, startMs, endMs }) => {
+                const countdown = formatEventCountdown({ isLive, startMs, endMs });
+                const isCopied = copiedEventCodeId === ev.id;
+                const isBusyRemind = remindingEventId === ev.id;
+                return (
+                  <article
+                    key={ev.id}
+                    className={`gm-channel-event${isLive ? ' is-live' : ''}`}
+                  >
+                    <div className="gm-channel-event-head">
+                      <span className={`badge ${isLive ? 'gm-status-live' : 'badge-teal'}`}>
+                        {isLive ? <span className="gm-live-dot" aria-hidden="true" /> : <Trophy size={11} aria-hidden="true" />}
+                        {isLive ? 'Live now' : 'Upcoming'}
+                      </span>
+                      <span className="gm-channel-event-countdown">{countdown}</span>
+                      <strong className="gm-channel-event-title">{ev.title}</strong>
+                    </div>
+
+                    {ev.detail && <div className="gm-channel-event-detail">{ev.detail}</div>}
+
+                    <div className="gm-channel-event-actions">
+                      {ev.code && (
+                        <>
+                          <code className="gm-channel-event-code">{ev.code}</code>
+                          <button
+                            type="button"
+                            className="btn btn-sm"
+                            onClick={() => handleCopyEventCode(ev.id, ev.code!)}
+                          >
+                            {isCopied ? <Check size={12} /> : <Copy size={12} />}
+                            {isCopied ? 'Copied' : 'Copy'}
+                          </button>
+                        </>
+                      )}
+                      <button
+                        type="button"
+                        className={`btn btn-sm ${ev.remind ? 'btn-primary' : 'btn-ghost'}`}
+                        disabled={isBusyRemind}
+                        onClick={() => void handleToggleEventRemind(ev)}
+                      >
+                        {ev.remind ? <BellOff size={12} /> : <Bell size={12} />}
+                        {ev.remind ? 'Reminded' : 'Remind me'}
+                      </button>
+                      <button
+                        type="button"
+                        className="btn btn-sm btn-ghost"
+                        onClick={() => setRoute({ kind: 'calendar' })}
+                      >
+                        <Calendar size={12} />
+                        Calendar
+                      </button>
+                    </div>
+                  </article>
+                );
+              })}
             </div>
           )}
 

@@ -1,5 +1,5 @@
-import type { ReactNode } from 'react';
-import { Check, Circle, Star } from 'lucide-react';
+import { useState, type ReactNode } from 'react';
+import { Check, ChevronDown, ChevronUp, Circle, Star } from 'lucide-react';
 import type { CatalogueGame, TitleFeature } from '../api/types';
 import { GameArt } from './BrandIcons';
 
@@ -166,18 +166,120 @@ export function GameHeroCard({
   onlineCount = 0,
   featured = false,
   compact = false,
+  collapsible = false,
+  expanded,
+  defaultExpanded = false,
+  onToggleExpanded,
   actions,
 }: {
   game: CatalogueGame;
   onlineCount?: number;
   featured?: boolean;
   compact?: boolean;
+  collapsible?: boolean;
+  expanded?: boolean;
+  defaultExpanded?: boolean;
+  onToggleExpanded?: () => void;
   actions?: ReactNode;
 }) {
   const { features, done, total, progress } = summarizeGameFeatures(game);
   const bg = fullOpenPakUrl(game.art_url);
   const updatedText = formatRelativeUpdated(game.last_updated);
   const tone = progressTone(progress);
+  const [internalExpanded, setInternalExpanded] = useState(defaultExpanded);
+
+  if (collapsible) {
+    const isExpanded = expanded ?? internalExpanded;
+    const toggle = () => {
+      if (onToggleExpanded) onToggleExpanded();
+      else setInternalExpanded((v) => !v);
+    };
+
+    return (
+      <article
+        className={`gm-hero-card is-collapsible${isExpanded ? ' is-expanded' : ''}`}
+        aria-label={featured ? 'Featured game' : `${game.name} details`}
+      >
+        <button
+          type="button"
+          className="gm-hero-compact-trigger"
+          onClick={toggle}
+          aria-expanded={isExpanded}
+        >
+          <span className="gm-hero-compact-logo">
+            {bg && <img className="gm-art-backdrop" src={bg} alt="" loading="lazy" aria-hidden="true" />}
+            <span className="gm-hero-compact-art">
+              <GameArt src={game.art_url} size={48} radius={10} />
+            </span>
+          </span>
+
+          <span className="gm-hero-compact-main">
+            <span className="gm-hero-compact-top">
+              <h3 className="gm-hero-title">{game.name}</h3>
+              <span className="gm-hero-badges">
+                <span className={statusBadgeClass(game.status)}>{formatTitleStatus(game.status)}</span>
+                <span className="badge">{game.console}</span>
+                {featured && (
+                  <span className="badge badge-warn">
+                    <Star size={11} /> Featured
+                  </span>
+                )}
+                {onlineCount > 0 && (
+                  <span className="badge gm-status-live">
+                    <span className="gm-live-dot" aria-hidden="true" />
+                    {onlineCount} {onlineCount === 1 ? 'player' : 'players'} online
+                  </span>
+                )}
+              </span>
+            </span>
+            <span className="gm-hero-sub">
+              {total > 0 ? `${done} of ${total} features` : formatTitleStatus(game.status)}
+              {game.backend ? ` · ${game.backend}` : ''}
+              {game.category ? ` · ${game.category}` : ''}
+            </span>
+          </span>
+
+          <span className="gm-hero-compact-right">
+            {total > 0 && <ProgressRing pct={progress} size={38} />}
+            <span className="gm-hero-chevron" aria-hidden="true">
+              {isExpanded ? <ChevronUp size={15} /> : <ChevronDown size={15} />}
+            </span>
+          </span>
+        </button>
+
+        {isExpanded && (
+          <div className="gm-hero-expand-body">
+            {game.title_id && (
+              <code className="gm-tid">
+                {game.title_ids && game.title_ids.length > 1
+                  ? game.title_ids.join(' · ')
+                  : game.title_id}
+              </code>
+            )}
+
+            {total > 0 && (
+              <div className="gm-prog-track" aria-hidden="true">
+                <div className={`gm-prog-fill ${tone}`} style={{ width: `${progress}%` }} />
+              </div>
+            )}
+
+            {features.length > 0 ? (
+              <GameFeatureList features={features} columns={2} />
+            ) : game.notes ? (
+              <p className="gm-hero-notes">{game.notes}</p>
+            ) : null}
+
+            {(updatedText || actions) && (
+              <div className="gm-hero-foot">
+                <span className="gm-updated">{updatedText}</span>
+                {actions && <div className="gm-hero-actions">{actions}</div>}
+              </div>
+            )}
+          </div>
+        )}
+      </article>
+    );
+  }
 
   return (
     <article className={`gm-hero-card ${compact ? 'is-compact' : ''}`} aria-label={featured ? 'Featured game' : `${game.name} details`}>
