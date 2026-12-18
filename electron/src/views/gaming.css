@@ -195,63 +195,74 @@
 
 /* ── Find Players ────────────────────────────────────────────────────────── */
 
-.gm-net-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(112px, 1fr));
+.gm-net-pills {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
   gap: 6px;
 }
 
-.gm-net-tile {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 2px;
-  padding: 7px 10px;
-  border-radius: var(--radius-sm);
+.gm-net-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 30px;
+  padding: 0 10px;
+  border-radius: var(--radius-pill);
   border: 1px solid var(--border-subtle);
   background: var(--bg-panel);
-  text-align: left;
-  transition: background 100ms ease, border-color 100ms ease;
+  color: var(--text-secondary);
+  font-size: 12px;
+  font-weight: 500;
+  transition: background 110ms ease, border-color 110ms ease, color 110ms ease;
 }
 
-.gm-net-tile:hover {
+.gm-net-pill:hover {
   background: var(--bg-hover);
   border-color: var(--border-default);
-}
-
-.gm-net-tile.is-active {
-  background: var(--teal-soft);
-  border-color: var(--teal-border);
-}
-
-.gm-net-tile-label {
-  font-size: 11.5px;
-  color: var(--text-muted);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  max-width: 100%;
-}
-
-.gm-net-tile.is-active .gm-net-tile-label {
-  color: var(--teal);
-  font-weight: 500;
-}
-
-.gm-net-tile-count {
-  font-size: 15px;
-  font-weight: 650;
   color: var(--text-primary);
-  font-variant-numeric: tabular-nums;
-  line-height: 1.2;
 }
 
-.gm-net-tile.is-zero .gm-net-tile-count {
+.gm-net-pill.is-active {
+  background: var(--bg-active);
+  border-color: var(--border-default);
+  color: var(--text-primary);
+  font-weight: 600;
+}
+
+.gm-net-pill.is-zero {
   color: var(--text-faint);
 }
 
-.gm-net-tile.is-active .gm-net-tile-count {
+.gm-net-pill.is-toggle {
+  background: transparent;
+  border-style: dashed;
+  color: var(--text-muted);
+  font-size: 11.5px;
+}
+
+.gm-net-pill-count {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  border-radius: var(--radius-pill);
+  background: var(--bg-raised);
+  color: var(--text-secondary);
+  font-size: 11px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.gm-net-pill.is-active .gm-net-pill-count {
+  background: var(--teal-soft);
   color: var(--teal);
+}
+
+.gm-net-pill.is-zero .gm-net-pill-count {
+  color: var(--text-faint);
 }
 
 .gm-filter-row {
@@ -261,10 +272,42 @@
   flex-wrap: wrap;
 }
 
+.gm-lobby-sections {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.gm-lobby-group {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.gm-lobby-group-label {
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--text-faint);
+}
+
 .gm-game-list {
   display: flex;
   flex-direction: column;
   gap: 8px;
+}
+
+.gm-game-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 8px;
+}
+
+@container (min-width: 720px) {
+  .gm-game-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
 }
 
 .gm-game-card {
@@ -272,28 +315,64 @@
   border: 1px solid var(--border-subtle);
   border-radius: var(--radius-md);
   overflow: hidden;
-  transition: border-color 120ms ease;
+  transition: border-color 120ms ease, background 120ms ease;
 }
 
 .gm-game-card:hover {
   border-color: var(--border-default);
 }
 
+.gm-game-card.is-expanded {
+  border-color: var(--border-default);
+}
+
 .gm-game-top {
   display: flex;
   align-items: center;
+  gap: 8px;
+  padding-right: 10px;
+}
+
+.gm-game-top-main {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
   gap: 10px;
-  padding: 10px 12px;
-  width: 100%;
+  padding: 10px 4px 10px 12px;
   text-align: left;
 }
 
 .gm-game-top-btn {
   cursor: pointer;
+  transition: background 110ms ease;
 }
 
 .gm-game-top-btn:hover {
-  background: var(--bg-surface);
+  background: var(--bg-hover);
+}
+
+.gm-game-verse-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 28px;
+  padding: 0 9px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border-subtle);
+  background: transparent;
+  color: var(--text-muted);
+  font-size: 11.5px;
+  font-weight: 500;
+  flex-shrink: 0;
+  cursor: pointer;
+  transition: background 110ms ease, border-color 110ms ease, color 110ms ease;
+}
+
+.gm-game-verse-btn:hover {
+  background: var(--bg-hover);
+  border-color: var(--border-default);
+  color: var(--text-primary);
 }
 
 .gm-game-info {
@@ -301,7 +380,7 @@
   min-width: 0;
   display: flex;
   flex-direction: column;
-  gap: 3px;
+  gap: 2px;
 }
 
 .gm-game-title-row {
@@ -329,29 +408,37 @@
   color: var(--text-muted);
 }
 
+.gm-spots-badge {
+  background: var(--teal-soft);
+  border: 1px solid var(--teal-border);
+  color: var(--teal);
+}
+
 .gm-game-friends {
   display: flex;
   align-items: center;
   gap: 5px;
   flex-wrap: wrap;
-  padding: 0 12px 9px 58px;
+  padding: 0 12px 10px 58px;
 }
 
 .gm-friend-pill {
   display: inline-flex;
   align-items: center;
   gap: 4px;
-  padding: 2px 7px;
+  padding: 2px 8px;
   border-radius: var(--radius-pill);
-  border: 1px solid var(--teal-border);
-  background: var(--teal-soft);
-  color: var(--teal);
+  border: 1px solid var(--border-default);
+  background: var(--bg-raised);
+  color: var(--text-primary);
   font-size: 11.5px;
   font-weight: 500;
 }
 
 .gm-friend-pill:hover {
-  background: color-mix(in srgb, var(--teal) 22%, transparent);
+  background: var(--bg-hover);
+  border-color: var(--teal-border);
+  color: var(--teal);
 }
 
 .gm-game-right {
@@ -364,10 +451,11 @@
 .gm-live-count {
   display: inline-flex;
   align-items: center;
-  gap: 5px;
-  padding: 3px 8px;
+  gap: 4px;
+  padding: 2px 8px;
   border-radius: var(--radius-pill);
-  background: var(--bg-raised);
+  border: 1px solid var(--border-subtle);
+  background: var(--bg-surface);
   color: var(--text-secondary);
   font-size: 12px;
   font-weight: 600;
@@ -384,34 +472,42 @@
   transform: rotate(180deg);
 }
 
-.gm-game-foot {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  padding: 7px 12px;
-  border-top: 1px solid var(--border-subtle);
-  background: var(--bg-surface);
-  flex-wrap: wrap;
-}
-
 .gm-room-list {
   display: flex;
   flex-direction: column;
   gap: 6px;
-  padding: 8px 12px 10px;
+  padding: 10px 12px;
   border-top: 1px solid var(--border-subtle);
-  background: var(--bg-sidebar);
+  background: var(--bg-surface);
 }
 
 .gm-room-row {
   display: flex;
   flex-direction: column;
   gap: 6px;
-  padding: 8px 10px;
+  padding: 9px 11px;
   border-radius: var(--radius-sm);
   border: 1px solid var(--border-subtle);
   background: var(--bg-panel);
+}
+
+.gm-room-bar {
+  width: 100%;
+  height: 3px;
+  border-radius: var(--radius-pill);
+  background: var(--bg-raised);
+  overflow: hidden;
+}
+
+.gm-room-bar-fill {
+  height: 100%;
+  border-radius: var(--radius-pill);
+  background: var(--teal);
+  transition: width 220ms ease;
+}
+
+.gm-room-bar-fill.is-private {
+  background: var(--text-faint);
 }
 
 .gm-room-head {
@@ -504,8 +600,9 @@
 .gm-host-pill {
   padding: 1px 5px;
   border-radius: var(--radius-pill);
-  background: var(--teal-soft);
-  color: var(--teal);
+  background: var(--bg-panel);
+  border: 1px solid var(--border-default);
+  color: var(--text-secondary);
   font-size: 10px;
   font-weight: 600;
 }
@@ -536,13 +633,13 @@
 }
 
 .gm-player-tag.is-idle {
-  color: var(--amber, var(--text-muted));
+  color: var(--text-faint);
 }
 
 .gm-menu-card .gm-staff-players {
   padding: 10px 12px;
   border-top: 1px solid var(--border-subtle);
-  background: var(--bg-sidebar);
+  background: var(--bg-surface);
 }
 
 .gm-room-privacy-note {
@@ -550,299 +647,11 @@
   color: var(--text-faint);
 }
 
-/* ── Pure-CSS Lobby Game Themes ─────────────────────────────────────────── */
-
-.gm-game-card-themed {
-  position: relative;
-  isolation: isolate;
-  background:
-    linear-gradient(
-      125deg,
-      color-mix(in srgb, var(--lobby-accent, var(--teal)) 9%, transparent) 0%,
-      color-mix(in srgb, var(--lobby-accent-2, var(--lobby-accent, var(--teal))) 4%, transparent) 42%,
-      transparent 78%
-    ),
-    var(--bg-panel);
-  border-color: color-mix(in srgb, var(--lobby-accent, var(--teal)) 24%, var(--border-subtle));
-  transition: border-color 140ms ease, box-shadow 140ms ease;
-}
-
-.gm-game-card-themed > * {
-  position: relative;
-  z-index: 1;
-}
-
-.gm-game-card-themed::after {
-  content: '';
-  position: absolute;
-  top: 0;
-  bottom: 0;
-  left: 0;
-  width: 3px;
-  z-index: 2;
-  pointer-events: none;
-  background: linear-gradient(
-    180deg,
-    var(--lobby-accent, var(--teal)),
-    var(--lobby-accent-2, var(--lobby-accent, var(--teal)))
-  );
-}
-
-.gm-game-card-themed .gm-game-top {
-  padding-left: 14px;
-}
-
-.gm-game-card-themed .gm-game-top-btn {
-  transition: background 140ms ease;
-}
-
-.gm-game-card-themed .gm-game-top-btn:hover {
-  background: color-mix(in srgb, var(--lobby-accent, var(--teal)) 8%, transparent);
-}
-
-.gm-game-card-themed:hover {
-  border-color: color-mix(in srgb, var(--lobby-accent, var(--teal)) 48%, var(--border-default));
-  box-shadow: 0 2px 10px color-mix(in srgb, var(--lobby-accent, var(--teal)) 10%, transparent);
-}
-
-.gm-game-card-themed.is-expanded {
-  border-color: color-mix(in srgb, var(--lobby-accent, var(--teal)) 56%, var(--border-default));
-  box-shadow: 0 3px 14px color-mix(in srgb, var(--lobby-accent, var(--teal)) 13%, transparent);
-}
-
-.gm-game-card-themed::before {
-  content: '';
-  position: absolute;
-  inset: 0;
-  z-index: 0;
-  pointer-events: none;
-  opacity: var(--lobby-pattern-opacity, 0.14);
-  -webkit-mask-image: linear-gradient(
-    105deg,
-    transparent 18%,
-    rgb(0 0 0 / 35%) 55%,
-    rgb(0 0 0 / 100%) 100%
-  );
-  mask-image: linear-gradient(
-    105deg,
-    transparent 18%,
-    rgb(0 0 0 / 35%) 55%,
-    rgb(0 0 0 / 100%) 100%
-  );
-}
-
-.gm-game-card-themed[data-lobby-pattern='none']::before {
-  display: none;
-}
-
-.gm-game-card-themed[data-lobby-pattern='checkers']::before {
-  background-image: conic-gradient(
-    var(--lobby-accent, var(--teal)) 90deg,
-    transparent 90deg 180deg,
-    var(--lobby-accent-2, var(--lobby-accent, var(--teal))) 180deg 270deg,
-    transparent 270deg
-  );
-  background-size: 20px 20px;
-  background-position: right top;
-}
-
-.gm-game-card-themed[data-lobby-pattern='splatter']::before {
-  opacity: var(--lobby-pattern-opacity-bold, 0.2);
-  background-image:
-    radial-gradient(circle at 88% 30%, var(--lobby-accent, var(--teal)) 0 26px, transparent 27px),
-    radial-gradient(circle at 78% 72%, var(--lobby-accent-2, var(--lobby-accent, var(--teal))) 0 17px, transparent 18px),
-    radial-gradient(circle at 94% 68%, var(--lobby-accent, var(--teal)) 0 10px, transparent 11px),
-    radial-gradient(circle at 70% 24%, var(--lobby-accent-2, var(--lobby-accent, var(--teal))) 0 8px, transparent 9px),
-    radial-gradient(circle at 83% 56%, var(--lobby-accent, var(--teal)) 0 5px, transparent 6px),
-    radial-gradient(circle at 92% 16%, var(--lobby-accent-2, var(--lobby-accent, var(--teal))) 0 4px, transparent 5px);
-  background-repeat: no-repeat;
-}
-
-.gm-game-card-themed[data-lobby-pattern='slash']::before {
-  opacity: var(--lobby-pattern-opacity-bold, 0.2);
-  background-image:
-    linear-gradient(
-      -26deg,
-      transparent 0 66%,
-      var(--lobby-accent, var(--teal)) 66% 71%,
-      transparent 71% 74%,
-      var(--lobby-accent-2, var(--lobby-accent, var(--teal))) 74% 78%,
-      transparent 78% 100%
-    ),
-    repeating-linear-gradient(
-      -26deg,
-      transparent 0 18px,
-      color-mix(in srgb, var(--lobby-accent, var(--teal)) 35%, transparent) 18px 20px
-    );
-}
-
-.gm-game-card-themed[data-lobby-pattern='leaves']::before {
-  background-image:
-    radial-gradient(22px 12px at 10px 10px, var(--lobby-accent, var(--teal)) 0 46%, transparent 50%),
-    radial-gradient(12px 22px at 26px 24px, var(--lobby-accent-2, var(--lobby-accent, var(--teal))) 0 46%, transparent 50%);
-  background-size: 36px 32px;
-}
-
-.gm-game-card-themed[data-lobby-pattern='voxels']::before {
-  background-image:
-    conic-gradient(at 14px 14px, transparent 270deg, var(--lobby-accent, var(--teal)) 0),
-    conic-gradient(at 14px 14px, transparent 270deg, var(--lobby-accent-2, var(--lobby-accent, var(--teal))) 0),
-    linear-gradient(to right, color-mix(in srgb, var(--lobby-accent, var(--teal)) 30%, transparent) 1px, transparent 1px),
-    linear-gradient(to bottom, color-mix(in srgb, var(--lobby-accent, var(--teal)) 30%, transparent) 1px, transparent 1px);
-  background-size: 32px 32px, 32px 32px, 16px 16px, 16px 16px;
-  background-position: 0 0, 16px 16px, 0 0, 0 0;
-}
-
-.gm-game-card-themed[data-lobby-pattern='rings']::before {
-  opacity: var(--lobby-pattern-opacity-bold, 0.2);
-  background-image: radial-gradient(
-    circle at 86% 50%,
-    transparent 0 13px,
-    var(--lobby-accent, var(--teal)) 13px 16px,
-    transparent 16px 29px,
-    var(--lobby-accent-2, var(--lobby-accent, var(--teal))) 29px 32px,
-    transparent 32px 46px,
-    var(--lobby-accent, var(--teal)) 46px 48px,
-    transparent 48px
-  );
-  background-repeat: no-repeat;
-}
-
-.gm-game-card-themed[data-lobby-pattern='stars']::before {
-  background-image:
-    radial-gradient(16px 3px at 22px 18px, var(--lobby-accent, var(--teal)) 0 45%, transparent 50%),
-    radial-gradient(3px 16px at 22px 18px, var(--lobby-accent, var(--teal)) 0 45%, transparent 50%),
-    radial-gradient(10px 2px at 8px 8px, var(--lobby-accent-2, var(--lobby-accent, var(--teal))) 0 45%, transparent 50%),
-    radial-gradient(2px 10px at 8px 8px, var(--lobby-accent-2, var(--lobby-accent, var(--teal))) 0 45%, transparent 50%),
-    radial-gradient(circle at 36px 28px, var(--lobby-accent-2, var(--lobby-accent, var(--teal))) 0 1.5px, transparent 2px);
-  background-size: 44px 36px;
-}
-
-.gm-game-card-themed[data-lobby-pattern='blocks']::before {
-  background-image:
-    conic-gradient(at 20px 10px, transparent 270deg, var(--lobby-accent, var(--teal)) 0),
-    conic-gradient(at 20px 10px, transparent 270deg, var(--lobby-accent-2, var(--lobby-accent, var(--teal))) 0);
-  background-size: 26px 26px;
-  background-position: 0 0, 13px 13px;
-}
-
-.gm-game-card-themed[data-lobby-pattern='clouds']::before {
-  opacity: var(--lobby-pattern-opacity-bold, 0.2);
-  background-image:
-    radial-gradient(circle at 80% 56%, var(--lobby-accent, var(--teal)) 0 24px, transparent 25px),
-    radial-gradient(circle at 87% 46%, var(--lobby-accent-2, var(--lobby-accent, var(--teal))) 0 20px, transparent 21px),
-    radial-gradient(circle at 93% 60%, var(--lobby-accent, var(--teal)) 0 18px, transparent 19px),
-    radial-gradient(circle at 73% 64%, var(--lobby-accent-2, var(--lobby-accent, var(--teal))) 0 14px, transparent 15px);
-  background-repeat: no-repeat;
-}
-
-.gm-game-card-themed[data-lobby-pattern='halftone']::before {
-  background-image:
-    radial-gradient(circle at 4px 4px, var(--lobby-accent, var(--teal)) 0 2px, transparent 2.5px),
-    radial-gradient(circle at 12px 12px, var(--lobby-accent-2, var(--lobby-accent, var(--teal))) 0 1.6px, transparent 2px);
-  background-size: 16px 16px;
-}
-
-.gm-game-card-themed[data-lobby-pattern='grid']::before {
-  background-image:
-    linear-gradient(to right, var(--lobby-accent, var(--teal)) 1px, transparent 1px),
-    linear-gradient(to bottom, var(--lobby-accent-2, var(--lobby-accent, var(--teal))) 1px, transparent 1px);
-  background-size: 20px 20px;
-}
-
-.gm-game-card-themed[data-lobby-pattern='waves']::before {
-  opacity: var(--lobby-pattern-opacity-bold, 0.18);
-  background-image: repeating-radial-gradient(
-    circle at 100% 50%,
-    transparent 0 12px,
-    var(--lobby-accent, var(--teal)) 12px 14px,
-    transparent 14px 26px,
-    var(--lobby-accent-2, var(--lobby-accent, var(--teal))) 26px 28px
-  );
-}
-
-.gm-game-card-themed[data-lobby-pattern='stripes']::before {
-  background-image: repeating-linear-gradient(
-    -45deg,
-    transparent 0 10px,
-    var(--lobby-accent, var(--teal)) 10px 14px,
-    transparent 14px 24px,
-    var(--lobby-accent-2, var(--lobby-accent, var(--teal))) 24px 26px
-  );
-}
-
-.gm-game-card-themed .gm-live-count {
-  background: color-mix(in srgb, var(--lobby-accent, var(--teal)) 14%, var(--bg-raised));
-  border: 1px solid color-mix(in srgb, var(--lobby-accent, var(--teal)) 28%, transparent);
-  color: color-mix(in srgb, var(--lobby-accent, var(--teal)) 55%, var(--text-primary));
-}
-
-.gm-game-card-themed .badge-teal {
-  background: color-mix(in srgb, var(--lobby-accent, var(--teal)) 15%, transparent);
-  border: 1px solid color-mix(in srgb, var(--lobby-accent, var(--teal)) 30%, transparent);
-  color: color-mix(in srgb, var(--lobby-accent, var(--teal)) 62%, var(--text-primary));
-}
-
-.gm-game-card-themed .gm-room-list {
-  border-top-color: color-mix(in srgb, var(--lobby-accent, var(--teal)) 20%, var(--border-subtle));
-  background: color-mix(in srgb, var(--lobby-accent, var(--teal)) 4%, var(--bg-sidebar));
-}
-
-.gm-game-card-themed .gm-room-row {
-  border-color: color-mix(in srgb, var(--lobby-accent, var(--teal)) 20%, var(--border-subtle));
-  border-left: 3px solid color-mix(in srgb, var(--lobby-accent, var(--teal)) 75%, var(--lobby-accent-2, var(--lobby-accent, var(--teal))));
-  background: color-mix(in srgb, var(--lobby-accent, var(--teal)) 4%, var(--bg-panel));
-}
-
-.gm-room-bar {
-  width: 100%;
-  height: 4px;
-  border-radius: var(--radius-pill);
-  background: color-mix(in srgb, var(--lobby-accent, var(--teal)) 12%, var(--bg-raised));
-  overflow: hidden;
-}
-
-.gm-room-bar-fill {
-  height: 100%;
-  border-radius: var(--radius-pill);
-  background: linear-gradient(
-    90deg,
-    var(--lobby-accent, var(--teal)),
-    var(--lobby-accent-2, var(--lobby-accent, var(--teal)))
-  );
-  transition: width 220ms ease;
-}
-
-.gm-game-card-themed .gm-game-foot {
-  border-top-color: color-mix(in srgb, var(--lobby-accent, var(--teal)) 18%, var(--border-subtle));
-  background: color-mix(in srgb, var(--lobby-accent, var(--teal)) 5%, var(--bg-surface));
-}
-
-:root.light .gm-game-card-themed {
-  --lobby-pattern-opacity: 0.11;
-  --lobby-pattern-opacity-bold: 0.15;
-  background:
-    linear-gradient(
-      125deg,
-      color-mix(in srgb, var(--lobby-accent, var(--teal)) 7%, transparent) 0%,
-      color-mix(in srgb, var(--lobby-accent-2, var(--lobby-accent, var(--teal))) 3%, transparent) 42%,
-      transparent 78%
-    ),
-    var(--bg-panel);
-}
-
-:root.light .gm-game-card-themed .gm-live-count {
-  color: color-mix(in srgb, var(--lobby-accent, var(--teal)) 42%, var(--text-primary));
-}
-
-:root.light .gm-game-card-themed .badge-teal {
-  color: color-mix(in srgb, var(--lobby-accent, var(--teal)) 45%, var(--text-primary));
-}
-
 @media (prefers-reduced-motion: reduce) {
-  .gm-game-card-themed,
-  .gm-game-card-themed .gm-game-top-btn,
-  .gm-game-card-themed .gm-chevron,
+  .gm-game-card,
+  .gm-game-top-btn,
+  .gm-game-verse-btn,
+  .gm-chevron,
   .gm-room-bar-fill {
     transition: none;
   }
@@ -3306,8 +3115,12 @@ button.rw-crumb:hover {
   background: var(--bg-surface);
 }
 
+.gm-verse-inner {
+  gap: 10px;
+}
+
 .gm-verse-overview {
-  margin-bottom: 12px;
+  margin-bottom: 0;
 }
 
 /* ── Compact Expandable Game Hero Card ───────────────────────────────────── */
@@ -3423,7 +3236,7 @@ button.rw-crumb:hover {
   display: flex;
   flex-direction: column;
   gap: 8px;
-  margin-bottom: 12px;
+  margin-bottom: 0;
 }
 
 .gm-channel-event {

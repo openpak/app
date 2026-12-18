@@ -4,7 +4,6 @@ import { DemoOpenPakClient } from '../api/mock';
 import { ProfilePopover } from '../components/ProfilePopover';
 import { AppProvider, useApp } from '../state/AppContext';
 import { VoiceProvider } from '../state/VoiceContext';
-import { resolveLobbyTheme } from '../styles/lobbyThemes';
 import { FindPlayersView } from '../views/FindPlayersView';
 
 function LobbyScreen() {
@@ -59,9 +58,9 @@ describe('Lobbies room inspection', () => {
       'Mode 0', 'Policy 2', 'Final lap practice', 'pid:77', 'Player 4']) {
       expect(screen.getByText(text)).toBeInTheDocument();
     }
-    expect(screen.getByRole('button', { name: /@swift.*Host/ })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /swift.*Host/ })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /pid:77|Player 4/ })).not.toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: /@drift/ }));
+    fireEvent.click(screen.getByRole('button', { name: /drift/ }));
     expect(await screen.findByRole('dialog', { name: 'Player profile for @drift' })).toBeInTheDocument();
     expect(profile).toHaveBeenCalledWith('racer-b', { staffView: false });
   });
@@ -125,24 +124,24 @@ describe('Lobbies room inspection', () => {
     render(<AppProvider clientOverride={demo}><LobbyScreen /></AppProvider>);
 
     expect(await screen.findByText('Mario Kart 8 Deluxe')).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: /@racer_max/ })).toHaveTextContent('Harbor · linux');
+    expect(screen.getByRole('button', { name: /racer_max/ })).toHaveTextContent('Harbor · linux');
     expect(screen.getByText('Idle')).toBeInTheDocument();
     expect(screen.getByText('Online on console menu')).toBeInTheDocument();
 
-    const switchMenuBtn = screen.getByRole('button', { name: /@menu_pat/ });
+    const switchMenuBtn = screen.getByRole('button', { name: /menu_pat/ });
     expect(switchMenuBtn).toHaveTextContent('Switch');
-    const harborMenuBtn = screen.getByRole('button', { name: /@SwitchTest/ });
+    const harborMenuBtn = screen.getByRole('button', { name: /SwitchTest/ });
     expect(harborMenuBtn).toHaveTextContent('Harbor · linux');
     expect(harborMenuBtn).not.toHaveTextContent(/\bSwitch\b/);
 
     fireEvent.click(screen.getByRole('button', { name: /Online on console menu/ }));
-    expect(screen.queryByRole('button', { name: /@menu_pat/ })).not.toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: /@SwitchTest/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /menu_pat/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /SwitchTest/ })).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: /Online on console menu/ }));
-    expect(screen.getByRole('button', { name: /@menu_pat/ })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: /@SwitchTest/ })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /menu_pat/ })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /SwitchTest/ })).toBeInTheDocument();
 
-    fireEvent.click(screen.getByRole('button', { name: /@racer_max/ }));
+    fireEvent.click(screen.getByRole('button', { name: /racer_max/ }));
     const dialog = await screen.findByRole('dialog', { name: 'Player profile for @racer_max' });
     expect(dialog).toHaveTextContent('Harbor');
     expect(profile).toHaveBeenCalledWith('acct-mk8', { staffView: true });
@@ -150,7 +149,7 @@ describe('Lobbies room inspection', () => {
     fireEvent.change(screen.getByRole('searchbox', { name: 'Search active games' }), { target: { value: 'menu_pat' } });
     expect(screen.getByText('0 games · 0 rooms')).toBeInTheDocument();
     expect(screen.queryByLabelText('Active players in Mario Kart 8 Deluxe')).not.toBeInTheDocument();
-    expect(screen.getByRole('button', { name: /@menu_pat/ })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /menu_pat/ })).toBeInTheDocument();
 
     fireEvent.change(screen.getByRole('searchbox', { name: 'Search active games' }), { target: { value: 'racer_max' } });
     expect(screen.getByLabelText('Active players in Mario Kart 8 Deluxe')).toBeInTheDocument();
@@ -225,12 +224,12 @@ describe('Lobbies room inspection', () => {
     expect(imgs).toContain('https://openpak.org/titles/icon/01003B3F305EA000');
   });
 
-  it('applies pure-CSS game theme attributes, custom properties, and room seat bars without image backdrops', async () => {
+  it('uses neutral lobby cards without custom backgrounds, hides empty networks by default, and renders room seat bars', async () => {
     const demo = new DemoOpenPakClient();
     vi.spyOn(demo, 'getLobbies').mockResolvedValue({
       staff_view: false,
       online: 14,
-      networks: { switch: 14 },
+      networks: { switch: 14, wiiu: 0, '3ds': 0 },
       playing: [
         { title: 'Mario Kart 8 Deluxe', console: 'Switch', network: 'switch', players: 6 },
         { title: 'Splatoon 3', console: 'Switch', network: 'switch', players: 4 },
@@ -253,48 +252,31 @@ describe('Lobbies room inspection', () => {
     expect(screen.getByText('01003b3f305ea000')).toBeInTheDocument();
 
     expect(container.querySelectorAll('.gm-art-backdrop')).toHaveLength(0);
+    expect(container.querySelectorAll('.gm-game-card-themed')).toHaveLength(0);
+    expect(container.querySelectorAll('[data-lobby-pattern]')).toHaveLength(0);
+    expect(container.querySelectorAll('.gm-game-foot')).toHaveLength(0);
+    for (const el of Array.from(container.querySelectorAll<HTMLElement>('.gm-game-card, .gm-room-row'))) {
+      const style = el.getAttribute('style') ?? '';
+      expect(style).not.toMatch(/--lobby-accent|url\(/i);
+    }
 
-    const cards = Array.from(container.querySelectorAll<HTMLElement>('.gm-game-card-themed'));
-    expect(cards).toHaveLength(3);
+    // Active networks show immediately; quiet zero-player networks stay tucked behind toggle.
+    expect(screen.getByRole('button', { name: /All networks.*14/ })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Switch.*14/ })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Wii U/ })).not.toBeInTheDocument();
 
-    const mkTheme = resolveLobbyTheme({ title: 'Mario Kart 8 Deluxe', console: 'Switch', network: 'switch' });
-    const splatTheme = resolveLobbyTheme({ title: 'Splatoon 3', console: 'Switch', network: 'switch' });
-    const fallbackTheme = resolveLobbyTheme({
-      title: '01003b3f305ea000',
-      console: 'Switch',
-      network: 'switch',
-      titleId: '01003b3f305ea000',
-    });
+    fireEvent.click(screen.getByRole('button', { name: /\+8 quiet/ }));
+    expect(screen.getByRole('button', { name: /Wii U/ })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Hide empty' }));
+    expect(screen.queryByRole('button', { name: /Wii U/ })).not.toBeInTheDocument();
 
-    const mkCard = cards.find((el) => el.dataset.lobbyTheme === mkTheme.id);
-    const splatCard = cards.find((el) => el.dataset.lobbyTheme === splatTheme.id);
-    const fallbackCard = cards.find((el) => el.dataset.lobbyTheme === fallbackTheme.id);
-
-    expect(mkCard).toBeDefined();
-    expect(mkCard?.dataset.lobbyPattern).toBe(mkTheme.pattern);
-    expect(mkCard?.style.getPropertyValue('--lobby-accent')).toBe(mkTheme.primary);
-    expect(mkCard?.style.getPropertyValue('--lobby-accent-2')).toBe(mkTheme.secondary);
-
-    expect(splatCard).toBeDefined();
-    expect(splatCard?.dataset.lobbyPattern).toBe(splatTheme.pattern);
-    expect(splatCard?.style.getPropertyValue('--lobby-accent')).toBe(splatTheme.primary);
-    expect(splatCard?.style.getPropertyValue('--lobby-accent-2')).toBe(splatTheme.secondary);
-
-    expect(fallbackCard).toBeDefined();
-    expect(fallbackCard?.dataset.lobbyPattern).toBe(fallbackTheme.pattern);
-    expect(fallbackCard?.style.getPropertyValue('--lobby-accent')).toBe(fallbackTheme.primary);
-    expect(fallbackCard?.style.getPropertyValue('--lobby-accent-2')).toBe(fallbackTheme.secondary);
-
-    fireEvent.click(screen.getByRole('button', { name: /Mario Kart 8 Deluxe/ }));
+    fireEvent.click(screen.getByRole('button', { name: /^Mario Kart 8 Deluxe/ }));
     const bar = container.querySelector<HTMLElement>('.gm-room-bar');
     const barFill = container.querySelector<HTMLElement>('.gm-room-bar-fill');
     expect(bar).toBeInTheDocument();
     expect(barFill).toBeInTheDocument();
     expect(barFill?.style.width).toBe('75%');
 
-    for (const el of Array.from(container.querySelectorAll<HTMLElement>('.gm-game-card-themed, .gm-room-row'))) {
-      expect(el.getAttribute('style') ?? '').not.toMatch(/url\(/i);
-    }
     const imgs = Array.from(container.querySelectorAll('img')).map((el) => el.getAttribute('src'));
     expect(imgs).toContain('https://openpak.org/titles/icon/01003B3F305EA000');
   });

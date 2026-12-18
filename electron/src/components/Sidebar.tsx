@@ -130,6 +130,8 @@ export function Sidebar() {
     [channels],
   );
 
+  const mainUnreadTotal = dmUnreadTotal + updatesUnreadCount;
+
   const communityChannels = useMemo(() => {
     const excluded = new Set([
       'updates',
@@ -219,6 +221,36 @@ export function Sidebar() {
     return map;
   }, [channels]);
 
+  const communityUnreadTotal = useMemo(
+    () => communityChannels.reduce((sum, c) => sum + unreadCountOf(c), 0),
+    [communityChannels],
+  );
+
+  const gamesUnreadTotal = useMemo(
+    () => subscribedGamesList.reduce((sum, g) => sum + (gameUnreads[g.id] ?? 0), 0),
+    [subscribedGamesList, gameUnreads],
+  );
+
+  const platformsUnreadTotal = useMemo(
+    () => subscribedPlatformsList.reduce((sum, p) => sum + unreadCountOf(p.channel), 0),
+    [subscribedPlatformsList],
+  );
+
+  const troubleshootingUnreadTotal = useMemo(
+    () => troubleshootingChannels.reduce((sum, c) => sum + unreadCountOf(c), 0),
+    [troubleshootingChannels],
+  );
+
+  const developmentUnreadTotal = useMemo(
+    () => developmentChannels.reduce((sum, c) => sum + unreadCountOf(c), 0),
+    [developmentChannels],
+  );
+
+  const staffUnreadTotal = useMemo(
+    () => unreadCountOf(staffChannelMap.get('staff') ?? channels.find((c) => c.name === 'staff')),
+    [channels, staffChannelMap],
+  );
+
   const statusText = useMemo(() => {
     if (presenceMode === 'online' && isIdle) return t('presence.awayAuto');
     if (presenceMode === 'online') return t('presence.online');
@@ -281,13 +313,21 @@ export function Sidebar() {
           <div className="app-nav-section-head">
             <button
               type="button"
-              className="app-nav-section-toggle"
+              className={`app-nav-section-toggle${isSectionCollapsed('main') && !collapsed && mainUnreadTotal > 0 ? ' is-unread' : ''}`}
               onClick={() => toggleSection('main')}
               aria-expanded={!isSectionCollapsed('main')}
             >
               {isSectionCollapsed('main') ? <ChevronRight size={12} /> : <ChevronDown size={12} />}
               <span>{t('nav.main')}</span>
             </button>
+            {isSectionCollapsed('main') && !collapsed && mainUnreadTotal > 0 && (
+              <span
+                className="app-nav-badge is-unread app-nav-section-badge"
+                aria-label={`${mainUnreadTotal} unread messages`}
+              >
+                {formatUnreadBadge(mainUnreadTotal)}
+              </span>
+            )}
           </div>
 
           {(!isSectionCollapsed('main') || collapsed) && (
@@ -416,13 +456,21 @@ export function Sidebar() {
           <div className="app-nav-section-head">
             <button
               type="button"
-              className="app-nav-section-toggle"
+              className={`app-nav-section-toggle${isSectionCollapsed('community') && !collapsed && communityUnreadTotal > 0 ? ' is-unread' : ''}`}
               onClick={() => toggleSection('community')}
               aria-expanded={!isSectionCollapsed('community')}
             >
               {isSectionCollapsed('community') ? <ChevronRight size={12} /> : <ChevronDown size={12} />}
               <span>{t('cat.community')}</span>
             </button>
+            {isSectionCollapsed('community') && !collapsed && communityUnreadTotal > 0 && (
+              <span
+                className="app-nav-badge is-unread app-nav-section-badge"
+                aria-label={`${communityUnreadTotal} unread messages`}
+              >
+                {formatUnreadBadge(communityUnreadTotal)}
+              </span>
+            )}
           </div>
           {(!isSectionCollapsed('community') || collapsed) &&
             communityChannels.map((ch) => {
@@ -454,13 +502,21 @@ export function Sidebar() {
           <div className="app-nav-section-head">
             <button
               type="button"
-              className="app-nav-section-toggle"
+              className={`app-nav-section-toggle${isSectionCollapsed('games') && !collapsed && gamesUnreadTotal > 0 ? ' is-unread' : ''}`}
               onClick={() => toggleSection('games')}
               aria-expanded={!isSectionCollapsed('games')}
             >
               {isSectionCollapsed('games') ? <ChevronRight size={12} /> : <ChevronDown size={12} />}
               <span>{t('cat.games')}</span>
             </button>
+            {isSectionCollapsed('games') && !collapsed && gamesUnreadTotal > 0 && (
+              <span
+                className="app-nav-badge is-unread app-nav-section-badge"
+                aria-label={`${gamesUnreadTotal} unread messages`}
+              >
+                {formatUnreadBadge(gamesUnreadTotal)}
+              </span>
+            )}
             <button
               type="button"
               className="app-nav-section-add"
@@ -517,13 +573,21 @@ export function Sidebar() {
           <div className="app-nav-section-head">
             <button
               type="button"
-              className="app-nav-section-toggle"
+              className={`app-nav-section-toggle${isSectionCollapsed('platforms') && !collapsed && platformsUnreadTotal > 0 ? ' is-unread' : ''}`}
               onClick={() => toggleSection('platforms')}
               aria-expanded={!isSectionCollapsed('platforms')}
             >
               {isSectionCollapsed('platforms') ? <ChevronRight size={12} /> : <ChevronDown size={12} />}
               <span>{t('cat.platforms')}</span>
             </button>
+            {isSectionCollapsed('platforms') && !collapsed && platformsUnreadTotal > 0 && (
+              <span
+                className="app-nav-badge is-unread app-nav-section-badge"
+                aria-label={`${platformsUnreadTotal} unread messages`}
+              >
+                {formatUnreadBadge(platformsUnreadTotal)}
+              </span>
+            )}
             <button
               type="button"
               className="app-nav-section-add"
@@ -621,13 +685,21 @@ export function Sidebar() {
           <div className="app-nav-section-head">
             <button
               type="button"
-              className="app-nav-section-toggle"
+              className={`app-nav-section-toggle${isSectionCollapsed('troubleshooting') && !collapsed && troubleshootingUnreadTotal > 0 ? ' is-unread' : ''}`}
               onClick={() => toggleSection('troubleshooting')}
               aria-expanded={!isSectionCollapsed('troubleshooting')}
             >
               {isSectionCollapsed('troubleshooting') ? <ChevronRight size={12} /> : <ChevronDown size={12} />}
               <span>{t('cat.troubleshooting')}</span>
             </button>
+            {isSectionCollapsed('troubleshooting') && !collapsed && troubleshootingUnreadTotal > 0 && (
+              <span
+                className="app-nav-badge is-unread app-nav-section-badge"
+                aria-label={`${troubleshootingUnreadTotal} unread messages`}
+              >
+                {formatUnreadBadge(troubleshootingUnreadTotal)}
+              </span>
+            )}
           </div>
           {(!isSectionCollapsed('troubleshooting') || collapsed) && (
             <>
@@ -679,13 +751,21 @@ export function Sidebar() {
             <div className="app-nav-section-head">
               <button
                 type="button"
-                className="app-nav-section-toggle"
+                className={`app-nav-section-toggle${isSectionCollapsed('development') && !collapsed && developmentUnreadTotal > 0 ? ' is-unread' : ''}`}
                 onClick={() => toggleSection('development')}
                 aria-expanded={!isSectionCollapsed('development')}
               >
                 {isSectionCollapsed('development') ? <ChevronRight size={12} /> : <ChevronDown size={12} />}
                 <span>{t('cat.development')}</span>
               </button>
+              {isSectionCollapsed('development') && !collapsed && developmentUnreadTotal > 0 && (
+                <span
+                  className="app-nav-badge is-unread app-nav-section-badge"
+                  aria-label={`${developmentUnreadTotal} unread messages`}
+                >
+                  {formatUnreadBadge(developmentUnreadTotal)}
+                </span>
+              )}
             </div>
             {(!isSectionCollapsed('development') || collapsed) &&
               developmentChannels.map((ch) => {
@@ -727,13 +807,21 @@ export function Sidebar() {
             <div className="app-nav-section-head">
               <button
                 type="button"
-                className="app-nav-section-toggle"
+                className={`app-nav-section-toggle${isSectionCollapsed('staff') && !collapsed && staffUnreadTotal > 0 ? ' is-unread' : ''}`}
                 onClick={() => toggleSection('staff')}
                 aria-expanded={!isSectionCollapsed('staff')}
               >
                 {isSectionCollapsed('staff') ? <ChevronRight size={12} /> : <ChevronDown size={12} />}
                 <span>{t('cat.staff')}</span>
               </button>
+              {isSectionCollapsed('staff') && !collapsed && staffUnreadTotal > 0 && (
+                <span
+                  className="app-nav-badge is-unread app-nav-section-badge"
+                  aria-label={`${staffUnreadTotal} unread messages`}
+                >
+                  {formatUnreadBadge(staffUnreadTotal)}
+                </span>
+              )}
             </div>
             {(!isSectionCollapsed('staff') || collapsed) &&
               STAFF_ITEMS.map((item) => {

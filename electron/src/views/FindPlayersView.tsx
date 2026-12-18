@@ -1,4 +1,4 @@
-import { type CSSProperties, useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   AlertCircle,
   ChevronDown,
@@ -19,7 +19,6 @@ import type {
 } from '../api/types';
 import { GameArt, UserAvatar } from '../components/BrandIcons';
 import { useApp } from '../state/AppContext';
-import { resolveLobbyTheme } from '../styles/lobbyThemes';
 import './gaming.css';
 
 interface ActiveGameRow {
@@ -275,6 +274,7 @@ export function FindPlayersView() {
   const [filter, setFilter] = useState<'all' | 'friends' | 'spots'>('all');
   const [expandedKeys, setExpandedKeys] = useState<Set<string>>(() => new Set());
   const [menuExpanded, setMenuExpanded] = useState(true);
+  const [showEmptyNetworks, setShowEmptyNetworks] = useState(false);
 
   const fetchLobbies = useCallback(
     async (background = false) => {
@@ -458,7 +458,7 @@ export function FindPlayersView() {
     ap: FindPlayersActivePlayer,
     opts: { consoleName: string; net: string; gameTitle?: string; inRoom?: boolean; showNet?: boolean },
   ) => {
-    const label = ap.handle ? `@${ap.handle}` : ap.account_id;
+    const label = ap.handle || ap.account_id;
     const distinct = hasDistinctClient(ap, opts.consoleName, opts.net);
     const tag = clientTag(ap, opts.consoleName, opts.net);
     return (
@@ -500,6 +500,246 @@ export function FindPlayersView() {
 
   const unavailableFeeds = (snapshot?.games ?? []).filter((g) => !g.available).length;
   const totalRooms = matchedGames.reduce((sum, g) => sum + g.rooms.length, 0);
+  const gamesWithRooms = useMemo(() => matchedGames.filter((g) => g.rooms.length > 0), [matchedGames]);
+  const gamesWithoutRooms = useMemo(() => matchedGames.filter((g) => g.rooms.length === 0), [matchedGames]);
+  const emptyNetworkCount = useMemo(
+    () => NETWORK_TILES.filter((tile) => tile.id !== '' && (networkCounts[tile.id] ?? 0) === 0 && network !== tile.id).length,
+    [network, networkCounts],
+  );
+  const visibleNetworkTiles = useMemo(
+    () =>
+      showEmptyNetworks
+        ? NETWORK_TILES
+        : NETWORK_TILES.filter((tile) => tile.id === '' || (networkCounts[tile.id] ?? 0) > 0 || network === tile.id),
+    [network, networkCounts, showEmptyNetworks],
+  );
+
+  const renderGameCard = (g: MatchedGameRow) => {
+    const hasRooms = g.rooms.length > 0;
+    const expanded = expandedKeys.has(g.key);
+    const roomMemberIds = new Set<string>(
+      g.rooms.flatMap((r) => (r.members ? r.members.map((m) => m.account_id) : r.players)),
+    );
+    const showStaffPlayers = canInspect && g.activePlayers.length > 0;
+    const artSrc =
+      g.catalogueGame?.art_url ||
+      (g.network === 'switch' && g.titleId && /^[0-9a-fA-F]{16}$/.test(g.titleId)
+        ? `/titles/icon/${g.titleId.toUpperCase()}`
+        : undefined);
+
+    const headerContent = (
+      <>
+        <GameArt src={artSrc} size={36} radius={7} />
+        <div className="gm-game-info">
+          <div className="gm-game-title-row">
+            <span className="gm-game-title">{g.title}</span>
+            <span className="badge">{g.system}</span>
+            {g.publicSpots > 0 && (
+              <span className="badge gm-spots-badge">
+                {g.publicSpots} open
+              </span>
+            )}
+          </div>
+          <div className="gm-game-sub">
+            <span>
+              {hasRooms
+                ? `${g.rooms.length} ${g.rooms.length === 1 ? 'active room' : 'active rooms'}`
+                : 'Playing now'}
+            </span>
+            {g.friends.length > 0 && (
+              <span>
+                · {g.friends.length} {g.friends.length === 1 ? 'friend' : 'friends'}
+              </span>
+            )}
+          </div>
+        </div>
+        <div className="gm-game-right">
+          {g.players !== undefined && (
+            <span className="gm-live-count">
+              <Users size={12} />
+              {g.players}
+            </span>
+          )}
+          {hasRooms && (
+            <ChevronDown
+              size={15}
+              className={`gm-chevron ${expanded ? 'is-open' : ''}`}
+            />
+          )}
+        </div>
+      </>
+    );
+
+    return (
+      <article
+        className={`gm-game-card${hasRooms ? ' has-rooms' : ''}${expanded ? ' is-expanded' : ''}`}
+        key={g.key}
+      >
+        <div className="gm-game-top">
+          {hasRooms ? (
+            <button
+              type="button"
+              className="gm-game-top-main gm-game-top-btn"
+              aria-expanded={expanded}
+              onClick={() => toggleExpand(g.key)}
+            >
+              {headerContent}
+            </button>
+          ) : (
+            <div className="gm-game-top-main">{headerContent}</div>
+          )}
+          {g.catalogueGame && (
+            <button
+              type="button"
+              className="gm-game-verse-btn"
+              title="Open OpenVerse community"
+              aria-label={`OpenVerse community for ${g.title}`}
+              onClick={() => setRoute({ kind: 'game', gameId: g.catalogueGame!.id })}
+            >
+              <MessageSquare size={13} />
+              <span>OpenVerse</span>
+            </button>
+          )}
+        </div>
+
+        {showStaffPlayers ? (
+          <div className="gm-staff-players" aria-label={`Active players in ${g.title}`}>
+            {g.activePlayers.map((ap) =>
+              renderActivePlayerPill(ap, {
+                consoleName: g.system,
+                net: g.network,
+                gameTitle: g.title,
+                inRoom: roomMemberIds.has(ap.account_id),
+              }),
+            )}
+          </div>
+        ) : g.friends.length > 0 ? (
+          <div className="gm-game-friends">
+            {g.friends.map((f) => (
+              <button
+                key={f.account_id}
+                type="button"
+                className="gm-friend-pill"
+                onClick={() => openFriendProfile(f, g.title)}
+              >
+                {f.handle}
+              </button>
+            ))}
+          </div>
+        ) : null}
+
+        {hasRooms && expanded && (
+          <div className="gm-room-list">
+            {g.rooms.map((room, roomIdx) => {
+              const isPrivate = room.private === true;
+              const openSeats = isPrivate
+                ? 0
+                : Math.max(0, room.capacity - room.players.length);
+              const occupancyPct =
+                room.capacity > 0
+                  ? Math.max(
+                      0,
+                      Math.min(100, Math.round((room.players.length / room.capacity) * 100)),
+                    )
+                  : 0;
+
+              const members: FindPlayersRoomMember[] = (canInspect && room.members) ||
+                room.players.map((account_id) => ({ account_id }));
+              const visibleSlots = members.map((member, index) => {
+                const id = member.account_id;
+                const isSelf = id === 'self' || (Boolean(id) && id === account?.account_id);
+                const friend = id ? friends.find((f) => f.account_id === id) : undefined;
+                if (!canInspect && isPrivate && !isSelf && !friend?.handle) return null;
+
+                const identifiable = Boolean(id) && !id.startsWith('pid:');
+                const handle = member.handle || friend?.handle;
+                const avatar = member.avatar_url ?? friend?.avatar_url ?? null;
+                const placeholder = `Player ${index + 1}`;
+                const label = isSelf ? 'You'
+                  : canInspect && !identifiable ? id || placeholder
+                  : handle ? handle
+                  : canInspect ? id : placeholder;
+                const host = canInspect && (member.is_host || (id && room.host === id));
+                const content = (
+                  <>
+                    <UserAvatar label={label} url={isSelf ? account?.avatar_url : avatar} size={18} />
+                    <span>{label}</span>
+                    {host && <span className="gm-host-pill">Host</span>}
+                  </>
+                );
+
+                let openProfile: (() => void) | undefined;
+                if (canInspect && identifiable) {
+                  openProfile = () => setProfilePopover({
+                    accountId: id,
+                    fallbackHandle: handle || id,
+                    fallbackAvatarUrl: avatar,
+                    game: g.title,
+                  });
+                } else if (!canInspect && friend && !isSelf) {
+                  openProfile = () => openFriendProfile(friend, g.title);
+                }
+                if (openProfile) {
+                  return (
+                    <button
+                      key={index}
+                      type="button"
+                      className="gm-roster-slot is-friend"
+                      onClick={openProfile}
+                    >
+                      {content}
+                    </button>
+                  );
+                }
+                return (
+                  <span key={index} className={`gm-roster-slot ${isSelf ? 'is-self' : ''}`}>
+                    {content}
+                  </span>
+                );
+              }).filter(Boolean);
+
+              return (
+                <div className="gm-room-row" key={roomIdx}>
+                  <div className="gm-room-head">
+                    <span className="gm-room-label">
+                      {isPrivate ? <Lock size={12} /> : <Users size={12} />}
+                      {isPrivate ? 'Private' : 'Public'} room {roomIdx + 1}
+                    </span>
+                    <span className="gm-room-occupancy">
+                      {openSeats > 0 && (
+                        <span className="badge gm-spots-badge">
+                          {openSeats} open
+                        </span>
+                      )}
+                      <span>
+                        {room.players.length}/{room.capacity}
+                      </span>
+                    </span>
+                  </div>
+
+                  <div className="gm-room-bar" aria-hidden="true">
+                    <div
+                      className={`gm-room-bar-fill${isPrivate ? ' is-private' : ''}`}
+                      style={{ width: `${occupancyPct}%` }}
+                    />
+                  </div>
+
+                  {canInspect && <RoomMetadata room={room} />}
+                  {visibleSlots.length > 0 ? (
+                    <div className="gm-roster">{visibleSlots}</div>
+                  ) : isPrivate ? (
+                    <span className="gm-room-privacy-note">
+                      Private room roster hidden ({room.players.length}/{room.capacity} occupied)
+                    </span>
+                  ) : null}
+                </div>
+              );
+            })}
+          </div>
+        )}
+      </article>
+    );
+  };
 
   return (
     <section className="gm-view" aria-label="Find players">
@@ -579,8 +819,8 @@ export function FindPlayersView() {
                 </small>
               </div>
 
-              <div className="gm-net-grid" role="group" aria-label="Filter by console network">
-                {NETWORK_TILES.map((tile) => {
+              <div className="gm-net-pills" role="group" aria-label="Filter by console network">
+                {visibleNetworkTiles.map((tile) => {
                   const count = tile.id === '' ? totalConnected : (networkCounts[tile.id] ?? 0);
                   const isActive = network === tile.id;
                   const isZero = tile.id !== '' && (count ?? 0) === 0;
@@ -588,23 +828,33 @@ export function FindPlayersView() {
                     <button
                       key={tile.id || 'all'}
                       type="button"
-                      className={`gm-net-tile ${isActive ? 'is-active' : ''} ${isZero ? 'is-zero' : ''}`}
+                      className={`gm-net-pill${isActive ? ' is-active' : ''}${isZero ? ' is-zero' : ''}`}
                       aria-pressed={isActive}
                       onClick={() => setNetwork(isActive && tile.id !== '' ? '' : tile.id)}
                     >
-                      <span className="gm-net-tile-label">{tile.label}</span>
-                      <span className="gm-net-tile-count">
+                      <span className="gm-net-pill-label">{tile.label}</span>
+                      <span className="gm-net-pill-count">
                         {count !== undefined ? count.toLocaleString() : '–'}
                       </span>
                     </button>
                   );
                 })}
+                {emptyNetworkCount > 0 && (
+                  <button
+                    type="button"
+                    className="gm-net-pill is-toggle"
+                    aria-expanded={showEmptyNetworks}
+                    onClick={() => setShowEmptyNetworks((prev) => !prev)}
+                  >
+                    {showEmptyNetworks ? 'Hide empty' : `+${emptyNetworkCount} quiet`}
+                  </button>
+                )}
               </div>
 
               <div className="gm-section-head">
                 <div className="gm-game-title-row">
                   <h3>Currently played games</h3>
-                  {snapshot?.staff_view && <span className="badge badge-teal">Staff view</span>}
+                  {snapshot?.staff_view && <span className="badge">Staff view</span>}
                 </div>
                 <small>
                   {matchedGames.length} {matchedGames.length === 1 ? 'game' : 'games'} · {totalRooms}{' '}
@@ -641,284 +891,59 @@ export function FindPlayersView() {
                   </p>
                 </div>
               ) : (
-                <div className="gm-game-list">
-                  {matchedGames.map((g) => {
-                    const hasRooms = g.rooms.length > 0;
-                    const expanded = expandedKeys.has(g.key);
-                    const roomMemberIds = new Set<string>(
-                      g.rooms.flatMap((r) => (r.members ? r.members.map((m) => m.account_id) : r.players)),
-                    );
-                    const showStaffPlayers = canInspect && g.activePlayers.length > 0;
-                    const theme = resolveLobbyTheme({
-                      title: g.title,
-                      console: g.system,
-                      network: g.network,
-                      titleId: g.titleId || g.catalogueGame?.title_id,
-                      titleIds: g.catalogueGame?.title_ids,
-                    });
+                <div className="gm-lobby-sections">
+                  {gamesWithRooms.length > 0 && (
+                    <div className="gm-lobby-group">
+                      {gamesWithoutRooms.length > 0 && (
+                        <div className="gm-lobby-group-label">Active rooms</div>
+                      )}
+                      <div className="gm-game-list">
+                        {gamesWithRooms.map(renderGameCard)}
+                      </div>
+                    </div>
+                  )}
 
-                    const artSrc =
-                      g.catalogueGame?.art_url ||
-                      (g.network === 'switch' && g.titleId && /^[0-9a-fA-F]{16}$/.test(g.titleId)
-                        ? `/titles/icon/${g.titleId.toUpperCase()}`
-                        : undefined);
-
-                    const headerContent = (
-                      <>
-                        <GameArt src={artSrc} size={36} radius={7} />
-                        <div className="gm-game-info">
-                          <div className="gm-game-title-row">
-                            <span className="gm-game-title">{g.title}</span>
-                            <span className="badge">{g.system}</span>
-                            {g.publicSpots > 0 && (
-                              <span className="badge badge-teal">
-                                {g.publicSpots} public {g.publicSpots === 1 ? 'spot' : 'spots'}
-                              </span>
-                            )}
-                          </div>
-                          <div className="gm-game-sub">
-                            <span>
-                              {g.rooms.length > 0
-                                ? `${g.rooms.length} ${g.rooms.length === 1 ? 'active room' : 'active rooms'}`
-                                : 'No rooms reported'}
-                            </span>
-                            {g.friends.length > 0 && (
-                              <span>
-                                · {g.friends.length} {g.friends.length === 1 ? 'friend' : 'friends'} playing
-                              </span>
-                            )}
-                          </div>
-                        </div>
-                        <div className="gm-game-right">
-                          {g.players !== undefined && (
-                            <span className="gm-live-count">
-                              <Users size={13} />
-                              {g.players}
-                            </span>
-                          )}
-                          {hasRooms && (
-                            <ChevronDown
-                              size={16}
-                              className={`gm-chevron ${expanded ? 'is-open' : ''}`}
-                            />
-                          )}
-                        </div>
-                      </>
-                    );
-
-                    return (
-                      <article
-                        className={`gm-game-card gm-game-card-themed${expanded ? ' is-expanded' : ''}`}
-                        key={g.key}
-                        data-lobby-theme={theme.id}
-                        data-lobby-pattern={theme.pattern}
-                        style={
-                          {
-                            '--lobby-accent': theme.primary,
-                            '--lobby-accent-2': theme.secondary,
-                          } as CSSProperties
-                        }
-                      >
-                        {hasRooms ? (
-                          <button
-                            type="button"
-                            className="gm-game-top gm-game-top-btn"
-                            aria-expanded={expanded}
-                            onClick={() => toggleExpand(g.key)}
-                          >
-                            {headerContent}
-                          </button>
-                        ) : (
-                          <div className="gm-game-top">{headerContent}</div>
-                        )}
-
-                        {showStaffPlayers ? (
-                          <div className="gm-staff-players" aria-label={`Active players in ${g.title}`}>
-                            {g.activePlayers.map((ap) =>
-                              renderActivePlayerPill(ap, {
-                                consoleName: g.system,
-                                net: g.network,
-                                gameTitle: g.title,
-                                inRoom: roomMemberIds.has(ap.account_id),
-                              }),
-                            )}
-                          </div>
-                        ) : g.friends.length > 0 ? (
-                          <div className="gm-game-friends">
-                            {g.friends.map((f) => (
-                              <button
-                                key={f.account_id}
-                                type="button"
-                                className="gm-friend-pill"
-                                onClick={() => openFriendProfile(f, g.title)}
-                              >
-                                @{f.handle}
-                              </button>
-                            ))}
-                          </div>
-                        ) : null}
-
-                        {hasRooms && expanded && (
-                          <div className="gm-room-list">
-                            {g.rooms.map((room, roomIdx) => {
-                              const isPrivate = room.private === true;
-                              const openSeats = isPrivate
-                                ? 0
-                                : Math.max(0, room.capacity - room.players.length);
-                              const occupancyPct =
-                                room.capacity > 0
-                                  ? Math.max(
-                                      0,
-                                      Math.min(100, Math.round((room.players.length / room.capacity) * 100)),
-                                    )
-                                  : 0;
-
-                              const members: FindPlayersRoomMember[] = (canInspect && room.members) ||
-                                room.players.map((account_id) => ({ account_id }));
-                              const visibleSlots = members.map((member, index) => {
-                                const id = member.account_id;
-                                const isSelf = id === 'self' || (Boolean(id) && id === account?.account_id);
-                                const friend = id ? friends.find((f) => f.account_id === id) : undefined;
-                                if (!canInspect && isPrivate && !isSelf && !friend?.handle) return null;
-
-                                const identifiable = Boolean(id) && !id.startsWith('pid:');
-                                const handle = member.handle || friend?.handle;
-                                const avatar = member.avatar_url ?? friend?.avatar_url ?? null;
-                                const placeholder = `Player ${index + 1}`;
-                                const label = isSelf ? 'You'
-                                  : canInspect && !identifiable ? id || placeholder
-                                  : handle ? `@${handle}`
-                                  : canInspect ? id : placeholder;
-                                const host = canInspect && (member.is_host || (id && room.host === id));
-                                const content = (
-                                  <>
-                                    <UserAvatar label={label} url={isSelf ? account?.avatar_url : avatar} size={18} />
-                                    <span>{label}</span>
-                                    {host && <span className="gm-host-pill">Host</span>}
-                                  </>
-                                );
-
-                                let openProfile: (() => void) | undefined;
-                                if (canInspect && identifiable) {
-                                  openProfile = () => setProfilePopover({
-                                    accountId: id,
-                                    fallbackHandle: handle || id,
-                                    fallbackAvatarUrl: avatar,
-                                    game: g.title,
-                                  });
-                                } else if (!canInspect && friend && !isSelf) {
-                                  openProfile = () => openFriendProfile(friend, g.title);
-                                }
-                                if (openProfile) {
-                                  return (
-                                    <button
-                                      key={index}
-                                      type="button"
-                                      className="gm-roster-slot is-friend"
-                                      onClick={openProfile}
-                                    >
-                                      {content}
-                                    </button>
-                                  );
-                                }
-                                return (
-                                  <span key={index} className={`gm-roster-slot ${isSelf ? 'is-self' : ''}`}>
-                                    {content}
-                                  </span>
-                                );
-                              }).filter(Boolean);
-
-                              return (
-                                <div className="gm-room-row" key={roomIdx}>
-                                  <div className="gm-room-head">
-                                    <span className="gm-room-label">
-                                      {isPrivate ? <Lock size={13} /> : <Users size={13} />}
-                                      {isPrivate ? 'Private' : 'Public'} room {roomIdx + 1}
-                                      {isPrivate && <span className="badge">Private</span>}
-                                    </span>
-                                    <span className="gm-room-occupancy">
-                                      {openSeats > 0 && (
-                                        <span className="badge badge-teal">
-                                          {openSeats} open
-                                        </span>
-                                      )}
-                                      <span>
-                                        {room.players.length}/{room.capacity}
-                                      </span>
-                                    </span>
-                                  </div>
-
-                                  <div className="gm-room-bar" aria-hidden="true">
-                                    <div className="gm-room-bar-fill" style={{ width: `${occupancyPct}%` }} />
-                                  </div>
-
-                                  {canInspect && <RoomMetadata room={room} />}
-                                  {visibleSlots.length > 0 ? (
-                                    <div className="gm-roster">{visibleSlots}</div>
-                                  ) : isPrivate ? (
-                                    <span className="gm-room-privacy-note">
-                                      Private room roster hidden ({room.players.length}/{room.capacity} occupied)
-                                    </span>
-                                  ) : null}
-                                </div>
-                              );
-                            })}
-                          </div>
-                        )}
-
-                        {g.catalogueGame && (
-                          <div className="gm-game-foot">
-                            <span className="gm-game-sub">
-                              {hasRooms
-                                ? expanded
-                                  ? 'Showing live server-reported rooms'
-                                  : 'Click card to inspect live rooms'
-                                : 'Live player count reported'}
-                            </span>
-                            <button
-                              type="button"
-                              className="btn btn-sm"
-                              onClick={() =>
-                                setRoute({ kind: 'game', gameId: g.catalogueGame!.id })
-                              }
-                            >
-                              <MessageSquare size={13} />
-                              OpenVerse community
-                            </button>
-                          </div>
-                        )}
-                      </article>
-                    );
-                  })}
+                  {gamesWithoutRooms.length > 0 && (
+                    <div className="gm-lobby-group">
+                      {gamesWithRooms.length > 0 && (
+                        <div className="gm-lobby-group-label">Playing now</div>
+                      )}
+                      <div className="gm-game-grid">
+                        {gamesWithoutRooms.map(renderGameCard)}
+                      </div>
+                    </div>
+                  )}
 
                   {canInspect && menuPlayers.length > 0 && filter === 'all' && (
                     <article className="gm-game-card gm-menu-card">
-                      <button
-                        type="button"
-                        className="gm-game-top gm-game-top-btn"
-                        aria-expanded={menuExpanded}
-                        onClick={() => setMenuExpanded((prev) => !prev)}
-                      >
-                        <div className="gm-game-info">
-                          <div className="gm-game-title-row">
-                            <span className="gm-game-title">Online on console menu</span>
-                            <span className="badge badge-teal">Staff view</span>
+                      <div className="gm-game-top">
+                        <button
+                          type="button"
+                          className="gm-game-top-main gm-game-top-btn"
+                          aria-expanded={menuExpanded}
+                          onClick={() => setMenuExpanded((prev) => !prev)}
+                        >
+                          <div className="gm-game-info">
+                            <div className="gm-game-title-row">
+                              <span className="gm-game-title">Online on console menu</span>
+                              <span className="badge">Staff view</span>
+                            </div>
+                            <div className="gm-game-sub">
+                              <span>Signed in online without an active game session</span>
+                            </div>
                           </div>
-                          <div className="gm-game-sub">
-                            <span>Signed in online without an active game session</span>
+                          <div className="gm-game-right">
+                            <span className="gm-live-count">
+                              <Users size={12} />
+                              {menuPlayers.length}
+                            </span>
+                            <ChevronDown
+                              size={15}
+                              className={`gm-chevron ${menuExpanded ? 'is-open' : ''}`}
+                            />
                           </div>
-                        </div>
-                        <div className="gm-game-right">
-                          <span className="gm-live-count">
-                            <Users size={13} />
-                            {menuPlayers.length}
-                          </span>
-                          <ChevronDown
-                            size={16}
-                            className={`gm-chevron ${menuExpanded ? 'is-open' : ''}`}
-                          />
-                        </div>
-                      </button>
+                        </button>
+                      </div>
                       {menuExpanded && (
                         <div className="gm-staff-players">
                           {menuPlayers.map((ap) => {

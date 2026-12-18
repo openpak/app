@@ -243,4 +243,54 @@ describe('OpenPak Community App', () => {
       expect(screen.getByText(/Two-factor/i)).toBeInTheDocument();
     });
   });
+
+  it('renders live OpenVerse updates posts in Updates and clears unread state', async () => {
+    const demo = new DemoOpenPakClient();
+    const origCommunity = demo.community.bind(demo);
+    const readSpy = vi.fn();
+    let updatesUnread = true;
+
+    vi.spyOn(demo, 'community').mockImplementation(async (cmd) => {
+      if (cmd.action === 'read' && cmd.channel === 'updates') {
+        readSpy();
+        updatesUnread = false;
+      }
+      const snap = await origCommunity(cmd);
+      return {
+        ...snap,
+        channels: snap.channels.map((c) =>
+          c.name === 'updates'
+            ? {
+                ...c,
+                verse_url: 'https://verse.openpak.org/communities/15595937667962066637',
+                unread: updatesUnread,
+                unread_count: updatesUnread ? 1 : 0,
+              }
+            : c,
+        ),
+      };
+    });
+    vi.spyOn(demo, 'verse').mockResolvedValue({
+      name: 'Updates',
+      posts: [
+        {
+          id: 'upd-live-1',
+          author: '@pakka',
+          official: true,
+          body: 'Winter Kickoff Cup is live now!',
+          created: new Date().toISOString(),
+          replies: 0,
+          yeahs: 0,
+          yeahed: false,
+        },
+      ],
+    });
+
+    render(<App clientOverride={demo} />);
+    expect(await screen.findByText('Latest Updates')).toBeInTheDocument();
+    expect(screen.getByText('Winter Kickoff Cup is live now!')).toBeInTheDocument();
+    await waitFor(() => {
+      expect(readSpy).toHaveBeenCalled();
+    });
+  });
 });

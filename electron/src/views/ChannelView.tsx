@@ -523,6 +523,7 @@ export function ChannelView({ channelName }: ChannelViewProps) {
   const [snap, setSnap] = useState<CommunitySnapshot | null>(null);
   const [posts, setPosts] = useState<CommunityPost[]>([]);
   const [newsItems, setNewsItems] = useState<any[]>([]);
+  const [updatesVersePosts, setUpdatesVersePosts] = useState<VersePost[]>([]);
   const [rulesDoc, setRulesDoc] = useState<{ title?: string; body?: string; date?: string } | null>(
     null,
   );
@@ -608,6 +609,7 @@ export function ChannelView({ channelName }: ChannelViewProps) {
     setEarlierMessages(false);
     setSnap(null);
     setPosts([]);
+    setUpdatesVersePosts([]);
     setVerseFeed(null);
     setVerseSort('fresh');
     setVersePage(1);
@@ -687,7 +689,23 @@ export function ChannelView({ channelName }: ChannelViewProps) {
           setRulesDoc(newsData?.rules && typeof newsData.rules === 'object' ? newsData.rules : null);
 
           const ch = communityData.channels?.find((c) => c.name === channelName);
-          if (ch?.unread || (ch?.unread_count ?? 0) > 0) {
+          if (mode === 'updates' && (ch?.verse_url || channelMetaRef.current?.verse_url)) {
+            const verseData = await client
+              .verse({ channel: 'updates', action: 'fresh', page: 1 })
+              .catch(() => null);
+            if (seq !== loadSeqRef.current) return;
+            setUpdatesVersePosts(Array.isArray(verseData?.posts) ? verseData.posts : []);
+          } else {
+            setUpdatesVersePosts([]);
+          }
+
+          const meta = channelMetaRef.current;
+          if (
+            ch?.unread ||
+            (ch?.unread_count ?? 0) > 0 ||
+            meta?.unread ||
+            (meta?.unread_count ?? 0) > 0
+          ) {
             clearChannelUnread(channelName);
             client
               .community({
@@ -775,7 +793,10 @@ export function ChannelView({ channelName }: ChannelViewProps) {
   // Live updates
   useEffect(() => {
     return subscribeLive((ev) => {
-      if ((ev.kind === 'channel' && mode !== 'verse') || (ev.kind === 'verse' && mode === 'verse')) {
+      if (
+        (ev.kind === 'channel' && mode !== 'verse') ||
+        (ev.kind === 'verse' && (mode === 'verse' || mode === 'updates'))
+      ) {
         void loadChannel({ background: true });
       }
     });
@@ -968,6 +989,11 @@ export function ChannelView({ channelName }: ChannelViewProps) {
     }
     if (mode === 'updates') {
       const hits: Array<{ id: string | number }> = [];
+      for (const vp of updatesVersePosts) {
+        if (`${vp.author || ''} ${vp.body || ''}`.toLowerCase().includes(q)) {
+          hits.push({ id: `uverse-${vp.id}` });
+        }
+      }
       for (const a of snap?.announcements ?? []) {
         if (`${a.title} ${a.body}`.toLowerCase().includes(q)) {
           hits.push({ id: `ann-${a.key || a.title}` });
@@ -983,7 +1009,7 @@ export function ChannelView({ channelName }: ChannelViewProps) {
     return posts
       .filter((p) => redactSpoilers(p.body || '').toLowerCase().includes(q))
       .map((p) => ({ id: p.id }));
-  }, [mode, newsItems, posts, revealedSpoilers, searchOpen, searchQuery, snap?.announcements, versePostsOrdered]);
+  }, [mode, newsItems, posts, revealedSpoilers, searchOpen, searchQuery, snap?.announcements, updatesVersePosts, versePostsOrdered]);
 
   const stepSearch = (delta: number) => {
     if (searchMatches.length === 0) return;
@@ -1541,6 +1567,7 @@ export function ChannelView({ channelName }: ChannelViewProps) {
     const announcements = snap?.announcements ?? [];
     const hasAnything =
       snap?.welcome === true ||
+      updatesVersePosts.length > 0 ||
       announcements.length > 0 ||
       newsItems.length > 0;
 
@@ -1569,6 +1596,113 @@ export function ChannelView({ channelName }: ChannelViewProps) {
               </button>
             </div>
           </article>
+        )}
+
+        {updatesVersePosts.length > 0 && (
+          <>
+            <div className="msg-section-label">Latest Updates</div>
+            {updatesVersePosts.map((p) => {
+              const id = `uverse-${p.id}`;
+              const authorLabel = formatHandle(p.author, '@member');
+              const isOfficial = p.official === true;
+              const date = parseTimestamp(p.created);
+              const avatarUrl =
+                typeof p.avatar === 'string' && p.avatar
+                  ? safeVerseExternalUrl(p.avatar, 'path') ?? safeOpenPakMediaUrl(p.avatar)
+                  : null;
+              const inlineImages: string[] = [];
+              const inlineVideos: string[] = [];
+              if ((p as any).attachment === true) {
+                const u = safeVerseExternalUrl(p.id, 'media');
+                if (u) inlineImages.push(u);
+              } else if (typeof p.attachment === 'string' && p.attachment) {
+                const u = safeVerseExternalUrl(p.attachment, 'path') ?? safeOpenPakMediaUrl(p.attachment);
+                if (u) inlineImages.push(u);
+              }
+              if (p.video === true) {
+                const u = safeVerseExternalUrl(p.id, 'video');
+                if (u) inlineVideos.push(u);
+              } else if (typeof p.video === 'string' && p.video) {
+                const u = safeVerseExternalUrl(p.video, 'path') ?? safeOpenPakMediaUrl(p.video);
+                if (u) inlineVideos.push(u);
+              }
+              if (typeof p.image === 'string' && p.image) {
+                const u = safeVerseExternalUrl(p.image, 'path') ?? safeOpenPakMediaUrl(p.image);
+                if (u && !inlineImages.includes(u)) inlineImages.push(u);
+              }
+              return (
+                <article
+                  key={id}
+                  data-msg-id={id}
+                  className={`msg-pakka-card ${highlightId === id ? 'is-highlighted' : ''}`}
+                >
+                  <div className="msg-pakka-head">
+                    <UserAvatar
+                      label={authorLabel}
+                      url={avatarUrl}
+                      size={26}
+                      isPakka={isOfficial && authorLabel.toLowerCase() === '@pakka'}
+                    />
+                    <strong style={{ fontSize: 13 }}>
+                      {isOfficial && authorLabel.toLowerCase() === '@pakka' ? 'Pakka' : authorLabel}
+                    </strong>
+                    {isOfficial && <PakkaBadge />}
+                    {date && <span className="msg-time">{formatDateTime(date)}</span>}
+                  </div>
+                  {p.body && (
+                    <div className="msg-body">
+                      <FormattedText
+                        text={p.body}
+                        query={searchOpen ? searchQuery : undefined}
+                      />
+                    </div>
+                  )}
+                  {inlineImages.map((url) => (
+                    <button
+                      key={url}
+                      type="button"
+                      className="msg-attach-thumb-btn"
+                      onClick={() =>
+                        setLightbox({
+                          url,
+                          filename: `Update media`,
+                          zoom: 1,
+                          panX: 0,
+                          panY: 0,
+                        })
+                      }
+                    >
+                      <img
+                        src={url}
+                        alt="Update media"
+                        className="msg-attach-thumb"
+                        loading="lazy"
+                        referrerPolicy="no-referrer"
+                      />
+                    </button>
+                  ))}
+                  {inlineVideos.map((url) => (
+                    <video
+                      key={url}
+                      src={url}
+                      controls
+                      preload="metadata"
+                      playsInline
+                      style={{
+                        display: 'block',
+                        marginTop: 6,
+                        maxWidth: 'min(480px, 100%)',
+                        maxHeight: 340,
+                        borderRadius: 'var(--radius-md)',
+                        border: '1px solid var(--border-subtle)',
+                        background: '#000',
+                      }}
+                    />
+                  ))}
+                </article>
+              );
+            })}
+          </>
         )}
 
         {announcements.length > 0 && (

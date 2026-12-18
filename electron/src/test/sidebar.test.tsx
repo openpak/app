@@ -317,4 +317,40 @@ describe('Sidebar collapsing, non-duplicate pickers, and removal flows', () => {
       expect(within(staffChatBtn).queryByText('5')).toBeNull();
     });
   });
+
+  it('shows aggregate unread badge and highlight on collapsed section headers', async () => {
+    const demo = new DemoOpenPakClient();
+    const origCommunity = demo.community.bind(demo);
+    vi.spyOn(demo, 'community').mockImplementation(async (cmd) => {
+      const snap = await origCommunity(cmd);
+      return {
+        ...snap,
+        channels: snap.channels.map((c) => {
+          if (c.name === 'wii-u') return { ...c, unread: true, unread_count: 7 };
+          if (c.name === 'updates') return { ...c, unread: true, unread_count: 2 };
+          return c;
+        }),
+      };
+    });
+
+    render(<App clientOverride={demo} />);
+    const nav = await screen.findByRole('complementary', { name: 'Primary navigation' });
+    await within(nav).findByText('general');
+
+    const collapseAndAssert = (regionName: string, toggleLabel: string, expectedBadge: string) => {
+      const region = within(nav).getByRole('region', { name: regionName });
+      const toggle = within(region).getByRole('button', { name: toggleLabel });
+      expect(toggle).not.toHaveClass('is-unread');
+      fireEvent.click(toggle);
+      expect(toggle).toHaveClass('is-unread');
+      expect(within(region).getByText(expectedBadge)).toHaveClass('app-nav-badge', 'is-unread', 'app-nav-section-badge');
+      fireEvent.click(toggle);
+      expect(toggle).not.toHaveClass('is-unread');
+    };
+
+    collapseAndAssert('Community channels', 'Community', '4');
+    collapseAndAssert('Games', 'Games', '3');
+    collapseAndAssert('Platforms', 'Platforms', '7');
+    collapseAndAssert('Main navigation', 'Main', '5');
+  });
 });

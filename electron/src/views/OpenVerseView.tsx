@@ -1179,7 +1179,7 @@ export function OpenVerseView({ gameId }: { gameId: number }) {
 
       {/* Main Feed Timeline */}
       <div className="gm-scroll" ref={feedScrollRef}>
-        <div className="gm-inner">
+        <div className="gm-inner gm-verse-inner">
           {game && (
             <div className="gm-verse-overview">
               {hasVerseCommunity ? (

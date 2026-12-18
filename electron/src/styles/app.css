@@ -305,6 +305,21 @@ body {
   color: var(--text-secondary);
 }
 
+.app-nav-section-toggle.is-unread {
+  color: #ffffff;
+  font-weight: 700;
+}
+
+:root.light .app-nav-section-toggle.is-unread {
+  color: #111318;
+}
+
+.app-nav-section-badge {
+  height: 16px;
+  font-size: 10.5px;
+  flex-shrink: 0;
+}
+
 .app-nav-section-add {
   display: inline-flex;
   align-items: center;

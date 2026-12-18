@@ -779,19 +779,28 @@ export function AppProvider({
       if (document.visibilityState === 'visible') {
         void refreshFriends();
         void refreshCommunity();
+        void refreshDmsAndGroups();
       }
     }, 35000);
+    const onVisibilityChange = () => {
+      if (document.visibilityState === 'visible') {
+        void refreshCommunity();
+        void refreshDmsAndGroups();
+      }
+    };
+    document.addEventListener('visibilitychange', onVisibilityChange);
     const lobbyPulse = window.setInterval(() => {
       if (document.visibilityState === 'visible') void refreshLobbyCount();
     }, 25000);
 
     return () => {
       for (const ev of events) window.removeEventListener(ev, resetIdle);
+      document.removeEventListener('visibilitychange', onVisibilityChange);
       if (idleTimer !== null) window.clearTimeout(idleTimer);
       window.clearInterval(heartbeat);
       window.clearInterval(lobbyPulse);
     };
-  }, [accountId, refreshCommunity, refreshFriends, refreshLobbyCount, refreshPresence]);
+  }, [accountId, refreshCommunity, refreshDmsAndGroups, refreshFriends, refreshLobbyCount, refreshPresence]);
 
   // Global keyboard shortcuts (Ctrl/Cmd+K quick switcher, Escape modals)
   useEffect(() => {
