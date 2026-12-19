@@ -11,9 +11,19 @@
 Generated from git history on 2026-09-15. `git log` stays the source
 of truth; this file is the readable summary.
 
-## Unreleased
+## v0.43.0 — 2026-12-19
 
-- **Mobile and touch UX pass (Community app):** Message text no longer collapses into a one-word column on phones and tablets. Message actions now appear when you tap a message, as a floating bar that never covers the text. The phone header loses its duplicate hamburger and the active tab gets a pill. You can swipe from the left edge to open the menu. The members list opens as a dismissible sheet. Tabs and search in toolbars now get their own rows. Friend rows are decluttered, with Remove and Block moved to the profile. Lobby cards fit game names, and game event cards wrap their actions. Preferences open full screen and other dialogs become bottom sheets. Fields use 16 px text so iOS does not zoom on focus, and the tab bar hides while typing. Layout only: theming is unchanged and desktop stays pixel-identical.
+**OpenPak Community v0.43.0** ships across desktop, web, **Android**, and **iOS** with a Discord-style phone layout, Ionic UI components across every screen, a new **Events** hub with live Splatfest pages, and a compact Rewards toolbar. Theming is unchanged: Ionic's `--ion-*` variables are bridged onto the existing design tokens.
+
+- **Discord-style phone layout:** A server rail plus a bottom **Home / Messages / Notifications / You** tab bar, a persistent top bar with a compact menu button (sidebar) and members button, a **You** screen for profile, status and preferences, a long-press message action sheet (reply, react, copy, edit, delete), edge swipes, and Android back handling. Message text never collapses into a one-word column, fields use 16 px text so iOS does not zoom, and dialogs become bottom sheets.
+- **Ionic components everywhere:** Section tabs (`IonSegment` on desktop and composer pages; a bottom `IonTabBar` on phones for pages without a message composer, such as Friends, Lobbies, Rewards, Splatfest and tickets), `IonSearchbar` searches and `IonSelect` filters (popover on desktop, action sheet on phones) now look and behave the same on Friends, Lobbies, Games, Rewards, Suggestions, Bugs, Support, Staff tickets, Moderation, Activity logs, DMs, Notifications, Saves, Calendar, Guides and Game feeds. Refresh actions are consistent icon buttons and toolbar inputs share one 34 px height on phones.
+- **Events & live Splatfest:** New **Events** sidebar entry (`openpak://events`, `openpak://events/<id>`) with a hub and a page per calendar event, plus a live **Splatfest** page (`openpak://splatfest`) covering Splatoon, Splatoon 2 and Splatoon 3 from the public `splat.openpak.org` API (CSP allowlisted; dev proxied through `/opensplat`). Calendar entries gain an **Event page** button.
+- **Compact Rewards toolbar:** The large points card is gone; today's points (with a mini progress bar), play time and total points sit in the Rewards toolbar.
+- **Saves & Guides:** Saves keep their source filter as a top segment with search and sort; Guides get a sticky toolbar with tabs, search and language.
+- **Dev login fix:** Dev builds send API requests through the Vite `/api` proxy, so sign-in no longer fails with a CORS "Failed to fetch".
+- **All-platform packages:** Linux x64/ARM64 (`.AppImage`, `.deb`, `.tar.gz`), Windows x64/ARM64 (`.exe`, `.zip`), macOS Intel/Apple Silicon (`.dmg`, `.zip`), shared web bundle, signed Android APK (`versionCode` `14300`, plus `app-<abi>-release.apk` aliases for in-place upgrades), and unsigned arm64 iOS `.ipa`.
+
+[App guide](https://docs.openpak.org/players/app/) · [Phone layout](https://docs.openpak.org/players/app/#using-the-app-on-a-phone-or-tablet)
 
 ## v0.42.0 — 2026-12-18
 
