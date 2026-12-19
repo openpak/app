@@ -11,6 +11,10 @@
 Generated from git history on 2026-09-15. `git log` stays the source
 of truth; this file is the readable summary.
 
+## Unreleased
+
+- **Mobile and touch UX pass (Community app):** Message text no longer collapses into a one-word column on phones and tablets. Message actions now appear when you tap a message, as a floating bar that never covers the text. The phone header loses its duplicate hamburger and the active tab gets a pill. You can swipe from the left edge to open the menu. The members list opens as a dismissible sheet. Tabs and search in toolbars now get their own rows. Friend rows are decluttered, with Remove and Block moved to the profile. Lobby cards fit game names, and game event cards wrap their actions. Preferences open full screen and other dialogs become bottom sheets. Fields use 16 px text so iOS does not zoom on focus, and the tab bar hides while typing. Layout only: theming is unchanged and desktop stays pixel-identical.
+
 ## v0.42.0 — 2026-12-18
 
 **OpenPak Community v0.42.0** ships across desktop, web, **Android**, and **iOS** with full multi-image Updates, a rebuilt Trophies & Play Activity layout, Media Picker stickers & GIFs, inline OpenVerse threads, staff ticket attachments with T3 Code handoff, live staff/channel badges, shop theme dropdowns, `PakkaOfficial` bot fixes, and Phase 1 reliability and security hardening.

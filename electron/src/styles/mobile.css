@@ -1,0 +1,268 @@
+/* OpenPak Community — touch and small-screen layout pass.
+ *
+ * Loaded after every view stylesheet (see main.tsx) so these rules win on equal
+ * specificity. Layout and interaction only: colours, fonts and radii always
+ * come from the existing theme tokens, never from new values here.
+ */
+
+/* ── Touch devices (any width) ───────────────────────────────────────────── */
+
+@media (hover: none), (pointer: coarse) {
+  /* iOS zooms the page when a focused field is smaller than 16px. */
+  input:not([type='checkbox']):not([type='radio']):not([type='range']):not([type='color']),
+  textarea,
+  select {
+    font-size: 16px;
+  }
+
+  /* Comfortable tap targets for icon buttons. */
+  .icon-btn {
+    min-width: 36px;
+    min-height: 36px;
+  }
+
+  /* Message action bar: hidden until the message is tapped, then floats over the
+     message instead of squeezing the text into a one-word column. */
+  .msg-row .msg-actions,
+  .msg-row:hover .msg-actions,
+  .msg-row:focus-within .msg-actions {
+    display: none;
+  }
+  .msg-row.is-touch-active .msg-actions,
+  .msg-row.has-open-picker .msg-actions {
+    position: absolute;
+    top: 2px;
+    right: 6px;
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    max-width: calc(100% - 52px);
+    margin: 0;
+    box-shadow: 0 6px 18px rgb(0 0 0 / 40%);
+  }
+  .msg-row.is-touch-active {
+    background: var(--bg-hover);
+    /* Room for the action bar above the message so it never covers the text. */
+    padding-top: 48px;
+  }
+  .msg-row.is-touch-active .msg-actions {
+    top: 6px;
+    left: 6px;
+    right: 6px;
+    max-width: none;
+    justify-content: flex-start;
+  }
+  .msg-row .msg-actions .icon-btn {
+    width: 36px;
+    height: 36px;
+  }
+
+  /* The keyboard needs the room: hide the tab bar while typing. */
+  .app-root:has(textarea:focus, input[type='text']:focus, input[type='search']:focus, input:not([type]):focus)
+    .app-mobile-tabbar {
+    display: none;
+  }
+}
+
+/* ── Phones (drawer + bottom tab bar layout) ─────────────────────────────── */
+
+@media (max-width: 680px) {
+  /* Header: the bottom tab bar already has Menu, so drop the duplicate hamburger. */
+  .mobile-menu-btn {
+    display: none;
+  }
+  .app-header-nav {
+    padding: 0 4px 0 12px;
+    background: transparent;
+  }
+  .app-header-main {
+    min-width: 0;
+    padding: 0 6px 0 4px;
+    background: transparent;
+  }
+  .app-header-title {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .app-header-actions .icon-btn {
+    width: 38px;
+    height: 38px;
+  }
+
+  /* Drawer slides above the tab bar area and keeps its own scroll. */
+  .app-sidebar {
+    width: min(300px, 86vw);
+  }
+
+  /* Members: a sheet with a scrim, like the navigation drawer. */
+  .app-members {
+    width: min(320px, 88vw);
+    min-width: 0;
+  }
+  .app-root.is-members-sheet-open .drawer-scrim {
+    display: block;
+    position: absolute;
+    inset: 0;
+    background: rgb(0 0 0 / 50%);
+    z-index: 45;
+  }
+
+  /* Bottom tab bar: bigger targets and a clear active pill. */
+  .app-mobile-tab {
+    min-height: 50px;
+    font-size: 11px;
+  }
+  .app-mobile-tab-icon {
+    width: 44px;
+    height: 26px;
+    border-radius: 999px;
+    transition: background 120ms ease;
+  }
+  .app-mobile-tab.is-active .app-mobile-tab-icon {
+    background: var(--teal-soft);
+  }
+  .app-mobile-tab-badge {
+    right: -2px;
+  }
+
+  /* Toolbars: tabs get their own scrollable row, search fills the next one. */
+  .msg-toolbar,
+  .gm-toolbar {
+    padding: 8px 12px;
+    row-gap: 8px;
+  }
+  .msg-toolbar > .view-tabs:first-child,
+  .gm-toolbar > .view-tabs:first-child {
+    flex: 1 1 100%;
+  }
+  /* Game feed toolbar (art, Latest/Popular, actions) stays on one row. */
+  .gm-view > .gm-toolbar:has(> span:first-child + .view-tabs) {
+    flex-wrap: nowrap;
+    gap: 4px;
+  }
+  .gm-view > .gm-toolbar:has(> span:first-child + .view-tabs) > .view-tabs {
+    flex: 1 1 auto;
+  }
+  .msg-toolbar > .msg-toolbar-spacer:has(+ .msg-search-input-wrap),
+  .gm-toolbar > .gm-toolbar-spacer:has(+ .gm-search-box) {
+    display: none;
+  }
+  .msg-toolbar > .msg-search-input-wrap,
+  .gm-toolbar > .gm-search-box {
+    flex: 1 1 160px;
+    max-width: none;
+    min-width: 0;
+  }
+  .msg-search-input-wrap .input,
+  .gm-search-box {
+    height: 38px;
+  }
+  .view-tab {
+    min-height: 34px;
+  }
+  .chip {
+    min-height: 32px;
+  }
+
+  /* Friends: Remove and Block live in the profile sheet on phones. */
+  .msg-friend-actions .icon-btn[title='Remove friend'],
+  .msg-friend-actions .icon-btn[title='Block'] {
+    display: none;
+  }
+  .msg-friend-actions {
+    gap: 2px;
+  }
+
+  /* Lobbies: the OpenVerse shortcut becomes an icon so the game name fits. */
+  .gm-game-verse-btn {
+    width: 38px;
+    height: 38px;
+    padding: 0;
+    justify-content: center;
+  }
+  .gm-game-verse-btn > span {
+    display: none;
+  }
+  .gm-game-top-main {
+    padding-left: 10px;
+  }
+
+  /* Game feed: keep the two control strips short. */
+  .gm-compat-strip {
+    padding: 8px 12px;
+    gap: 8px;
+  }
+  .gm-compat-label {
+    display: none;
+  }
+  .gm-compat-strip .gm-select {
+    flex: 1 1 140px;
+    min-width: 0;
+  }
+  .gm-view > .gm-toolbar > .btn.btn-ghost {
+    font-size: 0;
+    gap: 0;
+    width: 36px;
+    height: 36px;
+    padding: 0;
+    justify-content: center;
+  }
+
+  /* Event cards: drop the decorative emblem column and let actions wrap. */
+  .gm-channel-event-emblem {
+    display: none;
+  }
+  .gm-channel-event-actions {
+    flex-wrap: wrap;
+  }
+
+  /* Dialogs become bottom sheets; wide ones (Preferences and friends) go full
+     screen. Both respect the notch and the home indicator. */
+  .modal-backdrop {
+    padding: 0;
+    align-items: flex-end;
+  }
+  .modal-dialog {
+    width: 100%;
+    max-width: none;
+    max-height: calc(100dvh - env(safe-area-inset-top, 0px) - 24px);
+    border-radius: var(--radius-lg) var(--radius-lg) 0 0;
+    border-left: 0;
+    border-right: 0;
+    border-bottom: 0;
+    padding-bottom: env(safe-area-inset-bottom, 0px);
+  }
+  .modal-dialog.is-wide {
+    width: 100%;
+    height: 100dvh !important;
+    max-height: none;
+    border-radius: 0;
+    border: 0;
+    padding-top: env(safe-area-inset-top, 0px);
+  }
+  .modal-head {
+    min-height: 52px;
+  }
+  .modal-foot {
+    flex-wrap: wrap;
+  }
+  .modal-foot .btn {
+    min-height: 40px;
+  }
+  /* Two fields + a button on one line (email, password…) wrap the button below. */
+  .modal-body [style*='grid-template-columns: 1fr 1fr auto'] {
+    grid-template-columns: 1fr 1fr !important;
+  }
+  .modal-body [style*='grid-template-columns: 1fr 1fr auto'] > :last-child {
+    grid-column: 1 / -1;
+  }
+
+  /* Toasts sit above the tab bar instead of on top of it. */
+  .app-mention-toast {
+    left: 10px;
+    right: 10px;
+    width: auto;
+    bottom: calc(72px + env(safe-area-inset-bottom, 0px));
+  }
+}

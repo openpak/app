@@ -20,6 +20,16 @@ npm run start:electron # compile Electron main/preload + renderer and launch des
 - Run offline UI verification against synthetic data with `http://localhost:5173/?demo=1` or `OPENPAK_DEMO=1 npm run start:electron`.
 - Run Electron against Vite HMR with `VITE_DEV_SERVER_URL=http://localhost:5173 npx electron .`.
 
+## Mobile & touch layout
+
+Phone and touch rules live in `src/styles/mobile.css`, imported last from `src/main.tsx` so they override the view stylesheets on equal specificity. The file changes layout and interaction only. Colours, fonts and radii always come from the theme tokens, so themes and Rewards Shop palettes behave the same on every size.
+
+- `(hover: none), (pointer: coarse)`: message action bars stay hidden until a message is tapped (`AppShell` toggles `.msg-row.is-touch-active`; tapping elsewhere clears it). Icon buttons are at least 36 px, form fields use 16 px text so iOS does not zoom on focus, and the bottom tab bar hides while a text field has focus.
+- `max-width: 680px`: the drawer and bottom tab bar layout. The header hamburger is hidden because **Menu** in the tab bar does the same job. Swiping in from the left edge opens the drawer and swiping left closes it. The members list opens as a sheet with a scrim. Toolbars put tabs on their own scrolling row. Friend rows keep Message, Call and Profile, with Remove and Block in the profile sheet. Wide dialogs (Preferences) go full screen and other dialogs become bottom sheets.
+- Changing route closes the drawer and the members sheet. Opening Preferences closes the drawer.
+
+Check changes with `?demo=1` at 390×844 with touch emulation, plus 820×1180 (tablet) and 1440×900 (desktop, which should stay pixel-identical). `src/test/mobile_layout.test.tsx` covers tap-to-reveal on touch devices and checks that desktop is left alone.
+
 ## Packaging & updates
 
 `electron-builder.yml` packages installable desktop builds for Linux (`x64`/`arm64` AppImage, `.tar.gz`, `.deb`), Windows (`x64`/`arm64` NSIS installer & ZIP), and macOS (`x64`/`arm64` DMG & ZIP):

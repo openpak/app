@@ -309,6 +309,77 @@ export function AppShell({ children }: { children: ReactNode }) {
     setRoute,
   ]);
 
+  // Opening Preferences from the mobile drawer should not leave the drawer behind the sheet.
+  useEffect(() => {
+    if (preferencesOpen) setMobileDrawerOpen(false);
+  }, [preferencesOpen, setMobileDrawerOpen]);
+
+  // Navigating anywhere closes the narrow-layout members sheet and the mobile drawer.
+  const routeKey = JSON.stringify(route);
+  useEffect(() => {
+    setNarrowMembersOpen(false);
+    setMobileDrawerOpen(false);
+  }, [routeKey, setMobileDrawerOpen]);
+
+  // Touch devices have no hover: tap a message to reveal its action bar, tap elsewhere to hide it.
+  useEffect(() => {
+    if (typeof window === 'undefined' || !window.matchMedia?.('(hover: none), (pointer: coarse)').matches) {
+      return;
+    }
+    const clear = (except?: Element | null) => {
+      document.querySelectorAll('.msg-row.is-touch-active').forEach((el) => {
+        if (el !== except) el.classList.remove('is-touch-active');
+      });
+    };
+    const onClick = (event: MouseEvent) => {
+      const target = event.target as Element | null;
+      if (!target?.closest) return;
+      const row = target.closest('.msg-row');
+      if (!row) {
+        clear();
+        return;
+      }
+      // Buttons, links, inputs and the action bar itself keep their own behaviour.
+      if (target.closest('button, a, input, textarea, select, label, [role="button"], .msg-actions')) return;
+      if (window.getSelection?.()?.toString()) return;
+      clear(row);
+      row.classList.toggle('is-touch-active');
+    };
+    document.addEventListener('click', onClick);
+    return () => document.removeEventListener('click', onClick);
+  }, []);
+
+  // Swipe from the left edge to open the mobile drawer, swipe left to close it.
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    let startX = 0;
+    let startY = 0;
+    let tracking = false;
+    const onStart = (event: TouchEvent) => {
+      if (window.innerWidth > 680 || event.touches.length !== 1) return;
+      const touch = event.touches[0];
+      startX = touch.clientX;
+      startY = touch.clientY;
+      tracking = mobileDrawerOpen || startX <= 24;
+    };
+    const onEnd = (event: TouchEvent) => {
+      if (!tracking) return;
+      tracking = false;
+      const touch = event.changedTouches[0];
+      const dx = touch.clientX - startX;
+      const dy = Math.abs(touch.clientY - startY);
+      if (dy > Math.abs(dx)) return;
+      if (!mobileDrawerOpen && dx > 60) setMobileDrawerOpen(true);
+      else if (mobileDrawerOpen && dx < -60) setMobileDrawerOpen(false);
+    };
+    window.addEventListener('touchstart', onStart, { passive: true });
+    window.addEventListener('touchend', onEnd, { passive: true });
+    return () => {
+      window.removeEventListener('touchstart', onStart);
+      window.removeEventListener('touchend', onEnd);
+    };
+  }, [mobileDrawerOpen, setMobileDrawerOpen]);
+
   const friendsPendingCount = incomingRequests.length;
 
   const showMembers = isNarrow ? narrowMembersOpen : prefs.membersOpen;
@@ -336,6 +407,7 @@ export function AppShell({ children }: { children: ReactNode }) {
     'app-root',
     prefs.navCollapsed ? 'is-nav-collapsed' : '',
     mobileDrawerOpen ? 'is-mobile-drawer-open' : '',
+    isNarrow && narrowMembersOpen ? 'is-members-sheet-open' : '',
   ]
     .filter(Boolean)
     .join(' ');
