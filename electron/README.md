@@ -22,13 +22,23 @@ npm run start:electron # compile Electron main/preload + renderer and launch des
 
 ## Mobile & touch layout
 
-Phone and touch rules live in `src/styles/mobile.css`, imported last from `src/main.tsx` so they override the view stylesheets on equal specificity. The file changes layout and interaction only. Colours, fonts and radii always come from the theme tokens, so themes and Rewards Shop palettes behave the same on every size.
+The UI uses [Ionic React](https://ionicframework.com/docs/react) components (`@ionic/react`, iOS mode, set up by `initIonic()` in `src/components/IonUI.tsx`). `App.tsx` wraps everything in `<IonApp>` and imports Ionic's `core.css` plus `src/styles/ionic-theme.css`. That file only **bridges** `--ion-*` variables onto the existing theme tokens (`tokens.css`, Rewards Shop palettes in `shopTheme.ts`) and styles the `opk-*` wrappers, so theming works exactly as before. Phone and touch layout rules live in `src/styles/mobile.css`, imported last from `src/main.tsx`.
 
-- `(hover: none), (pointer: coarse)`: message action bars stay hidden until a message is tapped (`AppShell` toggles `.msg-row.is-touch-active`; tapping elsewhere clears it). Icon buttons are at least 36 px, form fields use 16 px text so iOS does not zoom on focus, and the bottom tab bar hides while a text field has focus.
-- `max-width: 680px`: the drawer and bottom tab bar layout. The header hamburger is hidden because **Menu** in the tab bar does the same job. Swiping in from the left edge opens the drawer and swiping left closes it. The members list opens as a sheet with a scrim. Toolbars put tabs on their own scrolling row. Friend rows keep Message, Call and Profile, with Remove and Block in the profile sheet. Wide dialogs (Preferences) go full screen and other dialogs become bottom sheets.
-- Changing route closes the drawer and the members sheet. Opening Preferences closes the drawer.
+Shared controls (use these instead of hand-rolled tabs, searches and selects):
 
-Check changes with `?demo=1` at 390×844 with touch emulation, plus 820×1180 (tablet) and 1440×900 (desktop, which should stay pixel-identical). `src/test/mobile_layout.test.tsx` covers tap-to-reveal on touch devices and checks that desktop is left alone.
+- `SectionTabs`: an `IonSegment` on desktop. On phones (`useIsPhone()`, width ≤ 680 px) `placement="auto"` renders a fixed bottom `IonTabBar`; pages with a message composer (channels, DMs, game feeds, Saves) pass `placement="top"` to keep a segment above the content. Items accept `shortLabel`, `badge` and `badgeTone`. Role and ARIA attributes are mirrored onto host elements because Ionic keeps them in its shadow DOM.
+- `IonSearchField` (`IonSearchbar`) and `IonFilterSelect` (`IonSelect`: popover on desktop, action sheet on phones). Both forward native `change` events so tests can drive them with `fireEvent.change`. Toolbar fields are 34 px high on phones.
+
+Phone shell (`AppShell.tsx`, `MobileChrome.tsx`):
+
+- `.is-phone` plus `m-mode-{home|messages|notifications|you|detail}` and `m-route-<kind>` classes on the shell. Home shows a server rail and channel list; the bottom `IonTabBar` switches Home, Messages, Notifications and You (profile, status, preferences as an `IonList`).
+- The top bar stays visible with a compact menu button (`mobile-menu-btn`, "Open navigation"/"Close navigation") and the members button. Edge swipes open and close the drawer, Android back closes sheets and returns to Home.
+- Long-pressing a message opens an `IonModal` action sheet ("Message actions"); the click that follows a long press is swallowed for 450 ms.
+- `(hover: none), (pointer: coarse)`: icon buttons are at least 36 px, form fields use 16 px text so iOS does not zoom on focus, and the tab bar hides while a text field has focus. Wide dialogs go full screen and other dialogs become bottom sheets.
+
+Events: `src/views/EventsView.tsx` renders the hub (`openpak://events`), a page per calendar event (`openpak://events/<id>`) and the live Splatfest page (`openpak://splatfest`). `src/api/splatfest.ts` reads `https://splat.openpak.org/api/splatfest`, `/api/s2/splatfest` and `/api/s3/fests` (allowlisted in the CSP of `index.html` and `electron/main.ts`; demo data under `?demo=1`). In dev, Vite proxies `/opensplat` to that host, and API calls go through the `/api` proxy (`DEFAULT_BASE_URL` is the page origin in dev) to avoid CORS.
+
+Check changes with `?demo=1` at 390×844 with touch emulation, plus 820×1180 (tablet) and 1440×900 (desktop). `src/test/mobile_layout.test.tsx` covers the phone shell, long-press sheet and menu button.
 
 ## Packaging & updates
 

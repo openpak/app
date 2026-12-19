@@ -2,6 +2,7 @@ import { useMemo, useState, type FormEvent } from 'react';
 import {
   Ban,
   Check,
+  Clock,
   Gamepad2,
   Mail,
   MessageSquare,
@@ -10,6 +11,7 @@ import {
   Search,
   ShieldOff,
   User,
+  UserCheck,
   UserMinus,
   UserPlus,
   Users,
@@ -18,6 +20,7 @@ import {
 import { useApp } from '../state/AppContext';
 import { useVoice } from '../state/VoiceContext';
 import { isPakkaAuthor, PAKKA_OFFICIAL_HANDLE, PakkaBadge, UserAvatar } from '../components/BrandIcons';
+import { IonSearchField, SectionTabs } from '../components/IonUI';
 import type { BlockedAccount, Friend } from '../api/types';
 import './messaging.css';
 
@@ -277,86 +280,33 @@ export function FriendsView() {
   return (
     <section className="msg-page" aria-label="Friends">
       <div className="msg-toolbar">
-        <div className="view-tabs" role="tablist" aria-label="Friends filter">
-          <button
-            type="button"
-            role="tab"
-            aria-selected={tab === 'all'}
-            className={`view-tab ${tab === 'all' ? 'is-active' : ''}`}
-            onClick={() => setTab('all')}
-          >
-            All
-            <span className="badge">{friends.length}</span>
-          </button>
-          <button
-            type="button"
-            role="tab"
-            aria-selected={tab === 'online'}
-            className={`view-tab ${tab === 'online' ? 'is-active' : ''}`}
-            onClick={() => setTab('online')}
-          >
-            Online
-            <span className="badge">{onlineFriends.length}</span>
-          </button>
-          <button
-            type="button"
-            role="tab"
-            aria-selected={tab === 'pending'}
-            className={`view-tab ${tab === 'pending' ? 'is-active' : ''}`}
-            onClick={() => setTab('pending')}
-          >
-            Pending
-            {incomingRequests.length > 0 ? (
-              <span className="badge badge-teal">{incomingRequests.length}</span>
-            ) : (
-              pendingTotal > 0 && <span className="badge">{pendingTotal}</span>
-            )}
-          </button>
-          <button
-            type="button"
-            role="tab"
-            aria-selected={tab === 'invitations'}
-            className={`view-tab ${tab === 'invitations' ? 'is-active' : ''}`}
-            onClick={() => setTab('invitations')}
-          >
-            Invitations
-            {invitations.length > 0 && <span className="badge badge-teal">{invitations.length}</span>}
-          </button>
-          <button
-            type="button"
-            role="tab"
-            aria-selected={tab === 'blocked'}
-            className={`view-tab ${tab === 'blocked' ? 'is-active' : ''}`}
-            onClick={() => setTab('blocked')}
-          >
-            Blocked
-            {blocked.length > 0 && <span className="badge">{blocked.length}</span>}
-          </button>
-        </div>
+        <SectionTabs
+          ariaLabel="Friends filter"
+          value={tab}
+          onChange={setTab}
+          items={[
+            { value: 'all', label: 'All', icon: <Users size={13} />, badge: friends.length, badgeTone: 'neutral' },
+            { value: 'online', label: 'Online', icon: <UserCheck size={13} />, badge: onlineFriends.length, badgeTone: 'neutral' },
+            {
+              value: 'pending',
+              label: 'Pending',
+              icon: <Clock size={13} />,
+              badge: incomingRequests.length > 0 ? incomingRequests.length : pendingTotal,
+              badgeTone: incomingRequests.length > 0 ? 'accent' : 'neutral',
+            },
+            { value: 'invitations', label: 'Invitations', icon: <Mail size={13} />, badge: invitations.length, badgeTone: 'accent' },
+            { value: 'blocked', label: 'Blocked', icon: <Ban size={13} />, badge: blocked.length, badgeTone: 'neutral' },
+          ]}
+        />
 
         <div className="msg-toolbar-spacer" />
 
-        <div className="msg-search-input-wrap">
-          <Search size={13} />
-          <input
-            type="text"
-            className="input"
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            placeholder="Filter friends…"
-            aria-label="Filter friends"
-          />
-          {search && (
-            <button
-              type="button"
-              className="msg-search-clear"
-              onClick={() => setSearch('')}
-              aria-label="Clear search"
-            >
-              <X size={12} />
-            </button>
-          )}
-        </div>
+        <IonSearchField
+          value={search}
+          onChange={setSearch}
+          placeholder="Filter friends…"
+          ariaLabel="Filter friends"
+        />
 
         <button
           type="button"

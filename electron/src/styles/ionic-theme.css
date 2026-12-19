@@ -1,0 +1,394 @@
+/* OpenPak Community — Ionic theme token bridge.
+ *
+ * Maps Ionic's --ion-* custom properties directly onto OpenPak's existing theme
+ * variables (tokens.css + shopTheme.ts). Dark mode, Light mode, and every
+ * Rewards Shop palette automatically flow into all Ionic components without
+ * changing how theming works.
+ */
+
+:root,
+[data-theme='dark'],
+[data-theme='light'] {
+  --ion-font-family: inherit;
+  --ion-default-font: inherit;
+
+  --ion-background-color: var(--bg-base);
+  --ion-text-color: var(--text-primary);
+  --ion-border-color: var(--border-subtle);
+
+  --ion-toolbar-background: var(--bg-sidebar);
+  --ion-toolbar-color: var(--text-primary);
+  --ion-toolbar-border-color: var(--border-subtle);
+
+  --ion-tab-bar-background: var(--bg-sidebar);
+  --ion-tab-bar-border-color: var(--border-subtle);
+  --ion-tab-bar-color: var(--text-muted);
+  --ion-tab-bar-color-selected: var(--teal);
+
+  --ion-item-background: var(--bg-surface);
+  --ion-item-color: var(--text-primary);
+  --ion-item-border-color: var(--border-subtle);
+  --ion-card-background: var(--bg-panel);
+  --ion-card-color: var(--text-primary);
+
+  --ion-color-primary: var(--teal);
+  --ion-color-primary-contrast: var(--teal-on);
+  --ion-color-primary-shade: var(--teal-strong);
+  --ion-color-primary-tint: var(--teal);
+
+  --ion-color-danger: var(--danger);
+  --ion-color-danger-contrast: #fff;
+  --ion-color-warning: var(--warn);
+  --ion-color-warning-contrast: #000;
+  --ion-color-medium: var(--text-muted);
+  --ion-color-medium-contrast: var(--text-primary);
+
+  --ion-color-step-50: var(--bg-sidebar);
+  --ion-color-step-100: var(--bg-panel);
+  --ion-color-step-150: var(--bg-surface);
+  --ion-color-step-200: var(--bg-raised);
+  --ion-color-step-250: var(--bg-hover);
+  --ion-color-step-400: var(--text-faint);
+  --ion-color-step-600: var(--text-muted);
+  --ion-color-step-850: var(--text-secondary);
+}
+
+/* Keep ion-app constrained to the root container so Electron/Capacitor/Web
+   layouts and safe-area framing behave identically. */
+ion-app {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  background: var(--bg-base);
+  color: var(--text-primary);
+}
+
+/* ── Unified Ionic Segment (desktop tabs + mobile top filter segments) ───── */
+
+ion-segment.opk-segment {
+  --background: var(--bg-input);
+  min-height: 32px;
+  width: auto;
+  max-width: 100%;
+  padding: 2px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border-subtle);
+  flex-shrink: 0;
+}
+
+
+ion-segment.opk-segment ion-segment-button {
+  --color: var(--text-muted);
+  --color-hover: var(--text-primary);
+  --color-checked: var(--teal);
+  --indicator-color: var(--teal-soft);
+  --indicator-box-shadow: none;
+  --border-radius: calc(var(--radius-sm) - 2px);
+  --padding-start: 10px;
+  --padding-end: 10px;
+  --padding-top: 4px;
+  --padding-bottom: 4px;
+  min-height: 26px;
+  min-width: 0;
+  font-size: 12.5px;
+  font-weight: 500;
+  letter-spacing: normal;
+  text-transform: none;
+  margin: 0;
+}
+
+ion-segment.opk-segment ion-segment-button.segment-button-checked {
+  font-weight: 600;
+}
+
+.opk-seg-inner {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  white-space: nowrap;
+}
+
+.opk-seg-inner svg {
+  width: 13px;
+  height: 13px;
+  flex-shrink: 0;
+}
+
+ion-badge.opk-badge {
+  --background: var(--bg-raised);
+  --color: var(--text-secondary);
+  --padding-top: 1px;
+  --padding-bottom: 1px;
+  --padding-start: 5px;
+  --padding-end: 5px;
+  font-size: 10px;
+  font-weight: 700;
+  line-height: 1.3;
+  border-radius: var(--radius-pill);
+  font-variant-numeric: tabular-nums;
+}
+
+ion-badge.opk-badge.is-accent {
+  --background: var(--teal);
+  --color: var(--teal-on);
+}
+
+/* ── Unified Ionic Bottom Tab Bar (mobile main nav + mobile page tabs) ───── */
+
+ion-tab-bar.opk-tabbar {
+  --background: var(--bg-sidebar);
+  --border: 1px solid var(--border-subtle);
+  --color: var(--text-muted);
+  --color-selected: var(--teal);
+  height: calc(56px + env(safe-area-inset-bottom, 0px));
+  padding: 0 2px env(safe-area-inset-bottom, 0px);
+  contain: none;
+  flex-shrink: 0;
+}
+
+ion-tab-bar.opk-tabbar.is-fixed {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 40;
+}
+
+ion-tab-bar.opk-tabbar ion-tab-button {
+  --padding-start: 2px;
+  --padding-end: 2px;
+  --color: var(--text-muted);
+  --color-selected: var(--teal);
+  position: relative;
+  min-width: 0;
+  max-width: none;
+  overflow: visible;
+}
+
+ion-tab-bar.opk-tabbar ion-tab-button.tab-selected::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 50%;
+  width: 28px;
+  height: 2.5px;
+  border-radius: 0 0 2px 2px;
+  background: var(--teal);
+  transform: translateX(-50%);
+}
+
+.opk-tab-icon {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  margin-bottom: 2px;
+}
+
+.opk-tab-icon svg {
+  width: 20px;
+  height: 20px;
+}
+
+ion-tab-bar.opk-tabbar ion-tab-button.tab-selected .opk-tab-icon .avatar-wrap {
+  border-radius: 50%;
+  box-shadow: 0 0 0 2px var(--teal);
+}
+
+ion-tab-bar.opk-tabbar ion-label {
+  font-size: 10.5px;
+  font-weight: 500;
+  margin: 0;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+ion-tab-bar.opk-tabbar ion-tab-button.tab-selected ion-label {
+  color: var(--text-primary);
+  font-weight: 600;
+}
+
+ion-tab-bar.opk-tabbar ion-badge.opk-tab-badge {
+  position: absolute;
+  top: -4px;
+  right: -10px;
+  min-width: 15px;
+  height: 15px;
+  padding: 0 3.5px;
+  border-radius: var(--radius-pill);
+  border: 2px solid var(--bg-sidebar);
+  box-sizing: content-box;
+  font-size: 9.5px;
+  font-weight: 700;
+  line-height: 15px;
+  --background: var(--teal);
+  --color: var(--teal-on);
+}
+
+ion-tab-bar.opk-tabbar ion-badge.opk-tab-badge.is-neutral {
+  --background: var(--bg-raised);
+  --color: var(--text-secondary);
+}
+
+/* ── Unified Ionic Searchbar ─────────────────────────────────────────────── */
+
+ion-searchbar.opk-searchbar {
+  --background: var(--bg-input);
+  --color: var(--text-primary);
+  --placeholder-color: var(--text-faint);
+  --icon-color: var(--text-faint);
+  --clear-button-color: var(--text-muted);
+  --border-radius: var(--radius-sm);
+  --box-shadow: none;
+  padding: 0;
+  min-height: 32px;
+  height: 32px;
+  flex: 1 1 140px;
+  min-width: 120px;
+  max-width: 240px;
+  border: 1px solid var(--border-default);
+  border-radius: var(--radius-sm);
+}
+
+ion-searchbar.opk-searchbar .searchbar-input-container {
+  min-height: 30px;
+  height: 30px;
+}
+
+ion-searchbar.opk-searchbar input.searchbar-input {
+  font-size: 12.5px;
+  padding-inline-start: 30px;
+  padding-inline-end: 28px;
+}
+
+/* ── Unified Ionic Select ────────────────────────────────────────────────── */
+
+ion-select.opk-select {
+  --background: var(--bg-input);
+  --color: var(--text-primary);
+  --placeholder-color: var(--text-muted);
+  --padding-start: 10px;
+  --padding-end: 8px;
+  --padding-top: 0;
+  --padding-bottom: 0;
+  min-height: 32px;
+  height: 32px;
+  font-size: 12.5px;
+  background: var(--bg-input);
+  border: 1px solid var(--border-default);
+  border-radius: var(--radius-sm);
+  width: auto;
+  max-width: 155px;
+  flex-shrink: 0;
+}
+
+ion-popover {
+  --background: var(--bg-panel);
+  --backdrop-opacity: 0.25;
+}
+
+ion-popover ion-list {
+  background: var(--bg-panel);
+  padding: 4px 0;
+}
+
+ion-popover ion-item {
+  --background: var(--bg-panel);
+  --color: var(--text-primary);
+  --border-color: var(--border-subtle);
+  font-size: 13.5px;
+}
+
+/* ── Unified Ionic List (You screen & Action Sheet) ──────────────────────── */
+
+ion-list.opk-inset-list {
+  background: transparent;
+  margin: 0 16px;
+  padding: 0;
+  border-radius: var(--radius-lg);
+  overflow: hidden;
+  border: 1px solid var(--border-subtle);
+}
+
+ion-list.opk-inset-list ion-item {
+  --background: var(--bg-surface);
+  --background-activated: var(--bg-hover);
+  --background-hover: var(--bg-hover);
+  --color: var(--text-primary);
+  --border-color: var(--border-subtle);
+  --padding-start: 14px;
+  --inner-padding-end: 12px;
+  --min-height: 50px;
+  font-size: 14.5px;
+}
+
+ion-list.opk-inset-list ion-item:last-of-type {
+  --border-width: 0;
+  --inner-border-width: 0;
+}
+
+ion-list.opk-inset-list ion-item.is-danger {
+  --color: var(--danger);
+}
+
+/* ── Ionic Sheet Modal (message long-press sheet) ────────────────────────── */
+
+ion-modal.opk-sheet-modal {
+  --background: var(--bg-panel);
+  --border-radius: 18px 18px 0 0;
+  --box-shadow: 0 -12px 40px rgb(0 0 0 / 45%);
+  --handle-background: var(--border-strong);
+  --handle-height: 4px;
+  --handle-width: 38px;
+}
+
+/* ── Phone adjustments for Ionic primitives ──────────────────────────────── */
+
+@media (max-width: 680px) {
+  ion-segment.opk-segment.is-block {
+    width: 100%;
+  }
+  ion-segment.opk-segment {
+    min-height: 36px;
+    padding: 3px;
+  }
+  ion-segment.opk-segment ion-segment-button {
+    min-height: 30px;
+    font-size: 13px;
+  }
+  ion-searchbar.opk-searchbar {
+    height: 34px;
+    min-height: 34px;
+    max-width: none;
+    flex: 1 1 160px;
+  }
+  ion-searchbar.opk-searchbar .searchbar-input-container {
+    height: 32px;
+    min-height: 32px;
+  }
+  ion-searchbar.opk-searchbar input.searchbar-input {
+    font-size: 16px;
+  }
+  ion-select.opk-select {
+    height: 34px;
+    min-height: 34px;
+    max-width: none;
+    flex: 1 1 120px;
+    font-size: 13.5px;
+  }
+  /* Make room above fixed section IonTabBar */
+  .app-root.is-phone .app-content:has(ion-tab-bar.opk-tabbar.is-fixed) {
+    padding-bottom: calc(56px + env(safe-area-inset-bottom, 0px));
+  }
+  /* Hide bottom tab bars while typing so the keyboard gets full height */
+  .app-root.is-phone:has(textarea:focus, input:focus) ion-tab-bar.opk-tabbar {
+    display: none;
+  }
+}

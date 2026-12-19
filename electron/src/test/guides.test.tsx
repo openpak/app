@@ -26,10 +26,9 @@ describe('Video guides view', () => {
     expect(within(view).getByTestId('guide-card-04-fix-2123-0011')).toBeInTheDocument();
     expect(within(view).queryByTestId('guide-card-01-install-switch-patcher')).not.toBeInTheDocument();
 
-    // Switch video language to Japanese
-    const langGroup = within(view).getByRole('group', { name: 'Video language' });
-    expect(within(langGroup).getAllByRole('button')).toHaveLength(GUIDE_LANGUAGES.length);
-    fireEvent.click(within(langGroup).getByRole('button', { name: 'JA' }));
+    // Switch video language to Japanese (Ionic select; native change is forwarded)
+    const langSelect = within(view).getByLabelText('Video language');
+    fireEvent.change(langSelect, { target: { value: 'ja' } });
 
     // Open video modal
     fireEvent.click(within(view).getByTestId('guide-card-04-fix-2123-0011'));

@@ -49,6 +49,7 @@ import {
   ZoomOut,
 } from 'lucide-react';
 import { useApp } from '../state/AppContext';
+import { SectionTabs } from '../components/IonUI';
 import { useVoice } from '../state/VoiceContext';
 import { UserAvatar } from '../components/BrandIcons';
 import { MentionAutocomplete } from '../components/MentionAutocomplete';
@@ -2226,36 +2227,19 @@ export function DirectMessagesView({ initialPeer, initialGroupId }: DirectMessag
         )}
 
         {!crossSearchOpen && (
-          <div className="msg-dm-list-tabs" role="tablist" aria-label="Conversation filter">
-            <button
-              type="button"
-              role="tab"
-              aria-selected={inboxTab === 'all'}
-              className={`msg-dm-tab ${inboxTab === 'all' ? 'is-active' : ''}`}
-              onClick={() => setInboxTab('all')}
-            >
-              All
-            </button>
-            <button
-              type="button"
-              role="tab"
-              aria-selected={inboxTab === 'unread'}
-              className={`msg-dm-tab ${inboxTab === 'unread' ? 'is-active' : ''}`}
-              onClick={() => setInboxTab('unread')}
-            >
-              Unread
-              {unreadInboxCount > 0 && <span className="badge badge-teal">{unreadInboxCount}</span>}
-            </button>
-            <button
-              type="button"
-              role="tab"
-              aria-selected={inboxTab === 'drafts'}
-              className={`msg-dm-tab ${inboxTab === 'drafts' ? 'is-active' : ''}`}
-              onClick={() => setInboxTab('drafts')}
-            >
-              Drafts
-              {draftsInboxCount > 0 && <span className="badge">{draftsInboxCount}</span>}
-            </button>
+          <div className="msg-dm-list-tabs">
+            <SectionTabs
+              placement="top"
+              block
+              ariaLabel="Conversation filter"
+              value={inboxTab}
+              onChange={setInboxTab}
+              items={[
+                { value: 'all', label: 'All' },
+                { value: 'unread', label: 'Unread', badge: unreadInboxCount > 0 ? unreadInboxCount : undefined, badgeTone: 'accent' },
+                { value: 'drafts', label: 'Drafts', badge: draftsInboxCount > 0 ? draftsInboxCount : undefined, badgeTone: 'neutral' },
+              ]}
+            />
           </div>
         )}
 

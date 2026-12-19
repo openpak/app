@@ -11,11 +11,13 @@ import {
   Clock,
   Copy,
   Hash,
+  PartyPopper,
   RefreshCw,
   Users,
 } from 'lucide-react';
 import type { CalendarEvent } from '../api/types';
 import { GameArt } from '../components/BrandIcons';
+import { IonFilterSelect } from '../components/IonUI';
 import { useApp } from '../state/AppContext';
 import './gaming.css';
 
@@ -300,22 +302,15 @@ export function CalendarView() {
 
         <div className="gm-toolbar-spacer" />
 
-        <select
-          className="gm-select"
-          aria-label="Filter by game"
+        <IonFilterSelect
+          ariaLabel="Filter by game"
           value={activeFilter}
-          onChange={(e) => {
-            setGameFilter(e.target.value);
+          onChange={(next) => {
+            setGameFilter(next);
             setSelectedEventId('');
           }}
-        >
-          <option value="">All games</option>
-          {gameNames.map((g) => (
-            <option key={g} value={g}>
-              {g}
-            </option>
-          ))}
-        </select>
+          options={[{ value: '', label: 'All games' }, ...gameNames.map((g) => ({ value: g, label: g }))]}
+        />
 
         <button
           type="button"
@@ -451,6 +446,15 @@ export function CalendarView() {
                         >
                           {selectedEvent.remind ? <BellOff size={13} /> : <Bell size={13} />}
                           {selectedEvent.remind ? 'Remove reminder' : 'Remind me'}
+                        </button>
+
+                        <button
+                          type="button"
+                          className="btn btn-sm"
+                          onClick={() => setRoute({ kind: 'events', id: selectedEvent.id })}
+                        >
+                          <PartyPopper size={13} />
+                          Event page
                         </button>
 
                         <button

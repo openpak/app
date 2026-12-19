@@ -2,6 +2,8 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowLeft,
   Bug,
+  CheckCircle2,
+  CircleDot,
   Inbox,
   Paperclip,
   Plus,
@@ -10,6 +12,7 @@ import {
   X,
 } from 'lucide-react';
 import { useApp } from '../state/AppContext';
+import { SectionTabs } from '../components/IonUI';
 import type { PlayerTicket } from '../api/types';
 import { PakkaBadge, UserAvatar } from '../components/BrandIcons';
 import { FormattedText } from '../components/RichMessage';
@@ -445,33 +448,18 @@ export function SupportTicketsView({ mode = 'support' }: { mode?: 'support' | 'b
       <div className="staff-detail-pane" style={{ flex: 1 }}>
         <div className="view-toolbar">
           {isBugs ? (
-            <div className="view-tabs" role="tablist" aria-label="Bug reports">
-              <button
-                type="button"
-                role="tab"
-                aria-selected={creatingNew}
-                className={`view-tab ${creatingNew ? 'is-active' : ''}`}
-                onClick={() => {
-                  setCreatingNew(true);
-                  setError(null);
-                }}
-              >
-                <Bug size={13} /> Report a bug
-              </button>
-              <button
-                type="button"
-                role="tab"
-                aria-selected={!creatingNew}
-                className={`view-tab ${!creatingNew ? 'is-active' : ''}`}
-                onClick={() => {
-                  setCreatingNew(false);
-                  setError(null);
-                }}
-              >
-                My bug tickets
-                <span className="view-tab-count">{counts.all}</span>
-              </button>
-            </div>
+            <SectionTabs
+              ariaLabel="Bug reports"
+              value={creatingNew ? 'new' : 'mine'}
+              onChange={(v) => {
+                setCreatingNew(v === 'new');
+                setError(null);
+              }}
+              items={[
+                { value: 'new', label: 'Report a bug', icon: <Bug size={13} /> },
+                { value: 'mine', label: 'My bug tickets', icon: <Inbox size={13} />, badge: counts.all, badgeTone: 'neutral' },
+              ]}
+            />
           ) : creatingNew ? (
             <button
               type="button"
@@ -484,21 +472,16 @@ export function SupportTicketsView({ mode = 'support' }: { mode?: 'support' | 'b
               <ArrowLeft size={13} /> Back to tickets
             </button>
           ) : (
-            <div className="view-tabs" role="tablist" aria-label="Ticket filter">
-              {(['all', 'open', 'closed'] as const).map((st) => (
-                <button
-                  key={st}
-                  type="button"
-                  role="tab"
-                  aria-selected={statusFilter === st}
-                  className={`view-tab ${statusFilter === st ? 'is-active' : ''}`}
-                  onClick={() => setStatusFilter(st)}
-                >
-                  {st[0].toUpperCase() + st.slice(1)}
-                  <span className="view-tab-count">{counts[st]}</span>
-                </button>
-              ))}
-            </div>
+            <SectionTabs
+              ariaLabel="Ticket filter"
+              value={statusFilter}
+              onChange={setStatusFilter}
+              items={[
+                { value: 'all', label: 'All', icon: <Inbox size={13} />, badge: counts.all, badgeTone: 'neutral' },
+                { value: 'open', label: 'Open', icon: <CircleDot size={13} />, badge: counts.open, badgeTone: counts.open > 0 ? 'accent' : 'neutral' },
+                { value: 'closed', label: 'Closed', icon: <CheckCircle2 size={13} />, badge: counts.closed, badgeTone: 'neutral' },
+              ]}
+            />
           )}
 
           <span className="sv-spacer" />

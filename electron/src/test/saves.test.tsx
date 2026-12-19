@@ -201,13 +201,12 @@ describe('SavesView layered grid and drawer UX/UI', () => {
       'A Hat in Backup Test',
     ]);
 
-    // Filter by source chip: Harbor
-    const sourceGroup = screen.getByRole('group', { name: 'Filter by source' });
-    fireEvent.click(within(sourceGroup).getByRole('button', { name: 'Harbor' }));
+    // Filter by source tab: Harbor
+    fireEvent.click(screen.getByRole('tab', { name: 'Harbor' }));
     expect(getCardTitles()).toEqual(['Super Mario Odyssey']);
 
-    // Clear source chip and search by title ID
-    fireEvent.click(within(sourceGroup).getByRole('button', { name: 'All' }));
+    // Back to all sources and search by title ID
+    fireEvent.click(screen.getByRole('tab', { name: 'All' }));
     fireEvent.change(screen.getByLabelText('Search saved games'), { target: { value: '000500001010ED00' } });
     expect(getCardTitles()).toEqual(['A Hat in Backup Test']);
   });

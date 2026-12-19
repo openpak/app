@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
+  PartyPopper,
   Activity,
   AlertTriangle,
   Bell,
@@ -422,6 +423,16 @@ export function Sidebar() {
               >
                 <span className="app-nav-item-icon"><Calendar size={15} /></span>
                 <span className="app-nav-item-label">{t('nav.calendar')}</span>
+              </button>
+
+              <button
+                type="button"
+                className={`app-nav-item${route.kind === 'events' ? ' is-active' : ''}`}
+                onClick={() => setRoute({ kind: 'events' })}
+                title="Events"
+              >
+                <span className="app-nav-item-icon"><PartyPopper size={15} /></span>
+                <span className="app-nav-item-label">Events</span>
               </button>
 
               <button

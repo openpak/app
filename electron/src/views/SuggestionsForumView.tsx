@@ -25,6 +25,7 @@ import type { CommunityPost, VerseFeed, VersePost } from '../api/types';
 import { PakkaBadge, UserAvatar } from '../components/BrandIcons';
 import { FormattedText } from '../components/RichMessage';
 import { useApp } from '../state/AppContext';
+import { IonSearchField, SectionTabs } from '../components/IonUI';
 import './gaming.css';
 
 const SUGGESTION_TAGS = ['Feature', 'UI / UX', 'Game', 'Emulator', 'Network'] as const;
@@ -704,47 +705,22 @@ export function SuggestionsForumView() {
   return (
     <section className="gm-view" aria-label="Suggestions forum">
       <div className="gm-toolbar">
-        <div className="view-tabs" role="tablist" aria-label="Sort suggestions">
-          <button
-            type="button"
-            role="tab"
-            aria-selected={sort === 'newest'}
-            className={`view-tab ${sort === 'newest' ? 'is-active' : ''}`}
-            onClick={() => setSort('newest')}
-          >
-            <Clock size={13} /> Newest
-          </button>
-          <button
-            type="button"
-            role="tab"
-            aria-selected={sort === 'votes'}
-            className={`view-tab ${sort === 'votes' ? 'is-active' : ''}`}
-            onClick={() => setSort('votes')}
-          >
-            <Flame size={13} /> Top voted
-          </button>
-        </div>
+        <SectionTabs
+          ariaLabel="Sort suggestions"
+          value={sort}
+          onChange={setSort}
+          items={[
+            { value: 'newest', label: 'Newest', icon: <Clock size={13} /> },
+            { value: 'votes', label: 'Top voted', icon: <Flame size={13} /> },
+          ]}
+        />
 
-        <label className="gm-search-box">
-          <Search size={13} />
-          <input
-            type="text"
-            placeholder="Search suggestions…"
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-          />
-          {query && (
-            <button
-              type="button"
-              className="icon-btn"
-              style={{ width: 20, height: 20 }}
-              aria-label="Clear search"
-              onClick={() => setQuery('')}
-            >
-              <X size={12} />
-            </button>
-          )}
-        </label>
+        <IonSearchField
+          value={query}
+          onChange={setQuery}
+          placeholder="Search suggestions…"
+          ariaLabel="Search suggestions"
+        />
 
         <div className="gm-toolbar-spacer" />
 

@@ -13,6 +13,7 @@ import {
   Users,
 } from 'lucide-react';
 import { useApp } from '../state/AppContext';
+import { SectionTabs } from '../components/IonUI';
 import { isPakkaAuthor, PakkaBadge, UserAvatar } from '../components/BrandIcons';
 import { FormattedText } from '../components/RichMessage';
 import type { MentionItem } from '../api/types';
@@ -165,29 +166,17 @@ export function MentionsView() {
   return (
     <section className="msg-page" aria-label="Mentions inbox">
       <div className="msg-toolbar">
-        <div className="view-tabs" role="tablist" aria-label="Mentions filter">
-          <button
-            type="button"
-            role="tab"
-            aria-selected={filter === 'all'}
-            className={`view-tab ${filter === 'all' ? 'is-active' : ''}`}
-            onClick={() => setFilter('all')}
-          >
-            All
-          </button>
-          <button
-            type="button"
-            role="tab"
-            aria-selected={filter === 'unread'}
-            className={`view-tab ${filter === 'unread' ? 'is-active' : ''}`}
-            onClick={() => setFilter('unread')}
-          >
-            Unread
-            {unreadOnPage.length > 0 && (
-              <span className="badge badge-teal">{unreadOnPage.length}</span>
-            )}
-          </button>
-        </div>
+        <SectionTabs
+          placement="top"
+          block
+          ariaLabel="Mentions filter"
+          value={filter}
+          onChange={setFilter}
+          items={[
+            { value: 'all', label: 'All' },
+            { value: 'unread', label: 'Unread', badge: unreadOnPage.length > 0 ? unreadOnPage.length : undefined, badgeTone: 'accent' },
+          ]}
+        />
 
         <div className="msg-toolbar-spacer" />
 

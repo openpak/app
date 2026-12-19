@@ -25,6 +25,7 @@ import {
   summarizeGameFeatures,
 } from '../components/GameDetailCard';
 import { useApp } from '../state/AppContext';
+import { IonFilterSelect, IonSearchField, SectionTabs } from '../components/IonUI';
 import './gaming.css';
 
 type GamesTab = 'compatibility' | 'catalogue' | 'rankings';
@@ -399,94 +400,56 @@ export function GameReportsView() {
   return (
     <section className="gm-view" aria-label="Games directory">
       <div className="gm-toolbar">
-        <div className="view-tabs" role="tablist" aria-label="Games sections">
-          <button
-            type="button"
-            role="tab"
-            aria-selected={tab === 'compatibility'}
-            className={`view-tab ${tab === 'compatibility' ? 'is-active' : ''}`}
-            onClick={() => setTab('compatibility')}
-          >
-            <ClipboardCheck size={13} /> Compatibility
-          </button>
-          <button
-            type="button"
-            role="tab"
-            aria-selected={tab === 'catalogue'}
-            className={`view-tab ${tab === 'catalogue' ? 'is-active' : ''}`}
-            onClick={() => setTab('catalogue')}
-          >
-            <Gamepad2 size={13} /> Catalogue
-            {localCatalogue.length > 0 && <span className="view-tab-count">{localCatalogue.length}</span>}
-          </button>
-          <button
-            type="button"
-            role="tab"
-            aria-selected={tab === 'rankings'}
-            className={`view-tab ${tab === 'rankings' ? 'is-active' : ''}`}
-            onClick={() => setTab('rankings')}
-          >
-            <Trophy size={13} /> Rankings
-          </button>
-        </div>
+        <SectionTabs
+          ariaLabel="Games sections"
+          value={tab}
+          onChange={setTab}
+          items={[
+            { value: 'compatibility', label: 'Compatibility', icon: <ClipboardCheck size={13} /> },
+            { value: 'catalogue', label: 'Catalogue', icon: <Gamepad2 size={13} />, badge: localCatalogue.length, badgeTone: 'neutral' },
+            { value: 'rankings', label: 'Rankings', icon: <Trophy size={13} /> },
+          ]}
+        />
 
         {tab !== 'rankings' && (
           <>
-            <label className="gm-search-box">
-              <Search size={14} />
-              <input
-                type="search"
-                aria-label="Search games or setups"
-                placeholder="Search games…"
-                value={query}
-                onChange={(e) => setQuery(e.target.value)}
-              />
-            </label>
+            <IonSearchField
+              value={query}
+              onChange={setQuery}
+              placeholder="Search games…"
+              ariaLabel="Search games or setups"
+            />
 
-            <select
-              className="gm-select"
-              aria-label="Filter by console"
+            <IonFilterSelect
+              ariaLabel="Filter by console"
               value={consoleFilter}
-              onChange={(e) => setConsoleFilter(e.target.value)}
-            >
-              <option value="">All consoles</option>
-              {consoles.map((c) => (
-                <option key={c} value={c}>
-                  {c}
-                </option>
-              ))}
-            </select>
+              onChange={setConsoleFilter}
+              options={[{ value: '', label: 'All consoles' }, ...consoles.map((c) => ({ value: c, label: c }))]}
+            />
 
             {tab === 'compatibility' ? (
-              <select
-                className="gm-select"
-                aria-label="Filter by tested setup"
+              <IonFilterSelect
+                ariaLabel="Filter by tested setup"
                 value={setupFilter}
-                onChange={(e) => setSetupFilter(e.target.value)}
-              >
-                <option value="">All setups</option>
-                {setups.map((s) => (
-                  <option key={s} value={s}>
-                    {s}
-                  </option>
-                ))}
-              </select>
+                onChange={setSetupFilter}
+                options={[{ value: '', label: 'All setups' }, ...setups.map((s) => ({ value: s, label: s }))]}
+              />
             ) : (
-              <select
-                className="gm-select"
-                aria-label="Filter by status"
+              <IonFilterSelect
+                ariaLabel="Filter by status"
                 value={statusFilter}
-                onChange={(e) => setStatusFilter(e.target.value)}
-              >
-                <option value="">All statuses</option>
-                <option value="live">Live</option>
-                <option value="beta">Beta</option>
-                <option value="alpha">Alpha</option>
-                <option value="planned">Planned</option>
-                <option value="requestable">Requestable</option>
-                <option value="no-multiplayer">No multiplayer</option>
-                <option value="not-feasible">Not feasible</option>
-              </select>
+                onChange={setStatusFilter}
+                options={[
+                  { value: '', label: 'All statuses' },
+                  { value: 'live', label: 'Live' },
+                  { value: 'beta', label: 'Beta' },
+                  { value: 'alpha', label: 'Alpha' },
+                  { value: 'planned', label: 'Planned' },
+                  { value: 'requestable', label: 'Requestable' },
+                  { value: 'no-multiplayer', label: 'No multiplayer' },
+                  { value: 'not-feasible', label: 'Not feasible' },
+                ]}
+              />
             )}
           </>
         )}

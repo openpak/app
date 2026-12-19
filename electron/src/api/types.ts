@@ -915,6 +915,7 @@ export type AppRoute =
   | { kind: 'updates' }
   | { kind: 'dms'; peer?: string; groupId?: string }
   | { kind: 'calendar' }
+  | { kind: 'events'; id?: string }
   | { kind: 'reports' }
   | { kind: 'find-players' }
   | { kind: 'rules' }

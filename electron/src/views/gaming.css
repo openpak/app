@@ -2587,6 +2587,57 @@ button.rw-crumb:hover {
   transition: width 220ms ease;
 }
 
+.rw-toolbar-stats {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  flex-wrap: wrap;
+}
+
+.rw-toolbar-today {
+  display: inline-flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 96px;
+}
+
+.rw-toolbar-today-text {
+  font-size: 11px;
+  line-height: 1;
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.rw-toolbar-today-text strong {
+  color: var(--text-primary);
+  font-weight: 600;
+}
+
+.rw-bar-mini {
+  display: block;
+  height: 3.5px;
+}
+
+.rw-bar-mini .rw-bar-fill {
+  display: block;
+}
+
+.rw-toolbar-playtime {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-variant-numeric: tabular-nums;
+}
+
+.rw-toolbar-medal {
+  width: 13px;
+  height: 13px;
+  object-fit: contain;
+  border-radius: 3px;
+}
+
 .rw-ledger-grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));

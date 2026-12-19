@@ -1194,11 +1194,12 @@ export function VoiceView() {
               </h3>
               <button
                 type="button"
-                className="btn btn-ghost btn-sm"
+                className="icon-btn"
                 onClick={() => void loadDirectory()}
                 title="Refresh public rooms"
+                aria-label="Refresh public rooms"
               >
-                <RefreshCw size={12} /> Refresh
+                <RefreshCw size={14} />
               </button>
             </div>
             {publicRooms.length === 0 ? (

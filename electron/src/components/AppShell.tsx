@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import {
   Activity,
   AtSign,
@@ -19,6 +19,7 @@ import {
   Minus,
   PanelLeftClose,
   PanelLeftOpen,
+  PartyPopper,
   PhoneIncoming,
   PhoneOff,
   PlayCircle,
@@ -39,6 +40,14 @@ import { ProfilePopover } from './ProfilePopover';
 import { QuickSwitcher } from './QuickSwitcher';
 import { CataloguePicker } from './CataloguePicker';
 import { PreferencesModal } from './PreferencesModal';
+import {
+  MessageActionSheet,
+  MobileRail,
+  MobileTabBar,
+  MobileYouScreen,
+  useMessageLongPress,
+  type MobileTab,
+} from './MobileChrome';
 import {
   buildGameMentionIndex,
   formatMentionTargetLabel,
@@ -101,6 +110,8 @@ export function AppShell({ children }: { children: ReactNode }) {
       }
       case 'calendar':
         return { icon: <Calendar size={15} />, title: t('nav.calendar') };
+      case 'events':
+        return { icon: <PartyPopper size={15} />, title: route.id === 'splatfest' ? 'Splatfest' : 'Events' };
       case 'reports':
         return { icon: <Gamepad2 size={15} />, title: t('nav.games') };
       case 'find-players':
@@ -206,6 +217,10 @@ export function AppShell({ children }: { children: ReactNode }) {
           case 'guides':
             setRoute({ kind: 'guides', slug: seg || undefined });
             break;
+          case 'events':
+          case 'splatfest':
+            setRoute({ kind: 'events', id: host === 'splatfest' ? 'splatfest' : decodeURIComponent(seg) || undefined });
+            break;
           case 'profile':
             setPreferencesOpen(true);
             break;
@@ -262,9 +277,84 @@ export function AppShell({ children }: { children: ReactNode }) {
     });
   }, [setMobileDrawerOpen, setPreferencesOpen, setRoute]);
 
+  // ── Phone layout (Discord-style) ──────────────────────────────────────────
+  // Root screens show the bottom tab bar: Home (server rail + channel list),
+  // Messages (DM list), Notifications (mentions) and You. Anything opened from
+  // them is a full-screen "detail" view with a back button and no tab bar.
+  const [isPhone, setIsPhone] = useState(() => (typeof window !== 'undefined' ? window.innerWidth <= 680 : false));
+  const [youOpen, setYouOpen] = useState(false);
+  const isTouch =
+    typeof window !== 'undefined' && Boolean(window.matchMedia?.('(hover: none), (pointer: coarse)').matches);
+  const { sheet, closeSheet } = useMessageLongPress(isTouch);
+
+  useEffect(() => {
+    const onResize = () => setIsPhone(window.innerWidth <= 680);
+    window.addEventListener('resize', onResize);
+    return () => window.removeEventListener('resize', onResize);
+  }, []);
+
+  // Phones start on the channel list, like Discord.
+  useEffect(() => {
+    if (typeof window !== 'undefined' && window.innerWidth <= 680) setMobileDrawerOpen(true);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  const mobileMode: 'home' | 'messages' | 'notifications' | 'you' | 'detail' = youOpen
+    ? 'you'
+    : mobileDrawerOpen
+      ? 'home'
+      : route.kind === 'dms'
+        ? 'messages'
+        : route.kind === 'mentions'
+          ? 'notifications'
+          : 'detail';
+  const mobileTab: MobileTab | null =
+    mobileMode === 'detail' ? (route.kind === 'friends' ? 'messages' : 'home') : mobileMode;
+  const hasMembers =
+    route.kind === 'channel' || route.kind === 'game' || (route.kind === 'staff' && route.tool === 'staff-chat');
+
+  const selectMobileTab = (tab: MobileTab) => {
+    setNarrowMembersOpen(false);
+    if (tab === 'you') {
+      setMobileDrawerOpen(false);
+      setYouOpen(true);
+      return;
+    }
+    setYouOpen(false);
+    if (tab === 'home') {
+      setMobileDrawerOpen(true);
+      return;
+    }
+    setMobileDrawerOpen(false);
+    setRoute({ kind: tab === 'messages' ? 'dms' : 'mentions' });
+  };
+
+  // Back from a detail view: Friends returns to Messages, everything else to the channel list.
+  const mobileBack = () => {
+    setNarrowMembersOpen(false);
+    if (route.kind === 'friends') setRoute({ kind: 'dms' });
+    else setMobileDrawerOpen(true);
+  };
+
+  // Phone top bar menu button: opens the channel list, or closes it to go back to
+  // the current page. From the You screen it always opens the list.
+  const toggleMobileMenu = () => {
+    setNarrowMembersOpen(false);
+    if (youOpen) {
+      setYouOpen(false);
+      setMobileDrawerOpen(true);
+      return;
+    }
+    setMobileDrawerOpen(!mobileDrawerOpen);
+  };
+
   // Android hardware back button closes overlays/drawers/sub-views before minimizing
   useEffect(() => {
     return platformBridge.onAndroidBack(() => {
+      if (sheet) {
+        closeSheet();
+        return true;
+      }
       if (preferencesOpen) {
         setPreferencesOpen(false);
         return true;
@@ -281,6 +371,17 @@ export function AppShell({ children }: { children: ReactNode }) {
         setNarrowMembersOpen(false);
         return true;
       }
+      if (isPhone) {
+        const dmBack = document.querySelector<HTMLButtonElement>('.msg-dm-shell.has-active .msg-conv-back-btn');
+        if (dmBack) {
+          dmBack.click();
+          return true;
+        }
+        if (mobileMode === 'home') return false;
+        if (mobileMode === 'detail') mobileBack();
+        else selectMobileTab('home');
+        return true;
+      }
       if (mobileDrawerOpen) {
         setMobileDrawerOpen(false);
         return true;
@@ -295,72 +396,60 @@ export function AppShell({ children }: { children: ReactNode }) {
       }
       return false;
     });
-  }, [
-    cataloguePickerMode,
-    mobileDrawerOpen,
-    narrowMembersOpen,
-    preferencesOpen,
-    quickSwitcherOpen,
-    route,
-    setCataloguePickerMode,
-    setMobileDrawerOpen,
-    setPreferencesOpen,
-    setQuickSwitcherOpen,
-    setRoute,
-  ]);
+  });
 
   // Opening Preferences from the mobile drawer should not leave the drawer behind the sheet.
   useEffect(() => {
     if (preferencesOpen) setMobileDrawerOpen(false);
   }, [preferencesOpen, setMobileDrawerOpen]);
 
-  // Navigating anywhere closes the narrow-layout members sheet and the mobile drawer.
+  // Navigating anywhere closes the members sheet, the channel list and the You screen.
   const routeKey = JSON.stringify(route);
+  const prevRouteKey = useRef(routeKey);
   useEffect(() => {
+    if (prevRouteKey.current === routeKey) return;
+    prevRouteKey.current = routeKey;
     setNarrowMembersOpen(false);
     setMobileDrawerOpen(false);
+    setYouOpen(false);
   }, [routeKey, setMobileDrawerOpen]);
 
-  // Touch devices have no hover: tap a message to reveal its action bar, tap elsewhere to hide it.
+  // Tapping the channel you are already in still closes the phone channel list.
   useEffect(() => {
-    if (typeof window === 'undefined' || !window.matchMedia?.('(hover: none), (pointer: coarse)').matches) {
-      return;
-    }
-    const clear = (except?: Element | null) => {
-      document.querySelectorAll('.msg-row.is-touch-active').forEach((el) => {
-        if (el !== except) el.classList.remove('is-touch-active');
-      });
-    };
+    if (!isPhone || !mobileDrawerOpen) return;
     const onClick = (event: MouseEvent) => {
       const target = event.target as Element | null;
-      if (!target?.closest) return;
-      const row = target.closest('.msg-row');
-      if (!row) {
-        clear();
-        return;
+      if (target?.closest?.('.app-sidebar .app-nav-item') && !target.closest('.app-nav-remove')) {
+        window.setTimeout(() => setMobileDrawerOpen(false), 0);
       }
-      // Buttons, links, inputs and the action bar itself keep their own behaviour.
-      if (target.closest('button, a, input, textarea, select, label, [role="button"], .msg-actions')) return;
-      if (window.getSelection?.()?.toString()) return;
-      clear(row);
-      row.classList.toggle('is-touch-active');
     };
     document.addEventListener('click', onClick);
     return () => document.removeEventListener('click', onClick);
-  }, []);
+  }, [isPhone, mobileDrawerOpen, setMobileDrawerOpen]);
 
-  // Swipe from the left edge to open the mobile drawer, swipe left to close it.
+  // Discord-style swipes: in a detail view swipe right to go back to the list and
+  // swipe left for members; on the channel list swipe left to return to the chat.
   useEffect(() => {
-    if (typeof window === 'undefined') return;
+    if (!isPhone) return;
     let startX = 0;
     let startY = 0;
     let tracking = false;
     const onStart = (event: TouchEvent) => {
-      if (window.innerWidth > 680 || event.touches.length !== 1) return;
+      tracking = false;
+      if (event.touches.length !== 1 || sheet || preferencesOpen) return;
+      const target = event.target as Element | null;
+      // Leave horizontally scrolling strips (tabs, chips, carousels) alone.
+      let el: Element | null = target;
+      while (el && el !== document.body) {
+        const style = window.getComputedStyle(el);
+        if (/(auto|scroll)/.test(style.overflowX) && el.scrollWidth > el.clientWidth + 2) return;
+        el = el.parentElement;
+      }
+      if (target?.closest?.('input, textarea, select, .m-rail')) return;
       const touch = event.touches[0];
       startX = touch.clientX;
       startY = touch.clientY;
-      tracking = mobileDrawerOpen || startX <= 24;
+      tracking = true;
     };
     const onEnd = (event: TouchEvent) => {
       if (!tracking) return;
@@ -368,9 +457,23 @@ export function AppShell({ children }: { children: ReactNode }) {
       const touch = event.changedTouches[0];
       const dx = touch.clientX - startX;
       const dy = Math.abs(touch.clientY - startY);
-      if (dy > Math.abs(dx)) return;
-      if (!mobileDrawerOpen && dx > 60) setMobileDrawerOpen(true);
-      else if (mobileDrawerOpen && dx < -60) setMobileDrawerOpen(false);
+      if (Math.abs(dx) < 70 || dy > Math.abs(dx) * 0.7) return;
+      if (narrowMembersOpen) {
+        if (dx > 0) setNarrowMembersOpen(false);
+        return;
+      }
+      if (mobileMode === 'home') {
+        if (dx < 0) setMobileDrawerOpen(false);
+        return;
+      }
+      if (mobileMode === 'detail') {
+        if (dx > 0) mobileBack();
+        else if (hasMembers) setNarrowMembersOpen(true);
+        return;
+      }
+      if (mobileMode === 'messages' && dx > 0) {
+        document.querySelector<HTMLButtonElement>('.msg-dm-shell.has-active .msg-conv-back-btn')?.click();
+      }
     };
     window.addEventListener('touchstart', onStart, { passive: true });
     window.addEventListener('touchend', onEnd, { passive: true });
@@ -378,7 +481,7 @@ export function AppShell({ children }: { children: ReactNode }) {
       window.removeEventListener('touchstart', onStart);
       window.removeEventListener('touchend', onEnd);
     };
-  }, [mobileDrawerOpen, setMobileDrawerOpen]);
+  });
 
   const friendsPendingCount = incomingRequests.length;
 
@@ -408,6 +511,8 @@ export function AppShell({ children }: { children: ReactNode }) {
     prefs.navCollapsed ? 'is-nav-collapsed' : '',
     mobileDrawerOpen ? 'is-mobile-drawer-open' : '',
     isNarrow && narrowMembersOpen ? 'is-members-sheet-open' : '',
+    isPhone ? `is-phone m-mode-${mobileMode} m-route-${route.kind}` : '',
+    isPhone && mobileMode !== 'detail' ? 'is-m-root' : '',
   ]
     .filter(Boolean)
     .join(' ');
@@ -418,9 +523,10 @@ export function AppShell({ children }: { children: ReactNode }) {
         <div className="app-header-nav">
           <button
             type="button"
-            className="icon-btn mobile-menu-btn"
-            onClick={() => setMobileDrawerOpen(!mobileDrawerOpen)}
-            aria-label={mobileDrawerOpen ? 'Close navigation' : 'Open navigation'}
+            className={`icon-btn mobile-menu-btn${isPhone && mobileMode === 'home' ? ' is-active' : ''}`}
+            onClick={isPhone ? toggleMobileMenu : () => setMobileDrawerOpen(!mobileDrawerOpen)}
+            aria-label={(isPhone ? mobileMode === 'home' : mobileDrawerOpen) ? 'Close navigation' : 'Open navigation'}
+            aria-expanded={isPhone ? mobileMode === 'home' : mobileDrawerOpen}
           >
             <Menu size={16} />
           </button>
@@ -451,14 +557,24 @@ export function AppShell({ children }: { children: ReactNode }) {
         <div className="app-header-main">
           <div className="app-header-title-wrap">
             <span className="app-header-icon">{headerMeta.icon}</span>
-            <h1 className="app-header-title">{headerMeta.title}</h1>
+            <h1 className="app-header-title">
+              {isPhone && mobileMode === 'home'
+                ? 'OpenPak'
+                : isPhone && mobileMode === 'notifications'
+                  ? 'Notifications'
+                  : isPhone && mobileMode === 'you'
+                    ? 'You'
+                    : isPhone && mobileMode === 'messages' && route.kind === 'dms' && !route.peer && !route.groupId
+                      ? 'Messages'
+                      : headerMeta.title}
+            </h1>
             {headerMeta.desc && <span className="app-header-desc">{headerMeta.desc}</span>}
           </div>
 
           <div className="app-header-actions">
             <button
               type="button"
-              className={`icon-btn${route.kind === 'mentions' ? ' is-active' : ''}`}
+              className={`icon-btn m-mentions-btn${route.kind === 'mentions' ? ' is-active' : ''}`}
               onClick={() => setRoute({ kind: 'mentions' })}
               onMouseUp={(e) => e.currentTarget.blur()}
               title="Mentions"
@@ -576,93 +692,15 @@ export function AppShell({ children }: { children: ReactNode }) {
             setNarrowMembersOpen(false);
           }}
         />
+        {isPhone && mobileMode === 'home' && <MobileRail onShowMessages={() => selectMobileTab('messages')} />}
         <Sidebar />
         <main className="app-content">{children}</main>
+        {isPhone && youOpen && <MobileYouScreen onClose={() => setYouOpen(false)} />}
         {showMembers && <MembersSidebar />}
       </div>
 
-      <nav className="app-mobile-tabbar" aria-label="Primary mobile navigation">
-        <button
-          type="button"
-          className={`app-mobile-tab${route.kind === 'friends' && !mobileDrawerOpen ? ' is-active' : ''}`}
-          onClick={() => {
-            void platformBridge.hapticTap();
-            setMobileDrawerOpen(false);
-            setRoute({ kind: 'friends' });
-          }}
-        >
-          <span className="app-mobile-tab-icon">
-            <Users size={18} />
-            {friendsPendingCount > 0 && (
-              <span className="app-mobile-tab-badge">{friendsPendingCount > 99 ? '99+' : friendsPendingCount}</span>
-            )}
-          </span>
-          <span className="app-mobile-tab-label">{t('nav.friends')}</span>
-        </button>
-
-        <button
-          type="button"
-          className={`app-mobile-tab${route.kind === 'dms' && !mobileDrawerOpen ? ' is-active' : ''}`}
-          onClick={() => {
-            void platformBridge.hapticTap();
-            setMobileDrawerOpen(false);
-            setRoute({ kind: 'dms' });
-          }}
-        >
-          <span className="app-mobile-tab-icon">
-            <MessageSquare size={18} />
-            {dmUnreadTotal > 0 && (
-              <span className="app-mobile-tab-badge">{dmUnreadTotal > 99 ? '99+' : dmUnreadTotal}</span>
-            )}
-          </span>
-          <span className="app-mobile-tab-label">{t('nav.dms')}</span>
-        </button>
-
-        <button
-          type="button"
-          className={`app-mobile-tab${route.kind === 'find-players' && !mobileDrawerOpen ? ' is-active' : ''}`}
-          onClick={() => {
-            void platformBridge.hapticTap();
-            setMobileDrawerOpen(false);
-            setRoute({ kind: 'find-players' });
-          }}
-        >
-          <span className="app-mobile-tab-icon">
-            <Radar size={18} />
-          </span>
-          <span className="app-mobile-tab-label">{t('nav.lobbies')}</span>
-        </button>
-
-        <button
-          type="button"
-          className={`app-mobile-tab${route.kind === 'saves' && !mobileDrawerOpen ? ' is-active' : ''}`}
-          onClick={() => {
-            void platformBridge.hapticTap();
-            setMobileDrawerOpen(false);
-            setRoute({ kind: 'saves' });
-          }}
-        >
-          <span className="app-mobile-tab-icon">
-            <Cloud size={18} />
-          </span>
-          <span className="app-mobile-tab-label">{t('nav.saves')}</span>
-        </button>
-
-        <button
-          type="button"
-          className={`app-mobile-tab${mobileDrawerOpen ? ' is-active' : ''}`}
-          onClick={() => {
-            void platformBridge.hapticTap();
-            setMobileDrawerOpen(!mobileDrawerOpen);
-          }}
-          aria-expanded={mobileDrawerOpen}
-        >
-          <span className="app-mobile-tab-icon">
-            <Menu size={18} />
-          </span>
-          <span className="app-mobile-tab-label">{t('nav.more') || 'Menu'}</span>
-        </button>
-      </nav>
+      {isPhone && <MobileTabBar active={mobileTab} onSelect={selectMobileTab} />}
+      {sheet && <MessageActionSheet sheet={sheet} onClose={closeSheet} />}
 
       <ProfilePopover />
       <QuickSwitcher />

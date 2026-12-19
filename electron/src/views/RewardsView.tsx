@@ -6,6 +6,7 @@ import {
   Award,
   Check,
   ChevronRight,
+  Clock,
   Gamepad2,
   Gift,
   History,
@@ -26,6 +27,7 @@ import type {
   RewardsTile,
 } from '../api/types';
 import { useApp } from '../state/AppContext';
+import { SectionTabs } from '../components/IonUI';
 import {
   SHOP_PAGE_SIZE,
   buildShopCategories,
@@ -599,62 +601,59 @@ export function RewardsView({
   return (
     <section className="gm-view" aria-label="Rewards and activity">
       <div className="gm-toolbar">
-        <div className="view-tabs" role="tablist" aria-label="Rewards tabs">
-          <button
-            type="button"
-            role="tab"
-            aria-selected={tab === 'missions'}
-            className={`view-tab ${tab === 'missions' ? 'is-active' : ''}`}
-            onClick={() => setTab('missions')}
-          >
-            <Gift size={13} /> Missions
-            {(rewards?.ready ?? 0) > 0 && <span className="view-tab-count">{rewards!.ready}</span>}
-          </button>
-          <button
-            type="button"
-            role="tab"
-            aria-selected={tab === 'shop'}
-            className={`view-tab ${tab === 'shop' ? 'is-active' : ''}`}
-            onClick={() => setTab('shop')}
-          >
-            <ShoppingBag size={13} /> Shop
-          </button>
-          <button
-            type="button"
-            role="tab"
-            aria-selected={tab === 'mine'}
-            className={`view-tab ${tab === 'mine' ? 'is-active' : ''}`}
-            onClick={() => setTab('mine')}
-          >
-            <Layers size={13} /> My items
-            {(rewards?.owned ?? 0) > 0 && <span className="view-tab-count">{rewards!.owned}</span>}
-          </button>
-          <button
-            type="button"
-            role="tab"
-            aria-selected={tab === 'activity'}
-            className={`view-tab ${tab === 'activity' ? 'is-active' : ''}`}
-            onClick={() => setTab('activity')}
-          >
-            <Activity size={13} /> Activity
-          </button>
-          <button
-            type="button"
-            role="tab"
-            aria-selected={tab === 'trophies'}
-            className={`view-tab ${tab === 'trophies' ? 'is-active' : ''}`}
-            onClick={() => setTab('trophies')}
-          >
-            <Trophy size={13} /> Trophies
-          </button>
-        </div>
+        <SectionTabs
+          ariaLabel="Rewards tabs"
+          value={tab}
+          onChange={setTab}
+          items={[
+            { value: 'missions', label: 'Missions', icon: <Gift size={13} />, badge: rewards?.ready ?? 0, badgeTone: 'accent' },
+            { value: 'shop', label: 'Shop', icon: <ShoppingBag size={13} /> },
+            { value: 'mine', label: 'My items', icon: <Layers size={13} />, badge: rewards?.owned ?? 0, badgeTone: 'neutral' },
+            { value: 'activity', label: 'Activity', icon: <Activity size={13} /> },
+            { value: 'trophies', label: 'Trophies', icon: <Trophy size={13} /> },
+          ]}
+        />
 
         <div className="gm-toolbar-spacer" />
 
         {rewards && (
-          <span className="badge badge-teal" style={{ fontVariantNumeric: 'tabular-nums' }}>
-            <Sparkles size={11} /> {rewards.balance.toLocaleString()} pts
-          </span>
+          <div className="rw-toolbar-stats">
+            {rewards.today_cap > 0 && (
+              <div
+                className="rw-toolbar-today"
+                title={`Today's play points: ${rewards.today_points} / ${rewards.today_cap} pts`}
+              >
+                <span className="rw-toolbar-today-text">
+                  Today <strong>{rewards.today_points}</strong>/{rewards.today_cap}
+                </span>
+                <span className="rw-bar rw-bar-mini" aria-hidden="true">
+                  <span
+                    className="rw-bar-fill"
+                    style={{ width: `${Math.min(100, rewards.today_percent)}%` }}
+                  />
+                </span>
+              </div>
+            )}
+
+            {rewards.play_time && (
+              <span className="badge rw-toolbar-playtime" title="Play time">
+                <Clock size={11} /> {rewards.play_time}
+              </span>
+            )}
+
+            <span className="badge badge-teal" style={{ fontVariantNumeric: 'tabular-nums' }}>
+              {rewards.badge?.img ? (
+                <img
+                  src={resolveMediaUrl(rewards.badge.img)}
+                  alt={rewards.badge.name || ''}
+                  className="rw-toolbar-medal"
+                />
+              ) : (
+                <Sparkles size={11} />
+              )}{' '}
+              {rewards.balance.toLocaleString()} pts
+            </span>
+          </div>
         )}
 
         <button
@@ -675,59 +674,6 @@ export function RewardsView({
             <div className="gm-banner is-error" role="alert">
               <AlertCircle size={14} />
               <span className="gm-banner-text">{error}</span>
-            </div>
-          )}
-
-          {rewards && (tab === 'missions' || tab === 'shop' || tab === 'mine') && (
-            <div className="rw-hero">
-              <div className="rw-hero-bal">
-                {rewards.badge?.img ? (
-                  <img
-                    src={resolveMediaUrl(rewards.badge.img)}
-                    alt={rewards.badge.name || 'Equipped badge'}
-                    className="rw-medal"
-                  />
-                ) : (
-                  <span className="rw-medal-blank" aria-hidden="true">
-                    <Sparkles size={20} />
-                  </span>
-                )}
-                <div>
-                  <div className="rw-bal-num">{rewards.balance.toLocaleString()}</div>
-                  <div className="rw-bal-sub">OpenPak Points</div>
-                </div>
-              </div>
-
-              {rewards.today_cap > 0 && (
-                <div className="rw-hero-today">
-                  <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 12 }}>
-                    <span style={{ fontWeight: 550 }}>Today&apos;s play points</span>
-                    <span style={{ color: 'var(--text-muted)', fontVariantNumeric: 'tabular-nums' }}>
-                      {rewards.today_points} / {rewards.today_cap} pts
-                    </span>
-                  </div>
-                  <div className="rw-bar">
-                    <div className="rw-bar-fill" style={{ width: `${Math.min(100, rewards.today_percent)}%` }} />
-                  </div>
-                </div>
-              )}
-
-              <div className="rw-hero-stats">
-                <div className="rw-stat-chip">
-                  <strong>{rewards.owned}</strong>
-                  <span>Owned</span>
-                </div>
-                {rewards.play_time && (
-                  <div className="rw-stat-chip">
-                    <strong>{rewards.play_time}</strong>
-                    <span>Play time</span>
-                  </div>
-                )}
-                <div className="rw-stat-chip">
-                  <strong>{rewards.ready}</strong>
-                  <span>Ready</span>
-                </div>
-              </div>
             </div>
           )}
 

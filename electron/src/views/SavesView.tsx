@@ -16,6 +16,7 @@ import {
 import type { CloudSaveGame, SaveStorageStatus, SaveUsage, SaveVersion } from '../api/types';
 import { GameArt } from '../components/BrandIcons';
 import { fullOpenPakUrl } from '../components/GameDetailCard';
+import { IonFilterSelect, IonSearchField, SectionTabs } from '../components/IonUI';
 import { platformBridge } from '../platform/bridge';
 import { useApp } from '../state/AppContext';
 import './gaming.css';
@@ -378,62 +379,33 @@ export function SavesView() {
   return (
     <section className="gm-view" aria-label="Cloud saves">
       <div className="gm-toolbar">
-        <label className="gm-search-box">
-          <Search size={13} />
-          <input
-            type="text"
-            aria-label="Search saved games"
-            placeholder="Search saved games…"
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-          />
-          {query && (
-            <button
-              type="button"
-              className="icon-btn"
-              style={{ width: 20, height: 20 }}
-              aria-label="Clear search"
-              onClick={() => setQuery('')}
-            >
-              <X size={12} />
-            </button>
-          )}
-        </label>
+        <IonSearchField
+          value={query}
+          onChange={setQuery}
+          placeholder="Search saved games…"
+          ariaLabel="Search saved games"
+        />
 
         {availableSources.length >= 2 && (
-          <div className="sv-source-chips" role="group" aria-label="Filter by source">
-            <button
-              type="button"
-              className={`chip ${sourceFilter === '' ? 'is-active' : ''}`}
-              aria-pressed={sourceFilter === ''}
-              onClick={() => setSourceFilter('')}
-            >
-              All
-            </button>
-            {availableSources.map((src) => (
-              <button
-                key={src}
-                type="button"
-                className={`chip ${sourceFilter === src ? 'is-active' : ''}`}
-                aria-pressed={sourceFilter === src}
-                onClick={() => setSourceFilter(sourceFilter === src ? '' : src)}
-              >
-                {src}
-              </button>
-            ))}
-          </div>
+          <SectionTabs
+            placement="top"
+            ariaLabel="Filter by source"
+            value={sourceFilter}
+            onChange={setSourceFilter}
+            items={[{ value: '', label: 'All' }, ...availableSources.map((src) => ({ value: src, label: src }))]}
+          />
         )}
 
-        <select
-          className="gm-select"
-          aria-label="Sort saved games"
+        <IonFilterSelect
+          ariaLabel="Sort saved games"
           value={sortBy}
-          onChange={(e) => setSortBy(e.target.value as SortOption)}
-        >
-          <option value="recent">Recent</option>
-          <option value="name">Name</option>
-          <option value="size">Largest</option>
-        </select>
+          onChange={setSortBy}
+          options={[
+            { value: 'recent', label: 'Recent' },
+            { value: 'name', label: 'Name' },
+            { value: 'size', label: 'Largest' },
+          ]}
+        />
 
         <div className="gm-toolbar-spacer" />
 

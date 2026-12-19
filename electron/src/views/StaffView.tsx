@@ -1,9 +1,11 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
 import {
+  Activity,
   AlertTriangle,
   ArrowLeft,
   ArrowUpRight,
   CheckCircle2,
+  CircleDot,
   Clock,
   FileText,
   Gavel,
@@ -26,6 +28,7 @@ import {
   X,
 } from 'lucide-react';
 import { useApp } from '../state/AppContext';
+import { IonSearchField, SectionTabs } from '../components/IonUI';
 import type {
   CommunityAppeal,
   CommunityPost,
@@ -214,45 +217,35 @@ function StaffChatTool() {
 
   return (
     <div className="staff-detail-pane" style={{ flex: 1 }}>
-      <div className="view-toolbar">
-        <div className="sv-row" style={{ flex: 1, minWidth: 200 }}>
-          <Hash size={14} color="var(--teal)" />
-          <strong>chat</strong>
-        </div>
-
-        <form
-          className="sv-row"
-          onSubmit={(e) => {
-            e.preventDefault();
-            void loadPosts(search);
-          }}
+      <form
+        className="view-toolbar"
+        onSubmit={(e) => {
+          e.preventDefault();
+          void loadPosts(search);
+        }}
+      >
+        <IonSearchField value={search} onChange={setSearch} placeholder="Search #chat…" ariaLabel="Search staff chat" />
+        <span className="sv-spacer" />
+        <button
+          type="button"
+          className={`icon-btn${pinnedOnly ? ' is-active' : ''}`}
+          aria-pressed={pinnedOnly}
+          title="Pinned messages only"
+          aria-label="Pinned messages only"
+          onClick={() => setPinnedOnly((p) => !p)}
         >
-          <div style={{ position: 'relative', width: 210 }}>
-            <input
-              type="search"
-              className="input"
-              placeholder="Search #chat…"
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              style={{ paddingLeft: 28, paddingTop: 5, paddingBottom: 5, fontSize: 12.5 }}
-            />
-            <Search
-              size={13}
-              style={{ position: 'absolute', left: 9, top: '50%', transform: 'translateY(-50%)', color: 'var(--text-faint)' }}
-            />
-          </div>
-          <button
-            type="button"
-            className={`chip ${pinnedOnly ? 'is-active' : ''}`}
-            onClick={() => setPinnedOnly((p) => !p)}
-          >
-            <Pin size={12} /> Pinned
-          </button>
-          <button type="button" className="icon-btn" onClick={() => void loadPosts(search)} title="Refresh">
-            <RefreshCw size={14} />
-          </button>
-        </form>
-      </div>
+          <Pin size={14} />
+        </button>
+        <button
+          type="button"
+          className="icon-btn"
+          onClick={() => void loadPosts(search)}
+          title="Refresh chat"
+          aria-label="Refresh chat"
+        >
+          <RefreshCw size={14} />
+        </button>
+      </form>
 
       {error && (
         <div style={{ padding: '10px 16px 0' }}>
@@ -978,44 +971,26 @@ function StaffTicketsTool({ canManageTickets }: { canManageTickets: boolean }) {
   return (
     <div className="staff-detail-pane" style={{ flex: 1 }}>
       <div className="view-toolbar">
-        <div className="view-tabs" role="tablist" aria-label="Ticket queue filter">
-          {(['active', 'open', 'waiting', 'closed'] as const).map((st) => (
-            <button
-              key={st}
-              type="button"
-              role="tab"
-              aria-selected={statusTab === st}
-              className={`view-tab ${statusTab === st ? 'is-active' : ''}`}
-              onClick={() => setStatusTab(st)}
-            >
-              {st[0].toUpperCase() + st.slice(1)}
-              <span className="view-tab-count">{counts[st]}</span>
-            </button>
-          ))}
-        </div>
+        <SectionTabs
+          ariaLabel="Ticket queue filter"
+          value={statusTab}
+          onChange={setStatusTab}
+          items={[
+            { value: 'active', label: 'Active', icon: <Inbox size={13} />, badge: counts.active, badgeTone: counts.active > 0 ? 'accent' : 'neutral' },
+            { value: 'open', label: 'Open', icon: <CircleDot size={13} />, badge: counts.open, badgeTone: 'neutral' },
+            { value: 'waiting', label: 'Waiting', icon: <Clock size={13} />, badge: counts.waiting, badgeTone: 'neutral' },
+            { value: 'closed', label: 'Closed', icon: <CheckCircle2 size={13} />, badge: counts.closed, badgeTone: 'neutral' },
+          ]}
+        />
 
         <span className="sv-spacer" />
 
-        <div style={{ position: 'relative', width: 210 }}>
-          <input
-            type="search"
-            className="input"
-            placeholder="Search tickets…"
-            value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
-            style={{ paddingLeft: 28, paddingTop: 5, paddingBottom: 5, fontSize: 12.5 }}
-          />
-          <Search
-            size={13}
-            style={{
-              position: 'absolute',
-              left: 9,
-              top: '50%',
-              transform: 'translateY(-50%)',
-              color: 'var(--text-faint)',
-            }}
-          />
-        </div>
+        <IonSearchField
+          value={searchQuery}
+          onChange={setSearchQuery}
+          placeholder="Search tickets…"
+          ariaLabel="Search tickets"
+        />
 
         <button
           type="button"
@@ -1165,8 +1140,15 @@ function StaffAlertsTool() {
             </span>
           )}
           <span className="sv-spacer" />
-          <button type="button" className="btn btn-sm" onClick={() => void loadStatus()} disabled={loading}>
-            <RefreshCw size={12} /> Refresh
+          <button
+            type="button"
+            className="icon-btn"
+            title="Refresh alerts"
+            aria-label="Refresh alerts"
+            onClick={() => void loadStatus()}
+            disabled={loading}
+          >
+            <RefreshCw size={14} />
           </button>
         </div>
 
@@ -1372,33 +1354,20 @@ function StaffModerationTool({ focusChannel }: { focusChannel: string | null }) 
     <div className="staff-detail-pane" style={{ flex: 1 }}>
       {/* Clean single top toolbar */}
       <div className="view-toolbar">
-        <div className="view-tabs" role="tablist" aria-label="Moderation view">
-          <button
-            type="button"
-            role="tab"
-            aria-selected={tab === 'queue'}
-            className={`view-tab ${tab === 'queue' ? 'is-active' : ''}`}
-            onClick={() => {
-              setTab('queue');
-              if (flaggedChannels.length > 0 && !selectedChannel) {
-                setSelectedChannel(flaggedChannels[0].name);
-              }
-            }}
-          >
-            Queue
-            {totalFlaggedCount > 0 && <span className="view-tab-count">{totalFlaggedCount}</span>}
-          </button>
-          <button
-            type="button"
-            role="tab"
-            aria-selected={tab === 'channels'}
-            className={`view-tab ${tab === 'channels' ? 'is-active' : ''}`}
-            onClick={() => setTab('channels')}
-          >
-            Channels
-            <span className="view-tab-count">{managedChannels.length}</span>
-          </button>
-        </div>
+        <SectionTabs
+          ariaLabel="Moderation view"
+          value={tab}
+          onChange={(next) => {
+            setTab(next);
+            if (next === 'queue' && flaggedChannels.length > 0 && !selectedChannel) {
+              setSelectedChannel(flaggedChannels[0].name);
+            }
+          }}
+          items={[
+            { value: 'queue', label: 'Queue', icon: <ShieldAlert size={13} />, badge: totalFlaggedCount, badgeTone: totalFlaggedCount > 0 ? 'accent' : 'neutral' },
+            { value: 'channels', label: 'Channels', icon: <Hash size={13} />, badge: managedChannels.length, badgeTone: 'neutral' },
+          ]}
+        />
 
         <span className="sv-spacer" />
 
@@ -1672,6 +1641,13 @@ function StaffModerationTool({ focusChannel }: { focusChannel: string | null }) 
 // ── 5. Activity Logs ──────────────────────────────────────────────────────────
 
 const LOG_KINDS = ['all', 'service', 'moderation', 'account', 'error'] as const;
+const LOG_KIND_ICONS: Record<(typeof LOG_KINDS)[number], ReactNode> = {
+  all: <ScrollText size={13} />,
+  service: <Activity size={13} />,
+  moderation: <Gavel size={13} />,
+  account: <UserCheck size={13} />,
+  error: <AlertTriangle size={13} />,
+};
 
 function StaffLogsTool() {
   const { client, markStaffLogsSeen } = useApp();
@@ -1718,35 +1694,27 @@ function StaffLogsTool() {
   return (
     <div className="staff-detail-pane" style={{ flex: 1 }}>
       <div className="view-toolbar">
-        <div className="sv-row" style={{ gap: 6 }}>
-          {LOG_KINDS.map((k) => (
-            <button
-              key={k}
-              type="button"
-              className={`chip ${kindFilter === k ? 'is-active' : ''}`}
-              onClick={() => setKindFilter(k)}
-            >
-              {k[0].toUpperCase() + k.slice(1)}
-            </button>
-          ))}
-        </div>
+        <SectionTabs
+          ariaLabel="Log type"
+          value={kindFilter}
+          onChange={setKindFilter}
+          items={LOG_KINDS.map((k) => ({
+            value: k,
+            label: k[0].toUpperCase() + k.slice(1),
+            icon: LOG_KIND_ICONS[k],
+          }))}
+        />
         <span className="sv-spacer" />
-        <div style={{ position: 'relative', width: 220 }}>
-          <input
-            type="search"
-            className="input"
-            placeholder="Filter activity logs…"
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            style={{ paddingLeft: 28, paddingTop: 5, paddingBottom: 5, fontSize: 12.5 }}
-          />
-          <Search
-            size={13}
-            style={{ position: 'absolute', left: 9, top: '50%', transform: 'translateY(-50%)', color: 'var(--text-faint)' }}
-          />
-        </div>
-        <button type="button" className="btn btn-sm" onClick={() => void loadLogs()} disabled={loading}>
-          <RefreshCw size={12} /> Refresh
+        <IonSearchField value={query} onChange={setQuery} placeholder="Filter activity logs…" ariaLabel="Filter activity logs" />
+        <button
+          type="button"
+          className="icon-btn"
+          title="Refresh activity logs"
+          aria-label="Refresh activity logs"
+          onClick={() => void loadLogs()}
+          disabled={loading}
+        >
+          <RefreshCw size={14} />
         </button>
       </div>
 

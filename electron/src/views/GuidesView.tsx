@@ -1,16 +1,20 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import {
   AlertCircle,
+  AlertTriangle,
   Check,
   ChevronLeft,
   ChevronRight,
   Copy,
+  Download,
+  LayoutGrid,
   LifeBuoy,
   Play,
-  Search,
+  Wrench,
   X,
 } from 'lucide-react';
 import { useApp } from '../state/AppContext';
+import { IonFilterSelect, IonSearchField, SectionTabs } from '../components/IonUI';
 import {
   GUIDE_LANGUAGES,
   GUIDES_CATALOG,
@@ -27,6 +31,22 @@ const CATEGORY_LABELS: Record<'all' | GuideCategory, string> = {
   errors: 'Error Fixes',
   advanced: 'Advanced',
   community: 'Rewards & Support',
+};
+
+const CATEGORY_SHORT: Record<'all' | GuideCategory, string> = {
+  all: 'All',
+  setup: 'Setup',
+  errors: 'Errors',
+  advanced: 'Advanced',
+  community: 'Support',
+};
+
+const CATEGORY_ICONS: Record<'all' | GuideCategory, ReactNode> = {
+  all: <LayoutGrid size={13} />,
+  setup: <Download size={13} />,
+  errors: <AlertTriangle size={13} />,
+  advanced: <Wrench size={13} />,
+  community: <LifeBuoy size={13} />,
 };
 
 const ERROR_CODE_RE = /^\d{4}-\d{4}$/;
@@ -151,76 +171,40 @@ export function GuidesView({ initialSlug }: { initialSlug?: string }) {
 
   return (
     <div className="guides-view" data-testid="guides-view">
-      <div className="guides-header">
-        <div className="guides-header-top">
-          <div>
-            <h1 className="guides-title">Video guides</h1>
-            <p className="guides-subtitle">
-              Short voiced walkthroughs with burned-in captions for installing Switch Patcher, fixing common errors, and using OpenPak — available in all 10 Community languages.
-            </p>
-          </div>
-          <div className="guides-search-wrap">
-            <span className="guides-search-icon" aria-hidden="true">
-              <Search size={14} />
-            </span>
-            <input
-              type="search"
-              className="guides-search"
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
-              placeholder="Search topic or error code (e.g. 2123-0011)"
-              aria-label="Search video guides"
-            />
-            {query && (
-              <button
-                type="button"
-                className="guides-search-clear"
-                onClick={() => setQuery('')}
-                aria-label="Clear search"
-              >
-                <X size={13} />
-              </button>
-            )}
-          </div>
-        </div>
+      <div className="gm-toolbar guides-ion-toolbar">
+        <SectionTabs
+          ariaLabel="Guide categories"
+          value={category}
+          onChange={setCategory}
+          items={(['all', 'setup', 'errors', 'advanced', 'community'] as const).map((cat) => ({
+            value: cat,
+            label: CATEGORY_LABELS[cat],
+            shortLabel: CATEGORY_SHORT[cat],
+            icon: CATEGORY_ICONS[cat],
+            badge: cat === 'all' ? GUIDES_CATALOG.length : GUIDES_CATALOG.filter((g) => g.category === cat).length,
+            badgeTone: 'neutral' as const,
+          }))}
+        />
 
-        <div className="guides-toolbar">
-          <div className="guides-pills" role="tablist" aria-label="Guide categories">
-            {(['all', 'setup', 'errors', 'advanced', 'community'] as const).map((cat) => {
-              const count = cat === 'all'
-                ? GUIDES_CATALOG.length
-                : GUIDES_CATALOG.filter((g) => g.category === cat).length;
-              return (
-                <button
-                  key={cat}
-                  type="button"
-                  role="tab"
-                  aria-selected={category === cat}
-                  className={`guides-pill${category === cat ? ' is-active' : ''}`}
-                  onClick={() => setCategory(cat)}
-                >
-                  {CATEGORY_LABELS[cat]} ({count})
-                </button>
-              );
-            })}
-          </div>
+        <IonSearchField
+          value={query}
+          onChange={setQuery}
+          placeholder="Search topic or error code"
+          ariaLabel="Search video guides"
+        />
 
-          <div className="guides-lang-select" role="group" aria-label="Video language">
-            {GUIDE_LANGUAGES.map((l) => (
-              <button
-                key={l.code}
-                type="button"
-                className={`guides-lang-btn${guideLang === l.code ? ' is-active' : ''}`}
-                onClick={() => setGuideLang(l.code)}
-                title={l.label}
-                aria-pressed={guideLang === l.code}
-              >
-                {l.short}
-              </button>
-            ))}
-          </div>
-        </div>
+        <IonFilterSelect
+          ariaLabel="Video language"
+          value={guideLang}
+          onChange={(next) => setGuideLang(next as GuideLang)}
+          options={GUIDE_LANGUAGES.map((l) => ({ value: l.code, label: l.label }))}
+        />
       </div>
+
+      <p className="guides-subtitle guides-intro">
+        Short voiced walkthroughs with burned-in captions for installing Switch Patcher, fixing common errors, and using
+        OpenPak, in all 10 Community languages.
+      </p>
 
       {filtered.length === 0 ? (
         <div className="guides-empty">

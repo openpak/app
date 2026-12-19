@@ -1,5 +1,9 @@
+import '@ionic/react/css/core.css';
 import './styles/tokens.css';
 import './styles/app.css';
+import './styles/ionic-theme.css';
+import { IonApp } from '@ionic/react';
+import { initIonic } from './components/IonUI';
 import { AppProvider, useApp } from './state/AppContext';
 import { VoiceProvider } from './state/VoiceContext';
 import { AppShell } from './components/AppShell';
@@ -11,6 +15,7 @@ import { MentionsView } from './views/MentionsView';
 import { OpenVerseView } from './views/OpenVerseView';
 import { FindPlayersView } from './views/FindPlayersView';
 import { CalendarView } from './views/CalendarView';
+import { EventsView } from './views/EventsView';
 import { GameReportsView } from './views/GameReportsView';
 import { NetworkStatusView } from './views/NetworkStatusView';
 import { VoiceView } from './views/VoiceView';
@@ -36,6 +41,8 @@ function ActiveView() {
       return <DirectMessagesView initialPeer={route.peer} initialGroupId={route.groupId} />;
     case 'calendar':
       return <CalendarView />;
+    case 'events':
+      return <EventsView id={route.id} />;
     case 'reports':
       return <GameReportsView />;
     case 'find-players':
@@ -93,11 +100,14 @@ function CommunityRoot() {
 }
 
 export default function App({ clientOverride }: { clientOverride?: OpenPakClient }) {
+  initIonic();
   return (
-    <AppProvider clientOverride={clientOverride}>
-      <VoiceProvider>
-        <CommunityRoot />
-      </VoiceProvider>
-    </AppProvider>
+    <IonApp>
+      <AppProvider clientOverride={clientOverride}>
+        <VoiceProvider>
+          <CommunityRoot />
+        </VoiceProvider>
+      </AppProvider>
+    </IonApp>
   );
 }

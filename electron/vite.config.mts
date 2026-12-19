@@ -40,6 +40,11 @@ export default defineConfig({
         target: process.env.OPENPAK_API_ORIGIN || 'https://openpak.org',
         changeOrigin: true,
       },
+      '/opensplat': {
+        target: 'https://splat.openpak.org',
+        changeOrigin: true,
+        rewrite: (path) => path.replace(/^\/opensplat/, ''),
+      },
       '/static': {
         target: process.env.OPENPAK_API_ORIGIN || 'https://openpak.org',
         changeOrigin: true,

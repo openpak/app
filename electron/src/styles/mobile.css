@@ -21,14 +21,13 @@
     min-height: 36px;
   }
 
-  /* Message action bar: hidden until the message is tapped, then floats over the
-     message instead of squeezing the text into a one-word column. */
+  /* Message actions live in the long-press sheet (MobileChrome). The inline bar
+     only appears while one of its pickers is open. */
   .msg-row .msg-actions,
   .msg-row:hover .msg-actions,
   .msg-row:focus-within .msg-actions {
     display: none;
   }
-  .msg-row.is-touch-active .msg-actions,
   .msg-row.has-open-picker .msg-actions {
     position: absolute;
     top: 2px;
@@ -40,21 +39,18 @@
     margin: 0;
     box-shadow: 0 6px 18px rgb(0 0 0 / 40%);
   }
-  .msg-row.is-touch-active {
-    background: var(--bg-hover);
-    /* Room for the action bar above the message so it never covers the text. */
-    padding-top: 48px;
-  }
-  .msg-row.is-touch-active .msg-actions {
-    top: 6px;
-    left: 6px;
-    right: 6px;
-    max-width: none;
-    justify-content: flex-start;
-  }
   .msg-row .msg-actions .icon-btn {
     width: 36px;
     height: 36px;
+  }
+  .msg-row {
+    -webkit-touch-callout: none;
+    -webkit-user-select: none;
+    user-select: none;
+    transition: background 120ms ease;
+  }
+  .msg-row.is-pressed {
+    background: var(--bg-hover);
   }
 
   /* The keyboard needs the room: hide the tab bar while typing. */
@@ -86,8 +82,8 @@
     white-space: nowrap;
   }
   .app-header-actions .icon-btn {
-    width: 38px;
-    height: 38px;
+    width: 34px;
+    height: 34px;
   }
 
   /* Drawer slides above the tab bar area and keeps its own scroll. */
@@ -108,22 +104,49 @@
     z-index: 45;
   }
 
-  /* Bottom tab bar: bigger targets and a clear active pill. */
+  /* Bottom tab bar: sleek Discord-style bar (no clunky pills or square boxes). */
+  .app-mobile-tabbar {
+    padding: 0 4px env(safe-area-inset-bottom, 0px);
+  }
   .app-mobile-tab {
-    min-height: 50px;
-    font-size: 11px;
+    position: relative;
+    min-height: 54px;
+    padding: 6px 2px 5px;
+    gap: 4px;
+    border-radius: 0;
+    font-size: 10.5px;
+    font-weight: 500;
+  }
+  .app-mobile-tab.is-active::before {
+    content: '';
+    position: absolute;
+    top: 0;
+    left: 50%;
+    width: 28px;
+    height: 2.5px;
+    border-radius: 0 0 2px 2px;
+    background: var(--teal);
+    transform: translateX(-50%);
   }
   .app-mobile-tab-icon {
-    width: 44px;
-    height: 26px;
-    border-radius: 999px;
-    transition: background 120ms ease;
+    width: 24px;
+    height: 24px;
+    border-radius: 0;
+    background: transparent;
   }
   .app-mobile-tab.is-active .app-mobile-tab-icon {
-    background: var(--teal-soft);
+    background: transparent;
+    color: var(--teal);
+  }
+  .app-mobile-tab.is-active .avatar-wrap {
+    border-radius: 50%;
+    box-shadow: 0 0 0 2px var(--teal);
   }
   .app-mobile-tab-badge {
-    right: -2px;
+    top: -4px;
+    right: -10px;
+    border: 2px solid var(--bg-sidebar);
+    box-sizing: content-box;
   }
 
   /* Toolbars: tabs get their own scrollable row, search fills the next one. */
@@ -155,8 +178,23 @@
     min-width: 0;
   }
   .msg-search-input-wrap .input,
-  .gm-search-box {
-    height: 38px;
+  .gm-search-box,
+  .gm-select {
+    height: 34px;
+  }
+  /* When a toolbar has both search and dropdown filters (Games, etc.), give search
+     the first row and let the dropdowns share the second row with the refresh icon. */
+  .gm-toolbar:has(> .gm-select) > .gm-search-box {
+    flex: 1 1 100%;
+  }
+  .gm-toolbar > .gm-select {
+    flex: 1 1 110px;
+    min-width: 0;
+    max-width: none;
+  }
+  .gm-toolbar > .icon-btn:last-child,
+  .view-toolbar > .icon-btn:last-child {
+    margin-left: auto;
   }
   .view-tab {
     min-height: 34px;
@@ -264,5 +302,808 @@
     right: 10px;
     width: auto;
     bottom: calc(72px + env(safe-area-inset-bottom, 0px));
+  }
+}
+
+/* ══ Discord-style phone layout ═════════════════════════════════════════════
+ * AppShell adds `.is-phone` plus `.m-mode-{home|messages|notifications|you|detail}`
+ * to `.app-root` at phone widths (≤680px), and `.is-m-root` on the four tab
+ * roots. Desktop and tablet never get these classes.
+ */
+
+@media (max-width: 680px) {
+  /* ── Header ── */
+  .app-root.is-phone .app-brand-btn,
+  .app-root.is-phone .m-mentions-btn,
+  .app-root.is-phone .m-hide {
+    display: none;
+  }
+  .app-root.is-phone .app-header-nav {
+    width: auto;
+    padding: 0 4px 0 6px;
+    border: 0;
+  }
+  .app-root.is-phone .app-header-main {
+    padding: 0 6px 0 2px;
+  }
+  .app-root.is-phone .app-header-title {
+    font-size: 17px;
+    font-weight: 700;
+  }
+  .app-root.is-phone.is-m-root .app-header-icon {
+    display: none;
+  }
+  .app-root.is-phone.m-mode-home .app-header-title,
+  .app-root.is-phone.m-mode-notifications .app-header-title {
+    font-size: 20px;
+    font-weight: 800;
+  }
+
+  /* The top bar stays on every phone screen: menu (channel list) on the left,
+     members on the right. Messages already titles itself in the bar. */
+  .app-root.is-phone .mobile-menu-btn {
+    display: inline-flex;
+    width: 34px;
+    height: 34px;
+  }
+  .app-root.is-phone .msg-dm-list-title {
+    display: none;
+  }
+  .app-root.is-phone .msg-dm-list-head {
+    justify-content: flex-end;
+    height: 40px;
+    padding: 0 8px;
+  }
+  .app-root.is-phone .msg-dm-list-tabs {
+    padding: 6px 12px 8px;
+    gap: 6px;
+  }
+  .app-root.is-phone .msg-dm-tab {
+    min-height: 34px;
+    font-size: 13px;
+  }
+  .app-root.is-phone.m-mode-notifications .msg-toolbar > .view-tabs {
+    display: flex;
+    gap: 6px;
+  }
+  .app-root.is-phone.m-mode-notifications .msg-toolbar > .view-tabs .view-tab {
+    flex: 1 1 0;
+    justify-content: center;
+    min-height: 34px;
+    font-size: 13px;
+  }
+
+  /* ── Bottom tab bar: only on the four root screens ── */
+  .app-root.is-phone .app-mobile-tabbar {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    padding-top: 0;
+  }
+  .app-root.is-phone:not(.is-m-root) .app-mobile-tabbar,
+  .app-root.is-phone:has(.msg-dm-shell.has-active) .app-mobile-tabbar {
+    display: none;
+  }
+  .app-root.is-phone .app-mobile-tab {
+    min-height: 54px;
+  }
+  .app-root.is-phone .app-mobile-tab .avatar-wrap {
+    pointer-events: none;
+  }
+  .app-root.is-phone .app-mobile-tab.is-active .app-mobile-tab-label {
+    color: var(--text-primary);
+  }
+
+  /* ── Home: server rail + channel list ── */
+  .app-root.is-phone.m-mode-home .drawer-scrim {
+    display: none;
+  }
+  .app-root.is-phone .app-sidebar {
+    transition: transform 200ms cubic-bezier(0.2, 0.8, 0.2, 1);
+  }
+  .app-root.is-phone.m-mode-home .app-sidebar {
+    left: 72px;
+    right: 0;
+    width: auto;
+    transform: none;
+    box-shadow: none;
+    border-left: 1px solid var(--border-subtle);
+    border-top-left-radius: var(--radius-lg);
+  }
+  .app-root.is-phone .app-user-strip {
+    display: none;
+  }
+  .app-root.is-phone .app-sidebar-search-trigger {
+    min-height: 40px;
+    border-radius: var(--radius-pill);
+  }
+  .app-root.is-phone .app-nav-item {
+    min-height: 40px;
+    font-size: 15px;
+  }
+  .app-root.is-phone .app-nav-section-head {
+    min-height: 34px;
+  }
+
+  .m-rail {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    left: 0;
+    width: 72px;
+    z-index: 61;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 8px;
+    padding: 10px 0 20px;
+    overflow-y: auto;
+    scrollbar-width: none;
+    background: var(--bg-base);
+  }
+  .m-rail::-webkit-scrollbar {
+    display: none;
+  }
+  .m-rail-item {
+    position: relative;
+    flex-shrink: 0;
+    width: 48px;
+    height: 48px;
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: var(--bg-surface);
+    color: var(--text-secondary);
+    transition: border-radius 160ms ease, background 160ms ease, color 160ms ease;
+  }
+  .m-rail-item.is-active,
+  .m-rail-item.is-selected {
+    border-radius: 16px;
+    background: var(--teal-soft);
+    color: var(--teal);
+  }
+  .m-rail-item.is-add {
+    color: var(--teal);
+  }
+  .m-rail-icon {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+    border-radius: inherit;
+  }
+  .m-rail-icon img {
+    border-radius: 0 !important;
+  }
+  .m-rail-platform {
+    width: 26px;
+    height: 26px;
+    object-fit: contain;
+  }
+  .m-rail-pill {
+    position: absolute;
+    left: -12px;
+    top: 50%;
+    width: 4px;
+    height: 8px;
+    border-radius: 0 4px 4px 0;
+    background: var(--text-primary);
+    transform: translateY(-50%);
+    opacity: 0;
+    transition: height 160ms ease, opacity 160ms ease;
+  }
+  .m-rail-item.is-unread .m-rail-pill {
+    opacity: 1;
+  }
+  .m-rail-item.is-active .m-rail-pill,
+  .m-rail-item.is-selected .m-rail-pill {
+    opacity: 1;
+    height: 36px;
+  }
+  .m-rail-badge {
+    position: absolute;
+    right: -5px;
+    bottom: -5px;
+    min-width: 20px;
+    height: 20px;
+    padding: 0 5px;
+    border-radius: var(--radius-pill);
+    border: 3px solid var(--bg-base);
+    background: var(--danger);
+    color: var(--text-primary);
+    font-size: 10.5px;
+    font-weight: 700;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    line-height: 1;
+  }
+  .m-rail-sep {
+    flex-shrink: 0;
+    width: 32px;
+    height: 2px;
+    border-radius: 1px;
+    background: var(--border-default);
+  }
+
+  /* ── Detail views slide in like a pushed screen ── */
+  .app-root.is-phone.m-mode-detail .app-content,
+  .app-root.is-phone:has(.msg-dm-shell.has-active) .msg-dm-stage {
+    animation: m-push-in 200ms cubic-bezier(0.2, 0.8, 0.2, 1);
+  }
+
+  /* ── Chat: Discord-sized type, quieter toolbars, pill composer ── */
+  .app-root.is-phone .msg-body {
+    font-size: 15px;
+    line-height: 1.4;
+  }
+  .app-root.is-phone .msg-author {
+    font-size: 15px;
+  }
+  .app-root.is-phone .msg-time {
+    font-size: 12px;
+  }
+  .app-root.is-phone .msg-page > .msg-toolbar:not(:has(.view-tabs, .msg-search-input-wrap, .opk-searchbar, .opk-segment, .btn)) {
+    min-height: 0;
+    padding: 0 6px;
+    justify-content: flex-end;
+    background: transparent;
+  }
+  .app-root.is-phone :is(.msg-toolbar, .gm-toolbar, .view-toolbar) > .btn:not(.btn-ghost) {
+    min-height: 34px;
+    height: 34px;
+  }
+
+  .app-root.is-phone .msg-composer-wrap {
+    padding: 8px 10px 10px;
+    border-top: 0;
+    background: var(--bg-base);
+  }
+  .app-root.is-phone .msg-composer-box {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    align-items: end;
+    gap: 6px;
+    padding: 0;
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+    box-shadow: none;
+  }
+  .app-root.is-phone .msg-composer-foot {
+    display: contents;
+  }
+  .app-root.is-phone .msg-composer-tools {
+    grid-column: 1;
+    grid-row: 1;
+    display: flex;
+    gap: 6px;
+  }
+  .app-root.is-phone .msg-composer-tools .icon-btn {
+    width: 40px;
+    height: 40px;
+    border-radius: 50%;
+    background: var(--bg-surface);
+    color: var(--text-secondary);
+  }
+  .app-root.is-phone .msg-composer-textarea {
+    grid-column: 2;
+    grid-row: 1;
+    box-sizing: border-box;
+    min-height: 40px;
+    padding: 9px 14px;
+    border-radius: 20px;
+    background: var(--bg-surface);
+  }
+  .app-root.is-phone .msg-composer-right {
+    grid-column: 3;
+    grid-row: 1;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .app-root.is-phone .msg-composer-right .btn-primary {
+    width: 40px;
+    height: 40px;
+    padding: 0;
+    gap: 0;
+    font-size: 0;
+    border-radius: 50%;
+    justify-content: center;
+  }
+  .app-root.is-phone .msg-composer-right .btn-primary svg {
+    width: 18px;
+    height: 18px;
+  }
+
+  /* ── Messages tab ── */
+  .app-root.is-phone .msg-dm-list-head {
+    height: 56px;
+    padding: 0 8px 0 16px;
+    border-bottom: 0;
+  }
+  .app-root.is-phone .msg-dm-list-title {
+    font-size: 20px;
+    font-weight: 800;
+  }
+  .app-root.is-phone .msg-conv-header {
+    height: 52px;
+    min-height: 52px;
+    padding: 0 8px 0 4px;
+  }
+  .app-root.is-phone .msg-conv-back-btn {
+    width: 44px;
+    height: 44px;
+    color: var(--text-primary);
+  }
+
+  /* ── You ── */
+  .m-you {
+    position: absolute;
+    inset: 0;
+    z-index: 58;
+    overflow-y: auto;
+    padding-bottom: 28px;
+    background: var(--bg-base);
+    animation: m-fade-in 160ms ease-out;
+  }
+  .m-you-banner {
+    position: relative;
+    height: 112px;
+    background: linear-gradient(135deg, var(--teal-soft), var(--bg-surface));
+  }
+  .m-you-settings {
+    position: absolute;
+    top: 10px;
+    right: 10px;
+    width: 40px;
+    height: 40px;
+    border-radius: 50%;
+    background: rgb(0 0 0 / 35%);
+    color: var(--text-primary);
+  }
+  .m-you-head {
+    margin-top: -48px;
+    padding: 0 16px;
+  }
+  .m-you-avatar {
+    display: inline-flex;
+    padding: 5px;
+    border-radius: 50%;
+    background: var(--bg-base);
+  }
+  .m-you-avatar .avatar-status-dot {
+    right: 4px;
+    bottom: 4px;
+    width: 20px;
+    height: 20px;
+    border-width: 4px;
+    border-color: var(--bg-base);
+  }
+  .m-you-name {
+    margin: 8px 0 0;
+    font-size: 22px;
+    font-weight: 800;
+    color: var(--text-primary);
+  }
+  .m-you-handle {
+    font-size: 14px;
+    color: var(--text-secondary);
+  }
+  .m-you-motto {
+    margin-top: 6px;
+    font-size: 14px;
+    color: var(--text-muted);
+  }
+  .m-you-actions {
+    display: flex;
+    gap: 8px;
+    margin-top: 14px;
+  }
+  .m-you-edit {
+    flex: 1;
+    min-height: 42px;
+    justify-content: center;
+    border-radius: var(--radius-pill);
+    font-size: 14.5px;
+  }
+  .m-you-status {
+    min-height: 42px;
+    padding: 0 14px;
+    border-radius: var(--radius-pill);
+    gap: 8px;
+  }
+  .m-you-status .avatar-status-dot,
+  .m-you-row .avatar-status-dot {
+    position: static;
+    width: 10px;
+    height: 10px;
+    border: 0;
+  }
+  .m-you-status-list {
+    margin: 10px 0 0 !important;
+  }
+  .m-you-section-title {
+    margin: 22px 16px 8px;
+    font-size: 12px;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    color: var(--text-faint);
+  }
+  .m-you-card {
+    margin: 0 16px;
+    overflow: hidden;
+    border: 1px solid var(--border-subtle);
+    border-radius: var(--radius-lg);
+    background: var(--bg-surface);
+  }
+  .m-you-row {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    width: 100%;
+    min-height: 52px;
+    padding: 0 14px 0 16px;
+    font-size: 15px;
+    color: var(--text-primary);
+    text-align: left;
+  }
+  .m-you-row + .m-you-row {
+    border-top: 1px solid var(--border-subtle);
+  }
+  .m-you-row:active,
+  .m-you-row.is-active {
+    background: var(--bg-hover);
+  }
+  .m-you-row-icon {
+    display: inline-flex;
+    color: var(--text-muted);
+  }
+  .m-you-row-label {
+    flex: 1;
+    min-width: 0;
+  }
+  .m-you-row-meta {
+    font-size: 13px;
+    color: var(--text-faint);
+  }
+  .m-you-row-badge {
+    min-width: 20px;
+    height: 20px;
+    padding: 0 6px;
+    border-radius: var(--radius-pill);
+    background: var(--teal);
+    color: var(--teal-on);
+    font-size: 11px;
+    font-weight: 700;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .m-you-row-chevron {
+    color: var(--text-faint);
+  }
+  .m-you-row.is-danger,
+  .m-you-row.is-danger .m-you-row-icon {
+    color: var(--danger);
+  }
+}
+
+/* ── Long-press message sheet (touch, any width) ── */
+
+.m-sheet-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 300;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  background: rgb(0 0 0 / 55%);
+  animation: m-fade-in 140ms ease-out;
+}
+.m-sheet {
+  width: min(100%, 560px);
+  max-height: 82dvh;
+  overflow-y: auto;
+  padding: 8px 12px calc(12px + env(safe-area-inset-bottom, 0px));
+  border-radius: 18px 18px 0 0;
+  background: var(--bg-panel);
+  box-shadow: 0 -12px 40px rgb(0 0 0 / 45%);
+  animation: m-sheet-up 220ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+.m-sheet-grabber {
+  width: 38px;
+  height: 4px;
+  margin: 0 auto 12px;
+  border-radius: 2px;
+  background: var(--border-strong);
+}
+.m-sheet-preview {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 0 6px 12px;
+  font-size: 13px;
+  color: var(--text-muted);
+}
+.m-sheet-preview strong {
+  font-size: 14px;
+  color: var(--text-primary);
+}
+.m-sheet-preview span {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.m-sheet-reactions {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 0 2px 12px;
+}
+.m-sheet-reaction {
+  flex: 0 0 auto;
+  width: 52px;
+  height: 52px;
+  border-radius: 50%;
+  background: var(--bg-surface);
+  font-size: 24px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+.m-sheet-reaction:active {
+  background: var(--bg-hover);
+}
+.m-sheet-list {
+  overflow: hidden;
+  border-radius: var(--radius-lg);
+  background: var(--bg-surface);
+}
+.m-sheet-item {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  width: 100%;
+  min-height: 50px;
+  padding: 0 16px;
+  font-size: 15px;
+  color: var(--text-primary);
+  text-align: left;
+}
+.m-sheet-item + .m-sheet-item {
+  border-top: 1px solid var(--border-subtle);
+}
+.m-sheet-item:active {
+  background: var(--bg-hover);
+}
+.m-sheet-item-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  color: var(--text-muted);
+}
+.m-sheet-item-icon svg {
+  width: 20px;
+  height: 20px;
+}
+.m-sheet-item.is-danger,
+.m-sheet-item.is-danger .m-sheet-item-icon {
+  color: var(--danger);
+}
+.m-sheet-cancel {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  width: 100%;
+  min-height: 48px;
+  margin-top: 10px;
+  border-radius: var(--radius-lg);
+  background: var(--bg-surface);
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+@keyframes m-push-in {
+  from {
+    transform: translateX(32px);
+    opacity: 0.4;
+  }
+  to {
+    transform: none;
+    opacity: 1;
+  }
+}
+@keyframes m-sheet-up {
+  from {
+    transform: translateY(100%);
+  }
+  to {
+    transform: none;
+  }
+}
+@keyframes m-fade-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .m-sheet,
+  .m-sheet-backdrop,
+  .m-you,
+  .app-root.is-phone .app-content,
+  .app-root.is-phone .msg-dm-stage,
+  .app-root.is-phone .app-sidebar {
+    animation: none !important;
+    transition: none !important;
+  }
+}
+
+/* ── Phone toolbar & overlay refinements (Ionic-backed) ──────────────────── */
+
+@media (max-width: 680px) {
+  /* Toolbars whose section tabs rendered as a bottom IonTabBar don't need spacers. */
+  .app-root.is-phone.m-mode-detail :is(.msg-toolbar, .gm-toolbar, .view-toolbar) > :is(.sv-spacer, .msg-toolbar-spacer, .gm-toolbar-spacer) {
+    display: none;
+  }
+  .app-root.is-phone.m-mode-detail .gm-toolbar > .btn:not(.btn-ghost) {
+    min-height: 34px;
+    height: 34px;
+  }
+  /* When a toolbar has both search and Ionic select filters (Games), give search
+     row 1 and let the selects share row 2 with refresh. */
+  .app-root.is-phone.m-mode-detail .gm-toolbar:has(> ion-select.opk-select) > ion-searchbar.opk-searchbar {
+    flex: 1 1 100%;
+  }
+  /* Saves source chips stay cleanly inline on top. */
+  .app-root.is-phone.m-mode-detail .gm-toolbar > .sv-source-chips {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    flex-shrink: 0;
+  }
+  .app-root.is-phone.m-mode-detail .gm-toolbar > .sv-source-chips .chip {
+    min-height: 34px;
+  }
+  /* Rewards: compact single top summary row (points, daily progress, play time, refresh). */
+  .app-root.is-phone.m-route-rewards .gm-view > .gm-toolbar {
+    justify-content: space-between;
+    flex-wrap: nowrap;
+    min-height: 0;
+    padding: 8px 12px;
+  }
+  .app-root.is-phone.m-route-rewards .rw-toolbar-stats {
+    flex: 1;
+    min-width: 0;
+  }
+  .app-root.is-phone.m-route-rewards .rw-toolbar-today {
+    flex: 1;
+    min-width: 78px;
+    max-width: 140px;
+  }
+  /* Members open above every phone screen, including the channel list and You. */
+  .app-root.is-phone .app-members {
+    z-index: 70;
+  }
+  .app-root.is-phone.is-members-sheet-open .drawer-scrim {
+    display: block;
+    position: absolute;
+    inset: 0;
+    z-index: 65;
+    background: rgb(0 0 0 / 50%);
+  }
+}
+
+/* ── Consistency pass: search rows, composers ─────────────────────────────── */
+@media (max-width: 680px) {
+  /* A long primary action (New suggestion, New ticket) gets its own row beside
+     refresh; search takes the full first row instead of being squeezed. */
+  .app-root.is-phone :is(.msg-toolbar, .gm-toolbar, .view-toolbar):has(> .btn-primary) > ion-searchbar.opk-searchbar {
+    flex: 1 1 100%;
+  }
+  .app-root.is-phone :is(.msg-toolbar, .gm-toolbar, .view-toolbar):has(> ion-searchbar.opk-searchbar) > .btn-primary {
+    margin-right: auto;
+  }
+
+  /* Game feed post composer: same pill look as chat. */
+  .app-root.is-phone .gm-composer {
+    padding: 8px 10px 10px;
+    border-top: 0;
+    background: var(--bg-base);
+  }
+  .app-root.is-phone .gm-composer-box {
+    padding: 8px 10px 6px 14px;
+    border: 0;
+    border-radius: 20px;
+    background: var(--bg-surface);
+    box-shadow: none;
+  }
+  .app-root.is-phone .gm-composer-box textarea {
+    min-height: 24px;
+  }
+  .app-root.is-phone .gm-composer-bar .btn:not(.btn-primary),
+  .app-root.is-phone .gm-composer-bar .chip {
+    font-size: 0;
+    gap: 0;
+    width: 34px;
+    height: 34px;
+    min-height: 34px;
+    padding: 0;
+    justify-content: center;
+    border-radius: 50%;
+  }
+  .app-root.is-phone .gm-composer-bar .btn-primary {
+    width: 40px;
+    height: 40px;
+    padding: 0;
+    gap: 0;
+    font-size: 0;
+    border-radius: 50%;
+    justify-content: center;
+  }
+  .app-root.is-phone .gm-composer-bar .btn-primary svg {
+    width: 18px;
+    height: 18px;
+  }
+
+  /* Staff chat and ticket replies: same pill composer as chat. */
+  .app-root.is-phone .ticket-composer {
+    padding: 8px 10px 10px;
+    border-top: 0;
+    background: var(--bg-base);
+  }
+  .app-root.is-phone .ticket-composer .sv-row {
+    gap: 6px;
+    align-items: flex-end;
+  }
+  .app-root.is-phone .ticket-composer .textarea {
+    min-height: 40px;
+    padding: 9px 14px;
+    border: 0;
+    border-radius: 20px;
+    background: var(--bg-surface);
+    resize: none;
+  }
+  .app-root.is-phone .ticket-composer .btn-primary {
+    flex-shrink: 0;
+    width: 40px;
+    height: 40px;
+    padding: 0;
+    gap: 0;
+    font-size: 0;
+    border-radius: 50%;
+    justify-content: center;
+  }
+  .app-root.is-phone .ticket-composer .btn-primary svg {
+    width: 18px;
+    height: 18px;
+  }
+}
+
+@media (max-width: 680px) {
+  /* Events intro stays on one line beside refresh. */
+  .app-root.is-phone .ev-page > .gm-toolbar {
+    flex-wrap: nowrap;
+  }
+  .app-root.is-phone .ev-page > .gm-toolbar .ev-sub {
+    flex: 1 1 0;
+  }
+  /* Staff chat composer: field and send button side by side. */
+  .app-root.is-phone .ticket-composer .sv-row {
+    flex-wrap: nowrap;
+  }
+  .app-root.is-phone .ticket-composer .textarea {
+    flex: 1 1 auto;
+    min-width: 0;
   }
 }

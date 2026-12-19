@@ -3,6 +3,7 @@ import {
   AlertCircle,
   ChevronDown,
   Gamepad2,
+  Globe,
   Lock,
   MessageSquare,
   RefreshCw,
@@ -18,6 +19,7 @@ import type {
   Friend,
 } from '../api/types';
 import { GameArt, UserAvatar } from '../components/BrandIcons';
+import { IonSearchField, SectionTabs } from '../components/IonUI';
 import { useApp } from '../state/AppContext';
 import './gaming.css';
 
@@ -744,36 +746,23 @@ export function FindPlayersView() {
   return (
     <section className="gm-view" aria-label="Find players">
       <div className="gm-toolbar">
-        <label className="gm-search-box">
-          <Search size={14} />
-          <input
-            type="search"
-            aria-label="Search active games"
-            placeholder="Search active games…"
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-          />
-        </label>
+        <IonSearchField
+          value={query}
+          onChange={setQuery}
+          placeholder="Search active games…"
+          ariaLabel="Search active games"
+        />
 
-        <div className="gm-filter-row" role="group" aria-label="Game filters">
-          {(
-            [
-              ['all', 'All games'],
-              ['friends', 'With friends'],
-              ['spots', 'Public spots'],
-            ] as const
-          ).map(([id, text]) => (
-            <button
-              key={id}
-              type="button"
-              className={`chip ${filter === id ? 'is-active' : ''}`}
-              aria-pressed={filter === id}
-              onClick={() => setFilter(id)}
-            >
-              {text}
-            </button>
-          ))}
-        </div>
+        <SectionTabs
+          ariaLabel="Game filters"
+          value={filter}
+          onChange={setFilter}
+          items={[
+            { value: 'all', label: 'All games', icon: <Gamepad2 size={13} /> },
+            { value: 'friends', label: 'With friends', icon: <Users size={13} /> },
+            { value: 'spots', label: 'Public spots', icon: <Globe size={13} /> },
+          ]}
+        />
 
         <div className="gm-toolbar-spacer" />
 

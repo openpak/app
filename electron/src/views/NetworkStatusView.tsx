@@ -146,12 +146,13 @@ export function NetworkStatusView() {
 
         <button
           type="button"
-          className="btn btn-sm"
+          className="icon-btn"
+          title="Refresh status"
+          aria-label="Refresh status"
           disabled={loading || refreshing}
           onClick={() => void loadStatus(true)}
         >
-          <RefreshCw size={13} className={refreshing ? 'gm-spin' : ''} />
-          Refresh
+          <RefreshCw size={14} className={refreshing ? 'gm-spin' : ''} />
         </button>
       </div>
 

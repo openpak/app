@@ -1,0 +1,860 @@
+/* OpenPak Community — Events hub, event pages and Splatfest.
+   Theme tokens only; Splatfest team colours come from the game's own data. */
+
+.ev-page {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+  background: var(--bg-base);
+}
+
+.ev-scroll {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 18px 20px 28px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  width: 100%;
+  max-width: 860px;
+  margin: 0 auto;
+}
+
+.ev-scroll > * {
+  flex-shrink: 0;
+}
+
+.ev-hub-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.ev-title {
+  margin: 0;
+  font-size: 22px;
+  font-weight: 800;
+  color: var(--text-primary);
+  line-height: 1.2;
+}
+
+.ev-sub {
+  margin: 4px 0 0;
+  font-size: 13.5px;
+  color: var(--text-muted);
+}
+
+.ev-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  padding: 36px 16px;
+  text-align: center;
+  color: var(--text-muted);
+  font-size: 14px;
+}
+
+.ev-muted {
+  margin: 0;
+  font-size: 13px;
+  color: var(--text-muted);
+}
+
+.ev-center {
+  text-align: center;
+}
+
+.ev-error {
+  font-size: 13px;
+  color: var(--danger);
+}
+
+.ev-dot {
+  color: var(--text-faint);
+}
+
+/* Status pill */
+.ev-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 2px 8px;
+  border-radius: var(--radius-pill);
+  font-size: 11.5px;
+  font-weight: 700;
+  white-space: nowrap;
+  background: var(--bg-hover);
+  color: var(--text-secondary);
+}
+
+.ev-pill.is-live {
+  background: var(--teal-soft);
+  color: var(--teal);
+}
+
+.ev-pill.is-upcoming {
+  background: var(--warn-soft);
+  color: var(--warn);
+}
+
+.ev-pill.is-tallying {
+  background: var(--bg-active);
+  color: var(--text-primary);
+}
+
+.ev-pill-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: currentColor;
+  animation: ev-pulse 1.6s ease-in-out infinite;
+}
+
+/* Featured Splatfest card */
+.ev-feature {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  padding: 18px 16px 18px 20px;
+  overflow: hidden;
+  border: 1px solid var(--border-default);
+  border-radius: var(--radius-lg);
+  background: var(--bg-surface);
+  text-align: left;
+  color: var(--text-primary);
+}
+
+.ev-feature:hover {
+  border-color: var(--border-strong);
+}
+
+.ev-feature-split {
+  position: absolute;
+  inset: 0;
+  opacity: 0.22;
+  background: linear-gradient(115deg, var(--team-a, var(--teal)) 0 50%, var(--team-b, var(--warn)) 50% 100%);
+  pointer-events: none;
+}
+
+.ev-feature-body {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.ev-feature-kicker {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--text-secondary);
+}
+
+.ev-feature-teams {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  font-size: 22px;
+  font-weight: 800;
+}
+
+.ev-feature-team {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.ev-vs {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--text-muted);
+  margin-right: 4px;
+}
+
+.ev-swatch {
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  box-shadow: 0 0 0 2px var(--bg-surface);
+}
+
+.ev-feature-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  color: var(--text-secondary);
+}
+
+.ev-feature-games {
+  font-size: 12.5px;
+  color: var(--text-muted);
+}
+
+.ev-feature-chevron {
+  position: relative;
+  color: var(--text-muted);
+  flex-shrink: 0;
+}
+
+/* Event groups */
+.ev-group {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.ev-group-title {
+  margin: 6px 0 0;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--text-faint);
+}
+
+.ev-group-title span {
+  margin-left: 4px;
+  color: var(--text-muted);
+}
+
+.ev-list {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-lg);
+  background: var(--bg-surface);
+}
+
+.ev-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  padding: 12px 12px 12px 14px;
+  text-align: left;
+  color: var(--text-primary);
+  transition: background 100ms ease;
+}
+
+.ev-row + .ev-row {
+  border-top: 1px solid var(--border-subtle);
+}
+
+.ev-row:hover,
+.ev-row:active {
+  background: var(--bg-hover);
+}
+
+.ev-row.is-muted {
+  opacity: 0.72;
+}
+
+.ev-row-art {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 52px;
+  height: 52px;
+  flex-shrink: 0;
+  overflow: hidden;
+  border-radius: 12px;
+  background: var(--bg-raised);
+  color: var(--text-muted);
+}
+
+.ev-row-body {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.ev-row-title {
+  font-size: 15px;
+  font-weight: 700;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ev-row-game {
+  font-size: 12.5px;
+  color: var(--text-muted);
+}
+
+.ev-row-meta {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 3px;
+  font-size: 12.5px;
+  color: var(--text-secondary);
+}
+
+.ev-row-bell {
+  color: var(--teal);
+}
+
+.ev-row-chevron {
+  color: var(--text-faint);
+  flex-shrink: 0;
+}
+
+/* Single event */
+.ev-hero {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+
+.ev-hero-art {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 88px;
+  height: 88px;
+  flex-shrink: 0;
+  overflow: hidden;
+  border-radius: 18px;
+  background: var(--bg-raised);
+  color: var(--text-muted);
+}
+
+.ev-hero-body {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+}
+
+.ev-hero-game {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  font-size: 14px;
+  color: var(--text-secondary);
+}
+
+.ev-hero-game:not(:disabled):hover {
+  color: var(--teal);
+}
+
+.ev-card {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 14px 16px;
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-lg);
+  background: var(--bg-surface);
+}
+
+.ev-card-title {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  margin: 0;
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--text-primary);
+}
+
+.ev-countdown {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 16px;
+  color: var(--text-primary);
+}
+
+.ev-progress {
+  height: 6px;
+  overflow: hidden;
+  border-radius: var(--radius-pill);
+  background: var(--bg-hover);
+}
+
+.ev-progress span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--teal);
+}
+
+.ev-times {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 10px;
+  margin: 0;
+}
+
+.ev-times dt {
+  font-size: 11.5px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--text-faint);
+}
+
+.ev-times dd {
+  margin: 2px 0 0;
+  font-size: 14px;
+  color: var(--text-primary);
+}
+
+.ev-code {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  width: 100%;
+  padding: 12px 16px;
+  border: 1px dashed var(--teal-border);
+  border-radius: var(--radius-lg);
+  background: var(--teal-soft);
+  color: var(--teal);
+  text-align: left;
+}
+
+.ev-code small {
+  display: block;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--text-secondary);
+}
+
+.ev-code strong {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 20px;
+  letter-spacing: 0.06em;
+  color: var(--text-primary);
+}
+
+.ev-code.is-copied {
+  border-style: solid;
+}
+
+.ev-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.ev-actions .btn {
+  min-height: 38px;
+}
+
+.ev-link-card {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  padding: 14px 16px;
+  border: 1px solid var(--teal-border);
+  border-radius: var(--radius-lg);
+  background: var(--bg-surface);
+  color: var(--teal);
+  text-align: left;
+}
+
+.ev-link-card span {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+}
+
+.ev-link-card strong {
+  color: var(--text-primary);
+  font-size: 14.5px;
+}
+
+.ev-link-card small {
+  color: var(--text-muted);
+  font-size: 12.5px;
+}
+
+.ev-detail {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.5;
+  color: var(--text-secondary);
+  white-space: pre-wrap;
+}
+
+/* Splatfest */
+.ev-fest-toolbar {
+  flex-shrink: 0;
+}
+
+.ev-fest-console {
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--text-faint);
+}
+
+.ev-fest-hero {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 18px 16px;
+  overflow: hidden;
+  border: 1px solid var(--border-default);
+  border-radius: var(--radius-lg);
+  background: var(--bg-surface);
+}
+
+.ev-fest-hero::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  opacity: 0.2;
+  background: linear-gradient(115deg, var(--team-a) 0 50%, var(--team-b) 50% 100%);
+  pointer-events: none;
+}
+
+.ev-fest-hero > * {
+  position: relative;
+}
+
+.ev-fest-teams {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(110px, 1fr));
+  gap: 10px;
+}
+
+.ev-fest-team {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: var(--radius-md);
+  background: var(--bg-panel);
+}
+
+.ev-fest-team-swatch {
+  width: 22px;
+  height: 22px;
+  flex-shrink: 0;
+  border-radius: 50%;
+}
+
+.ev-fest-team-name {
+  font-size: 17px;
+  font-weight: 800;
+  color: var(--text-primary);
+}
+
+.ev-fest-phase {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  font-size: 15px;
+  color: var(--text-primary);
+}
+
+.ev-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.ev-chip {
+  padding: 5px 10px;
+  border-radius: var(--radius-pill);
+  background: var(--bg-hover);
+  font-size: 13px;
+  color: var(--text-secondary);
+}
+
+.ev-split {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.ev-split + .ev-split {
+  padding-top: 10px;
+  border-top: 1px solid var(--border-subtle);
+}
+
+.ev-split-head {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 13.5px;
+  font-weight: 700;
+  color: var(--text-primary);
+}
+
+.ev-split-total {
+  margin-left: auto;
+  font-weight: 600;
+  color: var(--text-muted);
+}
+
+.ev-split-bar {
+  display: flex;
+  gap: 3px;
+  height: 12px;
+  overflow: hidden;
+  border-radius: var(--radius-pill);
+  background: var(--bg-hover);
+}
+
+.ev-split-bar span {
+  flex-basis: 0;
+  min-width: 6px;
+  transition: flex-grow 300ms ease;
+}
+
+.ev-split-legend {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--text-primary);
+}
+
+.ev-split-legend span {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.ev-split-legend small {
+  font-weight: 500;
+  color: var(--text-muted);
+}
+
+.ev-split-legend i,
+.ev-table i,
+.ev-leaders i {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  flex-shrink: 0;
+  border-radius: 50%;
+}
+
+.ev-table {
+  display: flex;
+  flex-direction: column;
+  font-size: 13.5px;
+}
+
+.ev-tr {
+  display: grid;
+  grid-template-columns: 1.2fr repeat(2, 1fr);
+  align-items: center;
+  gap: 8px;
+  padding: 8px 0;
+}
+
+.ev-tr + .ev-tr {
+  border-top: 1px solid var(--border-subtle);
+}
+
+.ev-th {
+  font-weight: 700;
+  color: var(--text-primary);
+}
+
+.ev-th span {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.ev-tr [role='rowheader'] {
+  color: var(--text-muted);
+}
+
+.ev-tr [role='cell'] {
+  color: var(--text-primary);
+  font-variant-numeric: tabular-nums;
+}
+
+.ev-leaders {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.ev-leaders li {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 0;
+  font-size: 14px;
+  color: var(--text-primary);
+}
+
+.ev-leaders li + li {
+  border-top: 1px solid var(--border-subtle);
+}
+
+.ev-rank {
+  width: 22px;
+  text-align: right;
+  font-weight: 800;
+  color: var(--text-faint);
+  font-variant-numeric: tabular-nums;
+}
+
+.ev-leader-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ev-steps {
+  margin: 0;
+  padding-left: 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 14px;
+  line-height: 1.45;
+  color: var(--text-secondary);
+}
+
+.ev-timeline {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.ev-timeline li {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 0 8px 2px;
+  font-size: 14px;
+}
+
+.ev-timeline li:not(:last-child)::after {
+  content: '';
+  position: absolute;
+  left: 7px;
+  top: 26px;
+  bottom: -8px;
+  width: 2px;
+  background: var(--border-default);
+}
+
+.ev-timeline-dot {
+  width: 12px;
+  height: 12px;
+  flex-shrink: 0;
+  border: 2px solid var(--border-strong);
+  border-radius: 50%;
+  background: var(--bg-surface);
+}
+
+.ev-timeline li.is-done .ev-timeline-dot {
+  border-color: var(--teal);
+  background: var(--teal);
+}
+
+.ev-timeline-label {
+  flex: 1;
+  color: var(--text-primary);
+}
+
+.ev-timeline-at {
+  color: var(--text-muted);
+  font-size: 13px;
+}
+
+.ev-spin {
+  animation: ev-spin 900ms linear infinite;
+}
+
+@keyframes ev-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes ev-pulse {
+  50% {
+    opacity: 0.35;
+  }
+}
+
+@media (max-width: 680px) {
+  .ev-scroll {
+    padding: 14px 12px 24px;
+  }
+  /* The phone header already says "Events"; the Splatfest tabs move to the bottom bar. */
+  .app-root.is-phone .ev-hub-head .ev-title {
+    display: none;
+  }
+  .app-root.is-phone .ev-fest-toolbar {
+    min-height: 0;
+    padding: 0;
+    border: 0;
+  }
+  .app-root.is-phone .ev-fest-toolbar > .icon-btn {
+    display: none;
+  }
+  .ev-feature-teams {
+    font-size: 20px;
+  }
+  .ev-actions .btn {
+    flex: 1 1 140px;
+    justify-content: center;
+    min-height: 44px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ev-pill-dot,
+  .ev-spin {
+    animation: none;
+  }
+}
+
+/* The hub's intro now sits in the standard page toolbar. */
+.ev-page > .gm-toolbar .ev-sub {
+  margin: 0;
+  font-size: 12.5px;
+  color: var(--text-muted);
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}

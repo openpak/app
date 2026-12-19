@@ -48,6 +48,7 @@ import { GameHeroCard } from '../components/GameDetailCard';
 import { MediaPicker } from '../components/MediaPicker';
 import { MentionAutocomplete } from '../components/MentionAutocomplete';
 import { EmojiPicker, FormattedText } from '../components/RichMessage';
+import { IonFilterSelect, SectionTabs } from '../components/IonUI';
 import { useApp } from '../state/AppContext';
 import {
   formatEventCode,
@@ -1244,18 +1245,12 @@ export function OpenVerseView({ gameId }: { gameId: number }) {
         <div className="gm-compat-strip" aria-label="Game compatibility voting">
           <span className="gm-compat-label">Compatibility:</span>
           {compatOptions.length > 1 ? (
-            <select
-              className="gm-select"
-              aria-label="Choose tested client and OS setup"
+            <IonFilterSelect
+              ariaLabel="Choose tested client and OS setup"
               value={`${activeCompat.client}::${activeCompat.os}`}
-              onChange={(e) => setSelectedSetupKey(e.target.value)}
-            >
-              {compatOptions.map((o) => (
-                <option key={`${o.client}::${o.os}`} value={`${o.client}::${o.os}`}>
-                  {formatSetupLabel(o)}
-                </option>
-              ))}
-            </select>
+              onChange={setSelectedSetupKey}
+              options={compatOptions.map((o) => ({ value: `${o.client}::${o.os}`, label: formatSetupLabel(o) }))}
+            />
           ) : (
             <span className="badge">{formatSetupLabel(activeCompat)}</span>
           )}
@@ -1311,34 +1306,19 @@ export function OpenVerseView({ gameId }: { gameId: number }) {
             <strong style={{ fontSize: 13 }}>{game?.name}</strong>
           </>
         ) : (
-          <div className="view-tabs" role="tablist" aria-label="Feed sort">
-            <button
-              type="button"
-              role="tab"
-              aria-selected={sort === 'fresh'}
-              className={`view-tab ${sort === 'fresh' ? 'is-active' : ''}`}
-              onClick={() => {
-                setSort('fresh');
-                setPage(1);
-              }}
-            >
-              <Clock size={13} />
-              Latest
-            </button>
-            <button
-              type="button"
-              role="tab"
-              aria-selected={sort === 'popular'}
-              className={`view-tab ${sort === 'popular' ? 'is-active' : ''}`}
-              onClick={() => {
-                setSort('popular');
-                setPage(1);
-              }}
-            >
-              <Flame size={13} />
-              Popular
-            </button>
-          </div>
+          <SectionTabs
+            placement="top"
+            ariaLabel="Feed sort"
+            value={sort}
+            onChange={(next) => {
+              setSort(next);
+              setPage(1);
+            }}
+            items={[
+              { value: 'fresh', label: 'Latest', icon: <Clock size={13} /> },
+              { value: 'popular', label: 'Popular', icon: <Flame size={13} /> },
+            ]}
+          />
         )}
 
         {hasVerseCommunity && page > 1 && <span className="badge">Page {page}</span>}

@@ -510,3 +510,22 @@
     padding: 8px;
   }
 }
+
+/* Standard page toolbar, pinned full-bleed at the top of the scroll area. */
+.guides-view > .guides-ion-toolbar {
+  position: sticky;
+  top: -20px;
+  z-index: 5;
+  margin: -20px -24px 14px;
+}
+
+.guides-intro {
+  margin: 0 0 12px;
+}
+
+@media (max-width: 680px) {
+  .guides-view > .guides-ion-toolbar {
+    margin: -14px -14px 12px;
+    top: -14px;
+  }
+}

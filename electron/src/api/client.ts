@@ -69,7 +69,10 @@ export interface OpenPakClientOptions {
 
 export const DEFAULT_BASE_URL =
   (typeof import.meta !== 'undefined' && import.meta.env?.VITE_OPENPAK_BASE_URL) ||
-  (typeof window !== 'undefined' && window.location.protocol.startsWith('http') && window.location.hostname === 'openpak.org'
+  (typeof window !== 'undefined' &&
+  window.location.protocol.startsWith('http') &&
+  (window.location.hostname === 'openpak.org' ||
+    (typeof import.meta !== 'undefined' && import.meta.env?.DEV && import.meta.env?.MODE !== 'test'))
     ? window.location.origin
     : 'https://openpak.org');
 
