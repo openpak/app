@@ -11,6 +11,21 @@
 Generated from git history on 2026-09-15. `git log` stays the source
 of truth; this file is the readable summary.
 
+## v0.46.0 — 2026-12-20
+
+**OpenPak Community v0.46.0** ships across desktop, web, **Android**, and **iOS** with cross-platform update detection and SHA-256 verified auto-updates, fully server-driven Rewards Shop banners, and fixed rounded dropdowns.
+
+- **Cross-platform update detection & auto-update:**
+  - **Desktop (Linux, macOS & Windows):** Automatic startup and hourly checks push live state and download progress to the app (`openpak:updater:state`), with SHA-256 verification and automatic in-place self-replacement + restart for Linux AppImages, user-writable Linux `.tar.gz` installs, and writable macOS `.app` bundles (via `.zip`), plus verified installer launch on Windows (`.exe`), system Linux `.deb`, and read-only macOS `.dmg`.
+  - **Android:** Added the native Capacitor `AppUpdater` plugin (`REQUEST_INSTALL_PACKAGES`) that picks the matching ABI APK (`Build.SUPPORTED_ABIS`), downloads and SHA-256 verifies it with progress, and opens the Android package installer via `FileProvider` for in-place upgrades.
+  - **iOS & Web:** iOS detects newer releases and hands off the `.ipa` download for AltStore/SideStore/Sideloadly; Web detects freshly deployed `./index.html` module bundles (and newer GitHub Releases) with a one-click cache-clearing **Reload to update**.
+  - **In-app UI:** Added a dismissible top update banner (pausing restarts during active voice calls) and live progress, release notes, and platform-specific actions in **Preferences → App updates**.
+- **Server-driven Rewards Shop banners:** Removed the hardcoded subcategory banner slug list from `rewardsShop.ts` so missions, shop items, packs, and `subcat_art` banners all update dynamically from the server without requiring an app release.
+- **Dropdown fix & styling:** Fixed the `IonFilterSelect` crash on click (`interfaceOptions={undefined}` in `@ionic/core` 9) and rounded both the dropdown triggers and popovers to match the rest of the toolbar controls.
+- **All-platform packages:** Linux x64/ARM64 (`.AppImage`, `.deb`, `.tar.gz`), Windows x64/ARM64 (`.exe`, `.zip`), macOS Intel/Apple Silicon (`.dmg`, `.zip`), shared web bundle, signed Android APK (`versionCode` `14600`, plus `app-<abi>-release.apk` aliases for in-place upgrades), and unsigned arm64 iOS `.ipa`.
+
+[App guide](https://docs.openpak.org/players/app/) · [Desktop updates](https://docs.openpak.org/players/friends/#desktop-release-updates)
+
 ## v0.45.0 — 2026-12-20
 
 **OpenPak Community v0.45.0** ships across desktop, web, **Android**, and **iOS** with custom illustrated subcategory banners in the Rewards Shop, right-click context menus throughout the app, and richer staff activity log diagnostics.
