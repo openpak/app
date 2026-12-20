@@ -145,8 +145,9 @@ export class OpenPakClient {
       'Accept-Language': typeof navigator !== 'undefined' ? navigator.language || 'en' : 'en',
       ...(opts.headers || {}),
     };
-    if (auth && this.token) {
-      headers.Authorization = `Bearer ${this.token}`;
+    const requestToken = auth ? this.token : null;
+    if (requestToken) {
+      headers.Authorization = `Bearer ${requestToken}`;
     }
     let body: BodyInit | undefined = opts.rawBody;
     if (opts.body !== undefined && body === undefined) {
@@ -173,7 +174,7 @@ export class OpenPakClient {
     }
 
     if (!res.ok) {
-      if (res.status === 401 && auth && signOutOn401 && this.token) {
+      if (res.status === 401 && signOutOn401 && requestToken && this.token === requestToken) {
         this.token = null;
         this.onUnauthorized?.();
       }

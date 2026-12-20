@@ -1,5 +1,10 @@
 export const en = {
   // Main nav
+  'connection.failed': 'Couldn’t connect to OpenPak',
+  'connection.saved': 'We’ll retry automatically. Your saved sign-in is still here.',
+  'connection.retry': 'Retry now',
+  'connection.stale': 'Conversations may be out of date. Retrying automatically.',
+  'connection.loading': 'Loading…',
   'nav.main': 'Main',
   'nav.friends': 'Friends',
   'nav.dms': 'DMs',

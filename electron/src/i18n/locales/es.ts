@@ -1,6 +1,11 @@
 import type { TranslationTable } from './en';
 
 export const es: TranslationTable = {
+  'connection.failed': 'No se pudo conectar con OpenPak',
+  'connection.saved': 'Volveremos a intentarlo automáticamente. Tu sesión sigue guardada.',
+  'connection.retry': 'Reintentar ahora',
+  'connection.stale': 'Las conversaciones podrían estar desactualizadas. Volveremos a intentarlo automáticamente.',
+  'connection.loading': 'Cargando…',
   'nav.main': 'Principal',
   'nav.friends': 'Amigos',
   'nav.dms': 'Mensajes',

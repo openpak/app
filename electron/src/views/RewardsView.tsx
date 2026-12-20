@@ -108,13 +108,12 @@ function RewardArtwork({
   );
 }
 
-export function RewardsView({
-  initialTab,
-  initialShopCategory,
-}: {
+export interface RewardsViewProps {
   initialTab?: RewardsTab;
   initialShopCategory?: string;
-} = {}) {
+}
+
+export function RewardsView({ initialTab, initialShopCategory }: RewardsViewProps = {}) {
   const {
     client,
     catalogue,

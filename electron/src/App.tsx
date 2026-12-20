@@ -1,3 +1,4 @@
+import { lazy, Suspense, useState, type ComponentType } from 'react';
 import '@ionic/react/css/core.css';
 import './styles/tokens.css';
 import './styles/app.css';
@@ -9,25 +10,48 @@ import { VoiceProvider } from './state/VoiceContext';
 import { AppShell } from './components/AppShell';
 import { ContextMenuProvider } from './components/ContextMenu';
 import { AuthScreen } from './components/AuthScreen';
+import { FindPlayersView } from './views/FindPlayersView';
+import { GameReportsView } from './views/GameReportsView';
+import { GuidesView } from './views/GuidesView';
+import { SuggestionsForumView } from './views/SuggestionsForumView';
 import { FriendsView } from './views/FriendsView';
 import { DirectMessagesView } from './views/DirectMessagesView';
 import { ChannelView } from './views/ChannelView';
 import { MentionsView } from './views/MentionsView';
 import { OpenVerseView } from './views/OpenVerseView';
-import { FindPlayersView } from './views/FindPlayersView';
-import { CalendarView } from './views/CalendarView';
-import { EventsView } from './views/EventsView';
-import { GameReportsView } from './views/GameReportsView';
-import { NetworkStatusView } from './views/NetworkStatusView';
 import { VoiceView } from './views/VoiceView';
-import { StaffView } from './views/StaffView';
-import { SupportTicketsView } from './views/SupportTicketsView';
-import { GuidesView } from './views/GuidesView';
-import { SuggestionsForumView } from './views/SuggestionsForumView';
-import { SavesView } from './views/SavesView';
-import { RewardsView } from './views/RewardsView';
 import { isHelpChannel } from './utils/channels';
+import type { RewardsViewProps } from './views/RewardsView';
 import type { OpenPakClient } from './api/client';
+
+// A failed chunk download should leave navigation and in-memory drafts intact.
+function lazyView<P extends object>(load: () => Promise<{ default: ComponentType<P> }>) {
+  function createView() {
+    return lazy(() => load().catch(() => ({ default: RetryView })));
+  }
+
+  function RetryView(props: P) {
+    const { t } = useApp();
+    const [View, setView] = useState<ReturnType<typeof createView> | null>(null);
+    if (View) return <View {...props} />;
+    return (
+      <div role="status" className="empty-state">
+        <p>{t('connection.failed')}</p>
+        <button className="btn" onClick={() => setView(createView())}>{t('connection.retry')}</button>
+      </div>
+    );
+  }
+
+  return createView();
+}
+
+const StaffView = lazyView(async () => ({ default: (await import('./views/StaffView')).StaffView }));
+const SavesView = lazyView(async () => ({ default: (await import('./views/SavesView')).SavesView }));
+const RewardsView = lazyView<RewardsViewProps>(async () => ({ default: (await import('./views/RewardsView')).RewardsView }));
+const NetworkStatusView = lazyView(async () => ({ default: (await import('./views/NetworkStatusView')).NetworkStatusView }));
+const SupportTicketsView = lazyView(async () => ({ default: (await import('./views/SupportTicketsView')).SupportTicketsView }));
+const EventsView = lazyView(async () => ({ default: (await import('./views/EventsView')).EventsView }));
+const CalendarView = lazyView(async () => ({ default: (await import('./views/CalendarView')).CalendarView }));
 
 function ActiveView() {
   const { route } = useApp();
@@ -89,7 +113,7 @@ function ActiveView() {
 }
 
 function CommunityRoot() {
-  const { booting, account } = useApp();
+  const { booting, account, retryBoot, signOut, t } = useApp();
 
   if (booting) {
     return (
@@ -102,13 +126,28 @@ function CommunityRoot() {
     );
   }
 
+  if (retryBoot && !account) {
+    return (
+      <div className="app-root" style={{ alignItems: 'center', justifyContent: 'center' }}>
+        <div className="empty-state" role="status">
+          <strong>{t('connection.failed')}</strong>
+          <p>{t('connection.saved')}</p>
+          <button className="btn" onClick={retryBoot}>{t('connection.retry')}</button>
+          <button className="btn" onClick={() => void signOut()}>{t('presence.signOut')}</button>
+        </div>
+      </div>
+    );
+  }
+
   if (!account) {
     return <AuthScreen />;
   }
 
   return (
     <AppShell>
-      <ActiveView />
+      <Suspense fallback={<div role="status">{t('connection.loading')}</div>}>
+        <ActiveView />
+      </Suspense>
     </AppShell>
   );
 }

@@ -1,6 +1,11 @@
 import type { TranslationTable } from './en';
 
 export const ja: TranslationTable = {
+  'connection.failed': 'OpenPak に接続できませんでした',
+  'connection.saved': '自動的に再試行します。ログイン情報は保存されています。',
+  'connection.retry': '今すぐ再試行',
+  'connection.stale': '会話が最新ではない可能性があります。自動的に再試行します。',
+  'connection.loading': '読み込み中…',
   'nav.main': 'メイン',
   'nav.friends': 'フレンド',
   'nav.dms': 'ダイレクトメッセージ',

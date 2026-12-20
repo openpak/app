@@ -1,3 +1,4 @@
+import { createDraftStore } from '../hooks/useSessionDraft';
 import {
   useCallback,
   useEffect,
@@ -120,10 +121,16 @@ const IMAGE_FILENAME_RE = /\.(png|jpe?g|gif)$/i;
 const REDUNDANT_ATTACHMENT_BODY_RE = /^Attachment(?::\s*.+)?$/;
 const POST_LINK_RE = /(^|\n)openpak:\/\/post\/(?:[^/\s]+\/)?([1-9][0-9]{0,18})$/;
 
-const channelDrafts = new Map<string, string>();
+const channelDrafts = createDraftStore('');
+const pendingSends = createDraftStore<boolean>(false);
+const attachments = createDraftStore<PendingAttachment | null>(null);
+const verseFiles = createDraftStore<File | null>(null);
 
 export function clearChannelDrafts(): void {
   channelDrafts.clear();
+  attachments.clear();
+  pendingSends.clear();
+  verseFiles.clear();
 }
 const SPOILER_RE = /\|\|([\s\S]*?)(?:\|\||$)/g;
 const VERSE_ID_RE = /^[a-zA-Z0-9_-]{1,128}$/;
@@ -601,7 +608,7 @@ export function ChannelView({ channelName, highlightPostId }: ChannelViewProps) 
   const [versePage, setVersePage] = useState(1);
   const [verseThread, setVerseThread] = useState<string | null>(null);
   const [verseSpoiler, setVerseSpoiler] = useState(false);
-  const [verseFile, setVerseFile] = useState<File | null>(null);
+  const [verseFile, setVerseFile, clearSentFile] = verseFiles.useDraft(channelName);
   const [revealedSpoilers, setRevealedSpoilers] = useState<Set<string>>(() => new Set());
   const [versePickerPostId, setVersePickerPostId] = useState<string | null>(null);
   const [reactingIds, setReactingIds] = useState<Set<string>>(() => new Set());
@@ -639,27 +646,16 @@ export function ChannelView({ channelName, highlightPostId }: ChannelViewProps) 
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
 
   // Composer state
-  const [draft, setDraftState] = useState(() => channelDrafts.get(channelName) ?? '');
-  const setDraft = useCallback(
-    (next: string | ((prev: string) => string)) => {
-      setDraftState((prev) => {
-        const value = typeof next === 'function' ? next(prev) : next;
-        if (value) channelDrafts.set(channelName, value);
-        else channelDrafts.delete(channelName);
-        return value;
-      });
-    },
-    [channelName],
-  );
+  const [draft, setDraft, clearSentDraft] = channelDrafts.useDraft(channelName);
   const [composerCursor, setComposerCursor] = useState(0);
   const [mentionIdx, setMentionIdx] = useState(0);
   const [mentionDismissedAt, setMentionDismissedAt] = useState<number | null>(null);
   const [replyTo, setReplyTo] = useState<{ id: number; author: string; preview: string } | null>(
     null,
   );
-  const [attachment, setAttachment] = useState<PendingAttachment | null>(null);
+  const [attachment, setAttachment, clearSentAttachment] = attachments.useDraft(channelName);
   const [composerPickerOpen, setComposerPickerOpen] = useState(false);
-  const [sending, setSending] = useState(false);
+  const [sending, setSending] = pendingSends.useDraft(channelName);
   const [sendError, setSendError] = useState<string | null>(null);
   const [dragOver, setDragOver] = useState(false);
   const [scrolledUp, setScrolledUp] = useState(false);
@@ -693,13 +689,10 @@ export function ChannelView({ channelName, highlightPostId }: ChannelViewProps) 
     setVersePage(1);
     setVerseThread(null);
     setVerseSpoiler(false);
-    setVerseFile(null);
-    setDraftState(channelDrafts.get(channelName) ?? '');
     setComposerCursor(0);
     setMentionIdx(0);
     setMentionDismissedAt(null);
     setReplyTo(null);
-    setAttachment(null);
     setComposerPickerOpen(false);
     setSendError(null);
     setConfirmAction(null);
@@ -1525,9 +1518,9 @@ export function ChannelView({ channelName, highlightPostId }: ChannelViewProps) 
         } else {
           await client.verse(cmd);
         }
-        setDraft('');
+        clearSentDraft();
         setVerseSpoiler(false);
-        setVerseFile(null);
+        clearSentFile();
         shouldSnapBottomRef.current = true;
         if (!verseThread) {
           setVerseSort('fresh');
@@ -1565,9 +1558,9 @@ export function ChannelView({ channelName, highlightPostId }: ChannelViewProps) 
         }
         const data = await client.community(cmd);
         nonceRef.current = null;
-        setDraft('');
-        setReplyTo(null);
-        setAttachment(null);
+        clearSentDraft();
+        setReplyTo((current) => current === replyTo ? null : current);
+        clearSentAttachment();
         shouldSnapBottomRef.current = true;
         setSnap(data);
         if (Array.isArray(data.posts)) {

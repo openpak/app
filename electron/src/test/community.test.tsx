@@ -227,7 +227,11 @@ describe('OpenPak Community App', () => {
 
   it('shows Auth screen with 2FA flow when signed out', async () => {
     const demo = new DemoOpenPakClient();
-    vi.spyOn(demo, 'getMe').mockRejectedValueOnce(new Error('Unauthorized'));
+    vi.spyOn(demo, 'getMe').mockImplementationOnce(async () => {
+      demo.setToken(null);
+      demo.onUnauthorized?.();
+      throw new Error('Unauthorized');
+    });
     render(<App clientOverride={demo} />);
 
     await waitFor(() => {

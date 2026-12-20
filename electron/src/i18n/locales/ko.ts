@@ -1,6 +1,11 @@
 import type { TranslationTable } from './en';
 
 export const ko: TranslationTable = {
+  'connection.failed': 'OpenPak에 연결할 수 없습니다',
+  'connection.saved': '자동으로 다시 시도합니다. 로그인 정보는 저장되어 있습니다.',
+  'connection.retry': '지금 다시 시도',
+  'connection.stale': '대화가 최신 상태가 아닐 수 있습니다. 자동으로 다시 시도합니다.',
+  'connection.loading': '불러오는 중…',
   'nav.main': '메인',
   'nav.friends': '친구',
   'nav.dms': '다이렉트 메시지',

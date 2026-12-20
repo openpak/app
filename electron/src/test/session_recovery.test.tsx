@@ -1,0 +1,142 @@
+import { afterEach, expect, it, vi } from 'vitest';
+import { act, fireEvent, render, renderHook, screen, waitFor, within } from '@testing-library/react';
+import App from '../App';
+import { OpenPakClient } from '../api/client';
+import { DemoOpenPakClient } from '../api/mock';
+import { ContextMenuProvider } from '../components/ContextMenu';
+import { platformBridge } from '../platform/bridge';
+import { AppProvider, useApp } from '../state/AppContext';
+import { VoiceProvider } from '../state/VoiceContext';
+import { DirectMessagesView } from '../views/DirectMessagesView';
+import { createDraftStore } from '../hooks/useSessionDraft';
+
+afterEach(() => {
+  vi.restoreAllMocks();
+  vi.unstubAllGlobals();
+});
+
+function deferred<T>() {
+  let resolve!: (value: T) => void;
+  const promise = new Promise<T>((done) => { resolve = done; });
+  return { promise, resolve };
+}
+
+it('keeps new channel input while a previous send completes', async () => {
+  const demo = new DemoOpenPakClient();
+  render(<App clientOverride={demo} />);
+  const nav = await screen.findByRole('complementary', { name: 'Primary navigation' });
+  fireEvent.click(await within(nav).findByText('general'));
+  const box = await screen.findByPlaceholderText(/Message #general/i);
+  const original = demo.community.bind(demo);
+  const gate = deferred<void>();
+  const send = vi.spyOn(demo, 'community').mockImplementation(async (cmd) => {
+    if (cmd.action === 'send') await gate.promise;
+    return original(cmd);
+  });
+  fireEvent.change(box, { target: { value: 'first' } });
+  fireEvent.keyDown(box, { key: 'Enter' });
+  expect(send).toHaveBeenCalledWith(expect.objectContaining({ action: 'send' }));
+  fireEvent.change(box, { target: { value: 'second' } });
+  await act(async () => gate.resolve());
+  expect(screen.getByPlaceholderText(/Message #general/i)).toHaveValue('second');
+});
+
+it('keeps saved login through offline startup and retries on reconnect', async () => {
+  vi.spyOn(platformBridge, 'getToken').mockResolvedValue('saved');
+  const clear = vi.spyOn(platformBridge, 'clearToken').mockResolvedValue();
+  const me = vi.spyOn(OpenPakClient.prototype, 'getMe').mockRejectedValue(new TypeError('offline'));
+  render(<App />);
+  await screen.findByText('Retry now');
+  fireEvent(window, new Event('online'));
+  await waitFor(() => expect(me).toHaveBeenCalledTimes(2));
+  fireEvent.click(await screen.findByText('Retry now'));
+  await waitFor(() => expect(me).toHaveBeenCalledTimes(3));
+  expect(clear).not.toHaveBeenCalled();
+});
+
+it('ignores a previous login’s 401 and handles the current login’s 401', async () => {
+  const onUnauthorized = vi.fn();
+  const client = new OpenPakClient({ onUnauthorized });
+  const gate = deferred<Response>();
+  vi.stubGlobal('fetch', vi.fn().mockReturnValueOnce(gate.promise).mockResolvedValue(new Response('', { status: 401 })));
+  client.setToken('old');
+  const pending = client.getMe();
+  client.setToken('new');
+  gate.resolve(new Response('', { status: 401 }));
+  await expect(pending).rejects.toMatchObject({ status: 401 });
+  expect(client.token).toBe('new');
+  expect(onUnauthorized).not.toHaveBeenCalled();
+  await expect(client.getMe()).rejects.toMatchObject({ status: 401 });
+  expect(onUnauthorized).toHaveBeenCalledOnce();
+  expect(client.token).toBeNull();
+});
+
+it('keeps the selected DM history and draft when another thread finishes sending', async () => {
+  const demo = new DemoOpenPakClient();
+  const original = demo.sendDm.bind(demo);
+  const gate = deferred<void>();
+  const send = vi.spyOn(demo, 'sendDm').mockImplementation(async (peer, payload) => {
+    await gate.promise;
+    return original(peer, payload);
+  });
+  const view = (peer: string) => (
+    <AppProvider clientOverride={demo}>
+      <VoiceProvider>
+        <ContextMenuProvider>
+          <DirectMessagesView initialPeer={peer} />
+        </ContextMenuProvider>
+      </VoiceProvider>
+    </AppProvider>
+  );
+  const { rerender, container } = render(view('acc-marta'));
+  const box = await screen.findByPlaceholderText(/^Message /i);
+  fireEvent.change(box, { target: { value: 'sent to Marta' } });
+  fireEvent.keyDown(box, { key: 'Enter' });
+  expect(send).toHaveBeenCalled();
+  rerender(view('acc-kenji'));
+  const next = await screen.findByPlaceholderText(/Message .*kenji/i);
+  fireEvent.change(next, { target: { value: 'draft for Kenji' } });
+  expect(screen.getByRole('button', { name: 'Send' })).toBeEnabled();
+  await act(async () => gate.resolve());
+  expect(next).toHaveValue('draft for Kenji');
+  expect(container.querySelector('.msg-feed')).toHaveTextContent('Turf War');
+  expect(container.querySelector('.msg-feed')).not.toHaveTextContent('sent to Marta');
+  rerender(view('acc-marta'));
+  await waitFor(() => expect(container.querySelector('.msg-feed')).toHaveTextContent('sent to Marta'));
+  expect(screen.getByPlaceholderText(/Message .*marta/i)).toHaveValue('');
+});
+
+it('retains failed inbox lists independently and accepts successful empty lists', async () => {
+  const demo = new DemoOpenPakClient();
+  const { result } = renderHook(useApp, {
+    wrapper: ({ children }) => <AppProvider clientOverride={demo}>{children}</AppProvider>,
+  });
+  await waitFor(() => expect(result.current.booting).toBe(false));
+  const { dmConversations, groups } = result.current;
+  expect(dmConversations.length).toBeGreaterThan(0);
+  expect(groups.length).toBeGreaterThan(0);
+  vi.spyOn(demo, 'getDmConversations').mockRejectedValueOnce(new Error()).mockResolvedValueOnce({ conversations: [] });
+  vi.spyOn(demo, 'listGroups').mockRejectedValueOnce(new Error()).mockRejectedValueOnce(new Error());
+  await act(() => result.current.refreshDmsAndGroups());
+  expect(result.current.dmConversations).toEqual(dmConversations);
+  expect(result.current.conversationsStale).toBe(true);
+  await act(() => result.current.refreshDmsAndGroups());
+  expect(result.current.dmConversations).toEqual([]);
+  expect(result.current.groups).toEqual(groups);
+  await act(() => result.current.refreshDmsAndGroups());
+  expect(result.current.conversationsStale).toBe(false);
+});
+
+it('keeps replacement attachments and invalidates pending writes on sign-out', () => {
+  const store = createDraftStore<File | null>(null);
+  const { result } = renderHook(() => store.useDraft('dm:a'));
+  const file = new File(['a'], 'a.txt');
+  act(() => result.current[1](file));
+  const [, set, clearSent] = result.current;
+  act(() => set(file));
+  act(clearSent);
+  expect(result.current[0]).toBe(file);
+  act(store.clear);
+  act(() => set(file));
+  expect(result.current[0]).toBeNull();
+});

@@ -211,6 +211,8 @@ export interface AppContextValue {
   panelApi: (command: string, data?: unknown) => Promise<any>;
   isDemo: boolean;
   booting: boolean;
+  retryBoot: (() => void) | null;
+  conversationsStale: boolean;
   account: Account | null;
   liveConnected: boolean;
   route: AppRoute;
@@ -317,6 +319,15 @@ export function AppProvider({
 }) {
   const isDemo = Boolean(clientOverride) || isDemoMode();
   const [account, setAccount] = useState<Account | null>(null);
+  const [bootFailed, setBootFailed] = useState(false);
+  const [bootAttempt, setBootAttempt] = useState(0);
+  const retryBoot = useCallback(() => {
+    setBootFailed(false);
+    setBooting(true);
+    setBootAttempt((n) => n + 1);
+  }, []);
+  const [conversationsStale, setConversationsStale] = useState(false);
+  const conversationSeq = useRef(0);
   const [booting, setBooting] = useState(true);
   const [liveConnected, setLiveConnected] = useState(false);
   const [route, setRouteState] = useState<AppRoute>({ kind: 'updates' });
@@ -459,6 +470,11 @@ export function AppProvider({
     prefsRef.current = { ...prefsRef.current, subscribedGames: [], subscribedPlatforms: [] };
     setPrefs((prev) => ({ ...prev, subscribedGames: [], subscribedPlatforms: [] }));
     setAccount(null);
+    setBootFailed(false);
+    setConversationsStale(false);
+    setIncomingRing(null);
+    setTypingPeers({});
+    setRouteState({ kind: 'updates' });
     setChannels([]);
     setGameUnreads({});
     setSnapshot(null);
@@ -604,17 +620,28 @@ export function AppProvider({
   }, [client]);
 
   const refreshDmsAndGroups = useCallback(async () => {
-    try {
-      const [dms, grps] = await Promise.all([
-        client.getDmConversations().catch(() => ({ conversations: [] })),
-        client.listGroups().catch(() => ({ groups: [] })),
-      ]);
-      setDmConversations(dms.conversations ?? []);
-      setGroups(grps.groups ?? []);
-    } catch {
-      // ignore
-    }
+    const epoch = sessionEpochRef.current;
+    const seq = ++conversationSeq.current;
+    const [dms, groups] = await Promise.allSettled([
+      client.getDmConversations(),
+      client.listGroups(),
+    ]);
+    if (epoch !== sessionEpochRef.current || seq !== conversationSeq.current) return;
+    if (dms.status === 'fulfilled') setDmConversations(dms.value.conversations ?? []);
+    if (groups.status === 'fulfilled') setGroups(groups.value.groups ?? []);
+    setConversationsStale(dms.status === 'rejected' || groups.status === 'rejected');
   }, [client]);
+
+  useEffect(() => {
+    if (!conversationsStale) return;
+    const retry = () => void refreshDmsAndGroups();
+    const timer = window.setInterval(retry, 15000);
+    window.addEventListener('online', retry);
+    return () => {
+      window.clearInterval(timer);
+      window.removeEventListener('online', retry);
+    };
+  }, [conversationsStale, refreshDmsAndGroups]);
 
   const refreshMentions = useCallback(async () => {
     try {
@@ -858,12 +885,13 @@ export function AppProvider({
 
   const refreshAllInternal = useCallback(
     async (includeMe: boolean, syncChannels = true) => {
+      const epoch = sessionEpochRef.current;
       await Promise.all([
         includeMe && client.token
           ? client
               .getMe()
               .then((me) => {
-                if (client.token) {
+                if (client.token && epoch === sessionEpochRef.current) {
                   accountRef.current = me;
                   setAccount(me);
                 }
@@ -943,10 +971,8 @@ export function AppProvider({
           await hydrateSession(saved);
         }
       } catch {
-        if (alive) {
-          setAccount(null);
-          await platformBridge.clearToken();
-        }
+        // A current 401 already resets the session in onUnauthorized.
+        if (alive && client.token && !accountRef.current) setBootFailed(true);
       } finally {
         if (alive) setBooting(false);
       }
@@ -955,7 +981,17 @@ export function AppProvider({
     return () => {
       alive = false;
     };
-  }, [demoClient, demoRequested, hydrateSession, isDemo]);
+  }, [bootAttempt, client, clientOverride, demoClient, demoRequested, hydrateSession, isDemo]);
+
+  useEffect(() => {
+    if (!bootFailed) return;
+    const timer = window.setTimeout(retryBoot, 15000);
+    window.addEventListener('online', retryBoot);
+    return () => {
+      window.clearTimeout(timer);
+      window.removeEventListener('online', retryBoot);
+    };
+  }, [bootFailed, retryBoot]);
 
   const accountId = account?.account_id ?? null;
 
@@ -1394,6 +1430,8 @@ export function AppProvider({
     panelApi,
     isDemo,
     booting,
+    retryBoot: bootFailed ? retryBoot : null,
+    conversationsStale,
     account,
     liveConnected,
     route,

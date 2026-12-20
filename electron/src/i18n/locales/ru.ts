@@ -1,6 +1,11 @@
 import type { TranslationTable } from './en';
 
 export const ru: TranslationTable = {
+  'connection.failed': 'Не удалось подключиться к OpenPak',
+  'connection.saved': 'Повторим попытку автоматически. Данные для входа сохранены.',
+  'connection.retry': 'Повторить сейчас',
+  'connection.stale': 'Список чатов может быть устаревшим. Повторим попытку автоматически.',
+  'connection.loading': 'Загрузка…',
   'nav.main': 'Главное',
   'nav.friends': 'Друзья',
   'nav.dms': 'Личные сообщения',

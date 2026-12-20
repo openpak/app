@@ -1,6 +1,11 @@
 import type { TranslationTable } from './en';
 
 export const nl: TranslationTable = {
+  'connection.failed': 'Kan geen verbinding maken met OpenPak',
+  'connection.saved': 'We proberen het automatisch opnieuw. Je aanmelding blijft bewaard.',
+  'connection.retry': 'Nu opnieuw proberen',
+  'connection.stale': 'Gesprekken zijn mogelijk verouderd. We proberen het automatisch opnieuw.',
+  'connection.loading': 'Laden…',
   'nav.main': 'Hoofdmenu',
   'nav.friends': 'Vrienden',
   'nav.dms': 'Berichten',

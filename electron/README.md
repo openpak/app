@@ -4,6 +4,16 @@ Native-feeling Electron desktop client and shared React + TypeScript + Vite web 
 
 The Flutter mobile app (`../lib`) and the operational Sharkord SDK v2 plugin (`plugin/` + `src/Plugin.tsx`) remain intact in this repository.
 
+## Session recovery and message drafts
+
+Startup retries a failed account request every 15 seconds, on reconnect or on demand.
+Only a 401 for the request’s current bearer token triggers automatic sign-out.
+Inbox refreshes retain the last successful DM and group lists independently.
+The shared draft store keeps text and files in memory by channel or private thread
+until sign-out or app restart. Send completion clears only the submitted revisions.
+The regression suite in `src/test/session_recovery.test.tsx` simulates delayed replies,
+offline startup, account changes and partial inbox failures.
+
 ## Development & running
 
 Use Node 22 from this directory:
