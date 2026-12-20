@@ -3,7 +3,7 @@ import groovy.json.JsonSlurper
 apply plugin: 'com.android.application'
 
 def pkgJson = new JsonSlurper().parse(file('../../package.json'))
-def appVerName = (pkgJson.version ?: '0.43.0').toString()
+def appVerName = (pkgJson.version ?: '0.44.0').toString()
 def verParts = appVerName.tokenize('.').collect { it.replaceAll(/[^0-9].*$/, '').toInteger() }
 def appVerCode = 10000 + (verParts[0] ?: 0) * 10000 + (verParts[1] ?: 0) * 100 + (verParts[2] ?: 0)
 

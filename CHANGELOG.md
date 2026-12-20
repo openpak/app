@@ -11,6 +11,18 @@
 Generated from git history on 2026-09-15. `git log` stays the source
 of truth; this file is the readable summary.
 
+## v0.44.0 — 2026-12-20
+
+**OpenPak Community v0.44.0** ships across desktop, web, **Android**, and **iOS** with a unified Discord-style desktop layout matching mobile, redesigned link preview cards with in-app navigation, and a pinned Rewards Shop filter bar that never scrolls away. Theming works exactly as before.
+
+- **Unified Discord-style desktop shell:** A slim full-width top titlebar now sits above the server rail, channel sidebar, view header, and members list with the OpenPak brand, centered **Jump to…** (`Ctrl+K` / `⌘K`) quick switcher, **Mentions** inbox (`@`), and native Electron window controls (`- □ ×`). On Electron narrowed to phone width, the titlebar collapses to a slim brand + window-controls strip above the mobile header.
+- **Shared server rail & clean sidebar collapse:** Desktop now shares the same far-left server rail as mobile Home (OpenPak, DMs/Friends with unread count, subscribed games, consoles, and `+`), with dynamic active/selected pill indicators and rounded-square hover morphing. The channel sidebar gets a 44 px server header and rounded inset corner; collapsing it hides the panel cleanly, drops your avatar into the rail footer, and places the expand button in the main header. Narrow members slide-over activates under 980 px for roomy half-screen tiled windows, and the Friends toolbar fits on one row at 1440 px.
+- **Rich link preview cards:** Replaced cramped raw-URL link boxes under messages and announcements with Discord-style preview cards featuring a flush 3 px left accent strip, icons or game cover art, provider eyebrow, readable titles, and direct in-app routing for OpenPak links (Rewards, supported games and matched titles, Cloud Saves, Friends, Events, Calendar, Network Status, Splatfest, and OpenVerse channels/games).
+- **Pinned Rewards Shop filters:** Moved the Shop breadcrumb (`← All categories`), Ionic searchbar, **Affordable only** toggle, and a compact horizontally-scrollable item-type / rarity / slot filter strip into a pinned dock outside the scroll container so filters stay visible while scrolling, searching, or toggling Affordable only. Also kept the top Rewards toolbar on a single row without wrapping the refresh button.
+- **All-platform packages:** Linux x64/ARM64 (`.AppImage`, `.deb`, `.tar.gz`), Windows x64/ARM64 (`.exe`, `.zip`), macOS Intel/Apple Silicon (`.dmg`, `.zip`), shared web bundle, signed Android APK (`versionCode` `14400`, plus `app-<abi>-release.apk` aliases for in-place upgrades), and unsigned arm64 iOS `.ipa`.
+
+[App guide](https://docs.openpak.org/players/app/) · [Phone layout](https://docs.openpak.org/players/app/#using-the-app-on-a-phone-or-tablet)
+
 ## v0.43.0 — 2026-12-19
 
 **OpenPak Community v0.43.0** ships across desktop, web, **Android**, and **iOS** with a Discord-style phone layout, Ionic UI components across every screen, a new **Events** hub with live Splatfest pages, and a compact Rewards toolbar. Theming is unchanged: Ionic's `--ion-*` variables are bridged onto the existing design tokens.
