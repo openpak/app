@@ -11,6 +11,15 @@
 Generated from git history on 2026-09-15. `git log` stays the source
 of truth; this file is the readable summary.
 
+## v0.45.0 — 2026-12-20
+
+**OpenPak Community v0.45.0** ships across desktop, web, **Android**, and **iOS** with custom illustrated subcategory banners in the Rewards Shop, right-click context menus throughout the app, and richer staff activity log diagnostics.
+
+- **Custom Rewards Shop subcategory banners:** Subcategory cards inside Profile Icons, Themes, Badges, and supported game categories now display bespoke 4:3 artwork fetched from OpenPak (automatically synced via `subcat_art`), with missing slot labels aligned (`Headgear`, `Clothing`, `Shoes`, `Furniture`, `Cabin Decor`, `Outfits`) and a 2×2 real item-preview mosaic fallback instead of repeating the game cover.
+- **Right-click context menus:** Added a unified `ContextMenu` across the channel sidebar, members sidebar, channels, DMs, Friends, and OpenVerse feeds, with desktop Electron IPC helpers and auto-resizing message composers.
+- **Staff activity log diagnostics & moderation indicators:** Added a dedicated **Rewards** activity log filter, nested detail search, clickable diagnostic detail dialogs with copyable fields, and appeal/moderation indicators across both the desktop/web and Flutter staff panels.
+- **All-platform packages:** Linux x64/ARM64 (`.AppImage`, `.deb`, `.tar.gz`), Windows x64/ARM64 (`.exe`, `.zip`), macOS Intel/Apple Silicon (`.dmg`, `.zip`), shared web bundle, signed Android APK (`versionCode` `14500`, plus `app-<abi>-release.apk` aliases for in-place upgrades), and unsigned arm64 iOS `.ipa`.
+
 ## v0.44.0 — 2026-12-20
 
 **OpenPak Community v0.44.0** ships across desktop, web, **Android**, and **iOS** with a unified Discord-style desktop layout matching mobile, redesigned link preview cards with in-app navigation, and a pinned Rewards Shop filter bar that never scrolls away. Theming works exactly as before.

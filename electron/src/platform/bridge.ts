@@ -73,7 +73,7 @@ declare global {
   }
 }
 
-const APP_VERSION = '0.44.0';
+const APP_VERSION = '0.45.0';
 const TOKEN_STORAGE_KEY = 'openpak.community.token';
 const PREF_PREFIX = 'openpak.community.pref.';
 const RELEASES_LATEST_URL = 'https://api.github.com/repos/openpak/app/releases/latest';
