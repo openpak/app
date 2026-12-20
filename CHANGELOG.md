@@ -11,6 +11,18 @@
 Generated from git history on 2026-09-15. `git log` stays the source
 of truth; this file is the readable summary.
 
+## v0.47.0 — 2026-12-20
+
+**OpenPak Community v0.47.0** ships across desktop, web, **Android**, and **iOS** with cleaner rail and sidebar navigation, opt-in community language channels alongside an always-on **#global** channel, and a single unified **Help forum**.
+
+- **No duplicate DMs:** Removed the extra DMs item from the `MAIN` sidebar list — DMs now live cleanly in the left rail (with live unread badge) and the mobile bottom **Messages** tab.
+- **Pin-to-rail with zero duplication:** The left rail now shows only games and consoles you explicitly **pin**, and pinned entries are removed from the `GAMES` / `PLATFORMS` sidebar lists so nothing appears twice. Pin or unpin from sidebar buttons (visible on hover and touch), right-click menus, or the rail `+` picker.
+- **Opt-in Community channels + `#global`:** `COMMUNITY` keeps one always-on global channel (`#global`, falling back to `#general`/`#english` when unavailable) plus a `+` **Community channels** browser so you only add the extra language channels you want.
+- **Unified Help forum:** Replaced the 10 individual localized help channels in `TROUBLESHOOTING` with a single **Help forum** featuring troubleshooting tags (`Setup`, `Switch`, `Wii U / 3DS`, `Emulator`, `Account`, `Other`), a combined unread counter, and a rounded language switcher.
+- **All-platform packages:** Linux x64/ARM64 (`.AppImage`, `.deb`, `.tar.gz`), Windows x64/ARM64 (`.exe`, `.zip`), macOS Intel/Apple Silicon (`.dmg`, `.zip`), shared web bundle, signed Android APK (`versionCode` `14700`), and unsigned arm64 iOS `.ipa`.
+
+[App guide](https://docs.openpak.org/players/app/) · [Desktop updates](https://docs.openpak.org/players/friends/#desktop-release-updates)
+
 ## v0.46.0 — 2026-12-20
 
 **OpenPak Community v0.46.0** ships across desktop, web, **Android**, and **iOS** with cross-platform update detection and SHA-256 verified auto-updates, fully server-driven Rewards Shop banners, and fixed rounded dropdowns.
