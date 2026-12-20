@@ -1,6 +1,9 @@
 import type { TranslationTable } from './en';
 
 export const de: TranslationTable = {
+  'connection.live': 'Verbunden',
+  'connection.reconnecting': 'Verbindung wird hergestellt…',
+  'connection.offline': 'Offline',
   'connection.failed': 'Verbindung zu OpenPak fehlgeschlagen',
   'connection.saved': 'Wir versuchen es automatisch erneut. Deine Anmeldung bleibt gespeichert.',
   'connection.retry': 'Jetzt erneut versuchen',

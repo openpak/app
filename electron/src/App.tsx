@@ -15,11 +15,7 @@ import { GameReportsView } from './views/GameReportsView';
 import { GuidesView } from './views/GuidesView';
 import { SuggestionsForumView } from './views/SuggestionsForumView';
 import { FriendsView } from './views/FriendsView';
-import { DirectMessagesView } from './views/DirectMessagesView';
 import { ChannelView } from './views/ChannelView';
-import { MentionsView } from './views/MentionsView';
-import { OpenVerseView } from './views/OpenVerseView';
-import { VoiceView } from './views/VoiceView';
 import { isHelpChannel } from './utils/channels';
 import type { RewardsViewProps } from './views/RewardsView';
 import type { OpenPakClient } from './api/client';
@@ -45,6 +41,10 @@ function lazyView<P extends object>(load: () => Promise<{ default: ComponentType
   return createView();
 }
 
+const DirectMessagesView = lazyView(async () => ({ default: (await import('./views/DirectMessagesView')).DirectMessagesView }));
+const OpenVerseView = lazyView(async () => ({ default: (await import('./views/OpenVerseView')).OpenVerseView }));
+const VoiceView = lazyView(async () => ({ default: (await import('./views/VoiceView')).VoiceView }));
+const MentionsView = lazyView(async () => ({ default: (await import('./views/MentionsView')).MentionsView }));
 const StaffView = lazyView(async () => ({ default: (await import('./views/StaffView')).StaffView }));
 const SavesView = lazyView(async () => ({ default: (await import('./views/SavesView')).SavesView }));
 const RewardsView = lazyView<RewardsViewProps>(async () => ({ default: (await import('./views/RewardsView')).RewardsView }));

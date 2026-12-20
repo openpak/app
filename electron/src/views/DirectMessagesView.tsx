@@ -1,4 +1,9 @@
-import { createDraftStore } from '../hooks/useSessionDraft';
+import { MessageAttachment } from '../components/MessageAttachment';
+import {
+  arrayBufferToBase64, base64ToUint8Array, IMAGE_FILENAME_RE,
+  REDUNDANT_ATTACHMENT_BODY_RE, type PendingAttachment,
+} from '../utils/messageAttachments';
+import { sessionDrafts, pendingSends, attachments, sessionDmCache, sessionGroupCache } from '../state/dmSession';
 import {
   useCallback,
   useEffect,
@@ -25,11 +30,8 @@ import {
   Crown,
   Download,
   Edit3,
-  Eye,
-  FileText,
   Flag,
   GitBranch,
-  Image as ImageIcon,
   LogOut,
   MessageSquare,
   MessageSquarePlus,
@@ -94,12 +96,6 @@ type ActiveTarget =
 
 type InboxTab = 'all' | 'unread' | 'drafts';
 
-interface PendingAttachment {
-  name: string;
-  size: number;
-  base64: string;
-}
-
 interface LightboxState {
   url: string;
   filename: string;
@@ -137,25 +133,9 @@ const MAX_TEXT_ATTACHMENT_BYTES = 1048576; // 1 MiB
 const MAX_MEDIA_ATTACHMENT_BYTES = 4 * 1024 * 1024; // 4 MiB
 const MAX_REACTIONS_PER_MESSAGE = 20;
 const SAFE_FILENAME_RE = /^[a-zA-Z0-9][a-zA-Z0-9_. ()-]*\.(png|jpe?g|gif|log|txt)$/i;
-const IMAGE_FILENAME_RE = /\.(png|jpe?g|gif)$/i;
-const REDUNDANT_ATTACHMENT_BODY_RE = /^Attachment(?::\s*.+)?$/;
+
 const SPOILER_RE = /\|\|([\s\S]*?)(?:\|\||$)/g;
 const QUICK_REACTIONS = ['👍', '❤️', '😂', '🔥', '🎮'];
-
-// Session-scoped draft & loaded history caches (survives switching views)
-const sessionDrafts = createDraftStore('');
-const pendingSends = createDraftStore<boolean>(false);
-const attachments = createDraftStore<PendingAttachment | null>(null);
-const sessionDmCache = new Map<string, DirectMessage[]>();
-const sessionGroupCache = new Map<string, PrivateGroupHistory>();
-
-export function clearDmSessionCaches(): void {
-  sessionDrafts.clear();
-  attachments.clear();
-  pendingSends.clear();
-  sessionDmCache.clear();
-  sessionGroupCache.clear();
-}
 
 function threadKey(target: ActiveTarget): string {
   return target.kind === 'dm' ? `dm:${target.peer}` : `group:${target.groupId}`;
@@ -222,31 +202,6 @@ function formatShortTime(ms: number): string {
   return new Date(ms).toLocaleDateString([], { month: 'short', day: 'numeric' });
 }
 
-function arrayBufferToBase64(buffer: ArrayBuffer): string {
-  const bytes = new Uint8Array(buffer);
-  const chunks: string[] = [];
-  const step = 0x8000;
-  for (let i = 0; i < bytes.length; i += step) {
-    chunks.push(String.fromCharCode(...bytes.subarray(i, i + step)));
-  }
-  return btoa(chunks.join(''));
-}
-
-function base64ToUint8Array(encoded: string): Uint8Array {
-  const binary = atob(encoded);
-  const out = new Uint8Array(binary.length);
-  for (let i = 0; i < binary.length; i++) out[i] = binary.charCodeAt(i);
-  return out;
-}
-
-function guessMime(filename: string): string {
-  const lower = filename.toLowerCase();
-  if (lower.endsWith('.png')) return 'image/png';
-  if (lower.endsWith('.gif')) return 'image/gif';
-  if (lower.endsWith('.jpg') || lower.endsWith('.jpeg')) return 'image/jpeg';
-  return 'text/plain;charset=utf-8';
-}
-
 function sanitizePasteFilename(ext = 'png'): string {
   const stamp = new Date().toISOString().replace(/[^0-9]/g, '').slice(0, 14);
   return `clipboard-${stamp}.${ext}`;
@@ -298,128 +253,6 @@ function extractGroupReactionsList(
   return Object.entries(map)
     .filter(([, c]) => typeof c === 'number' && c > 0)
     .map(([emoji, count]) => ({ emoji, count, mine: mineSet.has(emoji) }));
-}
-
-function AttachmentRow({
-  filename,
-  onDownload,
-  onOpenLightbox,
-}: {
-  filename: string;
-  onDownload: () => Promise<Uint8Array>;
-  onOpenLightbox: (url: string, filename: string) => void;
-}) {
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const [thumbUrl, setThumbUrl] = useState<string | null>(null);
-  const isImage = IMAGE_FILENAME_RE.test(filename);
-
-  useEffect(() => {
-    if (!isImage) return;
-    let active = true;
-    let created: string | null = null;
-    void onDownload()
-      .then((bytes) => {
-        if (!active) return;
-        const blob = new Blob([bytes.buffer as ArrayBuffer], { type: guessMime(filename) });
-        created = URL.createObjectURL(blob);
-        setThumbUrl(created);
-      })
-      .catch(() => {
-        // Keep manual preview/download fallback
-      });
-    return () => {
-      active = false;
-      if (created) URL.revokeObjectURL(created);
-    };
-  }, [filename, isImage]);
-
-  useEffect(() => {
-    return () => {
-      if (thumbUrl) URL.revokeObjectURL(thumbUrl);
-    };
-  }, [thumbUrl]);
-
-  const handleSave = async () => {
-    if (busy) return;
-    setBusy(true);
-    setError(null);
-    try {
-      const bytes = await onDownload();
-      const blob = new Blob([bytes.buffer as ArrayBuffer], { type: guessMime(filename) });
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = filename;
-      document.body.appendChild(a);
-      a.click();
-      a.remove();
-      window.setTimeout(() => URL.revokeObjectURL(url), 4000);
-    } catch {
-      setError('Attachment unavailable');
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  const handleToggleThumb = async () => {
-    if (busy || !isImage) return;
-    if (thumbUrl) {
-      URL.revokeObjectURL(thumbUrl);
-      setThumbUrl(null);
-      return;
-    }
-    setBusy(true);
-    setError(null);
-    try {
-      const bytes = await onDownload();
-      const blob = new Blob([bytes.buffer as ArrayBuffer], { type: guessMime(filename) });
-      setThumbUrl(URL.createObjectURL(blob));
-    } catch {
-      setError('Preview unavailable');
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  return (
-    <div className="msg-attach-wrap">
-      <div className="msg-attach-bar">
-        <button
-          type="button"
-          className="msg-attach-card"
-          onClick={() => void handleSave()}
-          disabled={busy}
-        >
-          {isImage ? <ImageIcon size={14} /> : <FileText size={14} />}
-          <span className="msg-attach-name">{filename}</span>
-          <Download size={13} />
-        </button>
-        {isImage && (
-          <button
-            type="button"
-            className="chip"
-            onClick={() => void handleToggleThumb()}
-            disabled={busy}
-          >
-            <Eye size={12} />
-            {thumbUrl ? 'Hide preview' : 'Preview'}
-          </button>
-        )}
-      </div>
-      {thumbUrl && (
-        <button
-          type="button"
-          className="msg-attach-thumb-btn"
-          onClick={() => onOpenLightbox(thumbUrl, filename)}
-          title="Click to zoom"
-        >
-          <img src={thumbUrl} alt={filename} className="msg-attach-thumb" />
-        </button>
-      )}
-      {error && <span className="msg-time">{error}</span>}
-    </div>
-  );
 }
 
 export function DirectMessagesView({ initialPeer, initialGroupId }: DirectMessagesViewProps) {
@@ -2059,7 +1892,8 @@ export function DirectMessagesView({ initialPeer, initialGroupId }: DirectMessag
                   )}
 
                   {!m.deleted && m.filename && (
-                    <AttachmentRow
+                    <MessageAttachment
+                      key={m.filename}
                       filename={m.filename}
                       onDownload={() => downloadAttachment(m.id, m.filename!)}
                       onOpenLightbox={(url, filename) =>

@@ -4,6 +4,22 @@ Native-feeling Electron desktop client and shared React + TypeScript + Vite web 
 
 The Flutter mobile app (`../lib`) and the operational Sharkord SDK v2 plugin (`plugin/` + `src/Plugin.tsx`) remain intact in this repository.
 
+## Connection status and mobile checks
+
+The shared header shows device connectivity and the live update connection.
+The offline event takes priority over socket state. Reconnecting means the
+device is online but the live stream has not opened yet or has disconnected.
+
+Run the **Community mobile smoke tests** workflow on the target commit to
+build the direct Android debug APK and iPhone simulator app. The workflow
+checks that the email field appears using Android accessibility and iOS
+screen text recognition. It requires no credentials and publishes no builds.
+
+Use Node 22.12 or later in the Node 22 series. The npm overrides keep the
+Electron packaging and Capacitor tools on patched archive, glob matching
+and version parsing dependencies. Check changes with `npm ci`, `npm audit`,
+`npm run pack:dir` and both mobile builds.
+
 ## Session recovery and message drafts
 
 Startup retries a failed account request every 15 seconds, on reconnect or on demand.

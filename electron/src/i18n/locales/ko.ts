@@ -1,6 +1,9 @@
 import type { TranslationTable } from './en';
 
 export const ko: TranslationTable = {
+  'connection.live': '연결됨',
+  'connection.reconnecting': '다시 연결 중…',
+  'connection.offline': '오프라인',
   'connection.failed': 'OpenPak에 연결할 수 없습니다',
   'connection.saved': '자동으로 다시 시도합니다. 로그인 정보는 저장되어 있습니다.',
   'connection.retry': '지금 다시 시도',

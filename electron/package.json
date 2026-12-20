@@ -65,5 +65,14 @@
     "typescript": "7.0.2",
     "vite": "8.4.4",
     "vitest": "5.1.2"
+  },
+  "overrides": {
+    "@electron/asar": "4.3.4",
+    "tar": "8.1.10",
+    "glob@7": "14.0.6",
+    "minimatch@>=7 <11.0.8": "11.0.19",
+    "app-builder-lib": {
+      "semver": "7.8.6"
+    }
   }
 }

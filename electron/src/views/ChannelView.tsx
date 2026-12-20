@@ -1,3 +1,8 @@
+import { MessageAttachment } from '../components/MessageAttachment';
+import {
+  arrayBufferToBase64, base64ToUint8Array, IMAGE_FILENAME_RE,
+  REDUNDANT_ATTACHMENT_BODY_RE, type PendingAttachment,
+} from '../utils/messageAttachments';
 import { createDraftStore } from '../hooks/useSessionDraft';
 import {
   useCallback,
@@ -27,7 +32,6 @@ import {
   Download,
   Eye,
   EyeOff,
-  FileText,
   Flag,
   Flame,
   Gamepad2,
@@ -93,12 +97,6 @@ export interface ChannelViewProps {
   highlightPostId?: number;
 }
 
-interface PendingAttachment {
-  name: string;
-  size: number;
-  base64: string;
-}
-
 interface LightboxState {
   url: string;
   filename: string;
@@ -117,8 +115,7 @@ const VERSE_ORIGIN = 'https://verse.openpak.org';
 const MAX_TEXT_ATTACHMENT_BYTES = 1048576; // 1 MiB
 const MAX_MEDIA_ATTACHMENT_BYTES = 4 * 1024 * 1024; // 4 MiB
 const SAFE_FILENAME_RE = /^[a-zA-Z0-9][a-zA-Z0-9_. ()-]*\.(png|jpe?g|gif|log|txt)$/i;
-const IMAGE_FILENAME_RE = /\.(png|jpe?g|gif)$/i;
-const REDUNDANT_ATTACHMENT_BODY_RE = /^Attachment(?::\s*.+)?$/;
+
 const POST_LINK_RE = /(^|\n)openpak:\/\/post\/(?:[^/\s]+\/)?([1-9][0-9]{0,18})$/;
 
 const channelDrafts = createDraftStore('');
@@ -241,158 +238,6 @@ function safeVerseExternalUrl(pathOrId: string, kind: 'path' | 'media' | 'video'
     return null;
   }
   return null;
-}
-
-function arrayBufferToBase64(buffer: ArrayBuffer): string {
-  const bytes = new Uint8Array(buffer);
-  const chunks: string[] = [];
-  const step = 0x8000;
-  for (let i = 0; i < bytes.length; i += step) {
-    chunks.push(String.fromCharCode(...bytes.subarray(i, i + step)));
-  }
-  return btoa(chunks.join(''));
-}
-
-function base64ToUint8Array(encoded: string): Uint8Array {
-  const binary = atob(encoded);
-  const out = new Uint8Array(binary.length);
-  for (let i = 0; i < binary.length; i++) out[i] = binary.charCodeAt(i);
-  return out;
-}
-
-function guessMime(filename: string): string {
-  const lower = filename.toLowerCase();
-  if (lower.endsWith('.png')) return 'image/png';
-  if (lower.endsWith('.gif')) return 'image/gif';
-  if (lower.endsWith('.jpg') || lower.endsWith('.jpeg')) return 'image/jpeg';
-  return 'text/plain;charset=utf-8';
-}
-
-function ChannelAttachment({
-  filename,
-  size,
-  onDownload,
-  onOpenLightbox,
-}: {
-  filename: string;
-  size?: number;
-  onDownload: () => Promise<Uint8Array>;
-  onOpenLightbox: (url: string, filename: string) => void;
-}) {
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const [thumbUrl, setThumbUrl] = useState<string | null>(null);
-  const isImage = IMAGE_FILENAME_RE.test(filename);
-
-  useEffect(() => {
-    if (!isImage) return;
-    let active = true;
-    let created: string | null = null;
-    void onDownload()
-      .then((bytes) => {
-        if (!active) return;
-        const blob = new Blob([bytes.buffer as ArrayBuffer], { type: guessMime(filename) });
-        created = URL.createObjectURL(blob);
-        setThumbUrl(created);
-      })
-      .catch(() => {
-        // Keep manual preview/download fallback
-      });
-    return () => {
-      active = false;
-      if (created) URL.revokeObjectURL(created);
-    };
-  }, [filename, isImage]);
-
-  useEffect(() => {
-    return () => {
-      if (thumbUrl) URL.revokeObjectURL(thumbUrl);
-    };
-  }, [thumbUrl]);
-
-  const handleSave = async () => {
-    if (busy) return;
-    setBusy(true);
-    setError(null);
-    try {
-      const bytes = await onDownload();
-      const blob = new Blob([bytes.buffer as ArrayBuffer], { type: guessMime(filename) });
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = filename;
-      document.body.appendChild(a);
-      a.click();
-      a.remove();
-      window.setTimeout(() => URL.revokeObjectURL(url), 4000);
-    } catch {
-      setError('Attachment unavailable');
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  const handlePreview = async () => {
-    if (busy || !isImage) return;
-    if (thumbUrl) {
-      URL.revokeObjectURL(thumbUrl);
-      setThumbUrl(null);
-      return;
-    }
-    setBusy(true);
-    setError(null);
-    try {
-      const bytes = await onDownload();
-      const blob = new Blob([bytes.buffer as ArrayBuffer], { type: guessMime(filename) });
-      setThumbUrl(URL.createObjectURL(blob));
-    } catch {
-      setError('Preview unavailable');
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  return (
-    <div className="msg-attach-wrap">
-      <div className="msg-attach-bar">
-        <button
-          type="button"
-          className="msg-attach-card"
-          onClick={() => void handleSave()}
-          disabled={busy}
-        >
-          {isImage ? <ImageIcon size={14} /> : <FileText size={14} />}
-          <span className="msg-attach-name">{filename}</span>
-          {typeof size === 'number' && size > 0 && (
-            <span className="msg-attach-size">{Math.ceil(size / 1024)} KB</span>
-          )}
-          <Download size={13} />
-        </button>
-        {isImage && (
-          <button
-            type="button"
-            className="chip"
-            onClick={() => void handlePreview()}
-            disabled={busy}
-          >
-            {thumbUrl ? <EyeOff size={12} /> : <Eye size={12} />}
-            {thumbUrl ? 'Hide' : 'Preview'}
-          </button>
-        )}
-      </div>
-      {thumbUrl && (
-        <button
-          type="button"
-          className="msg-attach-thumb-btn"
-          onClick={() => onOpenLightbox(thumbUrl, filename)}
-          title="Click to zoom"
-        >
-          <img src={thumbUrl} alt={filename} className="msg-attach-thumb" />
-        </button>
-      )}
-      {error && <span className="msg-time">{error}</span>}
-    </div>
-  );
 }
 
 function stripUpdateTitlePrefix(title: string): string {
@@ -2914,7 +2759,8 @@ export function ChannelView({ channelName, highlightPostId }: ChannelViewProps) 
                   )}
 
                   {p.filename && (
-                    <ChannelAttachment
+                    <MessageAttachment
+                      key={p.filename}
                       filename={p.filename}
                       size={p.size}
                       onDownload={() => downloadCommunityAttachment(p.id, p.filename!)}

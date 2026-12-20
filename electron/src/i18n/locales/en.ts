@@ -1,5 +1,8 @@
 export const en = {
   // Main nav
+  'connection.live': 'Connected',
+  'connection.reconnecting': 'Reconnecting…',
+  'connection.offline': 'Offline',
   'connection.failed': 'Couldn’t connect to OpenPak',
   'connection.saved': 'We’ll retry automatically. Your saved sign-in is still here.',
   'connection.retry': 'Retry now',

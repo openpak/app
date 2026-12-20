@@ -1,6 +1,9 @@
 import type { TranslationTable } from './en';
 
 export const ru: TranslationTable = {
+  'connection.live': 'На связи',
+  'connection.reconnecting': 'Переподключение…',
+  'connection.offline': 'Нет сети',
   'connection.failed': 'Не удалось подключиться к OpenPak',
   'connection.saved': 'Повторим попытку автоматически. Данные для входа сохранены.',
   'connection.retry': 'Повторить сейчас',

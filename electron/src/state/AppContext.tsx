@@ -12,7 +12,7 @@ import { OpenPakClient, type LoginResult } from '../api/client';
 import { LiveSocket, type LiveEvent } from '../api/live';
 import { isDemoMode } from '../api/demoMode';
 import { clearChannelDrafts } from '../views/ChannelView';
-import { clearDmSessionCaches } from '../views/DirectMessagesView';
+import { clearDmSessionCaches } from './dmSession';
 import { createPanelApi } from '../api/adapter';
 import type {
   Account,

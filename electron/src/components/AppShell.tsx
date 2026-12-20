@@ -1,3 +1,4 @@
+import { ConnectionStatus } from './ConnectionStatus';
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import {
   Activity,
@@ -601,6 +602,7 @@ export function AppShell({ children }: { children: ReactNode }) {
         </div>
 
         <div className="app-header-actions">
+          <ConnectionStatus />
           {!showTitlebar && (
             <button
               type="button"
