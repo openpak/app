@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import App from '../App';
 import { DemoOpenPakClient } from '../api/mock';
+import { PAKKA_OFFICIAL_ID } from '../components/BrandIcons';
 import { GUIDES_CATALOG, GUIDE_LANGUAGES, resolveGuideLang } from '../data/guidesCatalog';
 
 beforeEach(() => {
@@ -48,5 +49,46 @@ describe('Video guides view', () => {
     expect(resolveGuideLang('en', 'nl-NL')).toBe('nl');
     expect(resolveGuideLang('es', 'ja-JP')).toBe('es');
     expect(resolveGuideLang('en', 'sv-SE')).toBe('en');
+  });
+
+  it('renders official Pakka Help forum guides and opens inline openpak://guides links', async () => {
+    const demo = new DemoOpenPakClient();
+    const origCommunity = demo.community.bind(demo);
+    demo.community = async (cmd) => {
+      const snap = await origCommunity(cmd);
+      if (cmd.channel === 'help') {
+        return {
+          ...snap,
+          posts: [
+            {
+              id: 9001,
+              channel: 'help',
+              author: PAKKA_OFFICIAL_ID,
+              body: '**[Switch] Fix Error 2123-0011**\n\nWatch openpak://guides/04-fix-2123-0011 for the step-by-step fix.',
+              created: '2026-12-20T12:00:00Z',
+              pinned: true,
+              likes: 3,
+            },
+            ...(snap.posts ?? []),
+          ],
+        };
+      }
+      return snap;
+    };
+
+    render(<App clientOverride={demo} />);
+    const nav = await screen.findByRole('complementary', { name: 'Primary navigation' });
+    const helpBtn = await within(nav).findByRole('button', { name: 'Help forum' });
+    fireEvent.click(helpBtn);
+
+    const topicBtn = await screen.findByRole('button', { name: /Fix Error 2123-0011/i });
+    expect(within(topicBtn).getByTitle('Verified official Pakka service')).toBeInTheDocument();
+    fireEvent.click(topicBtn);
+
+    const guideLink = await screen.findByRole('link', { name: /Video guide: 04-fix-2123-0011/i });
+    fireEvent.click(guideLink);
+
+    const dialog = await screen.findByRole('dialog');
+    expect(within(dialog).getByText(/04.*2123-0011/i)).toBeInTheDocument();
   });
 });

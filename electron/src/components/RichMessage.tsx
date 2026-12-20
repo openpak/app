@@ -232,7 +232,7 @@ function safeParseHttpUrl(raw: string): URL | null {
 }
 
 const INLINE_TOKEN_RE =
-  /(`[^`\n]+`|\|\|.+?\|\||\*\*[^*\n]+?\*\*|__[^_\n]+?__|~~[^~\n]+?~~|\*(?!\s)[^*\n]+?(?<!\s)\*|\[[^\]\n]+\]\(<?https?:\/\/[^\s<>)]+>?\)?|<https?:\/\/[^\s<>]+>|https?:\/\/[^\s<>]+|openpak:\/\/(?:post|channel|dm)\/[^\s<>)\]]+|@[\p{L}\p{N}][\p{L}\p{N}_.-]{1,47})/gu;
+  /(`[^`\n]+`|\|\|.+?\|\||\*\*[^*\n]+?\*\*|__[^_\n]+?__|~~[^~\n]+?~~|\*(?!\s)[^*\n]+?(?<!\s)\*|\[[^\]\n]+\]\(<?https?:\/\/[^\s<>)]+>?\)?|<https?:\/\/[^\s<>]+>|https?:\/\/[^\s<>]+|openpak:\/\/(?:post|channel|dm|guides)(?:\/[^\s<>)\]]+)?|@[\p{L}\p{N}][\p{L}\p{N}_.-]{1,47})/gu;
 
 interface LinkCardMeta {
   provider: string;
@@ -659,6 +659,10 @@ function renderInline(
           const chan = decodeURIComponent(segs[0]);
           label = `#${chan}`;
           onNav = () => app?.setRoute({ kind: 'channel', channel: chan });
+        } else if (host === 'guides') {
+          const slug = segs[0] ? decodeURIComponent(segs[0]) : undefined;
+          label = slug ? `Video guide: ${slug}` : 'Video guides';
+          onNav = () => app?.setRoute({ kind: 'guides', slug });
         } else if (host === 'dm' && segs[0]) {
           const peer = decodeURIComponent(segs[0]);
           label = `DM`;

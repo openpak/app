@@ -15,6 +15,7 @@ import {
   HelpCircle,
   Lightbulb,
   MessageSquare,
+  Pin,
   Plus,
   RefreshCw,
   Send,
@@ -22,7 +23,7 @@ import {
   X,
 } from 'lucide-react';
 import type { CommunityPost, VerseFeed, VersePost } from '../api/types';
-import { PakkaBadge, UserAvatar } from '../components/BrandIcons';
+import { isPakkaAuthor, PakkaBadge, UserAvatar } from '../components/BrandIcons';
 import { FormattedText } from '../components/RichMessage';
 import { useAutoResizeTextarea } from '../hooks/useAutoResizeTextarea';
 import { useApp } from '../state/AppContext';
@@ -43,6 +44,7 @@ interface SuggestionTopic {
   authorId: string;
   avatarUrl: string | null;
   official: boolean;
+  pinned?: boolean;
   created: string;
   votes: number;
   voted: boolean;
@@ -124,9 +126,11 @@ function resolveVerseAvatar(raw?: string | null): string | null {
 export function SuggestionsForumView({
   mode = 'suggestions',
   initialChannel,
+  initialPostId,
 }: {
   mode?: 'suggestions' | 'help';
   initialChannel?: string;
+  initialPostId?: number;
 } = {}) {
   const isHelp = mode === 'help';
   const tagsList: readonly string[] = isHelp ? HELP_TAGS : SUGGESTION_TAGS;
@@ -200,7 +204,15 @@ export function SuggestionsForumView({
   const [chatPosts, setChatPosts] = useState<CommunityPost[]>([]);
   const [verseFeed, setVerseFeed] = useState<VerseFeed | null>(null);
   const [verseThreadPosts, setVerseThreadPosts] = useState<VersePost[] | null>(null);
-  const [activeTopicId, setActiveTopicId] = useState<string | null>(null);
+  const [activeTopicId, setActiveTopicId] = useState<string | null>(() =>
+    initialPostId && initialPostId > 0 ? String(initialPostId) : null,
+  );
+
+  useEffect(() => {
+    if (initialPostId && initialPostId > 0) {
+      setActiveTopicId(String(initialPostId));
+    }
+  }, [initialPostId]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -383,13 +395,14 @@ export function SuggestionsForumView({
         }
         const m = memberMap.get(p.author);
         const handle = p.handle || m?.handle || '';
+        const isOfficial = isPakkaAuthor(p.author, handle, p.official);
         const list = repliesMap.get(String(rootId)) ?? [];
         list.push({
           id: String(p.id),
-          author: p.official ? 'Pakka' : handle ? `@${handle.replace(/^@+/, '')}` : 'Community member',
+          author: isOfficial ? 'Pakka' : handle ? `@${handle.replace(/^@+/, '')}` : 'Community member',
           authorId: p.author,
           avatarUrl: resolveAuthorAvatar(p.avatar_url || m?.avatar_url, handle || p.author),
-          official: Boolean(p.official),
+          official: isOfficial,
           body: p.body,
           created: p.created || p.at || '',
         });
@@ -403,6 +416,7 @@ export function SuggestionsForumView({
       const parsed = parseTopicText(p.body || '');
       const m = memberMap.get(p.author);
       const handle = p.handle || m?.handle || '';
+      const isOfficial = isPakkaAuthor(p.author, handle, p.official);
       const replyList = repliesMap.get(String(p.id)) ?? [];
       return {
         id: String(p.id),
@@ -410,10 +424,11 @@ export function SuggestionsForumView({
         tag: parsed.tag,
         title: parsed.title,
         body: parsed.body,
-        author: p.official ? 'Pakka' : handle ? `@${handle.replace(/^@+/, '')}` : 'Community member',
+        author: isOfficial ? 'Pakka' : handle ? `@${handle.replace(/^@+/, '')}` : 'Community member',
         authorId: p.author,
         avatarUrl: resolveAuthorAvatar(p.avatar_url || m?.avatar_url, handle || p.author),
-        official: Boolean(p.official),
+        official: isOfficial,
+        pinned: Boolean(p.pinned),
         created: p.created || p.at || '',
         votes: Number(p.likes ?? 0),
         voted: Boolean(p.liked),
@@ -442,6 +457,9 @@ export function SuggestionsForumView({
 
     return [...filtered].sort((a, b) => {
       if (sort === 'votes' && b.votes !== a.votes) return b.votes - a.votes;
+      if (sort === 'newest' && Boolean(a.pinned) !== Boolean(b.pinned)) {
+        return a.pinned ? -1 : 1;
+      }
       const ta = new Date(a.created || 0).getTime();
       const tb = new Date(b.created || 0).getTime();
       return tb - ta;
@@ -888,6 +906,11 @@ export function SuggestionsForumView({
                   >
                     <div className="gm-forum-card-head">
                       <span className="gm-forum-card-title">{topic.title}</span>
+                      {topic.pinned && (
+                        <span className="badge" title="Pinned guide">
+                          <Pin size={10} />
+                        </span>
+                      )}
                       {topic.tag && <span className="badge">{topic.tag}</span>}
                     </div>
                     {topic.body && <p className="gm-forum-card-preview">{topic.body}</p>}
@@ -910,6 +933,7 @@ export function SuggestionsForumView({
                           isPakka={topic.official}
                         />
                         {topic.author}
+                        {topic.official && <PakkaBadge />}
                       </span>
                       {topic.created && <span>· {formatTime(topic.created)}</span>}
                       <span className="gm-forum-replies">

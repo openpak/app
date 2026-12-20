@@ -64,9 +64,18 @@ function ActiveView() {
     case 'voice':
       return <VoiceView />;
     case 'channel':
-      if (route.channel === 'suggestions') return <SuggestionsForumView key="suggestions" mode="suggestions" />;
+      if (route.channel === 'suggestions') {
+        return <SuggestionsForumView key="suggestions" mode="suggestions" initialPostId={route.postId} />;
+      }
       if (isHelpChannel(route.channel)) {
-        return <SuggestionsForumView key="help-forum" mode="help" initialChannel={route.channel} />;
+        return (
+          <SuggestionsForumView
+            key="help-forum"
+            mode="help"
+            initialChannel={route.channel}
+            initialPostId={route.postId}
+          />
+        );
       }
       if (route.channel === 'bugs') return <SupportTicketsView mode="bugs" />;
       return <ChannelView key={route.channel} channelName={route.channel} highlightPostId={route.postId} />;
