@@ -6,6 +6,7 @@ import {
   Bug,
   Calendar,
   Cloud,
+  Download,
   FileWarning,
   Gamepad2,
   Gift,
@@ -23,6 +24,7 @@ import {
   PhoneOff,
   PlayCircle,
   Radar,
+  RefreshCw,
   ScrollText,
   Search,
   Shield,
@@ -32,7 +34,7 @@ import {
 } from 'lucide-react';
 import { useApp } from '../state/AppContext';
 import { useVoice } from '../state/VoiceContext';
-import { platformBridge } from '../platform/bridge';
+import { platformBridge, type UpdateState } from '../platform/bridge';
 import { isPakkaAuthor, OpenPakMark, PLATFORM_CATALOGUE, PakkaBadge } from './BrandIcons';
 import { Sidebar } from './Sidebar';
 import { MembersSidebar } from './MembersSidebar';
@@ -86,8 +88,23 @@ export function AppShell({ children }: { children: ReactNode }) {
     preferencesOpen,
     incomingRing,
     clearIncomingRing,
+    isDemo,
   } = useApp();
   const voice = useVoice();
+  const [updateState, setUpdateState] = useState<UpdateState | null>(null);
+  const [dismissedUpdateKey, setDismissedUpdateKey] = useState<string | null>(null);
+
+  useEffect(() => {
+    const unsub = platformBridge.onUpdateState((next) => setUpdateState(next));
+    void platformBridge
+      .getUpdateState()
+      .then((st) => setUpdateState(st))
+      .catch(() => {});
+    if (!isDemo && import.meta.env.MODE !== 'test') {
+      platformBridge.startAutoUpdateChecks();
+    }
+    return unsub;
+  }, [isDemo]);
 
   const headerMeta = useMemo<{ icon: ReactNode; title: string; desc?: string }>(() => {
     switch (route.kind) {
@@ -662,6 +679,84 @@ export function AppShell({ children }: { children: ReactNode }) {
         </div>
       )}
       {isPhone && header}
+
+      {(() => {
+        if (!updateState) return null;
+        const { status, availableVersion, installMode, downloadProgress } = updateState;
+        const actionable = status === 'staged' || status === 'available' || status === 'downloading';
+        if (!actionable) return null;
+        const bannerKey = `${availableVersion || 'web-reload'}:${status === 'staged' ? 'staged' : 'avail'}`;
+        if (dismissedUpdateKey === bannerKey) return null;
+
+        const verLabel = availableVersion ? `v${availableVersion}` : 'a new version';
+        const needsVoiceExit = Boolean(voice.room) && (status === 'staged' || installMode === 'web-reload');
+        const primaryLabel =
+          status === 'staged'
+            ? installMode === 'web-reload'
+              ? 'Reload to update'
+              : installMode === 'android-apk'
+                ? 'Install update'
+                : 'Restart to update'
+            : installMode === 'ios-manual' || installMode === 'external'
+              ? `Download ${verLabel}`
+              : installMode === 'web-reload'
+                ? 'Reload to update'
+                : `Download ${verLabel}`;
+
+        const handlePrimary = () => {
+          if (status === 'staged' || installMode === 'ios-manual' || installMode === 'external' || installMode === 'web-reload') {
+            void platformBridge.installStagedUpdate();
+          } else {
+            void platformBridge.downloadUpdate();
+          }
+        };
+
+        return (
+          <div className="call-ring-banner" role="status" aria-label="App update available" style={{ justifyContent: 'space-between' }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 8, minWidth: 0 }}>
+              {status === 'downloading' ? (
+                <RefreshCw size={15} className="gm-spin" style={{ color: 'var(--teal)', flexShrink: 0 }} />
+              ) : (
+                <Download size={15} style={{ color: 'var(--teal)', flexShrink: 0 }} />
+              )}
+              <span style={{ fontWeight: 550, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                {status === 'downloading'
+                  ? `Downloading OpenPak Community ${verLabel}${typeof downloadProgress === 'number' ? ` (${downloadProgress}%)` : '…'}`
+                  : status === 'staged'
+                    ? needsVoiceExit
+                      ? `Update ${verLabel} ready — leave your voice call to apply`
+                      : installMode === 'web-reload'
+                        ? 'A new version of OpenPak Community is ready'
+                        : `OpenPak Community ${verLabel} is ready to install`
+                    : installMode === 'ios-manual'
+                      ? `OpenPak Community ${verLabel} is available — download the .ipa to update`
+                      : `OpenPak Community ${verLabel} is available`}
+              </span>
+            </div>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexShrink: 0 }}>
+              {status !== 'downloading' && (
+                <button
+                  type="button"
+                  className="btn btn-primary btn-sm"
+                  disabled={needsVoiceExit}
+                  onClick={handlePrimary}
+                >
+                  {primaryLabel}
+                </button>
+              )}
+              <button
+                type="button"
+                className="icon-btn"
+                aria-label="Dismiss update notice"
+                title="Dismiss"
+                onClick={() => setDismissedUpdateKey(bannerKey)}
+              >
+                <X size={13} />
+              </button>
+            </div>
+          </div>
+        );
+      })()}
 
       {previewTheme && (
         <div className="call-ring-banner" role="status" style={{ justifyContent: 'space-between' }}>

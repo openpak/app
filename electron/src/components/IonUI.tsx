@@ -281,7 +281,7 @@ export function IonFilterSelect<T extends string>({
       value={value}
       aria-label={ariaLabel}
       interface={isPhone ? 'action-sheet' : 'popover'}
-      interfaceOptions={isPhone ? { header: ariaLabel } : undefined}
+      interfaceOptions={isPhone ? { header: ariaLabel } : { cssClass: 'opk-select-popover' }}
       onIonChange={(e) => {
         const next = e.detail.value;
         if (typeof next === 'string') onChange(next as T);

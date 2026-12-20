@@ -519,6 +519,11 @@ function registerIpcHandlers(): void {
     return updater?.setAutoDownload(Boolean(enabled));
   });
 
+  ipcMain.handle('openpak:updater:download', async (event) => {
+    assertAuthorizedSender(event);
+    return updater?.downloadUpdate();
+  });
+
   ipcMain.handle('openpak:updater:install', async (event) => {
     assertAuthorizedSender(event);
     await updater?.installStagedUpdate();
@@ -635,7 +640,9 @@ if (!gotSingleInstanceLock) {
       sendToRenderer('openpak:ptt-state', pressed);
     });
 
-    updater = new DesktopUpdater();
+    updater = new DesktopUpdater((state) => {
+      sendToRenderer('openpak:updater:state', state);
+    });
     updater.start();
 
     registerIpcHandlers();

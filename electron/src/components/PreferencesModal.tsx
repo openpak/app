@@ -405,6 +405,11 @@ export function PreferencesModal() {
     }
   }, [client, preferencesOpen, tab]);
 
+  useEffect(() => {
+    if (!preferencesOpen || tab !== 'updates') return;
+    return platformBridge.onUpdateState((next) => setUpdateState(next));
+  }, [preferencesOpen, tab]);
+
   const filteredTabs = useMemo(() => {
     const q = search.trim().toLowerCase();
     if (!q) return TABS;
@@ -2131,14 +2136,27 @@ export function PreferencesModal() {
                       Version {updateState?.currentVersion || platformBridge.version()}
                     </div>
                     <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>
-                      Status: {updateState?.status || 'idle'}
-                      {updateState?.availableVersion ? ` · Available: ${updateState.availableVersion}` : ''}
+                      {updateState?.status === 'checking'
+                        ? 'Checking for updates…'
+                        : updateState?.status === 'downloading'
+                          ? `Downloading v${updateState.availableVersion || ''}${typeof updateState.downloadProgress === 'number' ? ` (${updateState.downloadProgress}%)` : '…'}`
+                          : updateState?.status === 'staged'
+                            ? updateState.installMode === 'web-reload'
+                              ? 'New web version ready to load'
+                              : `v${updateState.availableVersion || ''} verified and ready to install`
+                            : updateState?.status === 'available'
+                              ? `Update available: v${updateState.availableVersion || ''}`
+                              : updateState?.status === 'up-to-date'
+                                ? 'You are up to date'
+                                : updateState?.status === 'error'
+                                  ? 'Update check failed'
+                                  : 'Checks automatically in the background'}
                     </div>
                   </div>
                   <button
                     type="button"
                     className="btn btn-sm"
-                    disabled={checkingUpdate}
+                    disabled={checkingUpdate || updateState?.status === 'downloading'}
                     onClick={async () => {
                       setCheckingUpdate(true);
                       try {
@@ -2149,10 +2167,36 @@ export function PreferencesModal() {
                       }
                     }}
                   >
-                    <RefreshCw size={13} />
-                    {checkingUpdate ? 'Checking...' : 'Check for updates'}
+                    <RefreshCw size={13} className={checkingUpdate ? 'gm-spin' : ''} />
+                    {checkingUpdate ? 'Checking…' : 'Check for updates'}
                   </button>
                 </div>
+
+                {updateState?.status === 'downloading' && (
+                  <div
+                    style={{
+                      height: 6,
+                      borderRadius: 'var(--radius-pill)',
+                      background: 'var(--bg-input)',
+                      border: '1px solid var(--border-subtle)',
+                      overflow: 'hidden',
+                    }}
+                    role="progressbar"
+                    aria-label="Update download progress"
+                    aria-valuemin={0}
+                    aria-valuemax={100}
+                    aria-valuenow={updateState.downloadProgress ?? 0}
+                  >
+                    <div
+                      style={{
+                        width: `${updateState.downloadProgress ?? 10}%`,
+                        height: '100%',
+                        background: 'var(--teal)',
+                        transition: 'width 150ms ease',
+                      }}
+                    />
+                  </div>
+                )}
 
                 {updateState?.error && (
                   <div style={{ fontSize: 12, color: 'var(--danger)' }}>{updateState.error}</div>
@@ -2167,6 +2211,8 @@ export function PreferencesModal() {
                       fontSize: 12,
                       whiteSpace: 'pre-wrap',
                       color: 'var(--text-secondary)',
+                      maxHeight: 220,
+                      overflowY: 'auto',
                     }}
                   >
                     {updateState.releaseNotes}
@@ -2187,12 +2233,45 @@ export function PreferencesModal() {
                   </label>
                 )}
 
+                {updateState?.status === 'available' && (
+                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10 }}>
+                    <div style={{ fontSize: 12, color: 'var(--text-secondary)' }}>
+                      {updateState.installMode === 'ios-manual'
+                        ? 'Download the latest .ipa and install it via AltStore, SideStore, or Sideloadly.'
+                        : updateState.installMode === 'web-reload'
+                          ? 'Reload the page to load the newest version.'
+                          : 'A newer version is ready to download and verify.'}
+                    </div>
+                    <button
+                      type="button"
+                      className="btn btn-primary btn-sm"
+                      onClick={() => {
+                        if (updateState.managed) {
+                          void platformBridge.downloadUpdate();
+                        } else {
+                          void platformBridge.installStagedUpdate();
+                        }
+                      }}
+                    >
+                      {updateState.installMode === 'ios-manual'
+                        ? 'Download .ipa'
+                        : updateState.installMode === 'web-reload'
+                          ? 'Reload to update'
+                          : 'Download update'}
+                    </button>
+                  </div>
+                )}
+
                 {updateState?.status === 'staged' && (
                   <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10 }}>
                     <div style={{ fontSize: 12, color: voice.room ? 'var(--warn)' : 'var(--text-secondary)' }}>
                       {voice.room
                         ? 'Leave your active voice call before restarting to install the update.'
-                        : 'An update is staged and ready to install.'}
+                        : updateState.installMode === 'web-reload'
+                          ? 'A newer web build is ready.'
+                          : updateState.installMode === 'android-apk'
+                            ? 'Verified APK downloaded and ready to install in place.'
+                            : 'An update is verified and ready to install.'}
                     </div>
                     <button
                       type="button"
@@ -2200,7 +2279,11 @@ export function PreferencesModal() {
                       disabled={Boolean(voice.room)}
                       onClick={() => void platformBridge.installStagedUpdate()}
                     >
-                      Restart to install
+                      {updateState.installMode === 'web-reload'
+                        ? 'Reload to update'
+                        : updateState.installMode === 'android-apk'
+                          ? 'Install update'
+                          : 'Restart to install'}
                     </button>
                   </div>
                 )}

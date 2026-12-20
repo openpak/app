@@ -44,6 +44,48 @@ export function isAllowedDownloadUrl(rawUrl: string): boolean {
   }
 }
 
+export interface ReleaseAssetLike {
+  name: string;
+  browser_download_url: string;
+  digest?: string | null;
+  size?: number;
+}
+
+export function selectAndroidApkAsset<T extends ReleaseAssetLike>(
+  assets: T[],
+  supportedAbis: readonly string[] = ['arm64-v8a', 'armeabi-v7a', 'x86_64'],
+): T | null {
+  const apks = assets.filter(
+    (a) => typeof a.name === 'string' && a.name.toLowerCase().endsWith('.apk') && isAllowedDownloadUrl(a.browser_download_url),
+  );
+  if (apks.length === 0) return null;
+  for (const abi of supportedAbis) {
+    const token = abi.trim().toLowerCase();
+    if (!token) continue;
+    const match = apks.find((a) => a.name.toLowerCase().includes(token));
+    if (match) return match;
+  }
+  const universal = apks.find((a) => {
+    const n = a.name.toLowerCase();
+    return n.includes('android') && !n.includes('arm64') && !n.includes('armeabi') && !n.includes('x86');
+  });
+  return universal ?? apks[0] ?? null;
+}
+
+export function selectIosIpaAsset<T extends ReleaseAssetLike>(assets: T[]): T | null {
+  return (
+    assets.find(
+      (a) => typeof a.name === 'string' && a.name.toLowerCase().endsWith('.ipa') && isAllowedDownloadUrl(a.browser_download_url),
+    ) ?? null
+  );
+}
+
+export function extractWebEntryScript(html: string): string | null {
+  const match = html.match(/<script[^>]+type=["']module["'][^>]+src=["']([^"']+)["']/i)
+    ?? html.match(/<script[^>]+src=["']([^"']+)["'][^>]+type=["']module["']/i);
+  return match ? match[1].trim() : null;
+}
+
 export function parseChecksumText(text: string, assetName: string): string | null {
   const lines = text.split(/\r?\n/);
   const baseName = basenameOf(assetName);

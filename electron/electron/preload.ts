@@ -26,7 +26,9 @@ interface OpenPakDesktopBridge {
   getUpdateState(): Promise<UpdateState>;
   checkForUpdates(): Promise<UpdateState>;
   setAutoDownloadUpdates(enabled: boolean): Promise<UpdateState>;
+  downloadUpdate(): Promise<UpdateState>;
   installStagedUpdate(): Promise<void>;
+  onUpdateState(cb: (state: UpdateState) => void): () => void;
   windowMinimize(): Promise<void>;
   windowToggleMaximize(): Promise<void>;
   windowClose(): Promise<void>;
@@ -111,8 +113,22 @@ const desktopBridge: OpenPakDesktopBridge = {
     return ipcRenderer.invoke('openpak:updater:set-auto-download', enabled);
   },
 
+  downloadUpdate(): Promise<UpdateState> {
+    return ipcRenderer.invoke('openpak:updater:download');
+  },
+
   installStagedUpdate(): Promise<void> {
     return ipcRenderer.invoke('openpak:updater:install');
+  },
+
+  onUpdateState(cb: (state: UpdateState) => void): () => void {
+    const listener = (_event: IpcRendererEvent, state: unknown) => {
+      if (state && typeof state === 'object') cb(state as UpdateState);
+    };
+    ipcRenderer.on('openpak:updater:state', listener);
+    return () => {
+      ipcRenderer.removeListener('openpak:updater:state', listener);
+    };
   },
 
   windowMinimize(): Promise<void> {

@@ -274,6 +274,10 @@ ion-select.opk-select {
   --background: var(--bg-input);
   --color: var(--text-primary);
   --placeholder-color: var(--text-muted);
+  --border-radius: var(--radius-sm);
+  --highlight-color-focused: transparent;
+  --highlight-color-valid: transparent;
+  --highlight-color-invalid: transparent;
   --padding-start: 10px;
   --padding-end: 8px;
   --padding-top: 0;
@@ -284,14 +288,39 @@ ion-select.opk-select {
   background: var(--bg-input);
   border: 1px solid var(--border-default);
   border-radius: var(--radius-sm);
+  overflow: hidden;
+  cursor: pointer;
   width: auto;
-  max-width: 155px;
+  max-width: 170px;
   flex-shrink: 0;
+  transition: border-color 120ms ease, background 120ms ease;
 }
 
-ion-popover {
+ion-select.opk-select:hover {
+  border-color: var(--border-strong);
+  background: var(--bg-surface);
+}
+
+ion-select.opk-select::part(container) {
+  border-radius: inherit;
+}
+
+ion-select.opk-select::part(icon) {
+  color: var(--text-muted);
+  opacity: 0.9;
+}
+
+ion-popover,
+ion-popover.opk-select-popover {
   --background: var(--bg-panel);
   --backdrop-opacity: 0.25;
+  --box-shadow: 0 12px 32px rgb(0 0 0 / 45%);
+}
+
+ion-popover.opk-select-popover::part(content) {
+  border-radius: var(--radius-md);
+  border: 1px solid var(--border-default);
+  overflow: hidden;
 }
 
 ion-popover ion-list {
@@ -301,9 +330,27 @@ ion-popover ion-list {
 
 ion-popover ion-item {
   --background: var(--bg-panel);
+  --background-hover: var(--bg-hover);
+  --background-activated: var(--bg-hover);
   --color: var(--text-primary);
   --border-color: var(--border-subtle);
-  font-size: 13.5px;
+  --min-height: 36px;
+  font-size: 13px;
+}
+
+ion-popover ion-item:last-of-type {
+  --border-width: 0;
+  --inner-border-width: 0;
+}
+
+ion-action-sheet {
+  --background: var(--bg-panel);
+  --button-background: var(--bg-panel);
+  --button-background-activated: var(--bg-hover);
+  --button-background-selected: var(--teal-soft);
+  --color: var(--text-primary);
+  --button-color: var(--text-primary);
+  --button-color-selected: var(--teal);
 }
 
 /* ── Unified Ionic List (You screen & Action Sheet) ──────────────────────── */

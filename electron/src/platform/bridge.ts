@@ -1,4 +1,4 @@
-import { Capacitor } from '@capacitor/core';
+import { Capacitor, registerPlugin } from '@capacitor/core';
 import { App as CapApp } from '@capacitor/app';
 import { Browser } from '@capacitor/browser';
 import { Haptics, ImpactStyle } from '@capacitor/haptics';
@@ -6,6 +6,16 @@ import { LocalNotifications } from '@capacitor/local-notifications';
 import { Preferences } from '@capacitor/preferences';
 import { Share } from '@capacitor/share';
 import { StatusBar, Style } from '@capacitor/status-bar';
+import {
+  extractWebEntryScript,
+  isAllowedDownloadUrl,
+  isNewerVersion,
+  normalizeVersion,
+  parseChecksumText,
+  selectAndroidApkAsset,
+  selectIosIpaAsset,
+  type ReleaseAssetLike,
+} from '../../electron/updater_utils';
 
 export interface ScreenSourceInfo {
   id: string;
@@ -13,17 +23,40 @@ export interface ScreenSourceInfo {
   thumbnailDataUrl: string;
 }
 
+export type UpdateInstallMode =
+  | 'auto-restart'
+  | 'installer'
+  | 'android-apk'
+  | 'ios-manual'
+  | 'web-reload'
+  | 'external';
+
 export interface UpdateState {
   managed: boolean;
   currentVersion: string;
   availableVersion?: string;
   status: 'idle' | 'checking' | 'available' | 'downloading' | 'staged' | 'up-to-date' | 'error';
   autoDownload: boolean;
+  downloadProgress?: number;
+  installMode?: UpdateInstallMode;
   lastChecked?: string;
   error?: string;
   releaseNotes?: string;
   downloadUrl?: string;
+  releaseUrl?: string;
 }
+
+interface AppUpdaterNativePlugin {
+  getDeviceInfo(): Promise<{ abis: string[]; canInstall: boolean }>;
+  downloadAndVerify(opts: { url: string; sha256: string; fileName: string }): Promise<{ filePath: string; sha256: string }>;
+  installApk(opts: { filePath: string; sha256: string }): Promise<{ permissionRequired: boolean }>;
+  addListener(
+    eventName: 'downloadProgress',
+    listenerFunc: (event: { progress: number }) => void,
+  ): Promise<{ remove: () => Promise<void> }>;
+}
+
+const AndroidAppUpdater = registerPlugin<AppUpdaterNativePlugin>('AppUpdater');
 
 export interface TraySyncPayload {
   unreadCount: number;
@@ -54,7 +87,9 @@ export interface OpenPakDesktopBridge {
   getUpdateState(): Promise<UpdateState>;
   checkForUpdates(): Promise<UpdateState>;
   setAutoDownloadUpdates(enabled: boolean): Promise<UpdateState>;
+  downloadUpdate?(): Promise<UpdateState>;
   installStagedUpdate(): Promise<void>;
+  onUpdateState?(cb: (state: UpdateState) => void): () => void;
   windowMinimize(): Promise<void>;
   windowToggleMaximize(): Promise<void>;
   windowClose(): Promise<void>;
@@ -96,28 +131,95 @@ export function isMobileApp(): boolean {
   return p === 'android' || p === 'ios';
 }
 
-let mobileStatusBarReady = false;
-let mobileUpdateState: UpdateState = {
-  managed: false,
-  currentVersion: APP_VERSION,
-  status: 'idle',
-  autoDownload: false,
-};
+const PREF_AUTO_DOWNLOAD_KEY = 'updater.autoDownload';
+const INITIAL_UPDATE_CHECK_MS = 8 * 1000;
+const PERIODIC_UPDATE_CHECK_MS = 60 * 60 * 1000;
+const RESUME_CHECK_COOLDOWN_MS = 15 * 60 * 1000;
 
-function compareSemver(a: string, b: string): number {
-  const parse = (v: string) =>
-    v
-      .trim()
-      .replace(/^v/i, '')
-      .split(/[+-]/)[0]
-      .split('.')
-      .map((n) => Number.parseInt(n, 10) || 0);
-  const pa = parse(a);
-  const pb = parse(b);
-  for (let i = 0; i < 3; i++) {
-    if ((pa[i] ?? 0) !== (pb[i] ?? 0)) return (pa[i] ?? 0) - (pb[i] ?? 0);
+let mobileStatusBarReady = false;
+let autoUpdateChecksStarted = false;
+let lastCheckStartedAt = 0;
+let webInitialScript: string | null | undefined;
+let pendingAndroidAsset: { url: string; sha256: string; fileName: string; version: string } | null = null;
+let stagedAndroidApk: { filePath: string; sha256: string; version: string } | null = null;
+let nonDesktopCheckInFlight: Promise<UpdateState> | null = null;
+let androidDownloadInFlight: Promise<UpdateState> | null = null;
+const updateStateListeners = new Set<(state: UpdateState) => void>();
+
+function detectInitialUpdateState(): UpdateState {
+  if (isMobileApp()) {
+    const isAndroid = Capacitor.getPlatform() === 'android';
+    return {
+      managed: isAndroid,
+      currentVersion: APP_VERSION,
+      status: 'idle',
+      autoDownload: isAndroid,
+      installMode: isAndroid ? 'android-apk' : 'ios-manual',
+    };
   }
-  return 0;
+  return {
+    managed: false,
+    currentVersion: APP_VERSION,
+    status: 'idle',
+    autoDownload: false,
+    installMode: 'web-reload',
+  };
+}
+
+let nonDesktopUpdateState: UpdateState = detectInitialUpdateState();
+
+function emitUpdateState(next: UpdateState): void {
+  nonDesktopUpdateState = { ...next };
+  for (const cb of updateStateListeners) {
+    try {
+      cb({ ...nonDesktopUpdateState });
+    } catch {
+      // ignore subscriber errors
+    }
+  }
+}
+
+function getCurrentWebEntryScript(): string | null {
+  if (webInitialScript !== undefined) return webInitialScript;
+  if (typeof document === 'undefined') {
+    webInitialScript = null;
+    return null;
+  }
+  const el = document.querySelector<HTMLScriptElement>('script[type="module"][src]');
+  const src = el?.getAttribute('src')?.trim() || null;
+  webInitialScript = src;
+  return src;
+}
+
+async function resolveAssetSha256(asset: ReleaseAssetLike, allAssets: ReleaseAssetLike[]): Promise<string | null> {
+  if (typeof asset.digest === 'string') {
+    const match = asset.digest.trim().match(/^sha256:([a-f0-9]{64})$/i);
+    if (match) return match[1].toLowerCase();
+  }
+  const lowerName = asset.name.toLowerCase();
+  const candidates = allAssets.filter((a) => {
+    const n = a.name.toLowerCase();
+    return (
+      n === `${lowerName}.sha256` ||
+      n === `${lowerName}.sha256sum` ||
+      n === 'sha256sums' ||
+      n === 'sha256sums.txt' ||
+      n === 'checksums.txt' ||
+      n === 'checksums.sha256'
+    );
+  });
+  for (const cand of candidates) {
+    if (!isAllowedDownloadUrl(cand.browser_download_url)) continue;
+    try {
+      const res = await fetch(cand.browser_download_url);
+      if (!res.ok) continue;
+      const parsed = parseChecksumText(await res.text(), asset.name);
+      if (parsed) return parsed;
+    } catch {
+      // try next candidate
+    }
+  }
+  return null;
 }
 
 async function initMobileShell(): Promise<void> {
@@ -135,12 +237,7 @@ async function initMobileShell(): Promise<void> {
 
 if (typeof window !== 'undefined' && isMobileApp()) {
   void initMobileShell();
-  mobileUpdateState = {
-    managed: Capacitor.getPlatform() === 'android',
-    currentVersion: APP_VERSION,
-    status: 'idle',
-    autoDownload: false,
-  };
+  nonDesktopUpdateState = detectInitialUpdateState();
 }
 
 export const platformBridge = {
@@ -385,72 +482,349 @@ export const platformBridge = {
 
   async getUpdateState(): Promise<UpdateState> {
     if (isElectronApp()) return window.openpakDesktop!.getUpdateState();
-    if (isMobileApp() && Capacitor.getPlatform() === 'android') {
-      return { ...mobileUpdateState };
+    return { ...nonDesktopUpdateState };
+  },
+
+  onUpdateState(cb: (state: UpdateState) => void): () => void {
+    if (isElectronApp() && typeof window.openpakDesktop?.onUpdateState === 'function') {
+      return window.openpakDesktop.onUpdateState(cb);
     }
-    return {
-      managed: false,
-      currentVersion: this.version(),
-      status: 'up-to-date',
-      autoDownload: false,
+    updateStateListeners.add(cb);
+    return () => {
+      updateStateListeners.delete(cb);
     };
+  },
+
+  startAutoUpdateChecks(): void {
+    if (autoUpdateChecksStarted) return;
+    autoUpdateChecksStarted = true;
+    if (isElectronApp()) {
+      // Main process owns the DesktopUpdater schedule; pull initial state immediately.
+      void this.getUpdateState().then((st) => {
+        for (const cb of updateStateListeners) cb(st);
+      }).catch(() => {});
+      return;
+    }
+
+    const isAndroid = isMobileApp() && Capacitor.getPlatform() === 'android';
+    if (isAndroid) {
+      void this.getPrefs<boolean>(PREF_AUTO_DOWNLOAD_KEY).then((saved) => {
+        if (typeof saved === 'boolean') {
+          emitUpdateState({ ...nonDesktopUpdateState, autoDownload: saved });
+        }
+      }).catch(() => {});
+    }
+
+    const runIfDue = (force = false) => {
+      const now = Date.now();
+      if (!force && now - lastCheckStartedAt < RESUME_CHECK_COOLDOWN_MS) return;
+      void this.checkForUpdates();
+    };
+
+    if (typeof window !== 'undefined') {
+      const initial = window.setTimeout(() => runIfDue(true), INITIAL_UPDATE_CHECK_MS);
+      void initial;
+      window.setInterval(() => runIfDue(true), PERIODIC_UPDATE_CHECK_MS);
+      if (isMobileApp()) {
+        void CapApp.addListener('appStateChange', ({ isActive }) => {
+          if (isActive) runIfDue(false);
+        }).catch(() => {});
+      } else if (typeof document !== 'undefined') {
+        document.addEventListener('visibilitychange', () => {
+          if (document.visibilityState === 'visible') runIfDue(false);
+        });
+      }
+    }
   },
 
   async checkForUpdates(): Promise<UpdateState> {
     if (isElectronApp()) return window.openpakDesktop!.checkForUpdates();
-    if (isMobileApp() && Capacitor.getPlatform() === 'android') {
-      mobileUpdateState = { ...mobileUpdateState, status: 'checking', error: undefined };
-      try {
-        const res = await fetch(RELEASES_LATEST_URL, {
-          headers: { Accept: 'application/vnd.github+json' },
-        });
-        if (!res.ok) throw new Error(`HTTP ${res.status}`);
-        const rel = (await res.json()) as {
-          tag_name?: string;
-          body?: string;
-          html_url?: string;
-          draft?: boolean;
-          prerelease?: boolean;
-          assets?: Array<{ name?: string; browser_download_url?: string }>;
-        };
-        const latest = (rel.tag_name || '').replace(/^v/i, '');
-        if (!latest || rel.draft || rel.prerelease || compareSemver(latest, APP_VERSION) <= 0) {
-          mobileUpdateState = {
-            ...mobileUpdateState,
-            status: 'up-to-date',
-            availableVersion: undefined,
-            lastChecked: new Date().toISOString(),
-          };
-          return { ...mobileUpdateState };
+    if (nonDesktopCheckInFlight) return nonDesktopCheckInFlight;
+    lastCheckStartedAt = Date.now();
+    nonDesktopCheckInFlight = this.runNonDesktopUpdateCheck().finally(() => {
+      nonDesktopCheckInFlight = null;
+    });
+    return nonDesktopCheckInFlight;
+  },
+
+  async runNonDesktopUpdateCheck(): Promise<UpdateState> {
+    const isMobile = isMobileApp();
+    const isAndroid = isMobile && Capacitor.getPlatform() === 'android';
+    const isIos = isMobile && Capacitor.getPlatform() === 'ios';
+
+    emitUpdateState({
+      ...nonDesktopUpdateState,
+      managed: isAndroid,
+      installMode: isAndroid ? 'android-apk' : isIos ? 'ios-manual' : 'web-reload',
+      status: 'checking',
+      error: undefined,
+      downloadProgress: undefined,
+    });
+
+    try {
+      // Web: first check if the hosted server already has a newer built bundle.
+      if (!isMobile && typeof window !== 'undefined' && !import.meta.env.DEV) {
+        const currentEntry = getCurrentWebEntryScript();
+        if (currentEntry) {
+          try {
+            const htmlRes = await fetch('./index.html', { cache: 'no-store' });
+            if (htmlRes.ok) {
+              const liveEntry = extractWebEntryScript(await htmlRes.text());
+              if (liveEntry && liveEntry !== currentEntry) {
+                emitUpdateState({
+                  ...nonDesktopUpdateState,
+                  status: 'staged',
+                  installMode: 'web-reload',
+                  availableVersion: undefined,
+                  lastChecked: new Date().toISOString(),
+                });
+                return { ...nonDesktopUpdateState };
+              }
+            }
+          } catch {
+            // fall through to GitHub Releases check
+          }
         }
-        const apk = (rel.assets ?? []).find(
-          (a) => typeof a.name === 'string' && a.name.endsWith('.apk') && a.name.includes('arm64-v8a'),
-        ) ?? (rel.assets ?? []).find((a) => typeof a.name === 'string' && a.name.endsWith('.apk'));
-        mobileUpdateState = {
-          ...mobileUpdateState,
+      }
+
+      const res = await fetch(RELEASES_LATEST_URL, {
+        headers: { Accept: 'application/vnd.github+json' },
+      });
+      const checkedAt = new Date().toISOString();
+      if (res.status === 404) {
+        emitUpdateState({
+          ...nonDesktopUpdateState,
+          status: 'up-to-date',
+          availableVersion: undefined,
+          lastChecked: checkedAt,
+        });
+        return { ...nonDesktopUpdateState };
+      }
+      if (!res.ok) throw new Error(`Update server responded with HTTP ${res.status}`);
+
+      const rel = (await res.json()) as {
+        tag_name?: string;
+        body?: string;
+        html_url?: string;
+        draft?: boolean;
+        prerelease?: boolean;
+        assets?: ReleaseAssetLike[];
+      };
+      const latest = normalizeVersion(rel.tag_name || '');
+      if (!latest || rel.draft || rel.prerelease || !isNewerVersion(latest, APP_VERSION)) {
+        pendingAndroidAsset = null;
+        emitUpdateState({
+          ...nonDesktopUpdateState,
+          status: 'up-to-date',
+          availableVersion: undefined,
+          lastChecked: checkedAt,
+        });
+        return { ...nonDesktopUpdateState };
+      }
+
+      const assets = Array.isArray(rel.assets) ? rel.assets : [];
+      const releaseUrl = typeof rel.html_url === 'string' ? rel.html_url : undefined;
+      const releaseNotes = typeof rel.body === 'string' ? rel.body.slice(0, 4000) : undefined;
+
+      if (isAndroid) {
+        let abis: string[] = ['arm64-v8a', 'armeabi-v7a', 'x86_64'];
+        let hasNativePlugin = false;
+        try {
+          const info = await AndroidAppUpdater.getDeviceInfo();
+          if (Array.isArray(info?.abis) && info.abis.length > 0) abis = info.abis;
+          hasNativePlugin = true;
+        } catch {
+          hasNativePlugin = false;
+        }
+        const apk = selectAndroidApkAsset(assets, abis);
+        if (!apk) {
+          emitUpdateState({
+            ...nonDesktopUpdateState,
+            status: 'available',
+            availableVersion: latest,
+            installMode: 'external',
+            downloadUrl: releaseUrl,
+            releaseUrl,
+            releaseNotes,
+            lastChecked: checkedAt,
+          });
+          return { ...nonDesktopUpdateState };
+        }
+
+        const expectedSha = await resolveAssetSha256(apk, assets);
+        if (hasNativePlugin && expectedSha) {
+          pendingAndroidAsset = {
+            url: apk.browser_download_url,
+            sha256: expectedSha,
+            fileName: apk.name,
+            version: latest,
+          };
+          if (stagedAndroidApk && stagedAndroidApk.version === latest && stagedAndroidApk.sha256 === expectedSha) {
+            emitUpdateState({
+              ...nonDesktopUpdateState,
+              managed: true,
+              installMode: 'android-apk',
+              status: 'staged',
+              downloadProgress: 100,
+              availableVersion: latest,
+              downloadUrl: apk.browser_download_url,
+              releaseUrl,
+              releaseNotes,
+              lastChecked: checkedAt,
+            });
+            return { ...nonDesktopUpdateState };
+          }
+          emitUpdateState({
+            ...nonDesktopUpdateState,
+            managed: true,
+            installMode: 'android-apk',
+            status: 'available',
+            availableVersion: latest,
+            downloadUrl: apk.browser_download_url,
+            releaseUrl,
+            releaseNotes,
+            lastChecked: checkedAt,
+          });
+          if (nonDesktopUpdateState.autoDownload) {
+            return await this.downloadUpdate();
+          }
+          return { ...nonDesktopUpdateState };
+        }
+
+        // Fallback if checksum or native plugin unavailable: still let user open the verified release page.
+        emitUpdateState({
+          ...nonDesktopUpdateState,
+          managed: false,
+          installMode: 'external',
           status: 'available',
           availableVersion: latest,
-          releaseNotes: rel.body?.slice(0, 4000),
-          downloadUrl: apk?.browser_download_url || rel.html_url,
-          lastChecked: new Date().toISOString(),
-        };
-        return { ...mobileUpdateState };
-      } catch (err) {
-        mobileUpdateState = {
-          ...mobileUpdateState,
-          status: 'error',
-          error: err instanceof Error ? err.message : 'Unable to check for updates.',
-          lastChecked: new Date().toISOString(),
-        };
-        return { ...mobileUpdateState };
+          downloadUrl: apk.browser_download_url || releaseUrl,
+          releaseUrl,
+          releaseNotes,
+          lastChecked: checkedAt,
+        });
+        return { ...nonDesktopUpdateState };
       }
+
+      if (isIos) {
+        const ipa = selectIosIpaAsset(assets);
+        emitUpdateState({
+          ...nonDesktopUpdateState,
+          managed: false,
+          installMode: 'ios-manual',
+          status: 'available',
+          availableVersion: latest,
+          downloadUrl: ipa?.browser_download_url || releaseUrl,
+          releaseUrl,
+          releaseNotes,
+          lastChecked: checkedAt,
+        });
+        return { ...nonDesktopUpdateState };
+      }
+
+      // Web: GitHub has a newer release than the currently bundled APP_VERSION.
+      emitUpdateState({
+        ...nonDesktopUpdateState,
+        managed: false,
+        installMode: 'web-reload',
+        status: 'available',
+        availableVersion: latest,
+        downloadUrl: releaseUrl,
+        releaseUrl,
+        releaseNotes,
+        lastChecked: checkedAt,
+      });
+      return { ...nonDesktopUpdateState };
+    } catch (err) {
+      emitUpdateState({
+        ...nonDesktopUpdateState,
+        status: 'error',
+        error: err instanceof Error ? err.message : 'Unable to check for updates.',
+        lastChecked: new Date().toISOString(),
+      });
+      return { ...nonDesktopUpdateState };
     }
-    return this.getUpdateState();
   },
 
   async setAutoDownloadUpdates(enabled: boolean): Promise<UpdateState> {
     if (isElectronApp()) return window.openpakDesktop!.setAutoDownloadUpdates(enabled);
-    return this.getUpdateState();
+    const next = Boolean(enabled);
+    await this.setPrefs(PREF_AUTO_DOWNLOAD_KEY, next).catch(() => {});
+    emitUpdateState({ ...nonDesktopUpdateState, autoDownload: next });
+    if (next && nonDesktopUpdateState.status === 'available' && pendingAndroidAsset) {
+      return this.downloadUpdate();
+    }
+    return { ...nonDesktopUpdateState };
+  },
+
+  async downloadUpdate(): Promise<UpdateState> {
+    if (isElectronApp()) {
+      if (typeof window.openpakDesktop?.downloadUpdate === 'function') {
+        return window.openpakDesktop.downloadUpdate();
+      }
+      return window.openpakDesktop!.checkForUpdates();
+    }
+    if (isMobileApp() && Capacitor.getPlatform() === 'android') {
+      if (!pendingAndroidAsset) {
+        await this.checkForUpdates();
+      }
+      if (!pendingAndroidAsset) return { ...nonDesktopUpdateState };
+      if (androidDownloadInFlight) return androidDownloadInFlight;
+
+      const asset = pendingAndroidAsset;
+      emitUpdateState({
+        ...nonDesktopUpdateState,
+        status: 'downloading',
+        downloadProgress: 0,
+        error: undefined,
+      });
+
+      androidDownloadInFlight = (async () => {
+        let progressHandle: { remove: () => Promise<void> } | null = null;
+        try {
+          progressHandle = await AndroidAppUpdater.addListener('downloadProgress', ({ progress }) => {
+            emitUpdateState({
+              ...nonDesktopUpdateState,
+              status: 'downloading',
+              downloadProgress: Math.max(0, Math.min(100, Number(progress) || 0)),
+            });
+          });
+        } catch {
+          progressHandle = null;
+        }
+        try {
+          const result = await AndroidAppUpdater.downloadAndVerify({
+            url: asset.url,
+            sha256: asset.sha256,
+            fileName: asset.fileName,
+          });
+          stagedAndroidApk = {
+            filePath: result.filePath,
+            sha256: result.sha256,
+            version: asset.version,
+          };
+          emitUpdateState({
+            ...nonDesktopUpdateState,
+            status: 'staged',
+            downloadProgress: 100,
+            error: undefined,
+          });
+        } catch (err) {
+          emitUpdateState({
+            ...nonDesktopUpdateState,
+            status: 'error',
+            downloadProgress: undefined,
+            error: err instanceof Error ? err.message : 'Failed to download Android update.',
+          });
+        } finally {
+          await progressHandle?.remove().catch(() => {});
+          androidDownloadInFlight = null;
+        }
+        return { ...nonDesktopUpdateState };
+      })();
+      return androidDownloadInFlight;
+    }
+    return { ...nonDesktopUpdateState };
   },
 
   async installStagedUpdate(): Promise<void> {
@@ -458,8 +832,35 @@ export const platformBridge = {
       await window.openpakDesktop!.installStagedUpdate();
       return;
     }
-    if (mobileUpdateState.downloadUrl) {
-      await this.openExternal(mobileUpdateState.downloadUrl);
+    if (isMobileApp() && Capacitor.getPlatform() === 'android' && stagedAndroidApk) {
+      const res = await AndroidAppUpdater.installApk({
+        filePath: stagedAndroidApk.filePath,
+        sha256: stagedAndroidApk.sha256,
+      });
+      if (res?.permissionRequired) {
+        emitUpdateState({
+          ...nonDesktopUpdateState,
+          error: 'Allow "Install unknown apps" for OpenPak in Android settings, then tap Install update again.',
+        });
+      }
+      return;
+    }
+    if (!isMobileApp() && nonDesktopUpdateState.installMode === 'web-reload') {
+      try {
+        if (typeof caches !== 'undefined') {
+          const keys = await caches.keys();
+          await Promise.all(keys.map((k) => caches.delete(k)));
+        }
+      } catch {
+        // ignore cache clear failures
+      }
+      if (typeof window !== 'undefined') {
+        window.location.reload();
+      }
+      return;
+    }
+    if (nonDesktopUpdateState.downloadUrl || nonDesktopUpdateState.releaseUrl) {
+      await this.openExternal(nonDesktopUpdateState.downloadUrl || nonDesktopUpdateState.releaseUrl!);
     }
   },
 

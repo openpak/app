@@ -1,5 +1,5 @@
 import { app, shell } from 'electron';
-import { spawn } from 'node:child_process';
+import { execFileSync, spawn } from 'node:child_process';
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -15,15 +15,27 @@ import {
 
 export { isAllowedDownloadUrl, isNewerVersion, normalizeVersion, parseChecksumText, parseSemver };
 
+export type UpdateInstallMode =
+  | 'auto-restart'
+  | 'installer'
+  | 'android-apk'
+  | 'ios-manual'
+  | 'web-reload'
+  | 'external';
+
 export interface UpdateState {
   managed: boolean;
   currentVersion: string;
   availableVersion?: string;
   status: 'idle' | 'checking' | 'available' | 'downloading' | 'staged' | 'up-to-date' | 'error';
   autoDownload: boolean;
+  downloadProgress?: number;
+  installMode?: UpdateInstallMode;
   lastChecked?: string;
   error?: string;
   releaseNotes?: string;
+  downloadUrl?: string;
+  releaseUrl?: string;
 }
 
 interface GitHubAsset {
@@ -36,6 +48,7 @@ interface GitHubAsset {
 interface GitHubRelease {
   tag_name?: string;
   body?: string;
+  html_url?: string;
   draft?: boolean;
   prerelease?: boolean;
   assets?: GitHubAsset[];
@@ -57,13 +70,63 @@ function updatesDir(): string {
   return dir;
 }
 
+function resolveLinuxInstallDir(): string | null {
+  if (process.platform !== 'linux' || process.env.APPIMAGE || !app.isPackaged) return null;
+  const dir = path.dirname(process.execPath);
+  if (dir.startsWith('/usr/') || dir === '/usr' || dir.startsWith('/opt/OpenPak')) return null;
+  try {
+    fs.accessSync(dir, fs.constants.W_OK);
+    return dir;
+  } catch {
+    return null;
+  }
+}
+
+function resolveMacAppBundle(): string | null {
+  if (process.platform !== 'darwin' || !app.isPackaged) return null;
+  // process.execPath is typically /Applications/OpenPak Community.app/Contents/MacOS/OpenPak Community
+  const macOsDir = path.dirname(process.execPath);
+  const contentsDir = path.dirname(macOsDir);
+  const appBundle = path.dirname(contentsDir);
+  if (!appBundle.endsWith('.app')) return null;
+  try {
+    fs.accessSync(appBundle, fs.constants.W_OK);
+    fs.accessSync(path.dirname(appBundle), fs.constants.W_OK);
+    return appBundle;
+  } catch {
+    return null;
+  }
+}
+
+function detectDesktopInstallMode(): UpdateInstallMode {
+  if (isExternallyManaged()) return 'external';
+  if (process.platform === 'linux') {
+    if (process.env.APPIMAGE || resolveLinuxInstallDir()) return 'auto-restart';
+    return 'installer';
+  }
+  if (process.platform === 'darwin') {
+    return resolveMacAppBundle() ? 'auto-restart' : 'installer';
+  }
+  if (process.platform === 'win32') {
+    return 'installer';
+  }
+  return 'external';
+}
+
 function selectAssetForPlatform(assets: GitHubAsset[]): GitHubAsset | null {
   const platform = process.platform;
   const arch = process.arch;
 
   const usable = assets.filter((a) => {
     const lower = a.name.toLowerCase();
-    return !lower.endsWith('.sha256') && !lower.endsWith('.sig') && !lower.endsWith('.asc') && !lower.endsWith('.blockmap') && !lower.endsWith('.yml');
+    return (
+      !lower.endsWith('.sha256') &&
+      !lower.endsWith('.sig') &&
+      !lower.endsWith('.asc') &&
+      !lower.endsWith('.blockmap') &&
+      !lower.endsWith('.yml') &&
+      !lower.endsWith('.txt')
+    );
   });
 
   if (platform === 'linux') {
@@ -75,7 +138,11 @@ function selectAssetForPlatform(assets: GitHubAsset[]): GitHubAsset | null {
       const n = a.name.toLowerCase();
       return (n.includes('linux') || n.endsWith('.appimage') || n.endsWith('.deb')) && archTokens.some((t) => n.includes(t));
     });
-    const order = process.env.APPIMAGE ? ['.appimage', '.tar.gz', '.deb'] : ['.appimage', '.deb', '.tar.gz'];
+    const order = process.env.APPIMAGE
+      ? ['.appimage', '.tar.gz', '.deb']
+      : resolveLinuxInstallDir()
+        ? ['.tar.gz', '.appimage', '.deb']
+        : ['.deb', '.appimage', '.tar.gz'];
     for (const ext of order) {
       const hit = matching.find((a) => a.name.toLowerCase().endsWith(ext));
       if (hit) return hit;
@@ -84,7 +151,10 @@ function selectAssetForPlatform(assets: GitHubAsset[]): GitHubAsset | null {
   }
 
   if (platform === 'win32') {
-    const archTokens = arch === 'arm64' ? ['windows-arm64', 'win-arm64', 'win32-arm64', 'arm64'] : ['windows-x64', 'win-x64', 'win32-x64', 'x64'];
+    const archTokens =
+      arch === 'arm64'
+        ? ['windows-arm64', 'win-arm64', 'win32-arm64', 'arm64']
+        : ['windows-x64', 'win-x64', 'win32-x64', 'x64'];
     const matching = usable.filter((a) => {
       const n = a.name.toLowerCase();
       return (n.includes('win') || n.endsWith('.exe')) && archTokens.some((t) => n.includes(t));
@@ -105,7 +175,8 @@ function selectAssetForPlatform(assets: GitHubAsset[]): GitHubAsset | null {
       const n = a.name.toLowerCase();
       return (n.includes('mac') || n.includes('darwin') || n.endsWith('.dmg')) && archTokens.some((t) => n.includes(t));
     });
-    for (const ext of ['.dmg', '.zip']) {
+    const order = resolveMacAppBundle() ? ['.zip', '.dmg'] : ['.dmg', '.zip'];
+    for (const ext of order) {
       const hit = matching.find((a) => a.name.toLowerCase().endsWith(ext));
       if (hit) return hit;
     }
@@ -114,8 +185,6 @@ function selectAssetForPlatform(assets: GitHubAsset[]): GitHubAsset | null {
 
   return null;
 }
-
-
 
 async function resolveExpectedSha256(asset: GitHubAsset, allAssets: GitHubAsset[]): Promise<string | null> {
   if (typeof asset.digest === 'string') {
@@ -174,6 +243,7 @@ function digestsEqual(aHex: string, bHex: string): boolean {
 
 export class DesktopUpdater {
   private state: UpdateState;
+  private onChange?: (state: UpdateState) => void;
   private initialTimer: NodeJS.Timeout | null = null;
   private timer: NodeJS.Timeout | null = null;
   private checkInFlight: Promise<UpdateState> | null = null;
@@ -181,18 +251,24 @@ export class DesktopUpdater {
   private pendingAsset: { asset: GitHubAsset; sha256: string; version: string } | null = null;
   private stagedFile: { filePath: string; sha256: string; version: string } | null = null;
 
-  constructor() {
+  constructor(onChange?: (state: UpdateState) => void) {
+    this.onChange = onChange;
     const savedAuto = getPref<boolean>(PREF_AUTO_DOWNLOAD);
     this.state = {
       managed: !isExternallyManaged(),
       currentVersion: app.getVersion(),
       status: 'idle',
       autoDownload: typeof savedAuto === 'boolean' ? savedAuto : true,
+      installMode: detectDesktopInstallMode(),
     };
   }
 
+  private emit(): void {
+    this.onChange?.(this.getState());
+  }
+
   start(): void {
-    if (!this.state.managed || this.timer || this.initialTimer) return;
+    if (!this.state.managed || !app.isPackaged || this.timer || this.initialTimer) return;
     this.initialTimer = setTimeout(() => {
       this.initialTimer = null;
       void this.checkForUpdates();
@@ -223,7 +299,18 @@ export class DesktopUpdater {
     const next = Boolean(enabled);
     this.state.autoDownload = next;
     setPref(PREF_AUTO_DOWNLOAD, next);
+    this.emit();
     if (next && this.state.status === 'available' && this.pendingAsset && !this.downloadInFlight) {
+      await this.downloadPendingAsset();
+    }
+    return this.getState();
+  }
+
+  async downloadUpdate(): Promise<UpdateState> {
+    if (!this.pendingAsset) {
+      await this.checkForUpdates();
+    }
+    if (this.pendingAsset && this.state.status !== 'staged') {
       await this.downloadPendingAsset();
     }
     return this.getState();
@@ -233,6 +320,7 @@ export class DesktopUpdater {
     if (!this.state.managed) {
       this.state.status = 'up-to-date';
       this.state.lastChecked = new Date().toISOString();
+      this.emit();
       return this.getState();
     }
     if (this.checkInFlight) {
@@ -247,6 +335,8 @@ export class DesktopUpdater {
   private async runCheck(): Promise<UpdateState> {
     this.state.status = 'checking';
     this.state.error = undefined;
+    this.state.downloadProgress = undefined;
+    this.emit();
 
     try {
       const res = await fetch(RELEASES_LATEST_URL, {
@@ -260,6 +350,7 @@ export class DesktopUpdater {
       if (res.status === 404) {
         this.state.status = 'up-to-date';
         this.state.availableVersion = undefined;
+        this.emit();
         return this.getState();
       }
       if (!res.ok) {
@@ -269,6 +360,7 @@ export class DesktopUpdater {
       const release = (await res.json()) as GitHubRelease;
       if (release.draft || release.prerelease || !release.tag_name) {
         this.state.status = 'up-to-date';
+        this.emit();
         return this.getState();
       }
 
@@ -277,15 +369,18 @@ export class DesktopUpdater {
         this.state.status = 'up-to-date';
         this.state.availableVersion = undefined;
         this.pendingAsset = null;
+        this.emit();
         return this.getState();
       }
 
       const assets = Array.isArray(release.assets) ? release.assets : [];
       const asset = selectAssetForPlatform(assets);
+      this.state.releaseUrl = typeof release.html_url === 'string' ? release.html_url : undefined;
       if (!asset || !isAllowedDownloadUrl(asset.browser_download_url)) {
         this.state.status = 'error';
         this.state.availableVersion = latestVersion;
         this.state.error = `No compatible release asset for ${process.platform}-${process.arch}.`;
+        this.emit();
         return this.getState();
       }
 
@@ -295,28 +390,33 @@ export class DesktopUpdater {
         this.state.availableVersion = latestVersion;
         this.state.error = 'Update rejected: missing SHA-256 checksum in release metadata.';
         this.pendingAsset = null;
+        this.emit();
         return this.getState();
       }
 
       this.state.availableVersion = latestVersion;
+      this.state.downloadUrl = asset.browser_download_url;
       this.state.releaseNotes = typeof release.body === 'string' ? release.body.slice(0, 8000) : undefined;
+      this.state.installMode = detectDesktopInstallMode();
       this.pendingAsset = { asset, sha256: expectedSha256, version: latestVersion };
 
       // Reuse already staged verified file if matching version & checksum.
-      if (
-        this.stagedFile &&
-        this.stagedFile.version === latestVersion &&
-        fs.existsSync(this.stagedFile.filePath)
-      ) {
-        const currentHash = await hashFileSha256(this.stagedFile.filePath);
+      const safeFileName = path.basename(asset.name).replace(/[^a-zA-Z0-9._-]/g, '_');
+      const existingPath = this.stagedFile?.filePath ?? path.join(updatesDir(), safeFileName);
+      if (fs.existsSync(existingPath)) {
+        const currentHash = await hashFileSha256(existingPath);
         if (digestsEqual(currentHash, expectedSha256)) {
+          this.stagedFile = { filePath: existingPath, sha256: expectedSha256, version: latestVersion };
           this.state.status = 'staged';
+          this.state.downloadProgress = 100;
+          this.emit();
           return this.getState();
         }
         this.stagedFile = null;
       }
 
       this.state.status = 'available';
+      this.emit();
       if (this.state.autoDownload) {
         await this.downloadPendingAsset();
       }
@@ -325,6 +425,7 @@ export class DesktopUpdater {
       this.state.status = 'error';
       this.state.lastChecked = new Date().toISOString();
       this.state.error = err instanceof Error ? err.message : 'Unable to check for updates.';
+      this.emit();
       return this.getState();
     }
   }
@@ -342,7 +443,9 @@ export class DesktopUpdater {
     const partPath = path.join(dir, `.${safeFileName}.${process.pid}.part`);
 
     this.state.status = 'downloading';
+    this.state.downloadProgress = 0;
     this.state.error = undefined;
+    this.emit();
 
     this.downloadInFlight = (async () => {
       try {
@@ -357,6 +460,10 @@ export class DesktopUpdater {
           throw new Error(`Failed to download update asset (HTTP ${res.status}).`);
         }
 
+        const totalBytes = Number(res.headers.get('content-length') || asset.size || 0);
+        let receivedBytes = 0;
+        let lastEmittedPct = 0;
+
         const hasher = crypto.createHash('sha256');
         const out = fs.createWriteStream(partPath, { mode: 0o600 });
         const bodyStream = Readable.fromWeb(res.body as unknown as import('node:stream/web').ReadableStream);
@@ -364,6 +471,15 @@ export class DesktopUpdater {
         await new Promise<void>((resolve, reject) => {
           bodyStream.on('data', (chunk: Buffer) => {
             hasher.update(chunk);
+            receivedBytes += chunk.length;
+            if (totalBytes > 0) {
+              const pct = Math.min(99, Math.floor((receivedBytes * 100) / totalBytes));
+              if (pct >= lastEmittedPct + 2) {
+                lastEmittedPct = pct;
+                this.state.downloadProgress = pct;
+                this.emit();
+              }
+            }
           });
           bodyStream.on('error', reject);
           out.on('error', reject);
@@ -388,6 +504,8 @@ export class DesktopUpdater {
 
         this.stagedFile = { filePath: finalPath, sha256, version };
         this.state.status = 'staged';
+        this.state.downloadProgress = 100;
+        this.emit();
       } catch (err) {
         try {
           if (fs.existsSync(partPath)) fs.unlinkSync(partPath);
@@ -395,7 +513,9 @@ export class DesktopUpdater {
           // ignore
         }
         this.state.status = 'error';
+        this.state.downloadProgress = undefined;
         this.state.error = err instanceof Error ? err.message : 'Failed to download update.';
+        this.emit();
       } finally {
         this.downloadInFlight = null;
       }
@@ -420,10 +540,14 @@ export class DesktopUpdater {
       this.stagedFile = null;
       this.state.status = 'error';
       this.state.error = 'Staged update failed integrity re-verification and was removed.';
+      this.emit();
       throw new Error(this.state.error);
     }
 
-    if (process.platform === 'linux' && process.env.APPIMAGE && filePath.toLowerCase().endsWith('.appimage')) {
+    const lower = filePath.toLowerCase();
+
+    // Linux AppImage in-place replacement
+    if (process.platform === 'linux' && process.env.APPIMAGE && lower.endsWith('.appimage')) {
       const targetAppImage = process.env.APPIMAGE;
       try {
         fs.accessSync(path.dirname(targetAppImage), fs.constants.W_OK);
@@ -443,7 +567,72 @@ export class DesktopUpdater {
       return;
     }
 
-    if (process.platform === 'win32' && filePath.toLowerCase().endsWith('.exe')) {
+    // Linux writable tarball directory in-place upgrade (e.g. ~/.local/opt/openpak-community-*)
+    if (process.platform === 'linux' && lower.endsWith('.tar.gz')) {
+      const installDir = resolveLinuxInstallDir();
+      if (installDir) {
+        const extractBase = path.join(updatesDir(), `extract-${process.pid}`);
+        fs.rmSync(extractBase, { recursive: true, force: true });
+        fs.mkdirSync(extractBase, { recursive: true, mode: 0o700 });
+        execFileSync('tar', ['-xzf', filePath, '-C', extractBase]);
+        const entries = fs.readdirSync(extractBase, { withFileTypes: true });
+        const innerDir =
+          entries.length === 1 && entries[0].isDirectory()
+            ? path.join(extractBase, entries[0].name)
+            : extractBase;
+        const binName = path.basename(process.execPath);
+        if (!fs.existsSync(path.join(innerDir, binName))) {
+          fs.rmSync(extractBase, { recursive: true, force: true });
+          throw new Error('Extracted update archive is missing the application binary.');
+        }
+        const script = [
+          'i=0; while kill -0 "$1" 2>/dev/null && [ "$i" -lt 60 ]; do sleep 0.25; i=$((i+1)); done',
+          'cp -a "$2"/. "$3"/',
+          'rm -rf "$4"',
+          'nohup "$5" >/dev/null 2>&1 &',
+        ].join('; ');
+        const helper = spawn('/bin/sh', ['-c', script, 'openpak-updater', String(process.pid), innerDir, installDir, extractBase, process.execPath], {
+          detached: true,
+          stdio: 'ignore',
+        });
+        helper.unref();
+        app.quit();
+        return;
+      }
+    }
+
+    // macOS writable .app bundle in-place replacement via .zip
+    if (process.platform === 'darwin' && lower.endsWith('.zip')) {
+      const currentApp = resolveMacAppBundle();
+      if (currentApp) {
+        const extractBase = path.join(updatesDir(), `extract-${process.pid}`);
+        fs.rmSync(extractBase, { recursive: true, force: true });
+        fs.mkdirSync(extractBase, { recursive: true, mode: 0o700 });
+        execFileSync('/usr/bin/ditto', ['-xk', filePath, extractBase]);
+        const appEntry = fs.readdirSync(extractBase).find((name) => name.endsWith('.app'));
+        if (!appEntry) {
+          fs.rmSync(extractBase, { recursive: true, force: true });
+          throw new Error('Extracted macOS update archive is missing the .app bundle.');
+        }
+        const newApp = path.join(extractBase, appEntry);
+        const backupApp = `${currentApp}.prev-${process.pid}`;
+        const script = [
+          'i=0; while kill -0 "$1" 2>/dev/null && [ "$i" -lt 60 ]; do sleep 0.25; i=$((i+1)); done',
+          'mv "$3" "$4" && mv "$2" "$3" && rm -rf "$4" "$5"',
+          '/usr/bin/open -a "$3"',
+        ].join('; ');
+        const helper = spawn('/bin/sh', ['-c', script, 'openpak-updater', String(process.pid), newApp, currentApp, backupApp, extractBase], {
+          detached: true,
+          stdio: 'ignore',
+        });
+        helper.unref();
+        app.quit();
+        return;
+      }
+    }
+
+    // Windows NSIS installer
+    if (process.platform === 'win32' && lower.endsWith('.exe')) {
       const child = spawn(filePath, [], { detached: true, stdio: 'ignore' });
       child.unref();
       app.quit();

@@ -442,11 +442,12 @@ describe('Rewards Shop categories drill-down', () => {
       }
     }
     snap.subcat_art = {
+      'game-stumble-guys-emote': '/static/rewards/subcats/game-stumble-guys-emote.webp',
       'game-dst-victorian': '/static/rewards/subcats/game-dst-victorian.webp',
     };
     const grid = await openShopTab(snap);
 
-    // Stumble Guys uses bundled custom banners for Emotes & Skins
+    // Stumble Guys uses server-provided custom banner for Emotes without hardcoded client slugs
     fireEvent.click(within(grid).getByRole('button', { name: /Stumble Guys/i }));
     const sgSubs = await screen.findByLabelText('Stumble Guys subcategories');
     const emotesBtn = within(sgSubs).getByRole('button', { name: /Emotes/i });

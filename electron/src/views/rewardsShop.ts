@@ -51,66 +51,6 @@ const SLOT_CATEGORY_LABELS: Record<string, string> = {
   outfit: 'Outfits',
 };
 
-const BUNDLED_SUBCAT_ART_SLUGS = new Set<string>([
-  'badge-limited',
-  'badge-standard',
-  'game-among-us-hat',
-  'game-among-us-nameplate',
-  'game-among-us-pet',
-  'game-among-us-skin',
-  'game-among-us-visor',
-  'game-astroneer-bundle',
-  'game-astroneer-emote',
-  'game-astroneer-hat',
-  'game-astroneer-mask',
-  'game-astroneer-palette',
-  'game-astroneer-photo-filter',
-  'game-astroneer-suit',
-  'game-astroneer-visor',
-  'game-fall-guys-colour',
-  'game-fall-guys-faceplate',
-  'game-fall-guys-lower',
-  'game-fall-guys-pattern',
-  'game-hello-kitty-island-adventure-decor',
-  'game-hello-kitty-island-adventure-furniture',
-  'game-hello-kitty-island-adventure-outfit',
-  'game-splatoon-2-clothes',
-  'game-splatoon-2-head',
-  'game-splatoon-2-shoes',
-  'game-splatoon-3-clothes',
-  'game-splatoon-3-head',
-  'game-splatoon-3-shoes',
-  'game-stumble-guys-animation',
-  'game-stumble-guys-emote',
-  'game-stumble-guys-footsteps',
-  'game-stumble-guys-skin',
-  'game-super-animal-royale-beard',
-  'game-super-animal-royale-clothes',
-  'game-super-animal-royale-death-explosion',
-  'game-super-animal-royale-emote',
-  'game-super-animal-royale-hat',
-  'game-super-animal-royale-neck',
-  'game-super-animal-royale-umbrella',
-  'profile-icon-3ds-era-illusion-pack',
-  'profile-icon-arcade-pack',
-  'profile-icon-classics',
-  'profile-icon-critters-2-pack',
-  'profile-icon-ds-era-sketchbook-pack',
-  'profile-icon-ps3-era-noir-pack',
-  'profile-icon-ps4-era-broadcast-pack',
-  'profile-icon-ps5-era-science-lab-pack',
-  'profile-icon-snacks-pack',
-  'profile-icon-switch-era-party-pack',
-  'profile-icon-wii-era-sports-pack',
-  'profile-icon-wii-u-era-sky-pack',
-  'profile-icon-xbox-360-era-band-pack',
-  'profile-icon-xbox-era-night-ops-pack',
-  'theme-console-eras',
-  'theme-game-palettes',
-  'theme-moods',
-  'theme-palettes',
-]);
-
 export function shopSubcatArtSlug(kind: string, gameId: string | undefined, subKey: string): string {
   const sub = slugifyPack(subKey);
   if (!sub) return '';
@@ -122,6 +62,11 @@ export function shopSubcatArtSlug(kind: string, gameId: string | undefined, subK
   return k ? `${k}-${sub}` : '';
 }
 
+/**
+ * Resolve a custom subcategory banner solely from the server-supplied `subcat_art` map
+ * so banners, games, items, and missions can be added or changed server-side without an
+ * app release. Returns null to fall back to live item preview images.
+ */
 function resolveSubcatBannerPath(
   kind: string,
   gameId: string | undefined,
@@ -129,10 +74,8 @@ function resolveSubcatBannerPath(
   subcatArt?: Record<string, string>,
 ): string | null {
   const slug = shopSubcatArtSlug(kind, gameId, subKey);
-  if (!slug) return null;
-  if (subcatArt && subcatArt[slug]) return subcatArt[slug];
-  if (BUNDLED_SUBCAT_ART_SLUGS.has(slug)) return `/static/rewards/subcats/${slug}.webp`;
-  return null;
+  if (!slug || !subcatArt) return null;
+  return subcatArt[slug] || null;
 }
 
 const DST_SURVIVOR_PREFIXES = [

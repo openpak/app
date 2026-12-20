@@ -54,7 +54,13 @@ npm run pack:win       # Windows packages
 npm run pack:mac       # macOS packages
 ```
 
-The desktop shell enforces `contextIsolation: true`, `nodeIntegration: false`, `sandbox: true`, `webviewTag: false`, strict CSP headers, encrypted token persistence via Electron `safeStorage`, single-instance window focus, a system tray with unread indicator and voice shortcuts (with graceful fallback on trayless Linux desktops), optional Push-to-Talk (`F6`–`F9`), and SHA-256 verified GitHub Releases updates. Install `org.openpak.community.desktop` in `~/.local/share/applications/` for Linux desktop integration.
+The desktop shell enforces `contextIsolation: true`, `nodeIntegration: false`, `sandbox: true`, `webviewTag: false`, strict CSP headers, encrypted token persistence via Electron `safeStorage`, single-instance window focus, a system tray with unread indicator and voice shortcuts (with graceful fallback on trayless Linux desktops), optional Push-to-Talk (`F6`–`F9`), and cross-platform update detection + SHA-256 verified auto-updates:
+
+- **Desktop (Linux / macOS / Windows):** `electron/updater.ts` checks GitHub Releases on startup and hourly, streams SHA-256 verified downloads with live progress pushed to the renderer (`openpak:updater:state`), and performs in-place self-replacement + restart for Linux AppImages, user-writable Linux `.tar.gz` installs, and writable macOS `.app` bundles (via `.zip`), falling back to launching the verified installer on Windows (`.exe`), system Linux `.deb`, and read-only macOS `.dmg`.
+- **Android (`AppUpdaterPlugin.java`):** native Capacitor plugin reads `Build.SUPPORTED_ABIS` to select the matching APK, downloads and SHA-256 verifies it in `cacheDir/updates/`, and launches the Android package installer via `FileProvider` for in-place upgrades (guiding the user to allow unknown sources if needed).
+- **iOS & Web:** iOS detects newer releases and hands off the `.ipa` download for AltStore/SideStore/Sideloadly; Web detects freshly deployed `./index.html` module bundles (plus GitHub Releases) and offers a one-click cache-clearing reload.
+- **In-app UI:** `AppShell.tsx` shows a dismissible update banner across all platforms and `PreferencesModal.tsx` displays live status, progress, release notes, and auto-download controls.
+- **Server-driven Rewards Shop:** missions, shop items, packs, and `subcat_art` banners all come dynamically from `GET /api/v1/me/rewards` (`rewardsShop.ts` holds no hardcoded subcategory art list). Install `org.openpak.community.desktop` in `~/.local/share/applications/` for Linux desktop integration.
 
 ## Community renderer preview (Sharkord plugin)
 
