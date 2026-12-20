@@ -21,7 +21,7 @@ describe('Sidebar collapsing, non-duplicate pickers, and removal flows', () => {
       { region: 'Games', label: 'Games', sampleItem: 'Mario Kart 8 Deluxe' },
       { region: 'Platforms', label: 'Platforms', sampleItem: 'Nintendo Switch' },
       { region: 'Voice channels', label: 'Voice channels', sampleItem: 'Voice lobby' },
-      { region: 'Troubleshooting', label: 'Troubleshooting', sampleItem: 'help' },
+      { region: 'Troubleshooting', label: 'Troubleshooting', sampleItem: 'Help forum' },
       { region: 'Development', label: 'Development', sampleItem: 'development' },
       { region: 'Staff', label: 'Staff', sampleItem: 'Tickets' },
     ];
@@ -263,10 +263,13 @@ describe('Sidebar collapsing, non-duplicate pickers, and removal flows', () => {
     const nav = await screen.findByRole('complementary', { name: 'Primary navigation' });
     await within(nav).findByText('general');
 
-    const dmBtn = within(nav).getByText('DMs').closest('button')!;
+    const rail = screen.getByRole('navigation', { name: 'Servers' });
+    const dmBtn = within(rail).getByRole('button', { name: 'DMs' });
     expect(dmBtn).toHaveClass('is-unread');
     const dmBadge = within(dmBtn).getByText('99+');
-    expect(dmBadge).toHaveClass('app-nav-badge', 'is-unread');
+    expect(dmBadge).toHaveClass('m-rail-badge');
+    // DMs is no longer duplicated inside the Main sidebar list
+    expect(within(nav).queryByText('DMs')).toBeNull();
 
     const communityRegion = within(nav).getByRole('region', { name: 'Community channels' });
     const generalBtn = within(communityRegion).getByText('general').closest('button')!;
@@ -351,6 +354,45 @@ describe('Sidebar collapsing, non-duplicate pickers, and removal flows', () => {
     collapseAndAssert('Community channels', 'Community', '4');
     collapseAndAssert('Games', 'Games', '3');
     collapseAndAssert('Platforms', 'Platforms', '7');
-    collapseAndAssert('Main navigation', 'Main', '5');
+    collapseAndAssert('Main navigation', 'Main', '2');
+  });
+
+  it('pins games/platforms to the rail without duplication, browses community channels, and opens Help forum', async () => {
+    const demo = new DemoOpenPakClient();
+    render(<App clientOverride={demo} />);
+
+    const nav = await screen.findByRole('complementary', { name: 'Primary navigation' });
+    const rail = screen.getByRole('navigation', { name: 'Servers' });
+    const gamesRegion = within(nav).getByRole('region', { name: 'Games' });
+    const communityRegion = within(nav).getByRole('region', { name: 'Community channels' });
+
+    await within(gamesRegion).findByText('Mario Kart 8 Deluxe');
+    expect(within(rail).queryByRole('button', { name: 'Mario Kart 8 Deluxe' })).toBeNull();
+
+    // Pin Mario Kart 8 Deluxe to the rail -> appears in rail and disappears from Games list
+    fireEvent.click(within(gamesRegion).getByRole('button', { name: 'Pin Mario Kart 8 Deluxe to rail' }));
+    await waitFor(() => {
+      expect(within(rail).getByRole('button', { name: 'Mario Kart 8 Deluxe' })).toBeInTheDocument();
+      expect(within(gamesRegion).queryByText('Mario Kart 8 Deluxe')).toBeNull();
+    });
+
+    // Community shows only the always-on global channel by default, not espanol
+    expect(within(communityRegion).getByText('general')).toBeInTheDocument();
+    expect(within(communityRegion).queryByText('espanol')).toBeNull();
+
+    // Browse community channels and add #espanol
+    fireEvent.click(within(communityRegion).getByRole('button', { name: 'Browse community channels' }));
+    const chDialog = await screen.findByRole('dialog', { name: 'Browse community channels' });
+    fireEvent.click(within(chDialog).getAllByRole('button', { name: /^Add$/i })[0]);
+    fireEvent.click(within(chDialog).getByRole('button', { name: 'Close' }));
+    await waitFor(() => {
+      expect(within(communityRegion).getByText('espanol')).toBeInTheDocument();
+    });
+
+    // Troubleshooting has a single unified Help forum item
+    const troubleRegion = within(nav).getByRole('region', { name: 'Troubleshooting' });
+    const helpBtn = within(troubleRegion).getByRole('button', { name: /Help forum/i });
+    fireEvent.click(helpBtn);
+    await screen.findByRole('region', { name: 'Help forum' });
   });
 });

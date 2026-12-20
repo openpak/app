@@ -26,6 +26,7 @@ import { GuidesView } from './views/GuidesView';
 import { SuggestionsForumView } from './views/SuggestionsForumView';
 import { SavesView } from './views/SavesView';
 import { RewardsView } from './views/RewardsView';
+import { isHelpChannel } from './utils/channels';
 import type { OpenPakClient } from './api/client';
 
 function ActiveView() {
@@ -63,7 +64,10 @@ function ActiveView() {
     case 'voice':
       return <VoiceView />;
     case 'channel':
-      if (route.channel === 'suggestions') return <SuggestionsForumView />;
+      if (route.channel === 'suggestions') return <SuggestionsForumView key="suggestions" mode="suggestions" />;
+      if (isHelpChannel(route.channel)) {
+        return <SuggestionsForumView key="help-forum" mode="help" initialChannel={route.channel} />;
+      }
       if (route.channel === 'bugs') return <SupportTicketsView mode="bugs" />;
       return <ChannelView key={route.channel} channelName={route.channel} highlightPostId={route.postId} />;
     case 'game':

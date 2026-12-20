@@ -10,8 +10,10 @@ import {
   FileWarning,
   Gamepad2,
   Gift,
+  Globe,
   Hash,
   Headphones,
+  HelpCircle,
   LifeBuoy,
   Lightbulb,
   Lock,
@@ -55,6 +57,7 @@ import {
   formatMentionTargetLabel,
   resolveMentionDestination,
 } from '../utils/mentions';
+import { isHelpChannel, resolveGlobalChannelName } from '../utils/channels';
 
 export function AppShell({ children }: { children: ReactNode }) {
   const {
@@ -166,8 +169,23 @@ export function AppShell({ children }: { children: ReactNode }) {
             desc: ch?.description,
           };
         }
+        if (isHelpChannel(route.channel, ch?.category)) {
+          return {
+            icon: <HelpCircle size={15} />,
+            title: 'Help forum',
+            desc: 'Troubleshooting questions, setup help & community answers',
+          };
+        }
+        const globalName = resolveGlobalChannelName(channels);
+        const isGlobal = Boolean(globalName && route.channel.toLowerCase() === globalName.toLowerCase());
         return {
-          icon: ch?.private && route.channel !== 'development' ? <Lock size={14} /> : <Hash size={15} />,
+          icon: isGlobal ? (
+            <Globe size={15} />
+          ) : ch?.private && route.channel !== 'development' ? (
+            <Lock size={14} />
+          ) : (
+            <Hash size={15} />
+          ),
           title: plat ? plat.name : route.channel,
           desc: ch?.description,
         };

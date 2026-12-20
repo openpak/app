@@ -17,20 +17,22 @@ import {
   Eye,
   Gamepad2,
   Gift,
+  Globe,
   Hash,
   Headphones,
   HeadphoneOff,
+  HelpCircle,
   LifeBuoy,
   Lightbulb,
   Link2,
   Lock,
   LogOut,
-  MessageSquare,
   Mic,
   MicOff,
   Palette,
   PanelLeftClose,
   PhoneOff,
+  Pin,
   PlayCircle,
   Plus,
   Radar,
@@ -49,6 +51,7 @@ import type { PresenceMode } from '../api/types';
 import { platformBridge } from '../platform/bridge';
 import { GameArt, PLATFORM_CATALOGUE, UserAvatar } from './BrandIcons';
 import { useContextMenu, type ContextMenuItem } from './ContextMenu';
+import { isCommunityChannel, isHelpChannel, resolveGlobalChannelName } from '../utils/channels';
 
 const PRESENCE_OPTIONS: Array<{ mode: PresenceMode; label: string; dotClass: string }> = [
   { mode: 'online', label: 'Online', dotClass: 'is-online' },
@@ -95,7 +98,6 @@ export function Sidebar() {
     incomingRequests,
     invitations,
     rewardsReadyCount,
-    dmUnreadTotal,
     activeRoomCount,
     isStaff,
     equippedTheme,
@@ -119,6 +121,9 @@ export function Sidebar() {
     markAllRead,
     toggleSubscribedGame,
     toggleSubscribedPlatform,
+    togglePinnedRailGame,
+    togglePinnedRailPlatform,
+    toggleSubscribedChannel,
     signOut,
   } = useApp();
   const voice = useVoice();
@@ -159,66 +164,85 @@ export function Sidebar() {
     [channels],
   );
 
-  const mainUnreadTotal = dmUnreadTotal + updatesUnreadCount;
+  const mainUnreadTotal = updatesUnreadCount;
+
+  const globalChannelName = useMemo(() => resolveGlobalChannelName(channels), [channels]);
 
   const communityChannels = useMemo(() => {
-    const excluded = new Set([
-      'updates',
-      'development',
-      'staff',
-      'mario-kart',
-      'splatoon',
-      'minecraft',
-      'openmaker',
-      'bugs',
-      'suggestions',
-    ]);
-    return channels
-      .filter(
-        (c) =>
-          c.category === 'community' &&
-          !c.private &&
-          !excluded.has(c.name.toLowerCase()),
-      )
+    const allCommunity = channels.filter(isCommunityChannel);
+    const subscribedSet = new Set(
+      (prefs.subscribedChannels ?? []).map((s) => s.trim().toLowerCase()),
+    );
+    return allCommunity
+      .filter((c) => {
+        const lower = c.name.toLowerCase();
+        if (globalChannelName && lower === globalChannelName.toLowerCase()) return true;
+        return subscribedSet.has(lower);
+      })
       .sort((a, b) => {
-        if (a.name === 'english') return -1;
-        if (b.name === 'english') return 1;
+        if (globalChannelName && a.name.toLowerCase() === globalChannelName.toLowerCase()) return -1;
+        if (globalChannelName && b.name.toLowerCase() === globalChannelName.toLowerCase()) return 1;
         return a.name.localeCompare(b.name);
       });
-  }, [channels]);
+  }, [channels, globalChannelName, prefs.subscribedChannels]);
+
+  const pinnedRailGameSet = useMemo(
+    () => new Set(prefs.pinnedRailGames ?? []),
+    [prefs.pinnedRailGames],
+  );
+  const pinnedRailPlatformSet = useMemo(
+    () =>
+      new Set(
+        (prefs.pinnedRailPlatforms ?? []).map((raw) =>
+          raw === 'wiiu' ? 'wii-u' : raw === 'xbox360' ? 'xbox-360' : raw,
+        ),
+      ),
+    [prefs.pinnedRailPlatforms],
+  );
 
   const subscribedGamesList = useMemo(() => {
     const byId = new Map(catalogue.filter((g) => Boolean(g.verse_url)).map((g) => [g.id, g]));
     return prefs.subscribedGames
+      .filter((id) => !pinnedRailGameSet.has(id))
       .map((id) => byId.get(id))
       .filter((g): g is NonNullable<typeof g> => Boolean(g));
-  }, [catalogue, prefs.subscribedGames]);
+  }, [catalogue, pinnedRailGameSet, prefs.subscribedGames]);
+
+  const pinnedGamesCount = useMemo(
+    () => prefs.subscribedGames.filter((id) => pinnedRailGameSet.has(id)).length,
+    [pinnedRailGameSet, prefs.subscribedGames],
+  );
 
   const subscribedPlatformsList = useMemo(() => {
     const bySlug = new Map(PLATFORM_CATALOGUE.map((p) => [p.slug, p]));
     const chByName = new Map(channels.map((c) => [c.name, c]));
     return prefs.subscribedPlatforms
       .map((raw) => (raw === 'wiiu' ? 'wii-u' : raw === 'xbox360' ? 'xbox-360' : raw))
-      .filter((slug, idx, arr) => arr.indexOf(slug) === idx && (chByName.size === 0 || chByName.has(slug)))
+      .filter(
+        (slug, idx, arr) =>
+          arr.indexOf(slug) === idx &&
+          !pinnedRailPlatformSet.has(slug) &&
+          (chByName.size === 0 || chByName.has(slug)),
+      )
       .map((slug) => ({
         slug,
         info: bySlug.get(slug),
         channel: chByName.get(slug),
       }));
-  }, [channels, prefs.subscribedPlatforms]);
+  }, [channels, pinnedRailPlatformSet, prefs.subscribedPlatforms]);
+
+  const pinnedPlatformsCount = useMemo(
+    () =>
+      prefs.subscribedPlatforms
+        .map((raw) => (raw === 'wiiu' ? 'wii-u' : raw === 'xbox360' ? 'xbox-360' : raw))
+        .filter((slug, idx, arr) => arr.indexOf(slug) === idx && pinnedRailPlatformSet.has(slug)).length,
+    [pinnedRailPlatformSet, prefs.subscribedPlatforms],
+  );
 
   const troubleshootingChannels = useMemo(
     () =>
       channels
-        .filter((c) => {
-          const lower = c.name.toLowerCase();
-          if (lower === 'bugs' || lower === 'suggestions' || lower === 'development') return false;
-          return (
-            c.category === 'troubleshooting' ||
-            c.category === 'support' ||
-            ['help', 'ayuda', 'ajuda', 'aide', 'hilfe', 'aiuto', 'ヘルプ', '도움말', 'pomoc', 'hulp'].includes(lower)
-          );
-        })
+        .filter((c) => isHelpChannel(c.name, c.category))
         .sort((a, b) => {
           if (a.name.toLowerCase() === 'help') return -1;
           if (b.name.toLowerCase() === 'help') return 1;
@@ -356,7 +380,7 @@ export function Sidebar() {
   const openChannelMenu = (
     e: React.MouseEvent,
     ch: { name: string; unread?: boolean; unread_count?: number; muted?: boolean; manage?: boolean },
-    opts?: { platformSlug?: string },
+    opts?: { platformSlug?: string; removableCommunitySlug?: string },
   ) => {
     const unread = unreadCountOf(ch) > 0;
     const items: ContextMenuItem[] = [
@@ -427,11 +451,30 @@ export function Sidebar() {
       items.push(
         { kind: 'separator' },
         {
+          id: 'ch-pin-platform',
+          label: 'Pin to rail',
+          icon: <Pin size={14} />,
+          onSelect: () => togglePinnedRailPlatform(slug),
+        },
+        {
           id: 'ch-remove-platform',
           label: 'Remove from sidebar',
           icon: <X size={14} />,
           danger: true,
           onSelect: () => toggleSubscribedPlatform(slug),
+        },
+      );
+    }
+    if (opts?.removableCommunitySlug) {
+      const slug = opts.removableCommunitySlug;
+      items.push(
+        { kind: 'separator' },
+        {
+          id: 'ch-remove-community',
+          label: 'Remove from sidebar',
+          icon: <X size={14} />,
+          danger: true,
+          onSelect: () => toggleSubscribedChannel(slug),
         },
       );
     }
@@ -445,6 +488,12 @@ export function Sidebar() {
         label: `Open ${g.name}`,
         icon: <Gamepad2 size={14} />,
         onSelect: () => setRoute({ kind: 'game', gameId: g.id }),
+      },
+      {
+        id: 'game-pin-rail',
+        label: 'Pin to rail',
+        icon: <Pin size={14} />,
+        onSelect: () => togglePinnedRailGame(g.id),
       },
     ];
     if (unread) {
@@ -489,7 +538,14 @@ export function Sidebar() {
         onSelect: () => toggleSection(key),
       },
     ];
-    if (key === 'games') {
+    if (key === 'community') {
+      items.push({
+        id: 'sec-add-channels',
+        label: 'Browse channels…',
+        icon: <Plus size={14} />,
+        onSelect: () => setCataloguePickerMode('channels'),
+      });
+    } else if (key === 'games') {
       items.push({
         id: 'sec-add-games',
         label: 'Add games…',
@@ -662,20 +718,6 @@ export function Sidebar() {
 
               <button
                 type="button"
-                className={`app-nav-item${route.kind === 'dms' ? ' is-active' : ''}${dmUnreadTotal > 0 ? ' is-unread' : ''}`}
-                onClick={() => setRoute({ kind: 'dms' })}
-                onContextMenu={(e) => openNavItemMenu(e, t('nav.dms'), () => setRoute({ kind: 'dms' }), true)}
-                title={t('nav.dms')}
-              >
-                <span className="app-nav-item-icon"><MessageSquare size={15} /></span>
-                <span className="app-nav-item-label">{t('nav.dms')}</span>
-                {dmUnreadTotal > 0 && (
-                  <span className="app-nav-badge is-unread">{formatUnreadBadge(dmUnreadTotal)}</span>
-                )}
-              </button>
-
-              <button
-                type="button"
                 className={`app-nav-item${route.kind === 'rules' ? ' is-active' : ''}`}
                 onClick={() => setRoute({ kind: 'rules' })}
                 onContextMenu={(e) => openNavItemMenu(e, t('nav.rules'), () => setRoute({ kind: 'rules' }))}
@@ -805,29 +847,53 @@ export function Sidebar() {
                 {formatUnreadBadge(communityUnreadTotal)}
               </span>
             )}
+            <button
+              type="button"
+              className="app-nav-section-add"
+              onClick={() => setCataloguePickerMode('channels')}
+              title="Browse community channels"
+              aria-label="Browse community channels"
+            >
+              <Plus size={13} />
+            </button>
           </div>
           {(!isSectionCollapsed('community') || collapsed) &&
             communityChannels.map((ch) => {
               const active = route.kind === 'channel' && route.channel === ch.name;
               const unreadCount = unreadCountOf(ch);
               const unread = unreadCount > 0;
+              const isGlobal = Boolean(globalChannelName && ch.name.toLowerCase() === globalChannelName.toLowerCase());
               return (
-                <button
-                  key={ch.name}
-                  type="button"
-                  className={`app-nav-item${active ? ' is-active' : ''}${unread ? ' is-unread' : ''}${ch.muted ? ' is-muted' : ''}`}
-                  onClick={() => setRoute({ kind: 'channel', channel: ch.name })}
-                  onContextMenu={(e) => openChannelMenu(e, ch)}
-                  title={`#${ch.name}`}
-                >
-                  <span className="app-nav-item-icon">
-                    {ch.private ? <Lock size={14} /> : <Hash size={15} />}
-                  </span>
-                  <span className="app-nav-item-label">{ch.name}</span>
-                  {unread && (
-                    <span className="app-nav-badge is-unread">{formatUnreadBadge(unreadCount)}</span>
+                <div key={ch.name} className={`app-nav-row${active ? ' is-active' : ''}`}>
+                  <button
+                    type="button"
+                    className={`app-nav-item${active ? ' is-active' : ''}${unread ? ' is-unread' : ''}${ch.muted ? ' is-muted' : ''}`}
+                    onClick={() => setRoute({ kind: 'channel', channel: ch.name })}
+                    onContextMenu={(e) =>
+                      openChannelMenu(e, ch, isGlobal ? undefined : { removableCommunitySlug: ch.name })
+                    }
+                    title={`#${ch.name}`}
+                  >
+                    <span className="app-nav-item-icon">
+                      {isGlobal ? <Globe size={15} /> : ch.private ? <Lock size={14} /> : <Hash size={15} />}
+                    </span>
+                    <span className="app-nav-item-label">{ch.name}</span>
+                    {unread && (
+                      <span className="app-nav-badge is-unread">{formatUnreadBadge(unreadCount)}</span>
+                    )}
+                  </button>
+                  {!collapsed && !isGlobal && (
+                    <button
+                      type="button"
+                      className="app-nav-remove"
+                      title={`Remove #${ch.name} from sidebar`}
+                      aria-label={`Remove #${ch.name} from sidebar`}
+                      onClick={() => toggleSubscribedChannel(ch.name)}
+                    >
+                      <X size={12} />
+                    </button>
                   )}
-                </button>
+                </div>
               );
             })}
         </section>
@@ -864,7 +930,9 @@ export function Sidebar() {
           </div>
           {(!isSectionCollapsed('games') || collapsed) &&
             (subscribedGamesList.length === 0 ? (
-              <div className="app-nav-empty">{t('sidebar.noGames')}</div>
+              <div className="app-nav-empty">
+                {pinnedGamesCount > 0 ? 'All followed games are pinned to the rail.' : t('sidebar.noGames')}
+              </div>
             ) : (
               subscribedGamesList.map((g) => {
                 const active = route.kind === 'game' && route.gameId === g.id;
@@ -888,15 +956,26 @@ export function Sidebar() {
                       )}
                     </button>
                     {!collapsed && (
-                      <button
-                        type="button"
-                        className="app-nav-remove"
-                        title={`Remove ${g.name} from sidebar`}
-                        aria-label={`Remove ${g.name} from sidebar`}
-                        onClick={() => toggleSubscribedGame(g.id)}
-                      >
-                        <X size={12} />
-                      </button>
+                      <>
+                        <button
+                          type="button"
+                          className="app-nav-pin"
+                          title={`Pin ${g.name} to rail`}
+                          aria-label={`Pin ${g.name} to rail`}
+                          onClick={() => togglePinnedRailGame(g.id)}
+                        >
+                          <Pin size={12} />
+                        </button>
+                        <button
+                          type="button"
+                          className="app-nav-remove"
+                          title={`Remove ${g.name} from sidebar`}
+                          aria-label={`Remove ${g.name} from sidebar`}
+                          onClick={() => toggleSubscribedGame(g.id)}
+                        >
+                          <X size={12} />
+                        </button>
+                      </>
                     )}
                   </div>
                 );
@@ -936,7 +1015,9 @@ export function Sidebar() {
           </div>
           {(!isSectionCollapsed('platforms') || collapsed) &&
             (subscribedPlatformsList.length === 0 ? (
-              <div className="app-nav-empty">{t('sidebar.noPlatforms')}</div>
+              <div className="app-nav-empty">
+                {pinnedPlatformsCount > 0 ? 'All followed platforms are pinned to the rail.' : t('sidebar.noPlatforms')}
+              </div>
             ) : (
               subscribedPlatformsList.map(({ slug, info, channel }) => {
                 const active = route.kind === 'channel' && route.channel === slug;
@@ -976,15 +1057,26 @@ export function Sidebar() {
                       )}
                     </button>
                     {!collapsed && (
-                      <button
-                        type="button"
-                        className="app-nav-remove"
-                        title={`Remove ${label} from sidebar`}
-                        aria-label={`Remove ${label} from sidebar`}
-                        onClick={() => toggleSubscribedPlatform(slug)}
-                      >
-                        <X size={12} />
-                      </button>
+                      <>
+                        <button
+                          type="button"
+                          className="app-nav-pin"
+                          title={`Pin ${label} to rail`}
+                          aria-label={`Pin ${label} to rail`}
+                          onClick={() => togglePinnedRailPlatform(slug)}
+                        >
+                          <Pin size={12} />
+                        </button>
+                        <button
+                          type="button"
+                          className="app-nav-remove"
+                          title={`Remove ${label} from sidebar`}
+                          aria-label={`Remove ${label} from sidebar`}
+                          onClick={() => toggleSubscribedPlatform(slug)}
+                        >
+                          <X size={12} />
+                        </button>
+                      </>
                     )}
                   </div>
                 );
@@ -1051,27 +1143,30 @@ export function Sidebar() {
                 <span className="app-nav-item-icon"><PlayCircle size={15} /></span>
                 <span className="app-nav-item-label">{t('sidebar.guides')}</span>
               </button>
-              {troubleshootingChannels.map((ch) => {
-                const active = route.kind === 'channel' && route.channel === ch.name;
-                const unreadCount = unreadCountOf(ch);
-                const unread = unreadCount > 0;
+              {(() => {
+                const helpActive = route.kind === 'channel' && isHelpChannel(route.channel);
+                const helpUnread = troubleshootingUnreadTotal > 0;
+                const primaryHelp = troubleshootingChannels[0]?.name || 'help';
                 return (
                   <button
-                    key={ch.name}
                     type="button"
-                    className={`app-nav-item${active ? ' is-active' : ''}${unread ? ' is-unread' : ''}${ch.muted ? ' is-muted' : ''}`}
-                    onClick={() => setRoute({ kind: 'channel', channel: ch.name })}
-                    onContextMenu={(e) => openChannelMenu(e, ch)}
-                    title={`#${ch.name}`}
+                    className={`app-nav-item${helpActive ? ' is-active' : ''}${helpUnread ? ' is-unread' : ''}`}
+                    onClick={() => setRoute({ kind: 'channel', channel: primaryHelp })}
+                    onContextMenu={(e) =>
+                      openChannelMenu(e, troubleshootingChannels[0] ?? { name: primaryHelp })
+                    }
+                    title="Help forum"
                   >
-                    <span className="app-nav-item-icon"><Hash size={15} /></span>
-                    <span className="app-nav-item-label">{ch.name}</span>
-                    {unread && (
-                      <span className="app-nav-badge is-unread">{formatUnreadBadge(unreadCount)}</span>
+                    <span className="app-nav-item-icon"><HelpCircle size={15} /></span>
+                    <span className="app-nav-item-label">Help forum</span>
+                    {helpUnread && (
+                      <span className="app-nav-badge is-unread">
+                        {formatUnreadBadge(troubleshootingUnreadTotal)}
+                      </span>
                     )}
                   </button>
                 );
-              })}
+              })()}
               <button
                 type="button"
                 className={`app-nav-item${route.kind === 'support' ? ' is-active' : ''}`}

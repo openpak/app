@@ -21,6 +21,14 @@
     min-height: 36px;
   }
 
+  /* Sidebar pin/remove actions stay tappable without hover on touch screens. */
+  .app-nav-pin,
+  .app-nav-remove {
+    opacity: 0.72;
+    width: 28px;
+    height: 28px;
+  }
+
   /* Message actions live in the long-press sheet (MobileChrome). The inline bar
      only appears while one of its pickers is open. */
   .msg-row .msg-actions,

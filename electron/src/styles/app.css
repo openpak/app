@@ -879,6 +879,7 @@ body {
   min-width: 0;
 }
 
+.app-nav-pin,
 .app-nav-remove {
   display: inline-flex;
   align-items: center;
@@ -892,13 +893,23 @@ body {
   transition: opacity 120ms ease, color 120ms ease, background 120ms ease;
 }
 
+.app-nav-row:hover .app-nav-pin,
+.app-nav-row:focus-within .app-nav-pin,
 .app-nav-row:hover .app-nav-remove,
 .app-nav-row:focus-within .app-nav-remove {
   opacity: 1;
 }
 
+.app-nav-row.is-active .app-nav-pin,
 .app-nav-row.is-active .app-nav-remove {
   opacity: 0.72;
+}
+
+.app-nav-pin:hover,
+.app-nav-pin:focus-visible {
+  color: var(--teal);
+  background: var(--teal-soft);
+  opacity: 1;
 }
 
 .app-nav-remove:hover,
@@ -922,6 +933,7 @@ body {
 .app-root.is-nav-collapsed .app-sidebar .app-nav-item-label,
 .app-root.is-nav-collapsed .app-sidebar .app-nav-badge,
 .app-root.is-nav-collapsed .app-sidebar .app-nav-section-head,
+.app-root.is-nav-collapsed .app-sidebar .app-nav-pin,
 .app-root.is-nav-collapsed .app-sidebar .app-nav-remove,
 .app-root.is-nav-collapsed .app-sidebar .app-nav-empty,
 .app-root.is-nav-collapsed .app-sidebar .app-sidebar-search-trigger span,

@@ -85,10 +85,9 @@ describe('OpenPak Community App', () => {
       expect(screen.getByText(/OpenPak Community Desktop & Web Preview/i)).toBeInTheDocument();
     });
 
-    // Main navigation items in order
+    // Main navigation items in order (DMs lives in the left rail rather than duplicated inside Main)
     for (const label of [
       'Friends',
-      'DMs',
       'Rules',
       'Calendar',
       'Updates',
@@ -98,6 +97,7 @@ describe('OpenPak Community App', () => {
     ]) {
       expect(screen.getAllByText(label).length).toBeGreaterThan(0);
     }
+    expect(screen.getByRole('button', { name: 'DMs' })).toBeInTheDocument();
 
     // Channel categories in order
     for (const cat of [
@@ -152,8 +152,8 @@ describe('OpenPak Community App', () => {
     fireEvent.click(screen.getAllByText('Friends')[0]);
     await waitFor(() => expect(screen.getAllByText('marta').length).toBeGreaterThan(0));
 
-    // Switch to DMs, open @marta thread from layered inbox, and send a message
-    fireEvent.click(screen.getAllByText('DMs')[0]);
+    // Switch to DMs via the left server rail, open @marta thread from layered inbox, and send a message
+    fireEvent.click(screen.getByRole('button', { name: 'DMs' }));
     await waitFor(() => expect(screen.getAllByText('@marta').length).toBeGreaterThan(0));
     fireEvent.click(screen.getAllByText(/No rush! Also tested/i)[0]);
     await waitFor(() => expect(screen.getAllByText(/6\/8 seats filled/i).length).toBeGreaterThan(0));

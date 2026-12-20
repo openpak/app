@@ -12,11 +12,11 @@ import {
   ArrowUp,
   Clock,
   Flame,
+  HelpCircle,
   Lightbulb,
   MessageSquare,
   Plus,
   RefreshCw,
-  Search,
   Send,
   Trash2,
   X,
@@ -26,10 +26,12 @@ import { PakkaBadge, UserAvatar } from '../components/BrandIcons';
 import { FormattedText } from '../components/RichMessage';
 import { useAutoResizeTextarea } from '../hooks/useAutoResizeTextarea';
 import { useApp } from '../state/AppContext';
-import { IonSearchField, SectionTabs } from '../components/IonUI';
+import { HELP_CHANNEL_LABELS, isHelpChannel } from '../utils/channels';
+import { IonFilterSelect, IonSearchField, SectionTabs } from '../components/IonUI';
 import './gaming.css';
 
 const SUGGESTION_TAGS = ['Feature', 'UI / UX', 'Game', 'Emulator', 'Network'] as const;
+const HELP_TAGS = ['Setup', 'Switch', 'Wii U / 3DS', 'Emulator', 'Account', 'Other'] as const;
 
 interface SuggestionTopic {
   id: string;
@@ -119,7 +121,16 @@ function resolveVerseAvatar(raw?: string | null): string | null {
   return null;
 }
 
-export function SuggestionsForumView() {
+export function SuggestionsForumView({
+  mode = 'suggestions',
+  initialChannel,
+}: {
+  mode?: 'suggestions' | 'help';
+  initialChannel?: string;
+} = {}) {
+  const isHelp = mode === 'help';
+  const tagsList: readonly string[] = isHelp ? HELP_TAGS : SUGGESTION_TAGS;
+
   const {
     client,
     account,
@@ -131,9 +142,36 @@ export function SuggestionsForumView() {
     clearChannelUnread,
   } = useApp();
 
-  const channelMeta = useMemo(
-    () => channels.find((c) => c.name === 'suggestions'),
+  const helpChannels = useMemo(
+    () =>
+      channels
+        .filter((c) => isHelpChannel(c.name, c.category))
+        .sort((a, b) => {
+          if (a.name.toLowerCase() === 'help') return -1;
+          if (b.name.toLowerCase() === 'help') return 1;
+          return a.name.localeCompare(b.name);
+        }),
     [channels],
+  );
+
+  const [selectedHelpChannel, setSelectedHelpChannel] = useState<string>(
+    () => initialChannel || 'help',
+  );
+
+  useEffect(() => {
+    if (!isHelp) return;
+    if (initialChannel && isHelpChannel(initialChannel)) {
+      setSelectedHelpChannel(initialChannel);
+    } else if (helpChannels.length > 0 && !helpChannels.some((c) => c.name === selectedHelpChannel)) {
+      setSelectedHelpChannel(helpChannels[0].name);
+    }
+  }, [helpChannels, initialChannel, isHelp, selectedHelpChannel]);
+
+  const activeChannel = isHelp ? selectedHelpChannel : 'suggestions';
+
+  const channelMeta = useMemo(
+    () => channels.find((c) => c.name === activeChannel),
+    [activeChannel, channels],
   );
   const channelMetaRef = useRef(channelMeta);
   channelMetaRef.current = channelMeta;
@@ -166,9 +204,9 @@ export function SuggestionsForumView() {
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  // New suggestion modal
+  // New topic modal
   const [createOpen, setCreateOpen] = useState(false);
-  const [newTag, setNewTag] = useState<string>('Feature');
+  const [newTag, setNewTag] = useState<string>(isHelp ? HELP_TAGS[0] : SUGGESTION_TAGS[0]);
   const [newTitle, setNewTitle] = useState('');
   const [newBody, setNewBody] = useState('');
   const [creating, setCreating] = useState(false);
@@ -193,7 +231,7 @@ export function SuggestionsForumView() {
       try {
         if (isVerse) {
           const data = await client.verse({
-            channel: 'suggestions',
+            channel: activeChannel,
             action: sort === 'votes' ? 'popular' : 'fresh',
             page: 1,
           });
@@ -202,27 +240,27 @@ export function SuggestionsForumView() {
           if (!background) {
             const cur = channelMetaRef.current;
             if (cur?.unread || (cur?.unread_count ?? 0) > 0) {
-              clearChannelUnread('suggestions');
+              clearChannelUnread(activeChannel);
               void refreshCommunity();
             }
           }
         } else {
-          const snap = await client.community({ action: 'list', channel: 'suggestions' });
+          const snap = await client.community({ action: 'list', channel: activeChannel });
           if (seq !== reqSeqRef.current) return;
           setChatPosts(snap.posts ?? []);
-          const ch = snap.channels?.find((c) => c.name === 'suggestions');
+          const ch = snap.channels?.find((c) => c.name === activeChannel);
           if (ch?.unread || (ch?.unread_count ?? 0) > 0) {
             const maxId = (snap.posts ?? []).reduce((m, p) => Math.max(m, p.id), 0);
-            clearChannelUnread('suggestions');
+            clearChannelUnread(activeChannel);
             client
-              .community({ action: 'read', channel: 'suggestions', post: maxId })
+              .community({ action: 'read', channel: activeChannel, post: maxId })
               .then(() => refreshCommunity())
               .catch(() => {});
           }
         }
       } catch (err: any) {
         if (seq === reqSeqRef.current) {
-          setError(err?.message || 'Could not load suggestions.');
+          setError(err?.message || (isHelp ? 'Could not load help topics.' : 'Could not load suggestions.'));
         }
       } finally {
         if (seq === reqSeqRef.current) {
@@ -231,7 +269,7 @@ export function SuggestionsForumView() {
         }
       }
     },
-    [clearChannelUnread, client, isVerse, refreshCommunity, sort],
+    [activeChannel, clearChannelUnread, client, isHelp, isVerse, refreshCommunity, sort],
   );
 
   const loadVerseThread = useCallback(
@@ -239,7 +277,7 @@ export function SuggestionsForumView() {
       if (!isVerse) return;
       try {
         const data = await client.verse({
-          channel: 'suggestions',
+          channel: activeChannel,
           action: 'thread',
           post: topicId,
           page: 1,
@@ -249,7 +287,7 @@ export function SuggestionsForumView() {
         setReplyError(err?.message || 'Could not load discussion thread.');
       }
     },
-    [client, isVerse],
+    [activeChannel, client, isVerse],
   );
 
   useEffect(() => {
@@ -441,14 +479,14 @@ export function SuggestionsForumView() {
     try {
       if (isVerse) {
         await client.verse({
-          channel: 'suggestions',
+          channel: activeChannel,
           action: topic.voted ? 'unyeah' : 'yeah',
           post: topic.id,
         });
       } else {
         await client.community({
           action: topic.voted ? 'unlike' : 'like',
-          channel: 'suggestions',
+          channel: activeChannel,
           post: Number(topic.rawId),
         });
       }
@@ -469,7 +507,7 @@ export function SuggestionsForumView() {
     const combined = details ? `**${heading}**\n\n${details}` : `**${heading}**`;
     const maxLen = isVerse ? 280 : 1000;
     if (Array.from(combined).length > maxLen) {
-      setCreateError(`Suggestion must be ${maxLen} characters or shorter.`);
+      setCreateError(`${isHelp ? 'Post' : 'Suggestion'} must be ${maxLen} characters or shorter.`);
       return;
     }
 
@@ -478,7 +516,7 @@ export function SuggestionsForumView() {
     try {
       if (isVerse) {
         await client.verse({
-          channel: 'suggestions',
+          channel: activeChannel,
           action: 'post',
           body: combined,
           spoiler: false,
@@ -486,7 +524,7 @@ export function SuggestionsForumView() {
       } else {
         await client.community({
           action: 'send',
-          channel: 'suggestions',
+          channel: activeChannel,
           body: combined,
           nonce: makeNonce(),
         });
@@ -496,7 +534,7 @@ export function SuggestionsForumView() {
       setCreateOpen(false);
       await loadBoard(false);
     } catch (err: any) {
-      setCreateError(err?.message || 'Could not post suggestion.');
+      setCreateError(err?.message || (isHelp ? 'Could not post question.' : 'Could not post suggestion.'));
     } finally {
       setCreating(false);
     }
@@ -509,7 +547,7 @@ export function SuggestionsForumView() {
     try {
       if (isVerse) {
         await client.verse({
-          channel: 'suggestions',
+          channel: activeChannel,
           action: 'reply',
           post: activeTopic.id,
           body: replyDraft.trim(),
@@ -520,7 +558,7 @@ export function SuggestionsForumView() {
       } else {
         await client.community({
           action: 'send',
-          channel: 'suggestions',
+          channel: activeChannel,
           body: replyDraft.trim(),
           post: Number(activeTopic.rawId),
           nonce: makeNonce(),
@@ -539,21 +577,21 @@ export function SuggestionsForumView() {
     try {
       if (isVerse) {
         await client.verse({
-          channel: 'suggestions',
+          channel: activeChannel,
           action: 'delete',
           post: topic.id,
         });
       } else {
         await client.community({
           action: 'remove',
-          channel: 'suggestions',
+          channel: activeChannel,
           post: Number(topic.rawId),
         });
       }
       if (activeTopicId === topic.id) setActiveTopicId(null);
       await loadBoard(true);
     } catch (err: any) {
-      setError(err?.message || 'Could not delete suggestion.');
+      setError(err?.message || (isHelp ? 'Could not delete help topic.' : 'Could not delete suggestion.'));
     }
   };
 
@@ -567,7 +605,7 @@ export function SuggestionsForumView() {
   // Topic Thread Detail View
   if (activeTopic) {
     return (
-      <section className="gm-view" aria-label="Suggestion discussion">
+      <section className="gm-view" aria-label={isHelp ? 'Help discussion' : 'Suggestion discussion'}>
         <div className="gm-toolbar">
           <button
             type="button"
@@ -578,7 +616,7 @@ export function SuggestionsForumView() {
               setReplyError(null);
             }}
           >
-            <ArrowLeft size={13} /> Back to suggestions
+            <ArrowLeft size={13} /> {isHelp ? 'Back to help forum' : 'Back to suggestions'}
           </button>
 
           <div className="gm-toolbar-spacer" />
@@ -682,7 +720,7 @@ export function SuggestionsForumView() {
                 value={replyDraft}
                 onChange={(e) => setReplyDraft(e.target.value)}
                 onKeyDown={handleReplyKeyDown}
-                placeholder="Add a reply to this suggestion…"
+                placeholder={isHelp ? 'Reply with an answer or follow-up…' : 'Add a reply to this suggestion…'}
               />
               <div className="gm-composer-bar">
                 <span style={{ fontSize: 11.5, color: 'var(--text-faint)' }}>
@@ -707,23 +745,38 @@ export function SuggestionsForumView() {
 
   // Forum Board View
   return (
-    <section className="gm-view" aria-label="Suggestions forum">
+    <section className="gm-view" aria-label={isHelp ? 'Help forum' : 'Suggestions forum'}>
       <div className="gm-toolbar">
         <SectionTabs
-          ariaLabel="Sort suggestions"
+          ariaLabel={isHelp ? 'Sort help topics' : 'Sort suggestions'}
           value={sort}
           onChange={setSort}
           items={[
             { value: 'newest', label: 'Newest', icon: <Clock size={13} /> },
-            { value: 'votes', label: 'Top voted', icon: <Flame size={13} /> },
+            { value: 'votes', label: isHelp ? 'Most helpful' : 'Top voted', icon: <Flame size={13} /> },
           ]}
         />
+
+        {isHelp && helpChannels.length > 1 && (
+          <IonFilterSelect
+            ariaLabel="Help language"
+            value={selectedHelpChannel}
+            onChange={(next) => {
+              setActiveTopicId(null);
+              setSelectedHelpChannel(next);
+            }}
+            options={helpChannels.map((c) => ({
+              value: c.name,
+              label: HELP_CHANNEL_LABELS[c.name.toLowerCase()] || `#${c.name}`,
+            }))}
+          />
+        )}
 
         <IonSearchField
           value={query}
           onChange={setQuery}
-          placeholder="Search suggestions…"
-          ariaLabel="Search suggestions"
+          placeholder={isHelp ? 'Search help topics…' : 'Search suggestions…'}
+          ariaLabel={isHelp ? 'Search help topics' : 'Search suggestions'}
         />
 
         <div className="gm-toolbar-spacer" />
@@ -734,18 +787,19 @@ export function SuggestionsForumView() {
             className="btn btn-primary btn-sm"
             onClick={() => {
               setCreateError(null);
+              setNewTag(tagsList[0]);
               setCreateOpen(true);
             }}
           >
-            <Plus size={14} /> New suggestion
+            <Plus size={14} /> {isHelp ? 'Ask for help' : 'New suggestion'}
           </button>
         )}
 
         <button
           type="button"
           className="icon-btn"
-          title="Refresh suggestions"
-          aria-label="Refresh suggestions"
+          title={isHelp ? 'Refresh help forum' : 'Refresh suggestions'}
+          aria-label={isHelp ? 'Refresh help forum' : 'Refresh suggestions'}
           disabled={loading || refreshing}
           onClick={() => void loadBoard(true)}
         >
@@ -764,7 +818,7 @@ export function SuggestionsForumView() {
               >
                 All
               </button>
-              {SUGGESTION_TAGS.map((tag) => (
+              {tagsList.map((tag) => (
                 <button
                   key={tag}
                   type="button"
@@ -787,16 +841,30 @@ export function SuggestionsForumView() {
           {loading && visibleTopics.length === 0 ? (
             <div className="empty-state">
               <RefreshCw size={20} className="gm-spin" />
-              <strong>Loading suggestions…</strong>
+              <strong>{isHelp ? 'Loading help topics…' : 'Loading suggestions…'}</strong>
             </div>
           ) : visibleTopics.length === 0 ? (
             <div className="empty-state" style={{ minHeight: 260 }}>
-              <Lightbulb size={24} style={{ color: 'var(--teal)' }} />
-              <strong>{query || tagFilter !== 'all' ? 'No matching suggestions' : 'No suggestions yet'}</strong>
+              {isHelp ? (
+                <HelpCircle size={24} style={{ color: 'var(--teal)' }} />
+              ) : (
+                <Lightbulb size={24} style={{ color: 'var(--teal)' }} />
+              )}
+              <strong>
+                {query || tagFilter !== 'all'
+                  ? isHelp
+                    ? 'No matching help topics'
+                    : 'No matching suggestions'
+                  : isHelp
+                    ? 'No help topics yet'
+                    : 'No suggestions yet'}
+              </strong>
               <p>
                 {query || tagFilter !== 'all'
                   ? 'Try clearing your filter or search term.'
-                  : 'Pitch a feature, game request, or quality-of-life improvement for OpenPak.'}
+                  : isHelp
+                    ? 'Ask a setup, console, or troubleshooting question and get replies in a thread.'
+                    : 'Pitch a feature, game request, or quality-of-life improvement for OpenPak.'}
               </p>
               {canWrite && !query && tagFilter === 'all' && (
                 <button
@@ -804,7 +872,7 @@ export function SuggestionsForumView() {
                   className="btn btn-primary btn-sm"
                   onClick={() => setCreateOpen(true)}
                 >
-                  <Plus size={14} /> New suggestion
+                  <Plus size={14} /> {isHelp ? 'Ask for help' : 'New suggestion'}
                 </button>
               )}
             </div>
@@ -877,7 +945,7 @@ export function SuggestionsForumView() {
         >
           <div className="modal-dialog" onClick={(e) => e.stopPropagation()}>
             <div className="modal-head">
-              <h3 id="new-suggestion-title">New suggestion</h3>
+              <h3 id="new-suggestion-title">{isHelp ? 'Ask for help' : 'New suggestion'}</h3>
               <button
                 type="button"
                 className="icon-btn"
@@ -890,9 +958,11 @@ export function SuggestionsForumView() {
             </div>
             <div className="modal-body" style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
               <div style={{ display: 'flex', flexDirection: 'column', gap: 5, fontSize: 12 }}>
-                <span style={{ color: 'var(--text-secondary)', fontWeight: 500 }}>Category</span>
+                <span style={{ color: 'var(--text-secondary)', fontWeight: 500 }}>
+                  {isHelp ? 'Topic' : 'Category'}
+                </span>
                 <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
-                  {SUGGESTION_TAGS.map((tag) => (
+                  {tagsList.map((tag) => (
                     <button
                       key={tag}
                       type="button"
@@ -912,7 +982,7 @@ export function SuggestionsForumView() {
                   className="input"
                   value={newTitle}
                   onChange={(e) => setNewTitle(e.target.value)}
-                  placeholder="Short, clear title for your idea…"
+                  placeholder={isHelp ? 'Short summary of your issue or error code…' : 'Short, clear title for your idea…'}
                   autoFocus
                 />
               </label>
@@ -926,7 +996,11 @@ export function SuggestionsForumView() {
                   rows={4}
                   value={newBody}
                   onChange={(e) => setNewBody(e.target.value)}
-                  placeholder="Explain the problem it solves or how it should work…"
+                  placeholder={
+                    isHelp
+                      ? 'Include your console or emulator, game, and what you have already tried…'
+                      : 'Explain the problem it solves or how it should work…'
+                  }
                 />
               </label>
 
@@ -952,7 +1026,7 @@ export function SuggestionsForumView() {
                 disabled={creating || !newTitle.trim()}
                 onClick={() => void handleCreateSuggestion()}
               >
-                <Send size={13} /> {creating ? 'Posting…' : 'Post suggestion'}
+                <Send size={13} /> {creating ? 'Posting…' : isHelp ? 'Post question' : 'Post suggestion'}
               </button>
             </div>
           </div>

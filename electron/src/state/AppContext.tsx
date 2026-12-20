@@ -48,6 +48,9 @@ const DEFAULT_PREFS: LayoutPreferences = {
   collapsedSections: {},
   subscribedGames: [],
   subscribedPlatforms: [],
+  pinnedRailGames: [],
+  pinnedRailPlatforms: [],
+  subscribedChannels: [],
   desktopNotifications: true,
   pttKey: '',
   audioInputId: '',
@@ -58,6 +61,9 @@ const DEMO_DEFAULT_PREFS: LayoutPreferences = {
   ...DEFAULT_PREFS,
   subscribedGames: [29, 42],
   subscribedPlatforms: ['switch', 'wii-u'],
+  pinnedRailGames: [],
+  pinnedRailPlatforms: [],
+  subscribedChannels: [],
 };
 
 function normalizeGameIds(list: number[]): number[] {
@@ -270,8 +276,8 @@ export interface AppContextValue {
   setPreferencesOpen: (open: boolean) => void;
   preferencesTab: string | null;
   openPreferences: (tab?: string) => void;
-  cataloguePickerMode: 'games' | 'platforms' | null;
-  setCataloguePickerMode: (mode: 'games' | 'platforms' | null) => void;
+  cataloguePickerMode: 'games' | 'platforms' | 'channels' | 'rail' | null;
+  setCataloguePickerMode: (mode: 'games' | 'platforms' | 'channels' | 'rail' | null) => void;
   mobileDrawerOpen: boolean;
   setMobileDrawerOpen: (open: boolean) => void;
   incomingRing: { code: string; receivedAt: number } | null;
@@ -294,6 +300,9 @@ export interface AppContextValue {
   markAllRead: () => Promise<void>;
   toggleSubscribedGame: (gameId: number) => void;
   toggleSubscribedPlatform: (slug: string) => void;
+  togglePinnedRailGame: (gameId: number) => void;
+  togglePinnedRailPlatform: (slug: string) => void;
+  toggleSubscribedChannel: (slug: string) => void;
   subscribeLive: (fn: (ev: LiveEvent) => void) => () => void;
 }
 
@@ -367,7 +376,7 @@ export function AppProvider({
     setPreferencesTab(tab ?? null);
     setPreferencesOpenState(true);
   }, []);
-  const [cataloguePickerMode, setCataloguePickerMode] = useState<'games' | 'platforms' | null>(null);
+  const [cataloguePickerMode, setCataloguePickerMode] = useState<'games' | 'platforms' | 'channels' | 'rail' | null>(null);
   const [mobileDrawerOpen, setMobileDrawerOpen] = useState(false);
   const [incomingRing, setIncomingRing] = useState<{ code: string; receivedAt: number } | null>(null);
 
@@ -1232,11 +1241,13 @@ export function AppProvider({
     (gameId: number) => {
       const currentGames = normalizeGameIds(prefsRef.current.subscribedGames);
       const currentPlatforms = normalizePlatformSlugs(prefsRef.current.subscribedPlatforms);
+      const currentPinned = normalizeGameIds(prefsRef.current.pinnedRailGames ?? []);
       const adding = !currentGames.includes(gameId);
       const nextGames = adding
         ? [...currentGames, gameId]
         : currentGames.filter((id) => id !== gameId);
-      updatePrefs({ subscribedGames: nextGames });
+      const nextPinned = adding ? currentPinned : currentPinned.filter((id) => id !== gameId);
+      updatePrefs({ subscribedGames: nextGames, pinnedRailGames: nextPinned });
       void persistChannelPrefs(nextGames, currentPlatforms).then(() => {
         if (adding) return refreshCommunity();
       });
@@ -1250,13 +1261,71 @@ export function AppProvider({
       if (!canonical) return;
       const currentGames = normalizeGameIds(prefsRef.current.subscribedGames);
       const currentPlatforms = normalizePlatformSlugs(prefsRef.current.subscribedPlatforms);
-      const nextPlatforms = currentPlatforms.includes(canonical)
-        ? currentPlatforms.filter((s) => s !== canonical)
-        : [...currentPlatforms, canonical];
-      updatePrefs({ subscribedPlatforms: nextPlatforms });
+      const currentPinned = normalizePlatformSlugs(prefsRef.current.pinnedRailPlatforms ?? []);
+      const adding = !currentPlatforms.includes(canonical);
+      const nextPlatforms = adding
+        ? [...currentPlatforms, canonical]
+        : currentPlatforms.filter((s) => s !== canonical);
+      const nextPinned = adding ? currentPinned : currentPinned.filter((s) => s !== canonical);
+      updatePrefs({ subscribedPlatforms: nextPlatforms, pinnedRailPlatforms: nextPinned });
       void persistChannelPrefs(currentGames, nextPlatforms);
     },
     [persistChannelPrefs, updatePrefs],
+  );
+
+  const togglePinnedRailGame = useCallback(
+    (gameId: number) => {
+      const currentGames = normalizeGameIds(prefsRef.current.subscribedGames);
+      const currentPlatforms = normalizePlatformSlugs(prefsRef.current.subscribedPlatforms);
+      const currentPinned = normalizeGameIds(prefsRef.current.pinnedRailGames ?? []);
+      const pinning = !currentPinned.includes(gameId);
+      const nextPinned = pinning
+        ? [...currentPinned, gameId]
+        : currentPinned.filter((id) => id !== gameId);
+      const needsSubscribe = pinning && !currentGames.includes(gameId);
+      const nextGames = needsSubscribe ? [...currentGames, gameId] : currentGames;
+      updatePrefs({ subscribedGames: nextGames, pinnedRailGames: nextPinned });
+      if (needsSubscribe) {
+        void persistChannelPrefs(nextGames, currentPlatforms).then(() => refreshCommunity());
+      }
+    },
+    [persistChannelPrefs, refreshCommunity, updatePrefs],
+  );
+
+  const togglePinnedRailPlatform = useCallback(
+    (slug: string) => {
+      const [canonical] = normalizePlatformSlugs([slug]);
+      if (!canonical) return;
+      const currentGames = normalizeGameIds(prefsRef.current.subscribedGames);
+      const currentPlatforms = normalizePlatformSlugs(prefsRef.current.subscribedPlatforms);
+      const currentPinned = normalizePlatformSlugs(prefsRef.current.pinnedRailPlatforms ?? []);
+      const pinning = !currentPinned.includes(canonical);
+      const nextPinned = pinning
+        ? [...currentPinned, canonical]
+        : currentPinned.filter((s) => s !== canonical);
+      const needsSubscribe = pinning && !currentPlatforms.includes(canonical);
+      const nextPlatforms = needsSubscribe ? [...currentPlatforms, canonical] : currentPlatforms;
+      updatePrefs({ subscribedPlatforms: nextPlatforms, pinnedRailPlatforms: nextPinned });
+      if (needsSubscribe) {
+        void persistChannelPrefs(currentGames, nextPlatforms);
+      }
+    },
+    [persistChannelPrefs, updatePrefs],
+  );
+
+  const toggleSubscribedChannel = useCallback(
+    (slug: string) => {
+      const clean = (slug || '').trim().toLowerCase();
+      if (!clean) return;
+      const current = (prefsRef.current.subscribedChannels ?? [])
+        .map((s) => s.trim().toLowerCase())
+        .filter((s, idx, arr) => Boolean(s) && arr.indexOf(s) === idx);
+      const next = current.includes(clean)
+        ? current.filter((s) => s !== clean)
+        : [...current, clean];
+      updatePrefs({ subscribedChannels: next });
+    },
+    [updatePrefs],
   );
 
   const subscribeLive = useCallback((fn: (ev: LiveEvent) => void) => {
@@ -1409,6 +1478,9 @@ export function AppProvider({
     markAllRead,
     toggleSubscribedGame,
     toggleSubscribedPlatform,
+    togglePinnedRailGame,
+    togglePinnedRailPlatform,
+    toggleSubscribedChannel,
     subscribeLive,
   };
 

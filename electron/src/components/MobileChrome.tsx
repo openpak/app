@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useState, type MouseEvent as ReactMouseEvent, type ReactNode } from 'react';
 import {
   IonBadge,
   IonItem,
@@ -22,17 +22,20 @@ import {
   Palette,
   PartyPopper,
   Pencil,
+  PinOff,
   PlayCircle,
   Plus,
   Radar,
   Settings,
   Shield,
+  Trash2,
   Users,
   X,
 } from 'lucide-react';
 import { useApp } from '../state/AppContext';
 import { platformBridge } from '../platform/bridge';
 import { GameArt, OpenPakMark, PLATFORM_CATALOGUE, UserAvatar } from './BrandIcons';
+import { useContextMenu } from './ContextMenu';
 import type { PresenceMode } from '../api/types';
 
 /* Phone-only chrome powered by Ionic primitives (IonTabBar, IonList/IonItem,
@@ -67,29 +70,48 @@ export function MobileRail({
     setRoute,
     gameUnreads,
     dmUnreadTotal,
-    incomingRequests,
     setCataloguePickerMode,
     setPreferencesOpen,
+    togglePinnedRailGame,
+    togglePinnedRailPlatform,
+    toggleSubscribedGame,
+    toggleSubscribedPlatform,
     t,
   } = useApp();
+  const contextMenu = useContextMenu();
+
+  const pinnedGameIds = useMemo(
+    () => (prefs.pinnedRailGames ?? []).filter((id) => prefs.subscribedGames.includes(id)),
+    [prefs.pinnedRailGames, prefs.subscribedGames],
+  );
+  const pinnedPlatformSlugs = useMemo(
+    () =>
+      (prefs.pinnedRailPlatforms ?? []).filter((slug) =>
+        prefs.subscribedPlatforms.some((raw) => (raw === 'wiiu' ? 'wii-u' : raw === 'xbox360' ? 'xbox-360' : raw) === slug),
+      ),
+    [prefs.pinnedRailPlatforms, prefs.subscribedPlatforms],
+  );
 
   const games = useMemo(
     () =>
-      prefs.subscribedGames
+      pinnedGameIds
         .map((id) => catalogue.find((g) => g.id === id))
         .filter((g): g is NonNullable<typeof g> => Boolean(g)),
-    [catalogue, prefs.subscribedGames],
+    [catalogue, pinnedGameIds],
   );
   const platforms = useMemo(
-    () => PLATFORM_CATALOGUE.filter((p) => prefs.subscribedPlatforms.includes(p.slug)),
-    [prefs.subscribedPlatforms],
+    () =>
+      pinnedPlatformSlugs
+        .map((slug) => PLATFORM_CATALOGUE.find((p) => p.slug === slug))
+        .filter((p): p is NonNullable<typeof p> => Boolean(p)),
+    [pinnedPlatformSlugs],
   );
 
-  const isDmRoute = route.kind === 'dms' || route.kind === 'friends';
-  const isGameRoute = route.kind === 'game' && prefs.subscribedGames.includes(route.gameId);
-  const isPlatformRoute = route.kind === 'channel' && prefs.subscribedPlatforms.includes(route.channel);
+  const isDmRoute = route.kind === 'dms';
+  const isGameRoute = route.kind === 'game' && pinnedGameIds.includes(route.gameId);
+  const isPlatformRoute = route.kind === 'channel' && pinnedPlatformSlugs.includes(route.channel);
   const isHomeActive = !isDmRoute && !isGameRoute && !isPlatformRoute;
-  const dmBadge = dmUnreadTotal + incomingRequests.length;
+  const dmBadge = dmUnreadTotal;
 
   return (
     <nav className="m-rail" aria-label="Servers">
@@ -108,6 +130,29 @@ export function MobileRail({
             selected={route.kind === 'game' && route.gameId === g.id}
             badge={gameUnreads[g.id] || 0}
             onClick={() => setRoute({ kind: 'game', gameId: g.id })}
+            onContextMenu={(e) => {
+              contextMenu.open(e, [
+                {
+                  id: `rail-open-g-${g.id}`,
+                  label: `Open ${g.name}`,
+                  onSelect: () => setRoute({ kind: 'game', gameId: g.id }),
+                },
+                {
+                  id: `rail-unpin-g-${g.id}`,
+                  label: 'Unpin from rail',
+                  icon: <PinOff size={14} />,
+                  onSelect: () => togglePinnedRailGame(g.id),
+                },
+                { kind: 'separator' },
+                {
+                  id: `rail-rm-g-${g.id}`,
+                  label: 'Remove from sidebar',
+                  icon: <Trash2 size={14} />,
+                  danger: true,
+                  onSelect: () => toggleSubscribedGame(g.id),
+                },
+              ]);
+            }}
           >
             <GameArt src={g.art_url} size={48} radius={16} />
           </RailItem>
@@ -118,11 +163,34 @@ export function MobileRail({
             label={p.name}
             selected={route.kind === 'channel' && route.channel === p.slug}
             onClick={() => setRoute({ kind: 'channel', channel: p.slug })}
+            onContextMenu={(e) => {
+              contextMenu.open(e, [
+                {
+                  id: `rail-open-p-${p.slug}`,
+                  label: `Open ${p.name}`,
+                  onSelect: () => setRoute({ kind: 'channel', channel: p.slug }),
+                },
+                {
+                  id: `rail-unpin-p-${p.slug}`,
+                  label: 'Unpin from rail',
+                  icon: <PinOff size={14} />,
+                  onSelect: () => togglePinnedRailPlatform(p.slug),
+                },
+                { kind: 'separator' },
+                {
+                  id: `rail-rm-p-${p.slug}`,
+                  label: 'Remove from sidebar',
+                  icon: <Trash2 size={14} />,
+                  danger: true,
+                  onSelect: () => toggleSubscribedPlatform(p.slug),
+                },
+              ]);
+            }}
           >
             <img src={p.icon} alt="" className="m-rail-platform" />
           </RailItem>
         ))}
-        <RailItem label="Add a game" className="is-add" onClick={() => setCataloguePickerMode('games')}>
+        <RailItem label="Pin to rail" className="is-add" onClick={() => setCataloguePickerMode('rail')}>
           <Plus size={20} />
         </RailItem>
       </div>
@@ -152,6 +220,7 @@ function RailItem({
   label,
   children,
   onClick,
+  onContextMenu,
   active,
   selected,
   badge = 0,
@@ -160,6 +229,7 @@ function RailItem({
   label: string;
   children: ReactNode;
   onClick: () => void;
+  onContextMenu?: (e: ReactMouseEvent) => void;
   active?: boolean;
   selected?: boolean;
   badge?: number;
@@ -175,6 +245,7 @@ function RailItem({
         tap();
         onClick();
       }}
+      onContextMenu={onContextMenu}
     >
       <span className="m-rail-pill" aria-hidden="true" />
       <span className="m-rail-icon">{children}</span>

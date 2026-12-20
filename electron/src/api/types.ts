@@ -967,6 +967,9 @@ export interface LayoutPreferences {
   collapsedSections?: Record<string, boolean>;
   subscribedGames: number[];
   subscribedPlatforms: string[];
+  pinnedRailGames?: number[];
+  pinnedRailPlatforms?: string[];
+  subscribedChannels?: string[];
   desktopNotifications: boolean;
   pttKey: '' | 'F6' | 'F7' | 'F8' | 'F9';
   audioInputId: string;

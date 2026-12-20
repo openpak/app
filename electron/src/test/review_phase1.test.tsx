@@ -253,10 +253,10 @@ describe('Composer auto-focus on channel open', () => {
       expect(generalBox).toHaveFocus();
     });
 
-    fireEvent.click(await within(nav).findByText('espanol'));
-    const espanolBox = await screen.findByPlaceholderText(/Message #espanol/i);
+    fireEvent.click(await within(nav).findByText('Nintendo Switch'));
+    const switchBox = await screen.findByPlaceholderText(/Message #switch/i);
     await waitFor(() => {
-      expect(espanolBox).toHaveFocus();
+      expect(switchBox).toHaveFocus();
     });
   });
 });
