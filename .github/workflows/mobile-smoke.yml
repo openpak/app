@@ -1,5 +1,12 @@
 name: Community mobile smoke tests
-on: workflow_dispatch
+on:
+  workflow_dispatch:
+    inputs:
+      platform:
+        description: Platform to check
+        type: choice
+        options: [both, android, ios]
+        default: both
 permissions:
   contents: read
 
@@ -9,6 +16,7 @@ defaults:
 
 jobs:
   android:
+    if: inputs.platform != 'ios'
     runs-on: ubuntu-24.04
     timeout-minutes: 25
     steps:
@@ -28,16 +36,20 @@ jobs:
       - run: npm run mobile:android:direct
       - name: Launch app and check sign-in on Android
         run: |
+          df -h .
           sdkmanager "platforms;android-36" "build-tools;36.0.0" "emulator" "system-images;android-35;google_apis;x86_64"
           echo no | avdmanager create avd -n community -k "system-images;android-35;google_apis;x86_64" -d pixel_6
           sudo chgrp "$(id -gn)" /dev/kvm
           sudo chmod g+rw /dev/kvm
-          "$ANDROID_HOME/emulator/emulator" -avd community -no-window -no-audio -no-snapshot -gpu swiftshader_indirect > "$RUNNER_TEMP/emulator.log" 2>&1 &
+          adb start-server
+          "$ANDROID_HOME/emulator/emulator" -list-avds
+          "$ANDROID_HOME/emulator/emulator" -avd community -no-window -no-audio -no-snapshot -no-boot-anim -no-metrics -gpu swiftshader -memory 2048 -cores 2 -partition-size 2048 &
+          emulator_pid=$!
           trap 'adb emu kill || true' EXIT
           (cd android && ./gradlew assembleDirectDebug)
-          timeout 180 adb wait-for-device
           for i in {1..90}; do
-            if adb shell getprop sys.boot_completed | grep -q 1; then break; fi
+            kill -0 "$emulator_pid" || exit 1
+            if adb shell getprop sys.boot_completed 2>/dev/null | grep -q 1; then break; fi
             sleep 2
           done
           adb shell input keyevent 82
@@ -52,6 +64,7 @@ jobs:
           exit 1
 
   ios:
+    if: inputs.platform != 'android'
     runs-on: macos-15
     timeout-minutes: 25
     steps:
