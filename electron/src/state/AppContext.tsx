@@ -2,7 +2,7 @@ import { useGameActivity } from '../hooks/useGameActivity';
 import type { FindPlayersSnapshot } from '../api/types';
 import { App as CapApp } from '@capacitor/app';
 import { disablePush, pushStatus } from '../platform/mobilePush';
-import { inboxSnapshot, increasedUnread } from '../platform/notificationRoutes';
+import { inboxSnapshot, localRoute, mentionText, unreadNotification } from '../platform/notificationRoutes';
 import { resolveMentionDestination } from '../utils/mentions';
 import {
   createContext,
@@ -415,8 +415,8 @@ export function AppProvider({
   const prefsRef = useRef<LayoutPreferences>(isDemo ? DEMO_DEFAULT_PREFS : DEFAULT_PREFS);
   prefsRef.current = prefs;
   const channelPrefsSeqRef = useRef(0);
-  const prevUnreadRef = useRef(0);
-  const previousInbox = useRef<ReturnType<typeof inboxSnapshot>>(new Map());
+  const [inboxOwner, setInboxOwner] = useState<string | null>(null);
+  const previousInbox = useRef<{ owner: string; inbox: ReturnType<typeof inboxSnapshot> } | null>(null);
   const knownMentionPostsRef = useRef<Set<string> | null>(null);
   const mentionAlertTimerRef = useRef<number | null>(null);
   const routeRef = useRef<AppRoute>(route);
@@ -480,6 +480,7 @@ export function AppProvider({
     prefsRef.current = { ...prefsRef.current, subscribedGames: [], subscribedPlatforms: [] };
     setPrefs((prev) => ({ ...prev, subscribedGames: [], subscribedPlatforms: [] }));
     setAccount(null);
+    setInboxOwner(null);
     setBootFailed(false);
     setConversationsStale(false);
     setIncomingRing(null);
@@ -597,7 +598,9 @@ export function AppProvider({
   const refreshCommunity = useCallback(
     async (channel?: string) => {
       try {
+        const epoch = sessionEpochRef.current;
         const snap = await client.community({ action: 'list', ...(channel ? { channel } : {}) });
+        if (epoch !== sessionEpochRef.current) return;
         setSnapshot(snap);
         if (Array.isArray(snap.channels)) setChannels(snap.channels);
         if (snap.game_unreads && typeof snap.game_unreads === 'object') {
@@ -690,7 +693,9 @@ export function AppProvider({
 
   const refreshMentions = useCallback(async () => {
     try {
+      const epoch = sessionEpochRef.current;
       const res = await client.getMentions({ private: true });
+      if (epoch !== sessionEpochRef.current) return;
       const list = res.mentions ?? [];
       setMentions(list);
       const known = knownMentionPostsRef.current;
@@ -706,13 +711,7 @@ export function AppProvider({
         prefsRef.current.desktopNotifications &&
         presenceModeRef.current !== 'dnd'
       ) {
-        const cleanAuthor = fresh.author.startsWith('@') ? fresh.author : `@${fresh.author}`;
-        const actionLabel = fresh.target ? `tagged ${fresh.target}` : 'mentioned you';
-        const whereLabel = fresh.name ? ` in ${fresh.name}` : '';
-        const title = `${cleanAuthor} ${actionLabel}${whereLabel}`;
-        const body = fresh.spoiler
-          ? 'Open Mentions to reveal spoiler preview'
-          : (fresh.preview || '').slice(0, 140);
+        const { title, body } = mentionText(fresh, prefsRef.current.notificationDetail);
         if (document.hidden) {
           void platformBridge.notify(title, body, {
             accountId: accountRef.current.account_id,
@@ -991,6 +990,7 @@ export function AppProvider({
   const hydrateSession = useCallback(
     async (token: string) => {
       const epoch = ++sessionEpochRef.current;
+      setInboxOwner(null);
       client.setToken(token);
       const me = await client.getMe();
       if (epoch !== sessionEpochRef.current) return;
@@ -1005,6 +1005,7 @@ export function AppProvider({
           platforms: loaded.subscribedPlatforms,
         }),
       ]);
+      if (epoch === sessionEpochRef.current) setInboxOwner(me.account_id);
     },
     [client, loadAccountPrefs, refreshAllInternal, syncChannelPrefs],
   );
@@ -1237,26 +1238,35 @@ export function AppProvider({
   );
 
   const gameActivity = useGameActivity(accountId ?? undefined, catalogue, friends, roomSnapshot,
-    prefs.gameAlerts, prefs.desktopNotifications && !booting && presenceMode !== 'dnd' && !channels.some((c) => c.app_muted));
+    prefs.gameAlerts, prefs.desktopNotifications && !booting && presenceMode !== 'dnd' && !channels.some((c) => c.app_muted),
+    prefs.notificationDetail === 'type');
   const unreadTotal = dmUnreadTotal + channelUnreadTotal;
-  const currentInbox = useMemo(() => inboxSnapshot(dmConversations, groups, channels), [dmConversations, groups, channels]);
+  const currentInbox = useMemo(() => inboxSnapshot(dmConversations, groups, channels, gameUnreads),
+    [dmConversations, groups, channels, gameUnreads]);
 
   useEffect(() => {
-    if (
-      accountId &&
-      prefs.desktopNotifications &&
-      presenceMode !== 'dnd' &&
-      unreadTotal > prevUnreadRef.current &&
-      document.hidden
-    ) {
-      const route = increasedUnread(previousInbox.current, currentInbox);
-      if (route.kind !== 'dms' || !route.peer || pushStatus() !== 'on') {
-        void platformBridge.notify('OpenPak Community', 'New Community activity', { accountId, route });
-      }
-    }
-    previousInbox.current = currentInbox;
-    prevUnreadRef.current = unreadTotal;
-  }, [accountId, currentInbox, prefs.desktopNotifications, presenceMode, unreadTotal]);
+    const previous = previousInbox.current;
+    previousInbox.current = accountId && inboxOwner === accountId ? { owner: accountId, inbox: currentInbox } : null;
+    if (!accountId || inboxOwner !== accountId || previous?.owner !== accountId || !prefs.desktopNotifications ||
+        presenceMode === 'dnd' || !document.hidden || previous.inbox === currentInbox) return;
+    const alert = unreadNotification(previous.inbox, currentInbox, {
+      owner: accountId, detail: prefs.notificationDetail, pushOn: pushStatus() === 'on',
+      person: (id) => {
+        const friend = friends.find((f) => f.account_id === id);
+        return friend?.display_name || friend?.handle || members.find((m) => m.account_id === id)?.handle;
+      },
+      game: (id) => catalogue.find((g) => g.id === id)?.name,
+    });
+    if (alert) void platformBridge.notify(alert.title, alert.body, { accountId, route: alert.route });
+  }, [accountId, inboxOwner, currentInbox, prefs.desktopNotifications, prefs.notificationDetail, presenceMode, friends, members, catalogue]);
+
+  useEffect(() => platformBridge.onNotificationClick((target) => {
+    const destination = localRoute(target, accountRef.current?.account_id ?? '');
+    if (!destination) return;
+    setPreferencesOpen(false);
+    setQuickSwitcherOpen(false);
+    setRoute(destination);
+  }), [setPreferencesOpen, setRoute]);
 
   // Tray actions from Electron main process
   const markAllRead = useCallback(async () => {

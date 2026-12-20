@@ -154,6 +154,15 @@ function AvatarChoiceTile({
   );
 }
 
+function BrowserNotificationPermission() {
+  const [permission, setPermission] = useState(() => Notification.permission);
+  if (permission === 'granted') return null;
+  if (permission === 'denied') return <small>Allow notifications in your browser’s site settings to receive alerts.</small>;
+  return <button type="button" className="btn btn-sm" onClick={() => {
+    void Notification.requestPermission().then(setPermission).catch(() => setPermission('denied'));
+  }}>Allow browser alerts</button>;
+}
+
 export function PreferencesModal() {
   const {
     account,
@@ -2232,6 +2241,23 @@ export function PreferencesModal() {
                       onChange={(e) => updatePrefs({ desktopNotifications: e.target.checked })}
                     />
                   </label>
+                  <label style={{ display: 'grid', gap: 5 }}>
+                    <span>Notification details</span>
+                    <select className="select" value={prefs.notificationDetail ?? 'names'}
+                      onChange={(e) => {
+                        const value = e.target.value;
+                        if (value === 'type' || value === 'names' || value === 'preview') updatePrefs({ notificationDetail: value });
+                      }}>
+                      <option value="type">Activity type only</option>
+                      <option value="names">Names and activity</option>
+                      <option value="preview">Names and message previews</option>
+                    </select>
+                    <small style={{ color: 'var(--text-muted)' }}>
+                      Applies to alerts from the running app. Names and previews may appear on your lock screen.
+                    </small>
+                  </label>
+                  {prefs.desktopNotifications && !platformBridge.isElectron() && !platformBridge.isMobile() &&
+                    typeof Notification !== 'undefined' && <BrowserNotificationPermission />}
                   {platformBridge.isMobile() && <MobilePushSetting />}
                   <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10 }}>
                     <div>

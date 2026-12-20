@@ -19,7 +19,8 @@ interface OpenPakDesktopBridge {
   setPrefs(key: string, value: unknown): Promise<void>;
   openExternal(url: string): Promise<void>;
   openT3Thread(url: string): Promise<void>;
-  notify(title: string, body: string): Promise<void>;
+  notify(title: string, body: string, target?: unknown): Promise<void>;
+  onNotificationClick(cb: (target: unknown) => void): () => void;
   syncTray(state: TraySyncPayload): Promise<void>;
   getScreenSources(): Promise<ScreenSourceInfo[]>;
   setPttKey(key: string): Promise<boolean>;
@@ -85,8 +86,14 @@ const desktopBridge: OpenPakDesktopBridge = {
     return ipcRenderer.invoke('openpak:open-t3-thread', url);
   },
 
-  notify(title: string, body: string): Promise<void> {
-    return ipcRenderer.invoke('openpak:notify', title, body);
+  onNotificationClick(cb: (target: unknown) => void) {
+    const listener = (_event: IpcRendererEvent, target: unknown) => cb(target);
+    ipcRenderer.on('openpak:notification-click', listener);
+    return () => { ipcRenderer.removeListener('openpak:notification-click', listener); };
+  },
+
+  notify(title: string, body: string, target?: unknown): Promise<void> {
+    return ipcRenderer.invoke('openpak:notify', title, body, target);
   },
 
   syncTray(state: TraySyncPayload): Promise<void> {

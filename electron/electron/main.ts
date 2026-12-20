@@ -453,7 +453,7 @@ function registerIpcHandlers(): void {
     }
   });
 
-  ipcMain.handle('openpak:notify', (event, title: unknown, body: unknown) => {
+  ipcMain.handle('openpak:notify', (event, title: unknown, body: unknown, target: unknown) => {
     assertAuthorizedSender(event);
     if (!Notification.isSupported()) return;
     const safeTitle = sanitizeNotificationText(title, 'OpenPak Community', MAX_NOTIFY_TITLE_LEN);
@@ -463,7 +463,10 @@ function registerIpcHandlers(): void {
         title: safeTitle,
         body: safeBody,
       });
-      notification.on('click', () => showAndFocusWindow());
+      notification.on('click', () => {
+        showAndFocusWindow();
+        if (target) sendToRenderer('openpak:notification-click', target);
+      });
       notification.show();
     } catch {
       // ignore unsupported notification errors

@@ -10,6 +10,7 @@ export function useGameActivity(
   snapshot: FindPlayersSnapshot | null,
   alerts: number[] | undefined,
   notify: boolean,
+  hideNames: boolean,
 ) {
   const prior = useRef<{ accountId: string; playing: Map<string, number> } | null>(null);
   const rooms = useMemo(() => friendRooms(snapshot ?? { games: [] }, accountId ?? '', friends),
@@ -41,12 +42,12 @@ export function useGameActivity(
       const friend = friends.find((f) => f.account_id === peer);
       const game = games.find((g) => g.id === gameId);
       if (!friend || !game) continue;
-      void platformBridge.notify(friend.display_name || friend.handle || 'A friend',
-        `Started playing ${game.name} on ${game.console}`, {
+      void platformBridge.notify(hideNames ? 'Friend activity' : friend.display_name || friend.handle || 'A friend',
+        hideNames ? 'A friend started playing a game you follow' : `Started playing ${game.name} on ${game.console}`, {
           accountId, route: { kind: 'game', gameId },
         }).catch(() => {});
     }
-  }, [accountId, games, friends, alerts, notify]);
+  }, [accountId, games, friends, alerts, notify, hideNames]);
 
   return { rooms, recent };
 }

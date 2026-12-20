@@ -140,3 +140,33 @@ it('keeps replacement attachments and invalidates pending writes on sign-out', (
   act(() => set(file));
   expect(result.current[0]).toBeNull();
 });
+
+it('opens the changed chat from a background browser alert and stays quiet on startup', async () => {
+  const demo = new DemoOpenPakClient();
+  const shown: Array<{ title: string; body: string; onclick?: () => void }> = [];
+  vi.stubGlobal('Notification', class {
+    static permission = 'granted';
+    body: string;
+    constructor(public title: string, options: { body: string }) {
+      this.body = options.body;
+      shown.push(this);
+    }
+    close() {}
+  });
+  vi.spyOn(window, 'focus').mockImplementation(() => {});
+  vi.spyOn(document, 'hidden', 'get').mockReturnValue(true);
+  const { result } = renderHook(useApp, {
+    wrapper: ({ children }) => <AppProvider clientOverride={demo}>{children}</AppProvider>,
+  });
+  await waitFor(() => expect(result.current.booting).toBe(false));
+  expect(shown).toHaveLength(0);
+  const dm = { peer: 'new-peer', display_name: 'Marta', unread: 2 };
+  vi.spyOn(demo, 'getDmConversations').mockResolvedValue({ conversations: [dm] });
+  await act(() => result.current.refreshDmsAndGroups());
+  expect(shown).toHaveLength(1);
+  expect(shown[0]).toMatchObject({ title: 'Message from Marta', body: '2 unread messages' });
+  act(() => shown[0].onclick?.());
+  expect(result.current.route).toEqual({ kind: 'dms', peer: 'new-peer' });
+  await act(() => result.current.refreshDmsAndGroups());
+  expect(shown).toHaveLength(1);
+});

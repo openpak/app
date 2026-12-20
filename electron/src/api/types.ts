@@ -326,9 +326,10 @@ export interface PrivateGroup {
   unread: number;
   latest?: {
     id: number;
-    author: string;
-    body: string;
-    at: string;
+    author?: string;
+    body?: string;
+    at?: string;
+    deleted?: boolean;
   };
 }
 
@@ -973,6 +974,7 @@ export interface LayoutPreferences {
   pinnedRailPlatforms?: string[];
   subscribedChannels?: string[];
   desktopNotifications: boolean;
+  notificationDetail?: 'type' | 'names' | 'preview';
   pttKey: '' | 'F6' | 'F7' | 'F8' | 'F9';
   echoCancellation?: boolean;
   noiseSuppression?: boolean;

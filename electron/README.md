@@ -40,6 +40,15 @@ Calls retry a dropped connection up to three times. Reconnection leaves video
 off. Both peers need the updated media layout to switch camera and screen tracks
 independently. Processing changes apply on the next call.
 
+Background alerts compare per-source unread counts after the account finishes
+loading. Desktop, web and mobile local alerts use the account’s Notification
+details preference. The default names the source and omits message text. Type-only
+mode hides names. Opt-in previews use available inbox and mention text, masking
+spoilers. Group summaries with a numeric latest ID have no text to preview.
+Clicks are checked against the signed-in account before navigation. Multiple
+chat updates open Messages, while mixed alerts open the first listed destination.
+Remote push payloads are independent of these local settings.
+
 Android remote notifications require an untracked `android/app/google-services.json`
 matching the application and a configured delivery service. Opt-in registers an
 FCM token with `POST /api/v1/me/push`. Disable and logout attempt removal with

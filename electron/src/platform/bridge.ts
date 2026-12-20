@@ -89,7 +89,8 @@ export interface OpenPakDesktopBridge {
   setPrefs(key: string, value: unknown): Promise<void>;
   openExternal(url: string): Promise<void>;
   openT3Thread(url: string): Promise<void>;
-  notify(title: string, body: string): Promise<void>;
+  notify(title: string, body: string, target?: NotificationTarget): Promise<void>;
+  onNotificationClick(cb: (target: unknown) => void): () => void;
   syncTray(state: TraySyncPayload): Promise<void>;
   getScreenSources(): Promise<ScreenSourceInfo[]>;
   setPttKey(key: string): Promise<boolean>;
@@ -294,7 +295,16 @@ if (typeof window !== 'undefined' && isMobileApp()) {
   nonDesktopUpdateState = detectInitialUpdateState();
 }
 
+const notificationClicks = new Set<(target: unknown) => void>();
+let notificationId = Math.floor(Date.now() % 2147483647);
+
 export const platformBridge = {
+  onNotificationClick(cb: (target: unknown) => void) {
+    if (isElectronApp()) return window.openpakDesktop!.onNotificationClick(cb);
+    notificationClicks.add(cb);
+    return () => { notificationClicks.delete(cb); };
+  },
+
   isElectron: () => isElectronApp(),
   isMobile: () => isMobileApp(),
   platform: () => {
@@ -488,7 +498,7 @@ export const platformBridge = {
 
   async notify(title: string, body: string, target?: NotificationTarget): Promise<void> {
     if (isElectronApp()) {
-      await window.openpakDesktop!.notify(title, body);
+      await window.openpakDesktop!.notify(title, body, target);
       return;
     }
     if (isCapacitorNative()) {
@@ -498,10 +508,11 @@ export const platformBridge = {
           const next = await LocalNotifications.requestPermissions();
           if (next.display !== 'granted') return;
         }
+        notificationId = notificationId % 2147483646 + 1;
         await LocalNotifications.schedule({
           notifications: [
             {
-              id: Math.floor(Date.now() % 2147483647),
+              id: notificationId,
               title: title.slice(0, 80),
               body: body.slice(0, 160),
               extra: target,
@@ -514,7 +525,15 @@ export const platformBridge = {
       return;
     }
     if (typeof Notification !== 'undefined' && Notification.permission === 'granted') {
-      new Notification(title, { body, icon: './icon-dark.svg' });
+      // Some mobile browsers expose the API but reject non-persistent alerts.
+      let alert: Notification;
+      try { alert = new Notification(title, { body, icon: './icon-dark.svg' }); }
+      catch { return; }
+      alert.onclick = () => {
+        window.focus();
+        if (target) notificationClicks.forEach((cb) => cb(target));
+        alert.close();
+      };
     }
   },
 

@@ -699,7 +699,11 @@ export class OpenPakClient {
   }
 
   async listGroups(): Promise<{ groups: PrivateGroup[] }> {
-    return this.chatGroups({ action: 'list' });
+    type Summary = Omit<PrivateGroup, 'latest'> & { latest?: number | PrivateGroup['latest'] };
+    const result = await this.chatGroups<{ groups?: Summary[] }>({ action: 'list' });
+    return { groups: (result.groups ?? []).map(({ latest, ...group }) => ({
+      ...group, latest: typeof latest === 'number' ? { id: latest } : latest,
+    })) };
   }
 
   async getGroupHistory(
