@@ -50,6 +50,7 @@ import {
 } from 'lucide-react';
 import './theme.css';
 import './conversation.css';
+import { useAutoResizeTextarea } from './hooks/useAutoResizeTextarea';
 
 export interface ConversationProps {
   api: (action: string, input?: any) => Promise<any>;
@@ -807,6 +808,7 @@ export default function Conversation({ api, me, channel, peer, game }: Conversat
 
   // Composer state
   const [draft, setDraft] = useState('');
+  useAutoResizeTextarea(composerRef, draft, { minHeight: 22, maxHeight: 92 });
   const [replyTo, setReplyTo] = useState<{ id: number; author: string; preview: string } | null>(
     null,
   );

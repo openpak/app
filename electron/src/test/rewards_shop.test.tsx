@@ -431,4 +431,41 @@ describe('Rewards Shop categories drill-down', () => {
       expect(screen.queryByText('Switch Era: Party Pack Icon 1')).not.toBeInTheDocument();
     });
   });
+
+  it('uses custom 4:3 subcategory banners and falls back to item previews when none exists', async () => {
+    const snap = makeRichShopSnapshot();
+    for (const grp of snap.shop) {
+      if (grp.game === 'dst') {
+        for (const it of grp.items ?? []) {
+          it.img = `/account/rewards/preview/${it.id}`;
+        }
+      }
+    }
+    snap.subcat_art = {
+      'game-dst-victorian': '/static/rewards/subcats/game-dst-victorian.webp',
+    };
+    const grid = await openShopTab(snap);
+
+    // Stumble Guys uses bundled custom banners for Emotes & Skins
+    fireEvent.click(within(grid).getByRole('button', { name: /Stumble Guys/i }));
+    const sgSubs = await screen.findByLabelText('Stumble Guys subcategories');
+    const emotesBtn = within(sgSubs).getByRole('button', { name: /Emotes/i });
+    const emotesImgs = Array.from(emotesBtn.querySelectorAll('img')).map((img) => img.getAttribute('src'));
+    expect(emotesImgs).toEqual(['https://openpak.org/static/rewards/subcats/game-stumble-guys-emote.webp']);
+
+    // Don't Starve Together: server subcat_art overrides Victorian, while Starter Packs falls back to item previews
+    fireEvent.click(screen.getByRole('button', { name: /All categories/i }));
+    const rootAgain = await screen.findByLabelText('Shop categories');
+    fireEvent.click(within(rootAgain).getByRole('button', { name: /Don't Starve Together/i }));
+    const dstSubs = await screen.findByLabelText("Don't Starve Together subcategories");
+
+    const victorianBtn = within(dstSubs).getByRole('button', { name: /Victorian/i });
+    const victorianImgs = Array.from(victorianBtn.querySelectorAll('img')).map((img) => img.getAttribute('src'));
+    expect(victorianImgs).toEqual(['https://openpak.org/static/rewards/subcats/game-dst-victorian.webp']);
+
+    const starterBtn = within(dstSubs).getByRole('button', { name: /Starter Packs/i });
+    const starterImgs = Array.from(starterBtn.querySelectorAll('img')).map((img) => img.getAttribute('src'));
+    expect(starterImgs).toHaveLength(4);
+    expect(starterImgs[0]).toContain('/account/rewards/preview/dst-pack-');
+  });
 });

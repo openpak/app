@@ -17,6 +17,7 @@ import type { PlayerTicket } from '../api/types';
 import { PakkaBadge, UserAvatar } from '../components/BrandIcons';
 import { FormattedText } from '../components/RichMessage';
 import { TicketAttachmentPreview } from '../components/TicketAttachmentPreview';
+import { useAutoResizeTextarea } from '../hooks/useAutoResizeTextarea';
 import './staff_voice.css';
 
 const MAX_ATTACHMENT_BYTES = 10 * 1024 * 1024; // 10 MiB
@@ -95,6 +96,8 @@ export function SupportTicketsView({ mode = 'support' }: { mode?: 'support' | 'b
 
   // Reply composer state
   const [replyBody, setReplyBody] = useState('');
+  const replyTextareaRef = useRef<HTMLTextAreaElement | null>(null);
+  useAutoResizeTextarea(replyTextareaRef, replyBody, { minHeight: 44, maxHeight: 110 });
   const [replyFile, setReplyFile] = useState<File | null>(null);
   const [sendingReply, setSendingReply] = useState(false);
   const replyFileInputRef = useRef<HTMLInputElement | null>(null);
@@ -380,6 +383,7 @@ export function SupportTicketsView({ mode = 'support' }: { mode?: 'support' | 'b
               ) : (
                 <form className="ticket-composer" onSubmit={(e) => void handleSendReply(e)}>
                   <textarea
+                    ref={replyTextareaRef}
                     className="textarea"
                     rows={3}
                     placeholder="Reply to OpenPak support…"

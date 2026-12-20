@@ -27,6 +27,7 @@ import {
   FileText,
   GitBranch,
   Image as ImageIcon,
+  LogOut,
   MessageSquare,
   MessageSquarePlus,
   Paperclip,
@@ -41,6 +42,7 @@ import {
   Settings,
   SmilePlus,
   Trash2,
+  User,
   UserMinus,
   UserPlus,
   Users,
@@ -52,8 +54,11 @@ import { useApp } from '../state/AppContext';
 import { SectionTabs } from '../components/IonUI';
 import { useVoice } from '../state/VoiceContext';
 import { UserAvatar } from '../components/BrandIcons';
+import { useContextMenu, type ContextMenuItem } from '../components/ContextMenu';
 import { MentionAutocomplete } from '../components/MentionAutocomplete';
 import { MediaPicker } from '../components/MediaPicker';
+import { autoResizeTextarea, useAutoResizeTextarea } from '../hooks/useAutoResizeTextarea';
+import { platformBridge } from '../platform/bridge';
 import {
   EMOJI_SHORTCODES,
   EmojiPicker,
@@ -426,6 +431,7 @@ export function DirectMessagesView({ initialPeer, initialGroupId }: DirectMessag
     subscribeLive,
   } = useApp();
   const voice = useVoice();
+  const contextMenu = useContextMenu();
 
   const [active, setActive] = useState<ActiveTarget | null>(() => {
     if (initialGroupId) return { kind: 'group', groupId: initialGroupId };
@@ -515,6 +521,7 @@ export function DirectMessagesView({ initialPeer, initialGroupId }: DirectMessag
   // Refs
   const feedRef = useRef<HTMLDivElement | null>(null);
   const composerRef = useRef<HTMLTextAreaElement | null>(null);
+  useAutoResizeTextarea(composerRef, draft, { minHeight: 22, maxHeight: 92 });
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const searchInputRef = useRef<HTMLInputElement | null>(null);
   const isNearBottomRef = useRef(true);
@@ -1828,6 +1835,97 @@ export function DirectMessagesView({ initialPeer, initialGroupId }: DirectMessag
                 ]
                   .filter(Boolean)
                   .join(' ')}
+                onContextMenu={(e) => {
+                  if (isEditing) return;
+                  const sel = window.getSelection?.()?.toString().trim() || '';
+                  const items: ContextMenuItem[] = [];
+                  if (sel) {
+                    items.push(
+                      {
+                        id: 'dm-copy-sel',
+                        label: 'Copy selection',
+                        icon: <Copy size={14} />,
+                        onSelect: () => {
+                          void platformBridge.copyText(sel);
+                        },
+                      },
+                      { kind: 'separator' },
+                    );
+                  }
+                  if (!m.deleted) {
+                    items.push({
+                      id: 'dm-reply',
+                      label: 'Reply',
+                      icon: <Reply size={14} />,
+                      onSelect: () => {
+                        setReplyTo({
+                          id: m.id,
+                          author: m.authorLabel,
+                          preview: redactSpoilers(m.body).replace(/\s+/g, ' ').trim().slice(0, 90),
+                        });
+                        composerRef.current?.focus();
+                      },
+                    });
+                    if (m.isMine) {
+                      items.push({
+                        id: 'dm-edit',
+                        label: 'Edit message',
+                        icon: <Edit3 size={14} />,
+                        onSelect: () => {
+                          setEditingMsgId(m.id);
+                          setEditingBody(m.body);
+                        },
+                      });
+                    }
+                    items.push(
+                      {
+                        id: 'dm-pin',
+                        label: m.pinned ? 'Unpin' : 'Pin',
+                        icon: m.pinned ? <PinOff size={14} /> : <Pin size={14} />,
+                        onSelect: () => void handleTogglePin(m),
+                      },
+                      {
+                        id: 'dm-copy',
+                        label: 'Copy text',
+                        icon: <Copy size={14} />,
+                        onSelect: () => {
+                          void platformBridge.copyText(m.body);
+                          setCopiedId(m.id);
+                          window.setTimeout(() => setCopiedId((c) => (c === m.id ? null : c)), 1400);
+                        },
+                      },
+                    );
+                  }
+                  if (!m.isMine) {
+                    items.push(
+                      { kind: 'separator' },
+                      {
+                        id: 'dm-profile',
+                        label: `View ${m.authorLabel} profile`,
+                        icon: <User size={14} />,
+                        onSelect: () =>
+                          setProfilePopover({
+                            accountId: m.authorId,
+                            fallbackHandle: m.authorLabel.replace(/^@+/, ''),
+                            fallbackAvatarUrl: m.avatarUrl ?? null,
+                          }),
+                      },
+                    );
+                  }
+                  if (m.isMine && !m.deleted) {
+                    items.push(
+                      { kind: 'separator' },
+                      {
+                        id: 'dm-delete',
+                        label: 'Delete message',
+                        icon: <Trash2 size={14} />,
+                        danger: true,
+                        onSelect: () => setConfirmDeleteId(m.id),
+                      },
+                    );
+                  }
+                  contextMenu.open(e, items);
+                }}
               >
                 <div className="msg-gutter">
                   {isGrouped ? (
@@ -1890,9 +1988,13 @@ export function DirectMessagesView({ initialPeer, initialGroupId }: DirectMessag
                   {isEditing ? (
                     <div className="msg-edit-box">
                       <textarea
+                        ref={(el) => autoResizeTextarea(el, { minHeight: 44, maxHeight: 110 })}
                         className="textarea"
                         value={editingBody}
-                        onChange={(e) => setEditingBody(e.target.value)}
+                        onChange={(e) => {
+                          setEditingBody(e.target.value);
+                          autoResizeTextarea(e.currentTarget, { minHeight: 44, maxHeight: 110 });
+                        }}
                         onKeyDown={(e) => {
                           if (e.key === 'Enter' && !e.shiftKey) {
                             e.preventDefault();
@@ -2304,6 +2406,82 @@ export function DirectMessagesView({ initialPeer, initialGroupId }: DirectMessag
                   tabIndex={0}
                   className={`msg-thread-row ${isSelected ? 'is-active' : ''} ${item.unread > 0 ? 'is-unread' : ''}`}
                   onClick={() => setActive(item.target)}
+                  onContextMenu={(e) => {
+                    const items: ContextMenuItem[] = [
+                      {
+                        id: 'conv-open',
+                        label: 'Open conversation',
+                        icon: <MessageSquare size={14} />,
+                        onSelect: () => setActive(item.target),
+                      },
+                    ];
+                    if (item.target.kind === 'dm') {
+                      const peerId = item.target.peer;
+                      const mention = `@${item.title.replace(/^@+/, '')}`;
+                      items.push(
+                        {
+                          id: 'conv-profile',
+                          label: 'View profile',
+                          icon: <User size={14} />,
+                          onSelect: () =>
+                            setProfilePopover({
+                              accountId: peerId,
+                              fallbackHandle: item.title.replace(/^@+/, ''),
+                              fallbackAvatarUrl: item.avatarUrl ?? null,
+                            }),
+                        },
+                        {
+                          id: 'conv-copy-handle',
+                          label: `Copy ${mention}`,
+                          icon: <Copy size={14} />,
+                          onSelect: () => {
+                            void platformBridge.copyText(mention);
+                          },
+                        },
+                      );
+                    } else {
+                      const groupId = item.target.groupId;
+                      items.push(
+                        {
+                          id: 'grp-mute',
+                          label: item.muted ? 'Unmute group' : 'Mute group',
+                          icon: item.muted ? <Bell size={14} /> : <BellOff size={14} />,
+                          onSelect: () => {
+                            void client
+                              .chatGroups({ action: item.muted ? 'unmute' : 'mute', room: groupId })
+                              .then(() => refreshDmsAndGroups())
+                              .catch(() => {});
+                          },
+                        },
+                        {
+                          id: 'grp-manage',
+                          label: 'Manage group',
+                          icon: <Settings size={14} />,
+                          onSelect: () => {
+                            setActive(item.target);
+                            setGroupManageOpen(true);
+                          },
+                        },
+                        { kind: 'separator' },
+                        {
+                          id: 'grp-leave',
+                          label: 'Leave group',
+                          icon: <LogOut size={14} />,
+                          danger: true,
+                          onSelect: () => {
+                            void client
+                              .chatGroups({ action: 'leave', room: groupId })
+                              .then(async () => {
+                                await refreshDmsAndGroups();
+                                if (activeKey === item.key) setActive(null);
+                              })
+                              .catch(() => {});
+                          },
+                        },
+                      );
+                    }
+                    contextMenu.open(e, items);
+                  }}
                   onKeyDown={(e) => {
                     if (e.key === 'Enter' || e.key === ' ') {
                       e.preventDefault();

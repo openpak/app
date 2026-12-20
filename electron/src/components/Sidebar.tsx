@@ -4,13 +4,16 @@ import {
   Activity,
   AlertTriangle,
   Bell,
+  BellOff,
   Bug,
   Calendar,
   Check,
+  CheckCheck,
   ChevronDown,
   ChevronRight,
   ClipboardList,
   Cloud,
+  Copy,
   Eye,
   Gamepad2,
   Gift,
@@ -19,6 +22,7 @@ import {
   HeadphoneOff,
   LifeBuoy,
   Lightbulb,
+  Link2,
   Lock,
   LogOut,
   MessageSquare,
@@ -42,7 +46,9 @@ import {
 import { useApp } from '../state/AppContext';
 import { useVoice } from '../state/VoiceContext';
 import type { PresenceMode } from '../api/types';
+import { platformBridge } from '../platform/bridge';
 import { GameArt, PLATFORM_CATALOGUE, UserAvatar } from './BrandIcons';
+import { useContextMenu, type ContextMenuItem } from './ContextMenu';
 
 const PRESENCE_OPTIONS: Array<{ mode: PresenceMode; label: string; dotClass: string }> = [
   { mode: 'online', label: 'Online', dotClass: 'is-online' },
@@ -76,6 +82,7 @@ const STAFF_ITEMS: Array<{
 
 export function Sidebar() {
   const {
+    client,
     account,
     route,
     setRoute,
@@ -107,11 +114,15 @@ export function Sidebar() {
     setCataloguePickerMode,
     setPreferencesOpen,
     openPreferences,
+    refreshCommunity,
+    clearChannelUnread,
+    markAllRead,
     toggleSubscribedGame,
     toggleSubscribedPlatform,
     signOut,
   } = useApp();
   const voice = useVoice();
+  const contextMenu = useContextMenu();
 
   const [presenceMenuOpen, setPresenceMenuOpen] = useState(false);
   const [themeMenuOpen, setThemeMenuOpen] = useState(false);
@@ -289,7 +300,7 @@ export function Sidebar() {
     let total = 0;
     for (const c of channels) {
       if (c.manage && !syntheticStaff.has(c.name.toLowerCase())) {
-        total += (c.reports ?? 0) + (c.pending ?? 0);
+        total += (c.reports ?? 0) + (c.appeals ?? 0) + (c.pending ?? 0);
       }
     }
     const modCh = staffChannelMap.get('moderation') ?? channels.find((c) => c.name === 'moderation');
@@ -342,6 +353,243 @@ export function Sidebar() {
     }
   };
 
+  const openChannelMenu = (
+    e: React.MouseEvent,
+    ch: { name: string; unread?: boolean; unread_count?: number; muted?: boolean; manage?: boolean },
+    opts?: { platformSlug?: string },
+  ) => {
+    const unread = unreadCountOf(ch) > 0;
+    const items: ContextMenuItem[] = [
+      {
+        id: 'ch-open',
+        label: `Open #${ch.name}`,
+        icon: <Hash size={14} />,
+        onSelect: () => setRoute({ kind: 'channel', channel: ch.name }),
+      },
+    ];
+    if (unread) {
+      items.push({
+        id: 'ch-read',
+        label: 'Mark as read',
+        icon: <CheckCheck size={14} />,
+        onSelect: () => {
+          clearChannelUnread(ch.name);
+          void client
+            .community({ action: 'read', channel: ch.name })
+            .then(() => refreshCommunity())
+            .catch(() => {});
+        },
+      });
+    }
+    items.push(
+      {
+        id: 'ch-mute',
+        label: ch.muted ? 'Unmute channel' : 'Mute channel',
+        icon: ch.muted ? <Bell size={14} /> : <BellOff size={14} />,
+        onSelect: () => {
+          void client
+            .community({ action: ch.muted ? 'unmute' : 'mute', channel: ch.name })
+            .then(() => refreshCommunity())
+            .catch(() => {});
+        },
+      },
+      { kind: 'separator' },
+      {
+        id: 'ch-copy-name',
+        label: `Copy #${ch.name}`,
+        icon: <Copy size={14} />,
+        onSelect: () => {
+          void platformBridge.copyText(`#${ch.name}`);
+        },
+      },
+      {
+        id: 'ch-copy-link',
+        label: 'Copy channel link',
+        icon: <Link2 size={14} />,
+        onSelect: () => {
+          void platformBridge.copyText(`openpak://channel/${encodeURIComponent(ch.name)}`);
+        },
+      },
+    );
+    if (isStaff && ch.manage) {
+      items.push(
+        { kind: 'separator' },
+        {
+          id: 'ch-mod',
+          label: 'Open in Moderation',
+          icon: <Shield size={14} />,
+          onSelect: () => setRoute({ kind: 'staff', tool: 'moderation' }),
+        },
+      );
+    }
+    if (opts?.platformSlug) {
+      const slug = opts.platformSlug;
+      items.push(
+        { kind: 'separator' },
+        {
+          id: 'ch-remove-platform',
+          label: 'Remove from sidebar',
+          icon: <X size={14} />,
+          danger: true,
+          onSelect: () => toggleSubscribedPlatform(slug),
+        },
+      );
+    }
+    contextMenu.open(e, items);
+  };
+
+  const openGameMenu = (e: React.MouseEvent, g: { id: number; name: string }, unread: boolean) => {
+    const items: ContextMenuItem[] = [
+      {
+        id: 'game-open',
+        label: `Open ${g.name}`,
+        icon: <Gamepad2 size={14} />,
+        onSelect: () => setRoute({ kind: 'game', gameId: g.id }),
+      },
+    ];
+    if (unread) {
+      items.push({
+        id: 'game-read',
+        label: 'Mark as read',
+        icon: <CheckCheck size={14} />,
+        onSelect: () => {
+          void markAllRead();
+        },
+      });
+    }
+    items.push(
+      { kind: 'separator' },
+      {
+        id: 'game-copy-link',
+        label: 'Copy game link',
+        icon: <Link2 size={14} />,
+        onSelect: () => {
+          void platformBridge.copyText(`openpak://titles/${g.id}`);
+        },
+      },
+      { kind: 'separator' },
+      {
+        id: 'game-remove',
+        label: 'Remove from sidebar',
+        icon: <X size={14} />,
+        danger: true,
+        onSelect: () => toggleSubscribedGame(g.id),
+      },
+    );
+    contextMenu.open(e, items);
+  };
+
+  const openSectionMenu = (e: React.MouseEvent, key: string) => {
+    const isCol = isSectionCollapsed(key);
+    const items: ContextMenuItem[] = [
+      {
+        id: 'sec-toggle',
+        label: isCol ? 'Expand section' : 'Collapse section',
+        icon: isCol ? <ChevronDown size={14} /> : <ChevronRight size={14} />,
+        onSelect: () => toggleSection(key),
+      },
+    ];
+    if (key === 'games') {
+      items.push({
+        id: 'sec-add-games',
+        label: 'Add games…',
+        icon: <Plus size={14} />,
+        onSelect: () => setCataloguePickerMode('games'),
+      });
+    } else if (key === 'platforms') {
+      items.push({
+        id: 'sec-add-platforms',
+        label: 'Add platforms…',
+        icon: <Plus size={14} />,
+        onSelect: () => setCataloguePickerMode('platforms'),
+      });
+    }
+    items.push(
+      { kind: 'separator' },
+      {
+        id: 'sec-mark-all',
+        label: 'Mark all as read',
+        icon: <CheckCheck size={14} />,
+        onSelect: () => {
+          void markAllRead();
+        },
+      },
+    );
+    contextMenu.open(e, items);
+  };
+
+  const openNavItemMenu = (
+    e: React.MouseEvent,
+    label: string,
+    onOpen: () => void,
+    withMarkAll = false,
+  ) => {
+    const items: ContextMenuItem[] = [
+      {
+        id: 'nav-open',
+        label: `Open ${label}`,
+        icon: <ChevronRight size={14} />,
+        onSelect: onOpen,
+      },
+    ];
+    if (withMarkAll) {
+      items.push({
+        id: 'nav-mark-all',
+        label: 'Mark all as read',
+        icon: <CheckCheck size={14} />,
+        onSelect: () => {
+          void markAllRead();
+        },
+      });
+    }
+    contextMenu.open(e, items);
+  };
+
+  const openUserStripMenu = (e: React.MouseEvent) => {
+    const items: ContextMenuItem[] = [
+      { kind: 'label', label: 'Status' },
+      ...PRESENCE_OPTIONS.map<ContextMenuItem>((opt) => ({
+        id: `status-${opt.mode}`,
+        label: opt.label,
+        checked: presenceMode === opt.mode,
+        onSelect: () => {
+          void setPresence(opt.mode);
+        },
+      })),
+      { kind: 'separator' },
+    ];
+    if (account?.handle) {
+      const handleText = `@${account.handle.replace(/^@+/, '')}`;
+      items.push({
+        id: 'user-copy-handle',
+        label: `Copy ${handleText}`,
+        icon: <Copy size={14} />,
+        onSelect: () => {
+          void platformBridge.copyText(handleText);
+        },
+      });
+    }
+    items.push(
+      {
+        id: 'user-prefs',
+        label: 'Preferences',
+        icon: <Settings size={14} />,
+        onSelect: () => setPreferencesOpen(true),
+      },
+      { kind: 'separator' },
+      {
+        id: 'user-signout',
+        label: 'Sign out',
+        icon: <LogOut size={14} />,
+        danger: true,
+        onSelect: () => {
+          void signOut();
+        },
+      },
+    );
+    contextMenu.open(e, items);
+  };
+
   return (
     <aside className="app-sidebar" aria-label="Primary navigation">
       <div className="app-sidebar-head">
@@ -376,7 +624,7 @@ export function Sidebar() {
 
         {/* Main navigation shortcuts */}
         <section className="app-nav-section" aria-label="Main navigation">
-          <div className="app-nav-section-head">
+          <div className="app-nav-section-head" onContextMenu={(e) => openSectionMenu(e, 'main')}>
             <button
               type="button"
               className={`app-nav-section-toggle${isSectionCollapsed('main') && !collapsed && mainUnreadTotal > 0 ? ' is-unread' : ''}`}
@@ -402,6 +650,7 @@ export function Sidebar() {
                 type="button"
                 className={`app-nav-item${route.kind === 'friends' ? ' is-active' : ''}${(incomingRequests.length + invitations.length) > 0 ? ' is-unread' : ''}`}
                 onClick={() => setRoute({ kind: 'friends' })}
+                onContextMenu={(e) => openNavItemMenu(e, t('nav.friends'), () => setRoute({ kind: 'friends' }))}
                 title={t('nav.friends')}
               >
                 <span className="app-nav-item-icon"><Users size={15} /></span>
@@ -415,6 +664,7 @@ export function Sidebar() {
                 type="button"
                 className={`app-nav-item${route.kind === 'dms' ? ' is-active' : ''}${dmUnreadTotal > 0 ? ' is-unread' : ''}`}
                 onClick={() => setRoute({ kind: 'dms' })}
+                onContextMenu={(e) => openNavItemMenu(e, t('nav.dms'), () => setRoute({ kind: 'dms' }), true)}
                 title={t('nav.dms')}
               >
                 <span className="app-nav-item-icon"><MessageSquare size={15} /></span>
@@ -428,6 +678,7 @@ export function Sidebar() {
                 type="button"
                 className={`app-nav-item${route.kind === 'rules' ? ' is-active' : ''}`}
                 onClick={() => setRoute({ kind: 'rules' })}
+                onContextMenu={(e) => openNavItemMenu(e, t('nav.rules'), () => setRoute({ kind: 'rules' }))}
                 title={t('nav.rules')}
               >
                 <span className="app-nav-item-icon"><ScrollText size={15} /></span>
@@ -438,6 +689,7 @@ export function Sidebar() {
                 type="button"
                 className={`app-nav-item${route.kind === 'calendar' ? ' is-active' : ''}`}
                 onClick={() => setRoute({ kind: 'calendar' })}
+                onContextMenu={(e) => openNavItemMenu(e, t('nav.calendar'), () => setRoute({ kind: 'calendar' }))}
                 title={t('nav.calendar')}
               >
                 <span className="app-nav-item-icon"><Calendar size={15} /></span>
@@ -458,6 +710,7 @@ export function Sidebar() {
                 type="button"
                 className={`app-nav-item${route.kind === 'updates' ? ' is-active' : ''}${updatesUnreadCount > 0 ? ' is-unread' : ''}`}
                 onClick={() => setRoute({ kind: 'updates' })}
+                onContextMenu={(e) => openNavItemMenu(e, t('nav.updates'), () => setRoute({ kind: 'updates' }), true)}
                 title={t('nav.updates')}
               >
                 <span className="app-nav-item-icon"><Bell size={15} /></span>
@@ -476,6 +729,7 @@ export function Sidebar() {
                 type="button"
                 className={`app-nav-item${route.kind === 'status' ? ' is-active' : ''}`}
                 onClick={() => setRoute({ kind: 'status' })}
+                onContextMenu={(e) => openNavItemMenu(e, t('nav.status'), () => setRoute({ kind: 'status' }))}
                 title={t('nav.status')}
               >
                 <span className="app-nav-item-icon"><Activity size={15} /></span>
@@ -486,6 +740,7 @@ export function Sidebar() {
                 type="button"
                 className={`app-nav-item${route.kind === 'reports' ? ' is-active' : ''}`}
                 onClick={() => setRoute({ kind: 'reports' })}
+                onContextMenu={(e) => openNavItemMenu(e, t('nav.games'), () => setRoute({ kind: 'reports' }))}
                 title={t('nav.games')}
               >
                 <span className="app-nav-item-icon"><Gamepad2 size={15} /></span>
@@ -496,6 +751,7 @@ export function Sidebar() {
                 type="button"
                 className={`app-nav-item${route.kind === 'find-players' ? ' is-active' : ''}`}
                 onClick={() => setRoute({ kind: 'find-players' })}
+                onContextMenu={(e) => openNavItemMenu(e, t('nav.lobbies'), () => setRoute({ kind: 'find-players' }))}
                 title={t('nav.lobbies')}
               >
                 <span className="app-nav-item-icon"><Radar size={15} /></span>
@@ -507,6 +763,7 @@ export function Sidebar() {
                 type="button"
                 className={`app-nav-item${route.kind === 'saves' ? ' is-active' : ''}`}
                 onClick={() => setRoute({ kind: 'saves' })}
+                onContextMenu={(e) => openNavItemMenu(e, t('nav.saves'), () => setRoute({ kind: 'saves' }))}
                 title={t('nav.saves')}
               >
                 <span className="app-nav-item-icon"><Cloud size={15} /></span>
@@ -517,6 +774,7 @@ export function Sidebar() {
                 type="button"
                 className={`app-nav-item${route.kind === 'rewards' ? ' is-active' : ''}`}
                 onClick={() => setRoute({ kind: 'rewards' })}
+                onContextMenu={(e) => openNavItemMenu(e, t('nav.rewards'), () => setRoute({ kind: 'rewards' }))}
                 title={t('nav.rewards')}
               >
                 <span className="app-nav-item-icon"><Gift size={15} /></span>
@@ -529,7 +787,7 @@ export function Sidebar() {
 
         {/* 1. Community */}
         <section className="app-nav-section" aria-label="Community channels">
-          <div className="app-nav-section-head">
+          <div className="app-nav-section-head" onContextMenu={(e) => openSectionMenu(e, 'community')}>
             <button
               type="button"
               className={`app-nav-section-toggle${isSectionCollapsed('community') && !collapsed && communityUnreadTotal > 0 ? ' is-unread' : ''}`}
@@ -559,6 +817,7 @@ export function Sidebar() {
                   type="button"
                   className={`app-nav-item${active ? ' is-active' : ''}${unread ? ' is-unread' : ''}${ch.muted ? ' is-muted' : ''}`}
                   onClick={() => setRoute({ kind: 'channel', channel: ch.name })}
+                  onContextMenu={(e) => openChannelMenu(e, ch)}
                   title={`#${ch.name}`}
                 >
                   <span className="app-nav-item-icon">
@@ -575,7 +834,7 @@ export function Sidebar() {
 
         {/* 2. Games */}
         <section className="app-nav-section" aria-label="Games">
-          <div className="app-nav-section-head">
+          <div className="app-nav-section-head" onContextMenu={(e) => openSectionMenu(e, 'games')}>
             <button
               type="button"
               className={`app-nav-section-toggle${isSectionCollapsed('games') && !collapsed && gamesUnreadTotal > 0 ? ' is-unread' : ''}`}
@@ -617,6 +876,7 @@ export function Sidebar() {
                       type="button"
                       className={`app-nav-item${active ? ' is-active' : ''}${unread ? ' is-unread' : ''}`}
                       onClick={() => setRoute({ kind: 'game', gameId: g.id })}
+                      onContextMenu={(e) => openGameMenu(e, g, unread)}
                       title={`${g.name} (${g.console})`}
                     >
                       <span className="app-nav-item-icon">
@@ -646,7 +906,7 @@ export function Sidebar() {
 
         {/* 3. Platforms */}
         <section className="app-nav-section" aria-label="Platforms">
-          <div className="app-nav-section-head">
+          <div className="app-nav-section-head" onContextMenu={(e) => openSectionMenu(e, 'platforms')}>
             <button
               type="button"
               className={`app-nav-section-toggle${isSectionCollapsed('platforms') && !collapsed && platformsUnreadTotal > 0 ? ' is-unread' : ''}`}
@@ -689,6 +949,9 @@ export function Sidebar() {
                       type="button"
                       className={`app-nav-item${active ? ' is-active' : ''}${unread ? ' is-unread' : ''}${channel?.muted ? ' is-muted' : ''}`}
                       onClick={() => setRoute({ kind: 'channel', channel: slug })}
+                      onContextMenu={(e) =>
+                        openChannelMenu(e, channel ?? { name: slug }, { platformSlug: slug })
+                      }
                       title={info?.name || `#${slug}`}
                     >
                       <span className="app-nav-item-icon">
@@ -731,7 +994,7 @@ export function Sidebar() {
 
         {/* 4. Voice channels */}
         <section className="app-nav-section" aria-label="Voice channels">
-          <div className="app-nav-section-head">
+          <div className="app-nav-section-head" onContextMenu={(e) => openSectionMenu(e, 'voice')}>
             <button
               type="button"
               className="app-nav-section-toggle"
@@ -758,7 +1021,7 @@ export function Sidebar() {
 
         {/* 5. Troubleshooting */}
         <section className="app-nav-section" aria-label="Troubleshooting">
-          <div className="app-nav-section-head">
+          <div className="app-nav-section-head" onContextMenu={(e) => openSectionMenu(e, 'troubleshooting')}>
             <button
               type="button"
               className={`app-nav-section-toggle${isSectionCollapsed('troubleshooting') && !collapsed && troubleshootingUnreadTotal > 0 ? ' is-unread' : ''}`}
@@ -798,6 +1061,7 @@ export function Sidebar() {
                     type="button"
                     className={`app-nav-item${active ? ' is-active' : ''}${unread ? ' is-unread' : ''}${ch.muted ? ' is-muted' : ''}`}
                     onClick={() => setRoute({ kind: 'channel', channel: ch.name })}
+                    onContextMenu={(e) => openChannelMenu(e, ch)}
                     title={`#${ch.name}`}
                   >
                     <span className="app-nav-item-icon"><Hash size={15} /></span>
@@ -824,7 +1088,7 @@ export function Sidebar() {
         {/* 6. Development */}
         {developmentChannels.length > 0 && (
           <section className="app-nav-section" aria-label="Development">
-            <div className="app-nav-section-head">
+            <div className="app-nav-section-head" onContextMenu={(e) => openSectionMenu(e, 'development')}>
               <button
                 type="button"
                 className={`app-nav-section-toggle${isSectionCollapsed('development') && !collapsed && developmentUnreadTotal > 0 ? ' is-unread' : ''}`}
@@ -854,6 +1118,7 @@ export function Sidebar() {
                     type="button"
                     className={`app-nav-item${active ? ' is-active' : ''}${unread ? ' is-unread' : ''}${ch.muted ? ' is-muted' : ''}`}
                     onClick={() => setRoute({ kind: 'channel', channel: ch.name })}
+                    onContextMenu={(e) => openChannelMenu(e, ch)}
                     title={`#${ch.name}`}
                   >
                     <span className="app-nav-item-icon">
@@ -880,7 +1145,7 @@ export function Sidebar() {
         {/* 7. Staff (visible only when isStaff) */}
         {isStaff && (
           <section className="app-nav-section" aria-label="Staff">
-            <div className="app-nav-section-head">
+            <div className="app-nav-section-head" onContextMenu={(e) => openSectionMenu(e, 'staff')}>
               <button
                 type="button"
                 className={`app-nav-section-toggle${isSectionCollapsed('staff') && !collapsed && staffUnreadTotal > 0 ? ' is-unread' : ''}`}
@@ -923,6 +1188,7 @@ export function Sidebar() {
                     type="button"
                     className={`app-nav-item${active ? ' is-active' : ''}${count > 0 ? ' is-unread' : ''}${item.tool === 'alerts' && count > 0 ? ' is-alert-active' : ''}`}
                     onClick={() => setRoute({ kind: 'staff', tool: item.tool })}
+                    onContextMenu={(e) => openNavItemMenu(e, label, () => setRoute({ kind: 'staff', tool: item.tool }))}
                     title={label}
                   >
                     <span className="app-nav-item-icon">{staffIcon(item.tool)}</span>
@@ -1028,7 +1294,7 @@ export function Sidebar() {
       )}
 
       {/* Current-User Presence Strip */}
-      <div className="app-user-strip" ref={presenceRef}>
+      <div className="app-user-strip" ref={presenceRef} onContextMenu={openUserStripMenu}>
         {presenceMenuOpen && (
           <div className="popover-menu" role="menu" aria-label="Presence options">
             <div style={{ padding: '4px 8px', fontSize: 10.5, fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.04em', color: 'var(--text-faint)' }}>

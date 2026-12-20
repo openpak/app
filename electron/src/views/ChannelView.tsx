@@ -33,6 +33,7 @@ import {
   Heart,
   History,
   Image as ImageIcon,
+  Link2,
   Lock,
   Megaphone,
   MessageSquare,
@@ -48,6 +49,7 @@ import {
   ShieldAlert,
   SmilePlus,
   Trash2,
+  User,
   Video,
   X,
   ZoomIn,
@@ -55,8 +57,10 @@ import {
 } from 'lucide-react';
 import { useApp } from '../state/AppContext';
 import { isPakkaAuthor, PakkaBadge, PLATFORM_CATALOGUE, UserAvatar } from '../components/BrandIcons';
+import { useContextMenu, type ContextMenuItem } from '../components/ContextMenu';
 import { MentionAutocomplete } from '../components/MentionAutocomplete';
 import { MediaPicker } from '../components/MediaPicker';
+import { useAutoResizeTextarea } from '../hooks/useAutoResizeTextarea';
 import {
   EmojiPicker,
   FormattedText,
@@ -669,6 +673,8 @@ export function ChannelView({ channelName, highlightPostId }: ChannelViewProps) 
   // Refs
   const feedRef = useRef<HTMLDivElement | null>(null);
   const composerRef = useRef<HTMLTextAreaElement | null>(null);
+  const contextMenu = useContextMenu();
+  useAutoResizeTextarea(composerRef, draft, { minHeight: 22, maxHeight: 92 });
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const searchInputRef = useRef<HTMLInputElement | null>(null);
   const muteMenuRef = useRef<HTMLDivElement | null>(null);
@@ -2254,6 +2260,92 @@ export function ChannelView({ channelName, highlightPostId }: ChannelViewProps) 
                 ]
                   .filter(Boolean)
                   .join(' ')}
+                onContextMenu={(e) => {
+                  const sel = window.getSelection?.()?.toString().trim() || '';
+                  const items: ContextMenuItem[] = [];
+                  if (sel) {
+                    items.push(
+                      {
+                        id: 'vc-copy-sel',
+                        label: 'Copy selection',
+                        icon: <Copy size={14} />,
+                        onSelect: () => {
+                          void platformBridge.copyText(sel);
+                        },
+                      },
+                      { kind: 'separator' },
+                    );
+                  }
+                  if (canReact) {
+                    items.push({
+                      id: 'vc-heart',
+                      label: p.yeahed ? 'Remove heart' : 'Heart',
+                      icon: <Heart size={14} fill={p.yeahed ? 'currentColor' : 'none'} />,
+                      onSelect: () => void toggleVerseReaction(p),
+                    });
+                  }
+                  if (!verseThread && (canWriteVerse || (p.replies ?? 0) > 0)) {
+                    items.push({
+                      id: 'vc-reply',
+                      label: 'Open thread / Reply',
+                      icon: <MessageSquare size={14} />,
+                      onSelect: () => {
+                        shouldSnapBottomRef.current = true;
+                        setVerseThread(p.id);
+                        setSearchOpen(false);
+                        setSearchQuery('');
+                      },
+                    });
+                  }
+                  if (!isHiddenSpoiler && p.body) {
+                    items.push({
+                      id: 'vc-copy-text',
+                      label: 'Copy post text',
+                      icon: <Copy size={14} />,
+                      onSelect: () => copyText(`v-${p.id}`, p.body),
+                    });
+                  }
+                  items.push(
+                    { kind: 'separator' },
+                    {
+                      id: 'vc-profile',
+                      label: `View ${authorLabel} profile`,
+                      icon: <User size={14} />,
+                      onSelect: () =>
+                        openProfile({
+                          accountId: p.author,
+                          handle: p.author,
+                          avatarUrl,
+                        }),
+                    },
+                  );
+                  if (p.canReport && !p.canDelete && !isReported) {
+                    items.push({
+                      id: 'vc-report',
+                      label: 'Report post',
+                      icon: <Flag size={14} />,
+                      onSelect: () => {
+                        setReportReason(11);
+                        setReportNote('');
+                        setReportError(null);
+                        setReportModal({ postId: p.id, isReply: Boolean(verseThread && !isRoot) });
+                      },
+                    });
+                  }
+                  if (canWriteVerse && p.canDelete && !isOfficial) {
+                    items.push(
+                      { kind: 'separator' },
+                      {
+                        id: 'vc-delete',
+                        label: 'Delete post',
+                        icon: <Trash2 size={14} />,
+                        danger: true,
+                        onSelect: () => setConfirmAction({ kind: 'verse-delete', id: p.id }),
+                      },
+                    );
+                  }
+                  contextMenu.open(e, items);
+                }}
               >
                 <div className="msg-gutter">
                   <button
@@ -2623,6 +2715,127 @@ export function ChannelView({ channelName, highlightPostId }: ChannelViewProps) 
                 ]
                   .filter(Boolean)
                   .join(' ')}
+                onContextMenu={(e) => {
+                  const sel = window.getSelection?.()?.toString().trim() || '';
+                  const mention = `@${authorLabel.replace(/^@+/, '')}`;
+                  const items: ContextMenuItem[] = [];
+                  if (sel) {
+                    items.push(
+                      {
+                        id: 'chm-copy-sel',
+                        label: 'Copy selection',
+                        icon: <Copy size={14} />,
+                        onSelect: () => {
+                          void platformBridge.copyText(sel);
+                        },
+                      },
+                      { kind: 'separator' },
+                    );
+                  }
+                  if (canReactChat) {
+                    items.push({
+                      id: 'chm-heart',
+                      label: p.liked ? 'Remove heart' : 'Heart',
+                      icon: <Heart size={14} fill={p.liked ? 'currentColor' : 'none'} />,
+                      onSelect: () =>
+                        void runCommunityAction(p.liked ? 'unlike' : 'like', { post: p.id }),
+                    });
+                  }
+                  if (canWriteChat) {
+                    items.push({
+                      id: 'chm-reply',
+                      label: 'Reply',
+                      icon: <Reply size={14} />,
+                      onSelect: () => {
+                        setReplyTo({
+                          id: p.id,
+                          author: authorLabel,
+                          preview: redactSpoilers(noteBody).replace(/\s+/g, ' ').trim().slice(0, 90),
+                        });
+                        composerRef.current?.focus();
+                      },
+                    });
+                  }
+                  if (shareDestinations.length > 0) {
+                    items.push({
+                      id: 'chm-share',
+                      label: 'Share to another channel',
+                      icon: <Share2 size={14} />,
+                      onSelect: () => {
+                        setShareModal({ post: p, authorLabel });
+                        setShareDest(shareDestinations[0].name);
+                        setShareNote('');
+                        setShareError(null);
+                      },
+                    });
+                  }
+                  items.push(
+                    {
+                      id: 'chm-copy-text',
+                      label: 'Copy message text',
+                      icon: <Copy size={14} />,
+                      onSelect: () => copyText(`c-${p.id}`, noteBody),
+                    },
+                    {
+                      id: 'chm-copy-link',
+                      label: 'Copy message link',
+                      icon: <Link2 size={14} />,
+                      onSelect: () => {
+                        void platformBridge.copyText(
+                          `openpak://post/${encodeURIComponent(channelName)}/${p.id}`,
+                        );
+                      },
+                    },
+                    { kind: 'separator' },
+                    {
+                      id: 'chm-profile',
+                      label: 'View author profile',
+                      icon: <User size={14} />,
+                      onSelect: () => openProfile({ accountId, handle: authorLabel, avatarUrl }),
+                    },
+                    {
+                      id: 'chm-copy-author',
+                      label: `Copy ${mention}`,
+                      icon: <Copy size={14} />,
+                      onSelect: () => {
+                        void platformBridge.copyText(mention);
+                      },
+                    },
+                  );
+                  if (canManageChat && !earlierMessages) {
+                    items.push(
+                      { kind: 'separator' },
+                      {
+                        id: 'chm-pin',
+                        label: p.pinned ? 'Unpin' : 'Pin',
+                        icon: p.pinned ? <PinOff size={14} /> : <Pin size={14} />,
+                        onSelect: () =>
+                          void runCommunityAction(p.pinned ? 'unpin' : 'pin', { post: p.id }),
+                      },
+                    );
+                  }
+                  if ((!isSelf || canManageChat) && !earlierMessages) {
+                    items.push({ kind: 'separator' });
+                  }
+                  if (!isSelf && !earlierMessages) {
+                    items.push({
+                      id: 'chm-report',
+                      label: 'Report',
+                      icon: <Flag size={14} />,
+                      onSelect: () => setConfirmAction({ kind: 'report', id: p.id }),
+                    });
+                  }
+                  if ((isSelf || canManageChat) && !earlierMessages) {
+                    items.push({
+                      id: 'chm-remove',
+                      label: 'Remove',
+                      icon: <Trash2 size={14} />,
+                      danger: true,
+                      onSelect: () => setConfirmAction({ kind: 'remove', id: p.id }),
+                    });
+                  }
+                  contextMenu.open(e, items);
+                }}
               >
                 <div className="msg-gutter">
                   {isGrouped ? (

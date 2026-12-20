@@ -1,6 +1,7 @@
 import {
   useCallback,
   useEffect,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
@@ -39,16 +40,20 @@ import {
   ThumbsUp,
   Trash2,
   Trophy,
+  User,
   Video,
   X,
 } from 'lucide-react';
 import type { CalendarEvent, GameReportOption, GifItem, VerseFeed, VersePost } from '../api/types';
 import { GameArt, isPakkaAuthor, PakkaBadge, UserAvatar } from '../components/BrandIcons';
+import { useContextMenu, type ContextMenuItem } from '../components/ContextMenu';
 import { GameHeroCard } from '../components/GameDetailCard';
 import { MediaPicker } from '../components/MediaPicker';
 import { MentionAutocomplete } from '../components/MentionAutocomplete';
 import { EmojiPicker, FormattedText } from '../components/RichMessage';
 import { IonFilterSelect, SectionTabs } from '../components/IonUI';
+import { autoResizeTextarea, useAutoResizeTextarea } from '../hooks/useAutoResizeTextarea';
+import { platformBridge } from '../platform/bridge';
 import { useApp } from '../state/AppContext';
 import {
   formatEventCode,
@@ -313,7 +318,16 @@ export function OpenVerseView({ gameId }: { gameId: number }) {
   const searchInputRef = useRef<HTMLInputElement | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const replyFileInputsRef = useRef<Record<string, HTMLInputElement | null>>({});
+  const replyTextareaRefs = useRef<Record<string, HTMLTextAreaElement | null>>({});
   const composerRef = useRef<HTMLTextAreaElement | null>(null);
+  const contextMenu = useContextMenu();
+  useAutoResizeTextarea(composerRef, draft, { minHeight: 44, maxHeight: 110 });
+  useLayoutEffect(() => {
+    for (const [key, el] of Object.entries(replyTextareaRefs.current)) {
+      if (el) autoResizeTextarea(el, { minHeight: 44, maxHeight: 110 });
+      void key;
+    }
+  }, [replyDrafts, expandedThreads]);
   const expandedThreadsRef = useRef<Set<string>>(new Set());
   expandedThreadsRef.current = expandedThreads;
   const reqSeqRef = useRef(0);
@@ -1659,6 +1673,91 @@ export function OpenVerseView({ gameId }: { gameId: number }) {
                       ]
                         .filter(Boolean)
                         .join(' ')}
+                      onContextMenu={(e) => {
+                        const sel = window.getSelection?.()?.toString().trim() || '';
+                        const items: ContextMenuItem[] = [];
+                        if (sel) {
+                          items.push(
+                            {
+                              id: 'ov-copy-sel',
+                              label: 'Copy selection',
+                              icon: <Copy size={14} />,
+                              onSelect: () => {
+                                void platformBridge.copyText(sel);
+                              },
+                            },
+                            { kind: 'separator' },
+                          );
+                        }
+                        if (canReact) {
+                          items.push({
+                            id: 'ov-heart',
+                            label: targetPost.yeahed ? 'Remove heart' : 'Heart',
+                            icon: <Heart size={14} fill={targetPost.yeahed ? 'currentColor' : 'none'} />,
+                            onSelect: () => void handleToggleReaction(targetPost),
+                          });
+                        }
+                        if (canWrite) {
+                          items.push({
+                            id: 'ov-reply',
+                            label: 'Reply',
+                            icon: <MessageSquare size={14} />,
+                            onSelect: () => {
+                              if (!opts.isReply && !expandedThreads.has(id)) {
+                                toggleThread(id);
+                              }
+                              requestAnimationFrame(() => {
+                                replyTextareaRefs.current[opts.rootId]?.focus();
+                              });
+                            },
+                          });
+                        }
+                        if (!isHiddenSpoiler && targetPost.body) {
+                          items.push({
+                            id: 'ov-copy-text',
+                            label: 'Copy text',
+                            icon: <Copy size={14} />,
+                            onSelect: () => {
+                              void platformBridge.copyText(targetPost.body);
+                            },
+                          });
+                        }
+                        items.push(
+                          { kind: 'separator' },
+                          {
+                            id: 'ov-profile',
+                            label: `View ${authorDisplay} profile`,
+                            icon: <User size={14} />,
+                            onSelect: () => openAuthorProfile(targetPost),
+                          },
+                        );
+                        if (targetPost.canReport && !targetPost.canDelete && !isReported) {
+                          items.push({
+                            id: 'ov-report',
+                            label: opts.isReply ? 'Report reply' : 'Report post',
+                            icon: <Flag size={14} />,
+                            onSelect: () => {
+                              setReportReason(11);
+                              setReportNote('');
+                              setReportError(null);
+                              setReportTarget({ postId: id, isReply: opts.isReply });
+                            },
+                          });
+                        }
+                        if (canWrite && targetPost.canDelete && !targetPost.official) {
+                          items.push(
+                            { kind: 'separator' },
+                            {
+                              id: 'ov-delete',
+                              label: opts.isReply ? 'Delete reply' : 'Delete post',
+                              icon: <Trash2 size={14} />,
+                              danger: true,
+                              onSelect: () => setConfirmDeleteId(id),
+                            },
+                          );
+                        }
+                        contextMenu.open(e, items);
+                      }}
                     >
                       <button
                         type="button"
@@ -1938,6 +2037,10 @@ export function OpenVerseView({ gameId }: { gameId: number }) {
                               </div>
                             )}
                             <textarea
+                              ref={(el) => {
+                                replyTextareaRefs.current[rootId] = el;
+                                if (el) autoResizeTextarea(el, { minHeight: 44, maxHeight: 110 });
+                              }}
                               rows={2}
                               value={rDraft}
                               placeholder="Write an inline reply… (Ctrl+Enter to send)"
@@ -1945,6 +2048,7 @@ export function OpenVerseView({ gameId }: { gameId: number }) {
                               onChange={(e) => {
                                 const val = e.target.value;
                                 setReplyDrafts((prev) => ({ ...prev, [rootId]: val }));
+                                autoResizeTextarea(e.currentTarget, { minHeight: 44, maxHeight: 110 });
                               }}
                               onPaste={(e) =>
                                 handlePasteMedia(

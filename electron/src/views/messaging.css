@@ -1234,7 +1234,8 @@
 .msg-composer-textarea {
   width: 100%;
   min-height: 22px;
-  max-height: 150px;
+  max-height: 92px;
+  overflow-y: hidden;
   border: 0;
   background: transparent;
   color: var(--text-primary);

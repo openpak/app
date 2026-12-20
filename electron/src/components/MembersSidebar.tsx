@@ -1,8 +1,10 @@
 import { useEffect, useMemo, useState } from 'react';
-import { BadgeCheck } from 'lucide-react';
+import { BadgeCheck, Copy, Gamepad2, MessageSquare, Shield, User } from 'lucide-react';
 import { useApp } from '../state/AppContext';
 import type { CommunityMember } from '../api/types';
+import { platformBridge } from '../platform/bridge';
 import { isPakkaAuthor, PAKKA_OFFICIAL_HANDLE, PAKKA_OFFICIAL_ID, PLATFORM_CATALOGUE, UserAvatar } from './BrandIcons';
+import { useContextMenu, type ContextMenuItem } from './ContextMenu';
 
 type OnlineRoleKey = 'bot' | 'admin' | 'developer' | 'moderator' | 'online';
 
@@ -107,7 +109,8 @@ function normalizeTitleKey(name: string): string {
 type RosterEntry = CommunityMember;
 
 export function MembersSidebar() {
-  const { members, friends, catalogue, route, account, prefs, client, setProfilePopover, setRoute } = useApp();
+  const { members, friends, catalogue, route, account, prefs, isStaff, client, setProfilePopover, setRoute } = useApp();
+  const contextMenu = useContextMenu();
   const [subscribersState, setSubscribersState] = useState<{ key: string; ids: Set<string> } | null>(null);
 
   const channelScope = useMemo(() => {
@@ -318,6 +321,64 @@ export function MembersSidebar() {
     });
   };
 
+  const openMemberMenu = (
+    e: React.MouseEvent,
+    m: RosterEntry,
+    gameCat?: (typeof catalogue)[number],
+  ) => {
+    const isPakka = isPakkaEntry(m);
+    const isSelf = Boolean(account?.account_id && m.account_id === account.account_id);
+    const cleanHandle = isPakka ? PAKKA_OFFICIAL_HANDLE : m.handle.replace(/^@+/, '');
+    const mention = `@${cleanHandle}`;
+    const items: ContextMenuItem[] = [
+      {
+        id: 'mem-profile',
+        label: 'View profile',
+        icon: <User size={14} />,
+        onSelect: () => openPopover(m),
+      },
+    ];
+    if (!isSelf && !isPakka) {
+      items.push({
+        id: 'mem-dm',
+        label: 'Send message',
+        icon: <MessageSquare size={14} />,
+        onSelect: () => setRoute({ kind: 'dms', peer: m.account_id }),
+      });
+    }
+    items.push({
+      id: 'mem-copy-handle',
+      label: `Copy ${mention}`,
+      icon: <Copy size={14} />,
+      onSelect: () => {
+        void platformBridge.copyText(mention);
+      },
+    });
+    if (gameCat && gameCat.verse_url) {
+      items.push(
+        { kind: 'separator' },
+        {
+          id: 'mem-game',
+          label: `Open ${gameCat.name} channel`,
+          icon: <Gamepad2 size={14} />,
+          onSelect: () => setRoute({ kind: 'game', gameId: gameCat.id }),
+        },
+      );
+    }
+    if (isStaff && !isSelf && !isPakka) {
+      items.push(
+        { kind: 'separator' },
+        {
+          id: 'mem-mod',
+          label: 'Inspect & Moderate',
+          icon: <Shield size={14} />,
+          onSelect: () => openPopover(m),
+        },
+      );
+    }
+    contextMenu.open(e, items);
+  };
+
   return (
     <aside className="app-members" aria-label="Members">
       {visibleRoster.length === 0 ? (
@@ -351,6 +412,7 @@ export function MembersSidebar() {
                       tabIndex={0}
                       className="app-member-row"
                       onClick={() => openPopover(m)}
+                      onContextMenu={(e) => openMemberMenu(e, m, gameCat)}
                       onKeyDown={(e) => {
                         if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) {
                           e.preventDefault();
@@ -428,6 +490,7 @@ export function MembersSidebar() {
                     type="button"
                     className="app-member-row is-offline"
                     onClick={() => openPopover(m)}
+                    onContextMenu={(e) => openMemberMenu(e, m)}
                   >
                     <UserAvatar
                       label={m.handle}

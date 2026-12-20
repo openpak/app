@@ -1353,6 +1353,7 @@
 .gm-composer-box textarea {
   width: 100%;
   resize: none;
+  overflow-y: hidden;
   border: 0;
   background: transparent;
   outline: none;
@@ -1360,7 +1361,7 @@
   font-size: 13px;
   line-height: 1.45;
   min-height: 44px;
-  max-height: 140px;
+  max-height: 110px;
 }
 
 .gm-composer-box textarea::placeholder {

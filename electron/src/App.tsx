@@ -7,6 +7,7 @@ import { initIonic } from './components/IonUI';
 import { AppProvider, useApp } from './state/AppContext';
 import { VoiceProvider } from './state/VoiceContext';
 import { AppShell } from './components/AppShell';
+import { ContextMenuProvider } from './components/ContextMenu';
 import { AuthScreen } from './components/AuthScreen';
 import { FriendsView } from './views/FriendsView';
 import { DirectMessagesView } from './views/DirectMessagesView';
@@ -105,7 +106,9 @@ export default function App({ clientOverride }: { clientOverride?: OpenPakClient
     <IonApp>
       <AppProvider clientOverride={clientOverride}>
         <VoiceProvider>
-          <CommunityRoot />
+          <ContextMenuProvider>
+            <CommunityRoot />
+          </ContextMenuProvider>
         </VoiceProvider>
       </AppProvider>
     </IonApp>

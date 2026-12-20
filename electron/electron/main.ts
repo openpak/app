@@ -1,6 +1,7 @@
 import {
   app,
   BrowserWindow,
+  clipboard,
   desktopCapturer,
   ipcMain,
   Menu,
@@ -317,6 +318,65 @@ function createMainWindow(): BrowserWindow {
     event.preventDefault();
   });
 
+  // Fallback native menu for non-React pages / error frames where DOM contextmenu wasn't handled.
+  win.webContents.on('context-menu', (_event, params) => {
+    const template: Electron.MenuItemConstructorOptions[] = [];
+    if (params.isEditable && params.misspelledWord) {
+      for (const suggestion of params.dictionarySuggestions.slice(0, 5)) {
+        template.push({
+          label: suggestion,
+          click: () => win.webContents.replaceMisspelling(suggestion),
+        });
+      }
+      if (params.dictionarySuggestions.length === 0) {
+        template.push({ label: 'No suggestions', enabled: false });
+      }
+      template.push({
+        label: 'Add to dictionary',
+        click: () => win.webContents.session.addWordToSpellCheckerDictionary(params.misspelledWord),
+      });
+      template.push({ type: 'separator' });
+    }
+    if (params.isEditable) {
+      template.push(
+        { role: 'undo' },
+        { role: 'redo' },
+        { type: 'separator' },
+        { role: 'cut', enabled: params.editFlags.canCut },
+        { role: 'copy', enabled: params.editFlags.canCopy },
+        { role: 'paste', enabled: params.editFlags.canPaste },
+        { role: 'pasteAndMatchStyle', enabled: params.editFlags.canPaste },
+        { type: 'separator' },
+        { role: 'selectAll', enabled: params.editFlags.canSelectAll },
+      );
+    } else if (params.selectionText) {
+      template.push({ role: 'copy' }, { type: 'separator' }, { role: 'selectAll' });
+    } else if (params.linkURL) {
+      const safe = parseSafeExternalUrl(params.linkURL);
+      if (safe) {
+        template.push({ label: 'Open link', click: () => void shell.openExternal(safe) });
+      }
+      template.push({
+        label: 'Copy link address',
+        click: () => clipboard.writeText(params.linkURL),
+      });
+    } else if (params.mediaType === 'image' && params.hasImageContents) {
+      template.push({
+        label: 'Copy image',
+        click: () => win.webContents.copyImageAt(params.x, params.y),
+      });
+      if (params.srcURL) {
+        template.push({
+          label: 'Copy image address',
+          click: () => clipboard.writeText(params.srcURL),
+        });
+      }
+    }
+    if (template.length > 0) {
+      Menu.buildFromTemplate(template).popup({ window: win });
+    }
+  });
+
   win.on('close', (event) => {
     if (!isQuitting && trayManager?.isAvailable()) {
       event.preventDefault();
@@ -482,6 +542,48 @@ function registerIpcHandlers(): void {
   ipcMain.handle('openpak:window:close', (event) => {
     assertAuthorizedSender(event);
     mainWindow?.close();
+  });
+
+  ipcMain.handle('openpak:edit:action', (event, payload: unknown) => {
+    assertAuthorizedSender(event);
+    const data = (payload && typeof payload === 'object' ? payload : {}) as {
+      action?: string;
+      x?: number;
+      y?: number;
+    };
+    const wc = event.sender;
+    if (wc.isDestroyed()) return false;
+    switch (data.action) {
+      case 'undo':
+        wc.undo();
+        return true;
+      case 'redo':
+        wc.redo();
+        return true;
+      case 'cut':
+        wc.cut();
+        return true;
+      case 'copy':
+        wc.copy();
+        return true;
+      case 'paste':
+        wc.paste();
+        return true;
+      case 'pasteAndMatchStyle':
+        wc.pasteAndMatchStyle();
+        return true;
+      case 'selectAll':
+        wc.selectAll();
+        return true;
+      case 'copyImageAt':
+        if (typeof data.x === 'number' && typeof data.y === 'number') {
+          wc.copyImageAt(Math.round(data.x), Math.round(data.y));
+          return true;
+        }
+        return false;
+      default:
+        return false;
+    }
   });
 }
 

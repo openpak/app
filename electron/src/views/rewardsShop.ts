@@ -43,7 +43,97 @@ const SLOT_CATEGORY_LABELS: Record<string, string> = {
   pack: 'Packs',
   bundle: 'Bundles',
   avatar: 'Avatars',
+  head: 'Headgear',
+  clothes: 'Clothing',
+  shoes: 'Shoes',
+  furniture: 'Furniture',
+  decor: 'Cabin Decor',
+  outfit: 'Outfits',
 };
+
+const BUNDLED_SUBCAT_ART_SLUGS = new Set<string>([
+  'badge-limited',
+  'badge-standard',
+  'game-among-us-hat',
+  'game-among-us-nameplate',
+  'game-among-us-pet',
+  'game-among-us-skin',
+  'game-among-us-visor',
+  'game-astroneer-bundle',
+  'game-astroneer-emote',
+  'game-astroneer-hat',
+  'game-astroneer-mask',
+  'game-astroneer-palette',
+  'game-astroneer-photo-filter',
+  'game-astroneer-suit',
+  'game-astroneer-visor',
+  'game-fall-guys-colour',
+  'game-fall-guys-faceplate',
+  'game-fall-guys-lower',
+  'game-fall-guys-pattern',
+  'game-hello-kitty-island-adventure-decor',
+  'game-hello-kitty-island-adventure-furniture',
+  'game-hello-kitty-island-adventure-outfit',
+  'game-splatoon-2-clothes',
+  'game-splatoon-2-head',
+  'game-splatoon-2-shoes',
+  'game-splatoon-3-clothes',
+  'game-splatoon-3-head',
+  'game-splatoon-3-shoes',
+  'game-stumble-guys-animation',
+  'game-stumble-guys-emote',
+  'game-stumble-guys-footsteps',
+  'game-stumble-guys-skin',
+  'game-super-animal-royale-beard',
+  'game-super-animal-royale-clothes',
+  'game-super-animal-royale-death-explosion',
+  'game-super-animal-royale-emote',
+  'game-super-animal-royale-hat',
+  'game-super-animal-royale-neck',
+  'game-super-animal-royale-umbrella',
+  'profile-icon-3ds-era-illusion-pack',
+  'profile-icon-arcade-pack',
+  'profile-icon-classics',
+  'profile-icon-critters-2-pack',
+  'profile-icon-ds-era-sketchbook-pack',
+  'profile-icon-ps3-era-noir-pack',
+  'profile-icon-ps4-era-broadcast-pack',
+  'profile-icon-ps5-era-science-lab-pack',
+  'profile-icon-snacks-pack',
+  'profile-icon-switch-era-party-pack',
+  'profile-icon-wii-era-sports-pack',
+  'profile-icon-wii-u-era-sky-pack',
+  'profile-icon-xbox-360-era-band-pack',
+  'profile-icon-xbox-era-night-ops-pack',
+  'theme-console-eras',
+  'theme-game-palettes',
+  'theme-moods',
+  'theme-palettes',
+]);
+
+export function shopSubcatArtSlug(kind: string, gameId: string | undefined, subKey: string): string {
+  const sub = slugifyPack(subKey);
+  if (!sub) return '';
+  if (kind === 'game_cosmetic') {
+    const g = slugifyPack(gameId || '');
+    return g ? `game-${g}-${sub}` : '';
+  }
+  const k = slugifyPack(kind);
+  return k ? `${k}-${sub}` : '';
+}
+
+function resolveSubcatBannerPath(
+  kind: string,
+  gameId: string | undefined,
+  subKey: string,
+  subcatArt?: Record<string, string>,
+): string | null {
+  const slug = shopSubcatArtSlug(kind, gameId, subKey);
+  if (!slug) return null;
+  if (subcatArt && subcatArt[slug]) return subcatArt[slug];
+  if (BUNDLED_SUBCAT_ART_SLUGS.has(slug)) return `/static/rewards/subcats/${slug}.webp`;
+  return null;
+}
 
 const DST_SURVIVOR_PREFIXES = [
   'wilson ',
@@ -323,6 +413,7 @@ export function formatPriceRange(minPrice: number | null, maxPrice: number | nul
 function buildCategorySubs(
   category: Pick<ShopCategory, 'kind' | 'gameId' | 'gameImg' | 'wide' | 'isGame' | 'items'>,
   resolveMediaUrl: (p?: string | null) => string,
+  subcatArt?: Record<string, string>,
 ): ShopSubCategory[] {
   const { items, kind, gameId, gameImg, wide, isGame } = category;
 
@@ -334,16 +425,39 @@ function buildCategorySubs(
   ): ShopSubCategory => {
     const { minPrice, maxPrice, affordable } = summarizePrices(subItems);
     const slotSet = new Set(subItems.map((it) => it.slot).filter((s): s is string => Boolean(s)));
-    const previewLimit = isGame ? 1 : wide ? 2 : 4;
-    const candidates = isGame ? [gameImg, subItems[0]?.img] : subItems.map((it) => it.img);
+    const bannerPath = resolveSubcatBannerPath(kind, gameId, key, subcatArt);
+    const bannerUrl = bannerPath ? resolveMediaUrl(bannerPath) : '';
+    let previews: string[];
+    let useWide = Boolean(wide);
+    let useGameStyle = false;
+    if (bannerUrl) {
+      previews = [bannerUrl];
+      useWide = false;
+      useGameStyle = false;
+    } else {
+      const previewLimit = wide ? 2 : 4;
+      const itemPreviews = collectPreviews(
+        subItems.map((it) => it.img),
+        resolveMediaUrl,
+        previewLimit,
+      );
+      if (itemPreviews.length > 0) {
+        previews = itemPreviews;
+      } else if (isGame) {
+        previews = collectPreviews([gameImg], resolveMediaUrl, 1);
+        useGameStyle = true;
+      } else {
+        previews = [];
+      }
+    }
     return {
       key,
       label,
       gameImg: isGame ? gameImg : undefined,
-      wide,
-      isGame,
+      wide: useWide,
+      isGame: useGameStyle,
       filterBy,
-      previews: collectPreviews(candidates, resolveMediaUrl, previewLimit),
+      previews,
       items: subItems,
       slots: Array.from(slotSet).sort(),
       minPrice,
@@ -442,6 +556,7 @@ function buildCategorySubs(
 export function buildShopCategories(
   shop: RewardsGroup[],
   resolveMediaUrl: (p?: string | null) => string,
+  subcatArt?: Record<string, string>,
 ): ShopCategory[] {
   const coreByKind = new Map<string, RewardsGroup[]>();
   const gameGroups: RewardsGroup[] = [];
@@ -468,7 +583,7 @@ export function buildShopCategories(
       resolveMediaUrl,
       wide ? 2 : 4,
     );
-    const subs = buildCategorySubs({ kind, wide, isGame: false, items }, resolveMediaUrl);
+    const subs = buildCategorySubs({ kind, wide, isGame: false, items }, resolveMediaUrl, subcatArt);
     let subLabel: string | undefined;
     if (subs.length >= 2) {
       if (kind === 'profile_icon') subLabel = `${subs.length} packs`;
@@ -504,6 +619,7 @@ export function buildShopCategories(
     const subs = buildCategorySubs(
       { kind: 'game_cosmetic', gameId, gameImg: grp.game_img, isGame: true, items },
       resolveMediaUrl,
+      subcatArt,
     );
     const consoles = deriveGameConsoles(items, grp.label);
     let subLabel = consoles;
@@ -541,8 +657,9 @@ export function buildShopCategories(
 export function buildShopSubCategories(
   category: ShopCategory,
   resolveMediaUrl: (p?: string | null) => string,
+  subcatArt?: Record<string, string>,
 ): ShopSubCategory[] {
-  return buildCategorySubs(category, resolveMediaUrl);
+  return buildCategorySubs(category, resolveMediaUrl, subcatArt);
 }
 
 export function shouldDrillIntoSubCategories(

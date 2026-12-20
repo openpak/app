@@ -24,6 +24,7 @@ import {
 import type { CommunityPost, VerseFeed, VersePost } from '../api/types';
 import { PakkaBadge, UserAvatar } from '../components/BrandIcons';
 import { FormattedText } from '../components/RichMessage';
+import { useAutoResizeTextarea } from '../hooks/useAutoResizeTextarea';
 import { useApp } from '../state/AppContext';
 import { IonSearchField, SectionTabs } from '../components/IonUI';
 import './gaming.css';
@@ -175,6 +176,8 @@ export function SuggestionsForumView() {
 
   // Reply state
   const [replyDraft, setReplyDraft] = useState('');
+  const replyTextareaRef = useRef<HTMLTextAreaElement | null>(null);
+  useAutoResizeTextarea(replyTextareaRef, replyDraft, { minHeight: 44, maxHeight: 110 });
   const [replying, setReplying] = useState(false);
   const [replyError, setReplyError] = useState<string | null>(null);
   const [votingId, setVotingId] = useState<string | null>(null);
@@ -674,6 +677,7 @@ export function SuggestionsForumView() {
             )}
             <div className="gm-composer-box">
               <textarea
+                ref={replyTextareaRef}
                 rows={2}
                 value={replyDraft}
                 onChange={(e) => setReplyDraft(e.target.value)}

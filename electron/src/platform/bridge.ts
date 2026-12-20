@@ -58,6 +58,10 @@ export interface OpenPakDesktopBridge {
   windowMinimize(): Promise<void>;
   windowToggleMaximize(): Promise<void>;
   windowClose(): Promise<void>;
+  editAction(
+    action: 'undo' | 'redo' | 'cut' | 'copy' | 'paste' | 'pasteAndMatchStyle' | 'selectAll' | 'copyImageAt',
+    coords?: { x: number; y: number },
+  ): Promise<boolean>;
   onTrayAction(cb: (action: string) => void): () => void;
   onPttState(cb: (pressed: boolean) => void): () => void;
   onWindowHiddenToTray(cb: () => void): () => void;
@@ -456,6 +460,68 @@ export const platformBridge = {
     }
     if (mobileUpdateState.downloadUrl) {
       await this.openExternal(mobileUpdateState.downloadUrl);
+    }
+  },
+
+  async editAction(
+    action: 'undo' | 'redo' | 'cut' | 'copy' | 'paste' | 'pasteAndMatchStyle' | 'selectAll' | 'copyImageAt',
+    coords?: { x: number; y: number },
+  ): Promise<boolean> {
+    if (isElectronApp() && typeof window.openpakDesktop?.editAction === 'function') {
+      try {
+        return await window.openpakDesktop.editAction(action, coords);
+      } catch {
+        return false;
+      }
+    }
+    try {
+      if (action === 'copy' || action === 'cut' || action === 'undo' || action === 'redo' || action === 'selectAll') {
+        if (typeof document !== 'undefined' && typeof document.execCommand === 'function') {
+          return document.execCommand(action);
+        }
+      }
+      if ((action === 'paste' || action === 'pasteAndMatchStyle') && typeof navigator !== 'undefined' && navigator.clipboard?.readText) {
+        const text = await navigator.clipboard.readText();
+        const el = typeof document !== 'undefined' ? document.activeElement : null;
+        if (el instanceof HTMLInputElement || el instanceof HTMLTextAreaElement) {
+          const start = el.selectionStart ?? el.value.length;
+          const end = el.selectionEnd ?? el.value.length;
+          el.setRangeText(text, start, end, 'end');
+          el.dispatchEvent(new Event('input', { bubbles: true }));
+          return true;
+        }
+      }
+    } catch {
+      return false;
+    }
+    return false;
+  },
+
+  async copyText(text: string): Promise<boolean> {
+    if (!text) return false;
+    try {
+      if (typeof navigator !== 'undefined' && navigator.clipboard?.writeText) {
+        await navigator.clipboard.writeText(text);
+        return true;
+      }
+    } catch {
+      // fall through to legacy textarea copy
+    }
+    try {
+      if (typeof document === 'undefined') return false;
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      ta.style.position = 'fixed';
+      ta.style.opacity = '0';
+      ta.style.pointerEvents = 'none';
+      document.body.appendChild(ta);
+      ta.focus();
+      ta.select();
+      const ok = typeof document.execCommand === 'function' ? document.execCommand('copy') : false;
+      document.body.removeChild(ta);
+      return ok;
+    } catch {
+      return false;
     }
   },
 

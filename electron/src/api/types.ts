@@ -190,6 +190,7 @@ export interface CommunityChannel {
   notification_group?: string;
   pending?: number;
   reports?: number;
+  appeals?: number;
   activity?: boolean;
   verse_url?: string;
 }
@@ -212,6 +213,9 @@ export interface CommunityPost {
   filename?: string;
   size?: number;
   reported?: boolean;
+  pending?: boolean;
+  report_count?: number;
+  review?: string;
   removed?: boolean;
   event?: string;
 }
@@ -253,6 +257,10 @@ export interface CommunityAppeal {
   id: number;
   post: number;
   author?: string;
+  post_body?: string;
+  category?: string;
+  issued?: string;
+  count?: number;
   reason?: string;
   status?: string;
   created?: string;
@@ -604,10 +612,29 @@ export interface StaffTicketDetail {
   messages: StaffTicketMessage[];
 }
 
+export interface StaffLogDetailField {
+  label: string;
+  value: string;
+  mono?: boolean;
+}
+
+export interface StaffLogDetails {
+  category?: string;
+  action?: string;
+  source?: string;
+  actor?: string;
+  subject?: string;
+  account_id?: string;
+  delta?: number;
+  fields?: StaffLogDetailField[];
+  hint?: string;
+}
+
 export interface StaffLogEvent {
   at: string;
-  kind: 'error' | 'account' | 'service' | 'moderation' | string;
+  kind: 'rewards' | 'error' | 'account' | 'service' | 'moderation' | string;
   message: string;
+  details?: StaffLogDetails;
 }
 
 export interface PlayerTicket {
@@ -818,6 +845,7 @@ export interface RewardsSnapshot {
   done: RewardsTile[];
   ledger: RewardsEntry[];
   shop: RewardsGroup[];
+  subcat_art?: Record<string, string>;
   upcoming: RewardsItem[];
   mine: RewardsGroup[];
 }

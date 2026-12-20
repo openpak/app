@@ -2,6 +2,7 @@ import 'dart:async';
 import 'package:flutter_markdown_plus/flutter_markdown_plus.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'theme.dart';
 import 'package:intl/intl.dart';
 import 'api.dart';
@@ -31,7 +32,7 @@ class StaffPanel extends StatefulWidget {
 
 class _StaffPanelState extends State<StaffPanel> {
   final draft = TextEditingController();
-  String status = 'open', error = '', filter = '';
+  String status = 'open', error = '', filter = '', kindFilter = 'all';
   Timer? timer;
   Map? data;
   int? id;
@@ -260,12 +261,250 @@ class _StaffPanelState extends State<StaffPanel> {
     return desk ? SingleChildScrollView(child: content) : content;
   }
 
+  bool _matchesActivityFilter(Map e) {
+    if (kindFilter != 'all' && e['kind'] != kindFilter) return false;
+    if (filter.isEmpty) return true;
+    final buf = StringBuffer("${e['message'] ?? ''} ${e['kind'] ?? ''}");
+    final d = e['details'];
+    if (d is Map) {
+      for (final key in ['category', 'action', 'source', 'actor', 'subject', 'account_id', 'hint']) {
+        if (d[key] != null) buf.write(' ${d[key]}');
+      }
+      final fields = d['fields'];
+      if (fields is List) {
+        for (final f in fields) {
+          if (f is Map) buf.write(" ${f['label'] ?? ''} ${f['value'] ?? ''}");
+        }
+      }
+    }
+    return buf.toString().toLowerCase().contains(filter);
+  }
+
+  String _formatDiagnosticSummary(Map e) {
+    final d = e['details'] is Map ? e['details'] as Map : null;
+    final lines = <String>[
+      "[${(e['kind'] ?? 'activity').toString().toUpperCase()}] ${d?['category'] ?? 'Activity Log Entry'}",
+      "Message: ${e['message'] ?? ''}",
+      "Timestamp (UTC): ${e['at'] ?? ''}",
+    ];
+    if (d != null) {
+      final delta = d['delta'];
+      if (delta is num && delta != 0) {
+        lines.add("Points Delta: ${delta > 0 ? '+' : ''}${delta.toInt()} pts");
+      }
+      for (final entry in [
+        ['Actor', d['actor']],
+        ['Subject', d['subject']],
+        ['Account ID', d['account_id']],
+        ['Source', d['source']],
+        ['Action', d['action']],
+      ]) {
+        if (entry[1] != null && entry[1].toString().isNotEmpty) {
+          lines.add("${entry[0]}: ${entry[1]}");
+        }
+      }
+      final fields = d['fields'];
+      if (fields is List) {
+        for (final f in fields) {
+          if (f is Map && f['label'] != null && f['value'] != null) {
+            lines.add("${f['label']}: ${f['value']}");
+          }
+        }
+      }
+      if (d['hint'] != null && d['hint'].toString().isNotEmpty) {
+        lines.add("Hint: ${d['hint']}");
+      }
+    }
+    return lines.join('\n');
+  }
+
+  Future<void> _showActivityDetails(Map e) async {
+    final colors = Theme.of(context).colorScheme;
+    final d = e['details'] is Map ? e['details'] as Map : null;
+    final kind = (e['kind'] ?? '').toString();
+    final date = DateTime.parse(e['at']).toLocal();
+    final utc = DateTime.parse(e['at']).toUtc();
+    final delta = d?['delta'] is num ? (d!['delta'] as num).toInt() : null;
+
+    final meta = <Map<String, dynamic>>[];
+    if (d != null) {
+      if ((d['actor'] ?? '').toString().isNotEmpty) {
+        meta.add({'label': 'Actor', 'value': d['actor'].toString(), 'mono': false});
+      }
+      if ((d['subject'] ?? '').toString().isNotEmpty && d['subject'] != d['actor']) {
+        meta.add({'label': 'Subject', 'value': d['subject'].toString(), 'mono': false});
+      }
+      if ((d['account_id'] ?? '').toString().isNotEmpty) {
+        meta.add({'label': 'Account ID', 'value': d['account_id'].toString(), 'mono': true});
+      }
+      if ((d['source'] ?? '').toString().isNotEmpty) {
+        meta.add({'label': 'Source', 'value': d['source'].toString(), 'mono': true});
+      }
+      if ((d['action'] ?? '').toString().isNotEmpty) {
+        meta.add({'label': 'Action', 'value': d['action'].toString(), 'mono': true});
+      }
+      final fields = d['fields'];
+      if (fields is List) {
+        for (final f in fields) {
+          if (f is Map && f['label'] != null && f['value'] != null) {
+            meta.add({
+              'label': f['label'].toString(),
+              'value': f['value'].toString(),
+              'mono': f['mono'] == true,
+            });
+          }
+        }
+      }
+    }
+    final hint = (d?['hint'] ?? '').toString();
+
+    await showDialog<void>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Row(
+          children: [
+            Expanded(
+              child: Text(
+                (d?['category'] ?? 'Activity Log Details').toString(),
+                style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w600),
+              ),
+            ),
+            if (kind.isNotEmpty)
+              Chip(
+                label: Text(kind, style: const TextStyle(fontSize: 11)),
+                visualDensity: VisualDensity.compact,
+              ),
+          ],
+        ),
+        content: SizedBox(
+          width: 480,
+          child: SingleChildScrollView(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                SelectableText(
+                  (e['message'] ?? '').toString(),
+                  style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w500),
+                ),
+                const SizedBox(height: 6),
+                Wrap(
+                  spacing: 10,
+                  runSpacing: 4,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  children: [
+                    Text(
+                      'Local: ${DateFormat.yMMMd().add_Hms().format(date)}',
+                      style: TextStyle(fontSize: 12, color: colors.onSurfaceVariant),
+                    ),
+                    Text(
+                      'UTC: ${DateFormat('yyyy-MM-dd HH:mm:ss').format(utc)} UTC',
+                      style: TextStyle(fontSize: 12, color: colors.onSurfaceVariant),
+                    ),
+                    if (delta != null && delta != 0)
+                      Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                        decoration: BoxDecoration(
+                          borderRadius: BorderRadius.circular(999),
+                          color: (delta > 0 ? Colors.green : Colors.amber).withValues(alpha: 0.16),
+                        ),
+                        child: Text(
+                          '${delta > 0 ? '+' : ''}$delta pts',
+                          style: TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w600,
+                            color: delta > 0 ? Colors.green.shade400 : Colors.amber.shade400,
+                          ),
+                        ),
+                      ),
+                  ],
+                ),
+                if (meta.isNotEmpty) ...[
+                  const SizedBox(height: 14),
+                  const Divider(height: 1),
+                  const SizedBox(height: 10),
+                  for (final row in meta)
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 8),
+                      child: Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          SizedBox(
+                            width: 120,
+                            child: Text(
+                              row['label'],
+                              style: TextStyle(
+                                fontSize: 12,
+                                color: colors.onSurfaceVariant,
+                                fontWeight: FontWeight.w500,
+                              ),
+                            ),
+                          ),
+                          Expanded(
+                            child: SelectableText(
+                              row['value'],
+                              style: TextStyle(
+                                fontSize: 12.5,
+                                fontFamily: row['mono'] == true ? 'monospace' : null,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                ],
+                if (hint.isNotEmpty) ...[
+                  const SizedBox(height: 8),
+                  Container(
+                    padding: const EdgeInsets.all(10),
+                    decoration: BoxDecoration(
+                      borderRadius: BorderRadius.circular(10),
+                      color: colors.primaryContainer.withValues(alpha: 0.35),
+                    ),
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Icon(Icons.info_outline, size: 16, color: colors.primary),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: Text(
+                            hint,
+                            style: TextStyle(fontSize: 12.5, color: colors.onSurfaceVariant),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ],
+            ),
+          ),
+        ),
+        actions: [
+          TextButton.icon(
+            onPressed: () {
+              Clipboard.setData(ClipboardData(text: _formatDiagnosticSummary(e)));
+              ScaffoldMessenger.of(context).showSnackBar(
+                const SnackBar(content: Text('Activity details copied to clipboard')),
+              );
+            },
+            icon: const Icon(Icons.copy, size: 16),
+            label: const Text('Copy details'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: const Text('Close'),
+          ),
+        ],
+      ),
+    );
+  }
+
   Widget activity() {
+    const kinds = ['all', 'rewards', 'account', 'service', 'moderation', 'error'];
     final events = (data?['events'] as List? ?? [])
         .cast<Map>()
-        .where(
-          (e) => "${e['message']} ${e['kind']}".toLowerCase().contains(filter),
-        )
+        .where(_matchesActivityFilter)
         .toList();
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -276,7 +515,7 @@ class _StaffPanelState extends State<StaffPanel> {
               child: TextField(
                 decoration: const InputDecoration(
                   prefixIcon: Icon(Icons.search),
-                  hintText: 'Filter activity',
+                  hintText: 'Filter activity, @user, item, code',
                 ),
                 onChanged: (v) =>
                     setState(() => filter = v.toLowerCase().trim()),
@@ -289,6 +528,23 @@ class _StaffPanelState extends State<StaffPanel> {
             ),
           ],
         ),
+        const SizedBox(height: 8),
+        SingleChildScrollView(
+          scrollDirection: Axis.horizontal,
+          child: Row(
+            children: [
+              for (final k in kinds)
+                Padding(
+                  padding: const EdgeInsets.only(right: 6),
+                  child: ChoiceChip(
+                    label: Text(k[0].toUpperCase() + k.substring(1)),
+                    selected: kindFilter == k,
+                    onSelected: (_) => setState(() => kindFilter = k),
+                  ),
+                ),
+            ],
+          ),
+        ),
         if (busy) const LinearProgressIndicator(),
         if (error.isNotEmpty) Text(error),
         for (final source in data?['unavailable'] ?? [])
@@ -300,7 +556,7 @@ class _StaffPanelState extends State<StaffPanel> {
                   child: Text(
                     data == null
                         ? ''
-                        : filter.isEmpty
+                        : filter.isEmpty && kindFilter == 'all'
                         ? 'No recent activity'
                         : 'No matching activity',
                   ),
@@ -311,6 +567,7 @@ class _StaffPanelState extends State<StaffPanel> {
                   itemBuilder: (_, i) {
                     final e = events[i];
                     final icon = switch (e['kind']) {
+                      'rewards' => Icons.stars_outlined,
                       'error' => Icons.error_outline,
                       'account' => Icons.account_circle_outlined,
                       'service' => Icons.dns_outlined,
@@ -318,43 +575,66 @@ class _StaffPanelState extends State<StaffPanel> {
                     };
                     final colors = Theme.of(context).colorScheme;
                     final color = switch (e['kind']) {
+                      'rewards' => Colors.amber.shade600,
                       'error' => colors.error,
                       'service' => colors.primary,
                       'account' => colors.tertiary,
                       _ => colors.onSurfaceVariant,
                     };
                     final date = DateTime.parse(e['at']).toLocal();
-                    return Padding(
-                      padding: const EdgeInsets.symmetric(vertical: 10),
-                      child: Row(
-                        children: [
-                          Tooltip(
-                            message: DateFormat.yMMMd().add_Hms().format(date),
-                            child: Text(
-                              DateUtils.isSameDay(date, DateTime.now())
-                                  ? DateFormat.Hms().format(date)
-                                  : DateFormat.MMMd().add_Hm().format(date),
-                              style: TextStyle(
-                                color: colors.onSurfaceVariant,
-                                fontSize: 12,
+                    final d = e['details'] is Map ? e['details'] as Map : null;
+                    final delta = d?['delta'] is num ? (d!['delta'] as num).toInt() : null;
+                    return InkWell(
+                      onTap: () => _showActivityDetails(e),
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 4),
+                        child: Row(
+                          children: [
+                            Tooltip(
+                              message: DateFormat.yMMMd().add_Hms().format(date),
+                              child: Text(
+                                DateUtils.isSameDay(date, DateTime.now())
+                                    ? DateFormat.Hms().format(date)
+                                    : DateFormat.MMMd().add_Hm().format(date),
+                                style: TextStyle(
+                                  color: colors.onSurfaceVariant,
+                                  fontSize: 12,
+                                ),
                               ),
                             ),
-                          ),
-                          const SizedBox(width: 10),
-                          Icon(
-                            icon,
-                            size: 17,
-                            color: color,
-                            semanticLabel: e['kind'],
-                          ),
-                          const SizedBox(width: 8),
-                          Expanded(
-                            child: SelectableText(
-                              e['message'],
-                              style: const TextStyle(fontSize: 14),
+                            const SizedBox(width: 10),
+                            Icon(
+                              icon,
+                              size: 17,
+                              color: color,
+                              semanticLabel: e['kind'],
                             ),
-                          ),
-                        ],
+                            const SizedBox(width: 8),
+                            Expanded(
+                              child: Text(
+                                e['message'],
+                                style: const TextStyle(fontSize: 14),
+                              ),
+                            ),
+                            if (delta != null && delta != 0) ...[
+                              const SizedBox(width: 8),
+                              Text(
+                                '${delta > 0 ? '+' : ''}$delta pts',
+                                style: TextStyle(
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w600,
+                                  color: delta > 0 ? Colors.green.shade400 : Colors.amber.shade500,
+                                ),
+                              ),
+                            ],
+                            const SizedBox(width: 4),
+                            Icon(
+                              Icons.chevron_right,
+                              size: 16,
+                              color: colors.onSurfaceVariant,
+                            ),
+                          ],
+                        ),
                       ),
                     );
                   },

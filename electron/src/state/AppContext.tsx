@@ -284,6 +284,7 @@ export interface AppContextValue {
   setGameAudience: (audience: GameAudience) => Promise<void>;
   refreshAll: () => Promise<void>;
   refreshCommunity: (channel?: string) => Promise<void>;
+  syncCommunityChannels: (nextChannels: CommunityChannel[]) => void;
   clearChannelUnread: (channelName: string) => void;
   clearGameUnread: (gameId: number) => void;
   refreshFriends: () => Promise<void>;
@@ -550,6 +551,10 @@ export function AppProvider({
     },
     [client],
   );
+
+  const syncCommunityChannels = useCallback((nextChannels: CommunityChannel[]) => {
+    if (Array.isArray(nextChannels)) setChannels(nextChannels);
+  }, []);
 
   const clearChannelUnread = useCallback((channelName: string) => {
     const target = channelName.trim().toLowerCase();
@@ -1394,6 +1399,7 @@ export function AppProvider({
     setGameAudience,
     refreshAll,
     refreshCommunity,
+    syncCommunityChannels,
     clearChannelUnread,
     clearGameUnread,
     refreshFriends,

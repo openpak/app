@@ -1,16 +1,20 @@
-import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import {
   Activity,
   AlertTriangle,
   ArrowLeft,
   ArrowUpRight,
+  Check,
   CheckCircle2,
+  ChevronRight,
   CircleDot,
   Clock,
+  Copy,
   FileText,
   Gavel,
   Hash,
   Inbox,
+  Info,
   Lock,
   MessageSquare,
   Paperclip,
@@ -25,6 +29,7 @@ import {
   Trash2,
   UserCheck,
   UserMinus,
+  UserSearch,
   X,
 } from 'lucide-react';
 import { useApp } from '../state/AppContext';
@@ -38,8 +43,10 @@ import type {
   StaffTicketSummary,
 } from '../api/types';
 import { PakkaBadge, UserAvatar } from '../components/BrandIcons';
+import { useContextMenu, type ContextMenuItem } from '../components/ContextMenu';
 import { FormattedText } from '../components/RichMessage';
 import { TicketAttachmentPreview } from '../components/TicketAttachmentPreview';
+import { useAutoResizeTextarea } from '../hooks/useAutoResizeTextarea';
 import { platformBridge } from '../platform/bridge';
 import './staff_voice.css';
 
@@ -113,6 +120,8 @@ function StaffChatTool() {
   const [pinnedOnly, setPinnedOnly] = useState(false);
   const [draft, setDraft] = useState('');
   const [sending, setSending] = useState(false);
+  const chatDraftRef = useRef<HTMLTextAreaElement | null>(null);
+  useAutoResizeTextarea(chatDraftRef, draft, { minHeight: 44, maxHeight: 110 });
 
   const memberMap = useMemo(() => {
     const map = new Map<string, { handle: string; avatar_url?: string }>();
@@ -315,6 +324,7 @@ function StaffChatTool() {
       <form className="ticket-composer" onSubmit={(e) => void handleSend(e)}>
         <div className="sv-row" style={{ alignItems: 'flex-end' }}>
           <textarea
+            ref={chatDraftRef}
             className="textarea"
             rows={2}
             placeholder="Message #chat…"
@@ -341,6 +351,7 @@ function StaffChatTool() {
 type TicketFilterTab = 'active' | 'open' | 'waiting' | 'closed';
 
 function StaffTicketsTool({ canManageTickets }: { canManageTickets: boolean }) {
+  const contextMenu = useContextMenu();
   const { client, syncStaffTicketsCount } = useApp();
   const [statusTab, setStatusTab] = useState<TicketFilterTab>('active');
   const [searchQuery, setSearchQuery] = useState('');
@@ -358,6 +369,8 @@ function StaffTicketsTool({ canManageTickets }: { canManageTickets: boolean }) {
   const [composerMode, setComposerMode] = useState<'reply' | 'note'>('reply');
   const [message, setMessage] = useState('');
   const [busyAction, setBusyAction] = useState<string | null>(null);
+  const ticketReplyRef = useRef<HTMLTextAreaElement | null>(null);
+  useAutoResizeTextarea(ticketReplyRef, message, { minHeight: 64, maxHeight: 140 });
 
   const [t3ConfirmOpen, setT3ConfirmOpen] = useState(false);
   const [t3Note, setT3Note] = useState('');
@@ -861,6 +874,7 @@ function StaffTicketsTool({ canManageTickets }: { canManageTickets: boolean }) {
                 </div>
 
                 <textarea
+                  ref={ticketReplyRef}
                   className="textarea"
                   rows={3}
                   placeholder={
@@ -1037,6 +1051,24 @@ function StaffTicketsTool({ canManageTickets }: { canManageTickets: boolean }) {
                   type="button"
                   className="staff-ticket-row"
                   onClick={() => setSelectedId(t.id)}
+                  onContextMenu={(e) =>
+                    contextMenu.open(e, [
+                      {
+                        id: 'tkt-open',
+                        label: 'Open ticket',
+                        icon: <Inbox size={14} />,
+                        onSelect: () => setSelectedId(t.id),
+                      },
+                      {
+                        id: 'tkt-copy-id',
+                        label: `Copy #${t.id}`,
+                        icon: <Copy size={14} />,
+                        onSelect: () => {
+                          void platformBridge.copyText(`#${t.id}`);
+                        },
+                      },
+                    ])
+                  }
                 >
                   <div className="staff-ticket-row-main">
                     <div className="sv-row" style={{ gap: 8 }}>
@@ -1192,20 +1224,30 @@ function StaffAlertsTool() {
 // ── 4. Staff Moderation Queue ─────────────────────────────────────────────────
 
 function StaffModerationTool({ focusChannel }: { focusChannel: string | null }) {
-  const { client, channels, refreshCommunity } = useApp();
+  const { client, channels, members, refreshCommunity, syncCommunityChannels, setRoute, setProfilePopover } = useApp();
+  const contextMenu = useContextMenu();
+
+  const moderationCountOf = (c: { reports?: number; appeals?: number; pending?: number }) =>
+    (c.reports ?? 0) + (c.appeals ?? 0) + (c.pending ?? 0);
+
+  const memberById = useMemo(() => {
+    const map = new Map<string, { handle: string; avatar_url?: string }>();
+    for (const m of members) map.set(m.account_id, { handle: m.handle, avatar_url: m.avatar_url });
+    return map;
+  }, [members]);
 
   const managedChannels = useMemo(() => {
     const syntheticStaff = new Set(['tickets', 'alerts', 'logs', 'moderation']);
     return channels
       .filter((c) => c.manage && !syntheticStaff.has(c.name.toLowerCase()))
       .sort((a, b) => {
-        const diff = ((b.reports ?? 0) + (b.pending ?? 0)) - ((a.reports ?? 0) + (a.pending ?? 0));
+        const diff = moderationCountOf(b) - moderationCountOf(a);
         return diff !== 0 ? diff : a.name.localeCompare(b.name);
       });
   }, [channels]);
 
   const flaggedChannels = useMemo(
-    () => managedChannels.filter((c) => (c.reports ?? 0) + (c.pending ?? 0) > 0),
+    () => managedChannels.filter((c) => moderationCountOf(c) > 0),
     [managedChannels],
   );
 
@@ -1246,7 +1288,10 @@ function StaffModerationTool({ focusChannel }: { focusChannel: string | null }) 
       setError(null);
       try {
         const snap = await client.community({ action: 'queue', channel: channelName });
-        const posts = (snap.posts ?? []).filter((p) => p.reported || (p as any).review || !p.removed);
+        if (Array.isArray(snap.channels)) {
+          syncCommunityChannels(snap.channels);
+        }
+        const posts = (snap.posts ?? []).filter((p) => !p.removed);
         setFlaggedPosts(posts);
         setAppeals(snap.appeals ?? []);
       } catch (err: any) {
@@ -1255,7 +1300,7 @@ function StaffModerationTool({ focusChannel }: { focusChannel: string | null }) 
         setLoading(false);
       }
     },
-    [client],
+    [client, syncCommunityChannels],
   );
 
   useEffect(() => {
@@ -1311,7 +1356,14 @@ function StaffModerationTool({ focusChannel }: { focusChannel: string | null }) 
   useEffect(() => {
     const ids = new Set<string>();
     for (const p of flaggedPosts) {
-      if (!p.handle && p.author && !resolvedHandles[p.author]) ids.add(p.author);
+      if (!p.handle && p.author && !memberById.has(p.author) && !resolvedHandles[p.author]) {
+        ids.add(p.author);
+      }
+    }
+    for (const a of appeals) {
+      if (a.author && !memberById.has(a.author) && !resolvedHandles[a.author]) {
+        ids.add(a.author);
+      }
     }
     if (ids.size === 0) return;
     let alive = true;
@@ -1335,7 +1387,7 @@ function StaffModerationTool({ focusChannel }: { focusChannel: string | null }) 
     return () => {
       alive = false;
     };
-  }, [client, flaggedPosts, resolvedHandles]);
+  }, [appeals, client, flaggedPosts, memberById, resolvedHandles]);
 
   const filteredChannels = useMemo(() => {
     const q = channelQuery.trim().toLowerCase();
@@ -1346,9 +1398,28 @@ function StaffModerationTool({ focusChannel }: { focusChannel: string | null }) 
   }, [channelQuery, managedChannels]);
 
   const totalFlaggedCount = useMemo(
-    () => flaggedChannels.reduce((acc, c) => acc + (c.reports ?? 0) + (c.pending ?? 0), 0),
+    () => flaggedChannels.reduce((acc, c) => acc + moderationCountOf(c), 0),
     [flaggedChannels],
   );
+
+  const resolveAuthor = (authorId?: string, explicitHandle?: string) => {
+    const mem = authorId ? memberById.get(authorId) : undefined;
+    const raw = explicitHandle || mem?.handle || (authorId ? resolvedHandles[authorId] : '') || '';
+    const clean = raw.replace(/^@+/, '');
+    return {
+      handle: clean,
+      label: clean ? `@${clean}` : 'Community member',
+      avatarUrl: mem?.avatar_url,
+    };
+  };
+
+  const openAuthorProfile = (authorId: string, handle: string, avatarUrl?: string) => {
+    setProfilePopover({
+      accountId: authorId,
+      fallbackHandle: handle || undefined,
+      fallbackAvatarUrl: avatarUrl,
+    });
+  };
 
   return (
     <div className="staff-detail-pane" style={{ flex: 1 }}>
@@ -1415,7 +1486,7 @@ function StaffModerationTool({ focusChannel }: { focusChannel: string | null }) 
           {tab === 'channels' ? (
             <div className="staff-mod-channel-grid">
               {filteredChannels.map((ch) => {
-                const count = (ch.reports ?? 0) + (ch.pending ?? 0);
+                const count = moderationCountOf(ch);
                 return (
                   <div key={ch.name} className="staff-mod-channel-row">
                     <button
@@ -1479,7 +1550,7 @@ function StaffModerationTool({ focusChannel }: { focusChannel: string | null }) 
                 )}
 
                 {flaggedChannels.map((ch) => {
-                  const count = (ch.reports ?? 0) + (ch.pending ?? 0);
+                  const count = moderationCountOf(ch);
                   return (
                     <button
                       key={ch.name}
@@ -1528,11 +1599,41 @@ function StaffModerationTool({ focusChannel }: { focusChannel: string | null }) 
                   <p>Loading #{selectedChannel} queue…</p>
                 </div>
               ) : flaggedPosts.length === 0 && appeals.length === 0 ? (
-                <div className="empty-state" style={{ minHeight: 200 }}>
-                  <CheckCircle2 size={22} style={{ color: 'var(--teal)' }} />
-                  <strong>#{selectedChannel} is clear</strong>
-                  <p>No reported posts or pending appeals in this channel.</p>
-                </div>
+                (activeChannelObj?.pending ?? 0) > 0 && selectedChannel ? (
+                  <div className="empty-state" style={{ minHeight: 200 }}>
+                    <Clock size={22} style={{ color: 'var(--warn, var(--teal))' }} />
+                    <strong>Posts are awaiting Pakka screening in #{selectedChannel}</strong>
+                    <p>
+                      {activeChannelObj?.pending} post{activeChannelObj?.pending === 1 ? ' is' : 's are'} queued
+                      for screening. Open the channel or refresh to inspect them.
+                    </p>
+                    <div className="sv-row" style={{ gap: 8, marginTop: 4 }}>
+                      <button
+                        type="button"
+                        className="btn btn-sm btn-primary"
+                        onClick={() => setRoute({ kind: 'channel', channel: selectedChannel })}
+                      >
+                        <ArrowUpRight size={13} /> Open #{selectedChannel}
+                      </button>
+                      <button
+                        type="button"
+                        className="btn btn-sm"
+                        onClick={() => {
+                          void refreshCommunity();
+                          void loadQueue(selectedChannel);
+                        }}
+                      >
+                        <RefreshCw size={13} /> Refresh
+                      </button>
+                    </div>
+                  </div>
+                ) : (
+                  <div className="empty-state" style={{ minHeight: 200 }}>
+                    <CheckCircle2 size={22} style={{ color: 'var(--teal)' }} />
+                    <strong>#{selectedChannel} is clear</strong>
+                    <p>No reported posts or pending appeals in this channel.</p>
+                  </div>
+                )
               ) : (
                 <>
                   {flaggedPosts.length > 0 && (
@@ -1541,27 +1642,113 @@ function StaffModerationTool({ focusChannel }: { focusChannel: string | null }) 
                         <ShieldAlert size={13} /> Flagged posts ({flaggedPosts.length})
                       </h4>
                       {flaggedPosts.map((post) => {
-                        const reviewTag = (post as unknown as { review?: string }).review;
+                        const reviewTag = post.review ?? (post as unknown as { review?: string }).review;
+                        const author = resolveAuthor(post.author, post.handle);
+                        const isAwaitingOnly = Boolean(post.pending) && !post.reported && !reviewTag;
                         return (
-                          <div key={post.id} className="staff-mod-card">
+                          <div
+                            key={post.id}
+                            className="staff-mod-card"
+                            onContextMenu={(e) => {
+                              const sel = window.getSelection?.()?.toString().trim() || '';
+                              const items: ContextMenuItem[] = [];
+                              if (sel) {
+                                items.push(
+                                  {
+                                    id: 'mod-copy-sel',
+                                    label: 'Copy selection',
+                                    icon: <Copy size={14} />,
+                                    onSelect: () => {
+                                      void platformBridge.copyText(sel);
+                                    },
+                                  },
+                                  { kind: 'separator' },
+                                );
+                              }
+                              if (selectedChannel) {
+                                items.push({
+                                  id: 'mod-open',
+                                  label: `Open in #${selectedChannel}`,
+                                  icon: <ArrowUpRight size={14} />,
+                                  onSelect: () =>
+                                    setRoute({ kind: 'channel', channel: selectedChannel, postId: post.id }),
+                                });
+                              }
+                              items.push(
+                                {
+                                  id: 'mod-author',
+                                  label: 'Moderate author',
+                                  icon: <UserSearch size={14} />,
+                                  onSelect: () =>
+                                    openAuthorProfile(post.author, author.handle, author.avatarUrl || post.avatar_url),
+                                },
+                                {
+                                  id: 'mod-copy-body',
+                                  label: 'Copy post text',
+                                  icon: <Copy size={14} />,
+                                  onSelect: () => {
+                                    void platformBridge.copyText(post.body);
+                                  },
+                                },
+                                { kind: 'separator' },
+                                {
+                                  id: 'mod-dismiss',
+                                  label: 'Approve / Dismiss',
+                                  icon: <Check size={14} />,
+                                  disabled: busy !== null,
+                                  onSelect: () => void handlePostAction('dismiss', post.id),
+                                },
+                                {
+                                  id: 'mod-remove',
+                                  label: 'Remove post',
+                                  icon: <Trash2 size={14} />,
+                                  danger: true,
+                                  disabled: busy !== null,
+                                  onSelect: () => void handlePostAction('remove', post.id),
+                                },
+                              );
+                              contextMenu.open(e, items);
+                            }}
+                          >
                             <div className="sv-row">
-                              <strong>
-                                {post.handle
-                                  ? `@${post.handle}`
-                                  : resolvedHandles[post.author]
-                                    ? `@${resolvedHandles[post.author]}`
-                                    : 'Community member'}
-                              </strong>
+                              <button
+                                type="button"
+                                className="sv-row"
+                                style={{ gap: 6, padding: 0, background: 'transparent', border: 0, color: 'inherit', cursor: 'pointer' }}
+                                onClick={() => openAuthorProfile(post.author, author.handle, author.avatarUrl || post.avatar_url)}
+                                title={`Inspect ${author.label}`}
+                              >
+                                <UserAvatar
+                                  label={author.handle || author.label}
+                                  url={author.avatarUrl || post.avatar_url}
+                                  size={22}
+                                />
+                                <strong>{author.label}</strong>
+                              </button>
                               <span className="sv-faint" style={{ fontSize: 11.5 }}>
                                 #{post.id} · {formatTime(post.created || post.at)}
                               </span>
-                              {post.reported && <span className="badge badge-danger">Reported</span>}
+                              {post.reported && (
+                                <span className="badge badge-danger">
+                                  {post.report_count && post.report_count > 1
+                                    ? `Reported ×${post.report_count}`
+                                    : 'Reported'}
+                                </span>
+                              )}
                               {reviewTag && <span className="badge badge-warn">Pakka: {reviewTag}</span>}
+                              {isAwaitingOnly && <span className="badge">Awaiting Pakka</span>}
                             </div>
                             <div className="ticket-msg-body">
                               <FormattedText text={post.body} />
                             </div>
-                            <div className="sv-row">
+                            {post.filename && (
+                              <div className="sv-row" style={{ gap: 6 }}>
+                                <span className="support-file-pill">
+                                  <Paperclip size={12} /> {post.filename}
+                                </span>
+                              </div>
+                            )}
+                            <div className="sv-row" style={{ flexWrap: 'wrap', gap: 6 }}>
                               <button
                                 type="button"
                                 className="btn btn-sm btn-danger"
@@ -1576,7 +1763,25 @@ function StaffModerationTool({ focusChannel }: { focusChannel: string | null }) 
                                 disabled={busy !== null}
                                 onClick={() => void handlePostAction('dismiss', post.id)}
                               >
-                                Dismiss
+                                Approve / Dismiss
+                              </button>
+                              {selectedChannel && (
+                                <button
+                                  type="button"
+                                  className="btn btn-sm btn-ghost"
+                                  onClick={() =>
+                                    setRoute({ kind: 'channel', channel: selectedChannel, postId: post.id })
+                                  }
+                                >
+                                  <ArrowUpRight size={12} /> Open in #{selectedChannel}
+                                </button>
+                              )}
+                              <button
+                                type="button"
+                                className="btn btn-sm btn-ghost"
+                                onClick={() => openAuthorProfile(post.author, author.handle, author.avatarUrl || post.avatar_url)}
+                              >
+                                <UserSearch size={12} /> Moderate author
                               </button>
                             </div>
                           </div>
@@ -1592,20 +1797,57 @@ function StaffModerationTool({ focusChannel }: { focusChannel: string | null }) 
                       </h4>
                       {appeals.map((appeal, idx) => {
                         const raw = appeal as unknown as { category?: string; issued?: string; count?: number };
-                        const reason = appeal.reason || raw.category || 'Automated moderation notice';
-                        const timestamp = appeal.created || raw.issued;
+                        const reason = appeal.reason || appeal.category || raw.category || 'Automated moderation notice';
+                        const timestamp = appeal.created || appeal.issued || raw.issued;
+                        const strikeCount = appeal.count ?? raw.count;
+                        const author = resolveAuthor(appeal.author);
                         return (
                           <div key={`${appeal.id || appeal.post}-${idx}`} className="staff-mod-card">
-                            <div className="sv-row">
-                              <strong>{appeal.author ? `@${appeal.author}` : `Post #${appeal.post}`}</strong>
+                            <div className="sv-row" style={{ flexWrap: 'wrap', gap: 6 }}>
+                              {appeal.author ? (
+                                <button
+                                  type="button"
+                                  className="sv-row"
+                                  style={{ gap: 6, padding: 0, background: 'transparent', border: 0, color: 'inherit', cursor: 'pointer' }}
+                                  onClick={() => openAuthorProfile(appeal.author!, author.handle, author.avatarUrl)}
+                                  title={`Inspect ${author.label}`}
+                                >
+                                  <UserAvatar
+                                    label={author.handle || author.label}
+                                    url={author.avatarUrl}
+                                    size={22}
+                                  />
+                                  <strong>{author.label}</strong>
+                                </button>
+                              ) : (
+                                <strong>Post #{appeal.post}</strong>
+                              )}
                               <span className="badge badge-warn">{appeal.status || 'appealed'}</span>
+                              {typeof strikeCount === 'number' && strikeCount > 0 && (
+                                <span className="badge">Strike {strikeCount}</span>
+                              )}
                               <span className="sv-faint" style={{ fontSize: 11.5 }}>
                                 #{appeal.post}
                                 {timestamp ? ` · ${formatTime(timestamp)}` : ''}
                               </span>
                             </div>
                             <p style={{ margin: 0, fontSize: 13 }}>{reason}</p>
-                            <div className="sv-row">
+                            {appeal.post_body && (
+                              <blockquote
+                                style={{
+                                  margin: 0,
+                                  padding: '6px 10px',
+                                  borderLeft: '2px solid var(--border-default)',
+                                  background: 'var(--bg-surface)',
+                                  borderRadius: 'var(--radius-xs)',
+                                  fontSize: 12.5,
+                                  color: 'var(--text-secondary)',
+                                }}
+                              >
+                                <FormattedText text={appeal.post_body} />
+                              </blockquote>
+                            )}
+                            <div className="sv-row" style={{ flexWrap: 'wrap', gap: 6 }}>
                               <button
                                 type="button"
                                 className="btn btn-sm btn-primary"
@@ -1622,6 +1864,26 @@ function StaffModerationTool({ focusChannel }: { focusChannel: string | null }) 
                               >
                                 Uphold
                               </button>
+                              {selectedChannel && (
+                                <button
+                                  type="button"
+                                  className="btn btn-sm btn-ghost"
+                                  onClick={() =>
+                                    setRoute({ kind: 'channel', channel: selectedChannel, postId: appeal.post })
+                                  }
+                                >
+                                  <ArrowUpRight size={12} /> Open in #{selectedChannel}
+                                </button>
+                              )}
+                              {appeal.author && (
+                                <button
+                                  type="button"
+                                  className="btn btn-sm btn-ghost"
+                                  onClick={() => openAuthorProfile(appeal.author!, author.handle, author.avatarUrl)}
+                                >
+                                  <UserSearch size={12} /> Moderate author
+                                </button>
+                              )}
                             </div>
                           </div>
                         );
@@ -1640,23 +1902,67 @@ function StaffModerationTool({ focusChannel }: { focusChannel: string | null }) 
 
 // ── 5. Activity Logs ──────────────────────────────────────────────────────────
 
-const LOG_KINDS = ['all', 'service', 'moderation', 'account', 'error'] as const;
+const LOG_KINDS = ['all', 'rewards', 'account', 'service', 'moderation', 'error'] as const;
 const LOG_KIND_ICONS: Record<(typeof LOG_KINDS)[number], ReactNode> = {
   all: <ScrollText size={13} />,
+  rewards: <Sparkles size={13} />,
+  account: <UserCheck size={13} />,
   service: <Activity size={13} />,
   moderation: <Gavel size={13} />,
-  account: <UserCheck size={13} />,
   error: <AlertTriangle size={13} />,
 };
 
+function logBadgeClass(kind: string): string {
+  switch (kind) {
+    case 'error':
+      return 'badge-danger';
+    case 'moderation':
+      return 'badge-warn';
+    case 'service':
+      return 'badge-teal';
+    case 'rewards':
+      return 'badge-rewards';
+    default:
+      return '';
+  }
+}
+
+function formatPointsDelta(delta: number): string {
+  return `${delta > 0 ? '+' : ''}${delta} pts`;
+}
+
+function formatStaffLogDiagnosticText(ev: StaffLogEvent): string {
+  const lines: string[] = [
+    `[${ev.kind.toUpperCase()}] ${ev.details?.category || 'Activity Log Entry'}`,
+    `Message: ${ev.message}`,
+    `Timestamp (UTC): ${new Date(ev.at).toISOString()}`,
+  ];
+  const d = ev.details;
+  if (d) {
+    if (d.delta !== undefined) lines.push(`Points Delta: ${formatPointsDelta(d.delta)}`);
+    if (d.actor) lines.push(`Actor: ${d.actor}`);
+    if (d.subject) lines.push(`Subject: ${d.subject}`);
+    if (d.account_id) lines.push(`Account ID: ${d.account_id}`);
+    if (d.source) lines.push(`Source: ${d.source}`);
+    if (d.action) lines.push(`Action: ${d.action}`);
+    for (const f of d.fields ?? []) {
+      lines.push(`${f.label}: ${f.value}`);
+    }
+    if (d.hint) lines.push(`Hint: ${d.hint}`);
+  }
+  return lines.join('\n');
+}
+
 function StaffLogsTool() {
-  const { client, markStaffLogsSeen } = useApp();
+  const { client, markStaffLogsSeen, setProfilePopover } = useApp();
   const [events, setEvents] = useState<StaffLogEvent[]>([]);
   const [unavailable, setUnavailable] = useState<string[]>([]);
   const [kindFilter, setKindFilter] = useState<(typeof LOG_KINDS)[number]>('all');
   const [query, setQuery] = useState('');
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [selectedEvent, setSelectedEvent] = useState<StaffLogEvent | null>(null);
+  const [copiedKey, setCopiedKey] = useState<string | null>(null);
 
   const loadLogs = useCallback(async () => {
     setLoading(true);
@@ -1682,14 +1988,64 @@ function StaffLogsTool() {
     return () => window.clearInterval(timer);
   }, [loadLogs]);
 
+  useEffect(() => {
+    if (!selectedEvent) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setSelectedEvent(null);
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [selectedEvent]);
+
+  const copyText = useCallback((key: string, value: string) => {
+    if (typeof navigator !== 'undefined' && navigator.clipboard?.writeText) {
+      void navigator.clipboard.writeText(value);
+    }
+    setCopiedKey(key);
+    window.setTimeout(() => {
+      setCopiedKey((prev) => (prev === key ? null : prev));
+    }, 1800);
+  }, []);
+
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
     return events.filter((ev) => {
       if (kindFilter !== 'all' && ev.kind !== kindFilter) return false;
-      if (q && !ev.message.toLowerCase().includes(q) && !ev.kind.toLowerCase().includes(q)) return false;
-      return true;
+      if (!q) return true;
+      if (ev.message.toLowerCase().includes(q) || ev.kind.toLowerCase().includes(q)) return true;
+      const d = ev.details;
+      if (!d) return false;
+      if (
+        d.category?.toLowerCase().includes(q) ||
+        d.action?.toLowerCase().includes(q) ||
+        d.source?.toLowerCase().includes(q) ||
+        d.actor?.toLowerCase().includes(q) ||
+        d.subject?.toLowerCase().includes(q) ||
+        d.account_id?.toLowerCase().includes(q) ||
+        d.hint?.toLowerCase().includes(q)
+      ) {
+        return true;
+      }
+      return (d.fields ?? []).some(
+        (f) => f.label.toLowerCase().includes(q) || f.value.toLowerCase().includes(q),
+      );
     });
   }, [events, kindFilter, query]);
+
+  const detailMetaRows = useMemo(() => {
+    if (!selectedEvent) return [];
+    const d = selectedEvent.details;
+    const rows: Array<{ label: string; value: string; mono?: boolean; copyable?: boolean }> = [];
+    if (d?.actor) rows.push({ label: 'Actor', value: d.actor });
+    if (d?.subject && d.subject !== d.actor) rows.push({ label: 'Subject', value: d.subject });
+    if (d?.account_id) rows.push({ label: 'Account ID', value: d.account_id, mono: true, copyable: true });
+    if (d?.source) rows.push({ label: 'Source', value: d.source, mono: true });
+    if (d?.action) rows.push({ label: 'Action', value: d.action, mono: true, copyable: true });
+    for (const f of d?.fields ?? []) {
+      rows.push({ label: f.label, value: f.value, mono: f.mono, copyable: Boolean(f.mono) });
+    }
+    return rows;
+  }, [selectedEvent]);
 
   return (
     <div className="staff-detail-pane" style={{ flex: 1 }}>
@@ -1705,7 +2061,12 @@ function StaffLogsTool() {
           }))}
         />
         <span className="sv-spacer" />
-        <IonSearchField value={query} onChange={setQuery} placeholder="Filter activity logs…" ariaLabel="Filter activity logs" />
+        <IonSearchField
+          value={query}
+          onChange={setQuery}
+          placeholder="Filter logs, @user, item, code…"
+          ariaLabel="Filter activity logs"
+        />
         <button
           type="button"
           className="icon-btn"
@@ -1737,32 +2098,163 @@ function StaffLogsTool() {
           </div>
         ) : (
           <div className="staff-log-list">
-            {filtered.map((ev, idx) => (
-              <div key={`${ev.at}-${idx}`} className="staff-log-row">
-                <span className="sv-faint sv-mono" style={{ fontSize: 11.5 }}>
-                  {formatTime(ev.at)}
-                </span>
-                <span>
-                  <span
-                    className={`badge ${
-                      ev.kind === 'error'
-                        ? 'badge-danger'
-                        : ev.kind === 'moderation'
-                          ? 'badge-warn'
-                          : ev.kind === 'service'
-                            ? 'badge-teal'
-                            : ''
-                    }`}
-                  >
-                    {ev.kind}
+            {filtered.map((ev, idx) => {
+              const delta = ev.details?.delta;
+              return (
+                <button
+                  key={`${ev.at}-${idx}`}
+                  type="button"
+                  className="staff-log-row is-interactive"
+                  onClick={() => {
+                    setCopiedKey(null);
+                    setSelectedEvent(ev);
+                  }}
+                >
+                  <span className="sv-faint sv-mono" style={{ fontSize: 11.5 }}>
+                    {formatTime(ev.at)}
                   </span>
-                </span>
-                <span>{ev.message}</span>
-              </div>
-            ))}
+                  <span>
+                    <span className={`badge ${logBadgeClass(ev.kind)}`}>{ev.kind}</span>
+                  </span>
+                  <span className="staff-log-message-cell">
+                    <span>{ev.message}</span>
+                    {delta !== undefined && delta !== 0 && (
+                      <span className={`staff-log-delta ${delta > 0 ? 'is-pos' : 'is-neg'}`}>
+                        {formatPointsDelta(delta)}
+                      </span>
+                    )}
+                  </span>
+                  <ChevronRight size={14} className="staff-log-chevron" aria-hidden="true" />
+                </button>
+              );
+            })}
           </div>
         )}
       </div>
+
+      {selectedEvent && (
+        <div
+          className="modal-backdrop"
+          onClick={() => setSelectedEvent(null)}
+        >
+          <div
+            className="modal-dialog staff-log-detail-modal"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="staff-log-detail-title"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="modal-head">
+              <div className="sv-row" style={{ gap: 8, minWidth: 0 }}>
+                <span className={`badge ${logBadgeClass(selectedEvent.kind)}`}>
+                  {selectedEvent.kind}
+                </span>
+                <h3 id="staff-log-detail-title" style={{ margin: 0, fontSize: 15 }}>
+                  {selectedEvent.details?.category || 'Activity Log Details'}
+                </h3>
+              </div>
+              <button
+                type="button"
+                className="icon-btn"
+                aria-label="Close activity details"
+                onClick={() => setSelectedEvent(null)}
+              >
+                <X size={16} />
+              </button>
+            </div>
+
+            <div className="modal-body sv-stack">
+              <div className="staff-log-detail-summary">
+                <div className="staff-log-detail-msg">
+                  <span>{selectedEvent.message}</span>
+                  {selectedEvent.details?.delta !== undefined && selectedEvent.details.delta !== 0 && (
+                    <span
+                      className={`staff-log-delta ${selectedEvent.details.delta > 0 ? 'is-pos' : 'is-neg'}`}
+                    >
+                      {formatPointsDelta(selectedEvent.details.delta)}
+                    </span>
+                  )}
+                </div>
+                <div className="staff-log-detail-times sv-faint sv-mono">
+                  <span>Local: {formatTime(selectedEvent.at)}</span>
+                  <span>·</span>
+                  <span>UTC: {new Date(selectedEvent.at).toISOString().replace('T', ' ').replace(/\.\d+Z$/, ' UTC')}</span>
+                </div>
+              </div>
+
+              {detailMetaRows.length > 0 ? (
+                <dl className="staff-log-detail-grid">
+                  {detailMetaRows.map((row, i) => (
+                    <div key={`${row.label}-${i}`} className="staff-log-detail-item">
+                      <dt>{row.label}</dt>
+                      <dd className={row.mono ? 'sv-mono' : undefined}>
+                        <span>{row.value}</span>
+                        {row.copyable && (
+                          <button
+                            type="button"
+                            className="icon-btn staff-log-copy-btn"
+                            title={`Copy ${row.label}`}
+                            aria-label={`Copy ${row.label}`}
+                            onClick={() => copyText(`field-${i}`, row.value)}
+                          >
+                            {copiedKey === `field-${i}` ? <Check size={12} /> : <Copy size={12} />}
+                          </button>
+                        )}
+                      </dd>
+                    </div>
+                  ))}
+                </dl>
+              ) : (
+                <p className="sv-faint" style={{ margin: 0, fontSize: 12.5 }}>
+                  No additional diagnostic fields were attached to this entry.
+                </p>
+              )}
+
+              {selectedEvent.details?.hint && (
+                <div className="staff-log-detail-hint">
+                  <Info size={14} style={{ flexShrink: 0, marginTop: 1 }} aria-hidden="true" />
+                  <span>{selectedEvent.details.hint}</span>
+                </div>
+              )}
+            </div>
+
+            <div className="modal-foot">
+              <button
+                type="button"
+                className="btn btn-sm"
+                onClick={() => copyText('all', formatStaffLogDiagnosticText(selectedEvent))}
+              >
+                {copiedKey === 'all' ? <Check size={13} /> : <Copy size={13} />}
+                {copiedKey === 'all' ? 'Copied' : 'Copy details'}
+              </button>
+              {selectedEvent.details?.account_id && (
+                <button
+                  type="button"
+                  className="btn btn-sm"
+                  onClick={() => {
+                    const accountId = selectedEvent.details?.account_id;
+                    const handle = (selectedEvent.details?.subject || selectedEvent.details?.actor || '').replace(/^@/, '');
+                    setSelectedEvent(null);
+                    if (accountId) {
+                      setProfilePopover({ accountId, fallbackHandle: handle });
+                    }
+                  }}
+                >
+                  <UserSearch size={13} /> Inspect player
+                </button>
+              )}
+              <span className="sv-spacer" />
+              <button
+                type="button"
+                className="btn btn-sm btn-primary"
+                onClick={() => setSelectedEvent(null)}
+              >
+                Close
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

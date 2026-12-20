@@ -276,7 +276,7 @@ export function RewardsView({
   }, [initialTab, initialShopCategory, scrollShopTop]);
 
   const shopCategories = useMemo(
-    () => buildShopCategories(rewards?.shop ?? [], (p) => client.mediaUrl(p) ?? ''),
+    () => buildShopCategories(rewards?.shop ?? [], (p) => client.mediaUrl(p) ?? '', rewards?.subcat_art),
     [rewards, client],
   );
 
@@ -296,8 +296,11 @@ export function RewardsView({
   );
 
   const shopSubCategories = useMemo(
-    () => (activeShopCategory ? buildShopSubCategories(activeShopCategory, (p) => client.mediaUrl(p) ?? '') : []),
-    [activeShopCategory, client],
+    () =>
+      activeShopCategory
+        ? buildShopSubCategories(activeShopCategory, (p) => client.mediaUrl(p) ?? '', rewards?.subcat_art)
+        : [],
+    [activeShopCategory, client, rewards?.subcat_art],
   );
 
   const drillIntoSubCategories = useMemo(

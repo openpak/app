@@ -3,6 +3,7 @@ import {
   Ban,
   Check,
   Clock,
+  Copy,
   Gamepad2,
   Mail,
   MessageSquare,
@@ -21,6 +22,8 @@ import { useApp } from '../state/AppContext';
 import { useVoice } from '../state/VoiceContext';
 import { isPakkaAuthor, PAKKA_OFFICIAL_HANDLE, PakkaBadge, UserAvatar } from '../components/BrandIcons';
 import { IonSearchField, SectionTabs } from '../components/IonUI';
+import { useContextMenu, type ContextMenuItem } from '../components/ContextMenu';
+import { platformBridge } from '../platform/bridge';
 import type { BlockedAccount, Friend } from '../api/types';
 import './messaging.css';
 
@@ -115,6 +118,7 @@ export function FriendsView() {
     refreshInvitations,
   } = useApp();
   const voice = useVoice();
+  const contextMenu = useContextMenu();
 
   const [tab, setTab] = useState<FriendsTab>('all');
   const [showAddFriend, setShowAddFriend] = useState(false);
@@ -416,7 +420,58 @@ export function FriendsView() {
                   const isConfirming = confirming?.id === f.account_id;
 
                   return (
-                    <div key={f.account_id} className="msg-friend-row">
+                    <div
+                      key={f.account_id}
+                      className="msg-friend-row"
+                      onContextMenu={(e) => {
+                        const mention = `@${(isOfficial ? PAKKA_OFFICIAL_HANDLE : rawHandle).replace(/^@+/, '')}`;
+                        const items: ContextMenuItem[] = [];
+                        if (!isOfficial) {
+                          items.push({
+                            id: 'fr-dm',
+                            label: 'Send message',
+                            icon: <MessageSquare size={14} />,
+                            onSelect: () => setRoute({ kind: 'dms', peer: f.account_id }),
+                          });
+                        }
+                        items.push(
+                          {
+                            id: 'fr-profile',
+                            label: 'View profile',
+                            icon: <User size={14} />,
+                            onSelect: () => openProfile(f),
+                          },
+                          {
+                            id: 'fr-copy-handle',
+                            label: `Copy ${mention}`,
+                            icon: <Copy size={14} />,
+                            onSelect: () => {
+                              void platformBridge.copyText(mention);
+                            },
+                          },
+                        );
+                        if (!isOfficial) {
+                          items.push(
+                            { kind: 'separator' },
+                            {
+                              id: 'fr-remove',
+                              label: 'Remove friend',
+                              icon: <UserMinus size={14} />,
+                              danger: true,
+                              onSelect: () => setConfirming({ id: f.account_id, action: 'remove' }),
+                            },
+                            {
+                              id: 'fr-block',
+                              label: 'Block',
+                              icon: <Ban size={14} />,
+                              danger: true,
+                              onSelect: () => setConfirming({ id: f.account_id, action: 'block' }),
+                            },
+                          );
+                        }
+                        contextMenu.open(e, items);
+                      }}
+                    >
                       <button
                         type="button"
                         className="msg-avatar-btn"
@@ -668,7 +723,53 @@ export function FriendsView() {
                     const handle = friendHandle(req);
                     const isBusy = busyIds.has(req.account_id);
                     return (
-                      <div key={req.account_id} className="msg-friend-row">
+                      <div
+                        key={req.account_id}
+                        className="msg-friend-row"
+                        onContextMenu={(e) => {
+                          const mention = `@${handle.replace(/^@+/, '')}`;
+                          contextMenu.open(e, [
+                            {
+                              id: 'in-accept',
+                              label: 'Accept request',
+                              icon: <Check size={14} />,
+                              onSelect: () =>
+                                void runFriendMutation(
+                                  req.account_id,
+                                  () => client.acceptFriendRequest(req.account_id),
+                                  `Accepted friend request from ${handle}.`,
+                                ),
+                            },
+                            {
+                              id: 'in-decline',
+                              label: 'Decline request',
+                              icon: <X size={14} />,
+                              danger: true,
+                              onSelect: () =>
+                                void runFriendMutation(
+                                  req.account_id,
+                                  () => client.declineFriendRequest(req.account_id),
+                                  `Declined request from ${handle}.`,
+                                ),
+                            },
+                            { kind: 'separator' },
+                            {
+                              id: 'in-profile',
+                              label: 'View profile',
+                              icon: <User size={14} />,
+                              onSelect: () => openProfile(req),
+                            },
+                            {
+                              id: 'in-copy-handle',
+                              label: `Copy ${mention}`,
+                              icon: <Copy size={14} />,
+                              onSelect: () => {
+                                void platformBridge.copyText(mention);
+                              },
+                            },
+                          ]);
+                        }}
+                      >
                         <UserAvatar
                           label={handle}
                           url={req.avatar_url}
@@ -735,7 +836,42 @@ export function FriendsView() {
                     const handle = friendHandle(req);
                     const isBusy = busyIds.has(req.account_id);
                     return (
-                      <div key={req.account_id} className="msg-friend-row">
+                      <div
+                        key={req.account_id}
+                        className="msg-friend-row"
+                        onContextMenu={(e) => {
+                          const mention = `@${handle.replace(/^@+/, '')}`;
+                          contextMenu.open(e, [
+                            {
+                              id: 'out-cancel',
+                              label: 'Cancel request',
+                              icon: <X size={14} />,
+                              danger: true,
+                              onSelect: () =>
+                                void runFriendMutation(
+                                  req.account_id,
+                                  () => client.declineFriendRequest(req.account_id),
+                                  `Cancelled request to ${handle}.`,
+                                ),
+                            },
+                            { kind: 'separator' },
+                            {
+                              id: 'out-profile',
+                              label: 'View profile',
+                              icon: <User size={14} />,
+                              onSelect: () => openProfile(req),
+                            },
+                            {
+                              id: 'out-copy-handle',
+                              label: `Copy ${mention}`,
+                              icon: <Copy size={14} />,
+                              onSelect: () => {
+                                void platformBridge.copyText(mention);
+                              },
+                            },
+                          ]);
+                        }}
+                      >
                         <UserAvatar
                           label={handle}
                           url={req.avatar_url}
@@ -796,7 +932,35 @@ export function FriendsView() {
                   const handle = friendHandle(b);
                   const isBusy = busyIds.has(b.account_id);
                   return (
-                    <div key={b.account_id} className="msg-friend-row">
+                    <div
+                      key={b.account_id}
+                      className="msg-friend-row"
+                      onContextMenu={(e) => {
+                        const mention = `@${handle.replace(/^@+/, '')}`;
+                        contextMenu.open(e, [
+                          {
+                            id: 'blk-unblock',
+                            label: 'Unblock',
+                            icon: <ShieldOff size={14} />,
+                            onSelect: () =>
+                              void runFriendMutation(
+                                b.account_id,
+                                () => client.unblockAccount(b.account_id),
+                                `Unblocked ${handle}.`,
+                              ),
+                          },
+                          { kind: 'separator' },
+                          {
+                            id: 'blk-copy-handle',
+                            label: `Copy ${mention}`,
+                            icon: <Copy size={14} />,
+                            onSelect: () => {
+                              void platformBridge.copyText(mention);
+                            },
+                          },
+                        ]);
+                      }}
+                    >
                       <UserAvatar label={handle} url={b.avatar_url} size={32} />
                       <div className="msg-friend-info">
                         <div className="msg-friend-name-row">

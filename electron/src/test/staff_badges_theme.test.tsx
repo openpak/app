@@ -302,4 +302,44 @@ describe('Staff alerts, activity logs, channel badges, theme dropdowns, and Pakk
     expect(within(pakkaRow).getByText('BOT')).toHaveClass('app-member-bot-badge');
     expect(pakkaRow.closest('.app-members-section')?.querySelector('.app-members-group-title')?.textContent?.trim()).toBe('Bot — 1');
   });
+
+  it('filters rewards activity logs, searches detail fields, and opens clickable detail dialog', async () => {
+    const demo = new DemoOpenPakClient();
+    vi.spyOn(demo, 'getNetworkStatus').mockResolvedValue(makeStatusWithDownServices(0));
+    vi.spyOn(demo, 'listStaffTickets').mockResolvedValue({ tickets: [] });
+
+    render(<App clientOverride={demo} />);
+    const nav = await screen.findByRole('complementary', { name: 'Primary navigation' });
+    const staffRegion = within(nav).getByRole('region', { name: 'Staff' });
+    fireEvent.click(within(staffRegion).getByRole('button', { name: /Activity logs/i }));
+
+    // Rewards spend & earn entries appear with delta badges
+    const spendRow = await screen.findByRole('button', { name: /@marta spent 150 pts on Tabby Icon/i });
+    expect(within(spendRow).getByText('-150 pts')).toBeInTheDocument();
+
+    // Filter to Rewards only
+    fireEvent.click(screen.getByRole('tab', { name: 'Rewards' }));
+    expect(screen.getByRole('button', { name: /@kenji earned \+25 pts/i })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Harbor crash report/i })).toBeNull();
+
+    // Search matches nested detail fields (reference id "icon-tabby")
+    const searchInput = screen.getByPlaceholderText(/Filter logs/i);
+    fireEvent.change(searchInput, { target: { value: 'icon-tabby' } });
+    expect(screen.getByRole('button', { name: /@marta spent 150 pts on Tabby Icon/i })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /@kenji earned \+25 pts/i })).toBeNull();
+
+    // Click row -> opens accessible detail dialog with structured fields, hint, and actions
+    fireEvent.click(screen.getByRole('button', { name: /@marta spent 150 pts on Tabby Icon/i }));
+    const dialog = await screen.findByRole('dialog');
+    expect(within(dialog).getByText('Points Spent')).toBeInTheDocument();
+    expect(within(dialog).getByText('icon-tabby')).toBeInTheDocument();
+    expect(within(dialog).getByText('420 pts')).toBeInTheDocument();
+    expect(within(dialog).getByText(/Check Owned Items/i)).toBeInTheDocument();
+    expect(within(dialog).getByRole('button', { name: /Inspect player/i })).toBeInTheDocument();
+    expect(within(dialog).getByRole('button', { name: /Copy details/i })).toBeInTheDocument();
+
+    // Close dialog via Close button
+    fireEvent.click(within(dialog).getByRole('button', { name: /^Close$/i }));
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
 });

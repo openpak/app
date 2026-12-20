@@ -30,6 +30,10 @@ interface OpenPakDesktopBridge {
   windowMinimize(): Promise<void>;
   windowToggleMaximize(): Promise<void>;
   windowClose(): Promise<void>;
+  editAction(
+    action: 'undo' | 'redo' | 'cut' | 'copy' | 'paste' | 'pasteAndMatchStyle' | 'selectAll' | 'copyImageAt',
+    coords?: { x: number; y: number },
+  ): Promise<boolean>;
   onTrayAction(cb: (action: string) => void): () => void;
   onPttState(cb: (pressed: boolean) => void): () => void;
   onWindowHiddenToTray(cb: () => void): () => void;
@@ -121,6 +125,16 @@ const desktopBridge: OpenPakDesktopBridge = {
 
   windowClose(): Promise<void> {
     return ipcRenderer.invoke('openpak:window:close');
+  },
+
+  editAction(
+    action: 'undo' | 'redo' | 'cut' | 'copy' | 'paste' | 'pasteAndMatchStyle' | 'selectAll' | 'copyImageAt',
+    coords?: { x: number; y: number },
+  ): Promise<boolean> {
+    return ipcRenderer.invoke('openpak:edit:action', {
+      action,
+      ...(coords ? { x: coords.x, y: coords.y } : {}),
+    });
   },
 
   onTrayAction(cb: (action: string) => void): () => void {
