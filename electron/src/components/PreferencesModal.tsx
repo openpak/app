@@ -24,6 +24,7 @@ import { useVoice } from '../state/VoiceContext';
 import type { AvatarChoice, ConsolePasswordStatus, DiscordLinkStatus, GameAudience, ParentalDevice, PlayDay, WebSession } from '../api/types';
 import { LANGUAGE_OPTIONS, type AppLanguage } from '../i18n';
 import { platformBridge, type UpdateState } from '../platform/bridge';
+import { getCountryOptions } from '../utils/countries';
 import { UserAvatar } from './BrandIcons';
 
 type PrefTabId =
@@ -195,6 +196,10 @@ export function PreferencesModal() {
   const [motto, setMotto] = useState('');
   const [bio, setBio] = useState('');
   const [country, setCountry] = useState('');
+  const countryOptions = useMemo(
+    () => getCountryOptions(prefs.language && prefs.language !== 'auto' ? prefs.language : undefined),
+    [prefs.language],
+  );
   const [avatarPresets, setAvatarPresets] = useState<AvatarChoice[]>([]);
   const [selectedAvatarKey, setSelectedAvatarKey] = useState<string | null>(null);
   const [savingAvatar, setSavingAvatar] = useState(false);
@@ -876,14 +881,21 @@ export function PreferencesModal() {
                       </label>
                       <label style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
                         <span style={{ fontSize: 12, color: 'var(--text-muted)' }}>Country</span>
-                        <input
-                          type="text"
+                        <select
                           className="input"
-                          maxLength={2}
-                          value={country}
+                          value={country.toUpperCase()}
                           onChange={(e) => setCountry(e.target.value)}
-                          placeholder="IE"
-                        />
+                        >
+                          <option value="">Not set</option>
+                          {country && !countryOptions.some((c) => c.code === country.toUpperCase()) && (
+                            <option value={country.toUpperCase()}>{country.toUpperCase()}</option>
+                          )}
+                          {countryOptions.map((c) => (
+                            <option key={c.code} value={c.code}>
+                              {c.name}
+                            </option>
+                          ))}
+                        </select>
                       </label>
                     </div>
 

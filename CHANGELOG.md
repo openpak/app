@@ -11,6 +11,10 @@
 Generated from git history on 2026-09-15. `git log` stays the source
 of truth; this file is the readable summary.
 
+## Unreleased
+
+- **Full localized country list (`lib/countries.dart`, `lib/account_details_page.dart`, `electron/src/utils/countries.ts`, `electron/src/components/PreferencesModal.tsx`, `electron/src/components/AuthScreen.tsx`, `openpak/prds#645`):** expanded profile and registration country selectors to all 250 ISO 3166-1 alpha-2 countries and territories (plus Kosovo `XK`), including Chile and every LATAM country, localized and alphabetically sorted; upgraded the Flutter account details selector to a searchable country sheet and upgraded the desktop/web/mobile Preferences and Sign-up country inputs to a `<select>` dropdown.
+
 ## v0.47.0 — 2026-12-20
 
 **OpenPak Community v0.47.0** ships across desktop, web, **Android**, and **iOS** with cleaner rail and sidebar navigation, opt-in community language channels alongside an always-on **#global** channel, and a single unified **Help forum**.

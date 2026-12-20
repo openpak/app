@@ -2,9 +2,12 @@ import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 
 import 'api.dart';
+import 'countries.dart';
 import 'l10n.dart';
 import 'theme.dart';
 import 'widgets.dart';
+
+export 'countries.dart' show countries, countriesForLocale, countryName;
 
 /// Editing the account: avatar, name, country, date of birth.
 ///
@@ -165,37 +168,25 @@ class _AccountDetailsPageState extends State<AccountDetailsPage> {
             const SizedBox(height: 20),
             SectionLabel(l.detailsCountry),
             Panel(
-              child: Padding(
-                padding: const EdgeInsets.all(16),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    Text(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 16, 16, 4),
+                    child: Text(
                       // Not decoration: the console reads it, and an account
                       // that holds nothing sends nothing.
                       l.detailsCountryWhy,
                       style: TextStyle(color: t.muted, fontSize: 13),
                     ),
-                    const SizedBox(height: 12),
-                    DropdownButtonFormField<String>(
-                      isExpanded: true,
-                      initialValue: _me.country.isEmpty ? null : _me.country,
-                      hint: Text(l.detailsNotSet),
-                      items: [
-                        for (final c in countries)
-                          DropdownMenuItem(value: c, child: Text(countryName(l, c))),
-                      ],
-                      onChanged: (v) {
-                        if (v != null) {
-                          _save(
-                            () => widget.api.updateProfile(country: v),
-                            l.detailsCountrySaved,
-                          );
-                        }
-                      },
-                    ),
-                  ],
-                ),
+                  ),
+                  ListTile(
+                    key: const Key('country-picker'),
+                    title: Text(_me.country.isEmpty ? l.detailsNotSet : countryName(l, _me.country)),
+                    trailing: const Icon(Icons.public_outlined),
+                    onTap: _pickCountry,
+                  ),
+                ],
               ),
             ),
             const SizedBox(height: 20),
@@ -210,6 +201,27 @@ class _AccountDetailsPageState extends State<AccountDetailsPage> {
           ],
         )),
       ),
+    );
+  }
+
+  Future<void> _pickCountry() async {
+    final l = context.l10n;
+    final all = countriesForLocale(l);
+    final selected = _me.country.toUpperCase();
+    final picked = await showModalBottomSheet<String>(
+      context: context,
+      isScrollControlled: true,
+      showDragHandle: true,
+      builder: (context) => _CountryPickerSheet(
+        codes: all,
+        selected: selected,
+        l: l,
+      ),
+    );
+    if (picked == null || picked == selected || !mounted) return;
+    await _save(
+      () => widget.api.updateProfile(country: picked),
+      l.detailsCountrySaved,
     );
   }
 
@@ -312,34 +324,88 @@ class _AccountDetailsPageState extends State<AccountDetailsPage> {
   }
 }
 
-/// The ISO codes the site offers, kept short: the console cares about the code,
-/// and a full list belongs behind a search field rather than in a dropdown.
-const countries = ['IE', 'GB', 'US', 'CA', 'AU', 'NZ', 'FR', 'DE', 'ES', 'IT', 'PT',
-    'NL', 'BE', 'SE', 'NO', 'DK', 'FI', 'PL', 'BR', 'MX', 'JP', 'KR'];
+class _CountryPickerSheet extends StatefulWidget {
+  const _CountryPickerSheet({
+    required this.codes,
+    required this.selected,
+    required this.l,
+  });
 
-/// A country's name in the app's language.
-String countryName(AppLocalizations l, String code) => switch (code) {
-  'IE' => l.countryIe,
-  'GB' => l.countryGb,
-  'US' => l.countryUs,
-  'CA' => l.countryCa,
-  'AU' => l.countryAu,
-  'NZ' => l.countryNz,
-  'FR' => l.countryFr,
-  'DE' => l.countryDe,
-  'ES' => l.countryEs,
-  'IT' => l.countryIt,
-  'PT' => l.countryPt,
-  'NL' => l.countryNl,
-  'BE' => l.countryBe,
-  'SE' => l.countrySe,
-  'NO' => l.countryNo,
-  'DK' => l.countryDk,
-  'FI' => l.countryFi,
-  'PL' => l.countryPl,
-  'BR' => l.countryBr,
-  'MX' => l.countryMx,
-  'JP' => l.countryJp,
-  'KR' => l.countryKr,
-  _ => code,
-};
+  final List<String> codes;
+  final String selected;
+  final AppLocalizations l;
+
+  @override
+  State<_CountryPickerSheet> createState() => _CountryPickerSheetState();
+}
+
+class _CountryPickerSheetState extends State<_CountryPickerSheet> {
+  final _search = TextEditingController();
+  String _query = '';
+
+  @override
+  void dispose() {
+    _search.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final q = _query.trim().toLowerCase();
+    final matches = q.isEmpty
+        ? widget.codes
+        : [
+            for (final code in widget.codes)
+              if (code.toLowerCase().contains(q) ||
+                  countryName(widget.l, code).toLowerCase().contains(q))
+                code,
+          ];
+    return SafeArea(
+      child: SizedBox(
+        height: MediaQuery.sizeOf(context).height * 0.75,
+        child: Column(
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+              child: TextField(
+                key: const Key('country-search'),
+                controller: _search,
+                autofocus: true,
+                decoration: InputDecoration(
+                  prefixIcon: const Icon(Icons.search),
+                  hintText: widget.l.detailsCountry,
+                  suffixIcon: _query.isEmpty
+                      ? null
+                      : IconButton(
+                          onPressed: () {
+                            _search.clear();
+                            setState(() => _query = '');
+                          },
+                          icon: const Icon(Icons.clear),
+                        ),
+                ),
+                onChanged: (v) => setState(() => _query = v),
+              ),
+            ),
+            Expanded(
+              child: ListView.builder(
+                itemCount: matches.length,
+                itemBuilder: (context, index) {
+                  final code = matches[index];
+                  final name = countryName(widget.l, code);
+                  final isCurrent = code == widget.selected;
+                  return ListTile(
+                    title: Text(name),
+                    trailing: isCurrent ? const Icon(Icons.check) : null,
+                    selected: isCurrent,
+                    onTap: () => Navigator.pop(context, code),
+                  );
+                },
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}

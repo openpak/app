@@ -1,7 +1,8 @@
-import { useState, type FormEvent } from 'react';
+import { useMemo, useState, type FormEvent } from 'react';
 import { ArrowLeft, KeyRound, Minus, RotateCcw, ShieldCheck, Square, X } from 'lucide-react';
 import { useApp } from '../state/AppContext';
 import { platformBridge } from '../platform/bridge';
+import { getCountryOptions } from '../utils/countries';
 import { OpenPakMark } from './BrandIcons';
 
 type AuthView = 'login' | '2fa' | 'deletion' | 'forgot' | 'register';
@@ -54,6 +55,7 @@ export function AuthScreen() {
   const [regPassword, setRegPassword] = useState('');
   const [regBirthday, setRegBirthday] = useState('');
   const [regCountry, setRegCountry] = useState('');
+  const countryOptions = useMemo(() => getCountryOptions(), []);
 
   const switchView = (next: AuthView) => {
     setView(next);
@@ -512,15 +514,19 @@ export function AuthScreen() {
                 </label>
                 <label style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
                   <span style={{ fontSize: 12, color: 'var(--text-secondary)', fontWeight: 500 }}>Country</span>
-                  <input
-                    type="text"
+                  <select
                     className="input"
-                    maxLength={2}
                     value={regCountry}
                     onChange={(e) => setRegCountry(e.target.value)}
-                    placeholder="IE"
                     disabled={busy}
-                  />
+                  >
+                    <option value="">Select country</option>
+                    {countryOptions.map((c) => (
+                      <option key={c.code} value={c.code}>
+                        {c.name}
+                      </option>
+                    ))}
+                  </select>
                 </label>
               </div>
 

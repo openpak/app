@@ -76,4 +76,31 @@ void main() {
     expect(find.text('Link Discord'), findsNothing);
     expect(find.text('Discord'), findsNothing);
   });
+
+  testWidgets('country picker lists all ISO countries and saves Chile', (tester) async {
+    tester.view.physicalSize = const Size(800, 3000);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+
+    expect(countries.length, greaterThanOrEqualTo(249));
+    for (final code in ['AR', 'BO', 'BR', 'CL', 'CO', 'CR', 'CU', 'DO', 'EC', 'SV', 'GT', 'HN', 'MX', 'NI', 'PA', 'PY', 'PE', 'PR', 'UY', 'VE']) {
+      expect(countries, contains(code));
+    }
+
+    final a = api();
+    await tester.pumpWidget(localizedApp(
+      theme: openPakLight(),
+      home: AccountDetailsPage(api: a, account: Account(id: 'a', displayName: 'Han', country: 'KR')),
+    ));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byKey(const Key('country-picker')));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byKey(const Key('country-search')), 'Chile');
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(ListTile, 'Chile'));
+    await tester.pumpAndSettle();
+
+    expect(writes.single, {'country': 'CL'});
+  });
 }
