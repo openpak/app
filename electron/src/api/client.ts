@@ -540,7 +540,18 @@ export class OpenPakClient {
     return this.request('POST', '/api/v1/me/community/mentions/read', { body: { posts } });
   }
 
-  async getLobbies(): Promise<FindPlayersSnapshot> {
+  private pendingLobbies?: { token: string | null; request: Promise<FindPlayersSnapshot> };
+
+  getLobbies(): Promise<FindPlayersSnapshot> {
+    if (this.pendingLobbies?.token === this.token) return this.pendingLobbies.request;
+    const request = this.fetchLobbies().finally(() => {
+      if (this.pendingLobbies?.request === request) this.pendingLobbies = undefined;
+    });
+    this.pendingLobbies = { token: this.token, request };
+    return request;
+  }
+
+  private async fetchLobbies(): Promise<FindPlayersSnapshot> {
     const [lobbies, status] = await Promise.allSettled([
       this.request<FindPlayersSnapshot>('POST', '/api/v1/me/community/lobbies', { body: {} }),
       this.request<{

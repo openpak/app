@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Download, Eye, EyeOff, FileText, Image as ImageIcon } from 'lucide-react';
 import { IMAGE_FILENAME_RE } from '../utils/messageAttachments';
 
@@ -26,10 +26,24 @@ export function MessageAttachment({
   const [thumbUrl, setThumbUrl] = useState<string | null>(null);
   const isImage = IMAGE_FILENAME_RE.test(filename);
 
+  const root = useRef<HTMLDivElement>(null);
+  const [nearFeed, setNearFeed] = useState(() => typeof IntersectionObserver === 'undefined');
   const [preview, setPreview] = useState<'auto' | 'hidden' | 'manual'>('auto');
 
   useEffect(() => {
-    if (!isImage || preview === 'hidden') return;
+    if (!root.current || !isImage || nearFeed || preview !== 'auto') return;
+    const observer = new IntersectionObserver((entries) => {
+      if (entries.some((entry) => entry.isIntersecting)) {
+        observer.disconnect();
+        setNearFeed(true);
+      }
+    }, { root: root.current.closest('.msg-feed'), rootMargin: '350px 0px' });
+    observer.observe(root.current);
+    return () => observer.disconnect();
+  }, [isImage, nearFeed, preview]);
+
+  useEffect(() => {
+    if (!isImage || preview === 'hidden' || (preview === 'auto' && !nearFeed)) return;
     let active = true;
     let url: string | undefined;
     void onDownload()
@@ -51,7 +65,7 @@ export function MessageAttachment({
       active = false;
       if (url) URL.revokeObjectURL(url);
     };
-  }, [filename, isImage, preview]);
+  }, [filename, isImage, preview, nearFeed]);
 
   const handleSave = async () => {
     if (busy) return;
@@ -83,7 +97,7 @@ export function MessageAttachment({
   };
 
   return (
-    <div className="msg-attach-wrap">
+    <div ref={root} className="msg-attach-wrap">
       <div className="msg-attach-bar">
         <button
           type="button"

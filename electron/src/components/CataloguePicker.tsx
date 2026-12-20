@@ -1,3 +1,5 @@
+import { gameForFriend } from '../utils/gameActivity';
+import { useDialogFocus } from '../hooks/useDialogFocus';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Check, Gamepad2, Hash, Monitor, Pin, PinOff, Plus, Search, X } from 'lucide-react';
 import { useApp } from '../state/AppContext';
@@ -10,6 +12,7 @@ export function CataloguePicker() {
     cataloguePickerMode,
     setCataloguePickerMode,
     catalogue,
+    friends,
     channels,
     prefs,
     toggleSubscribedGame,
@@ -20,6 +23,17 @@ export function CataloguePicker() {
     t,
   } = useApp();
 
+  const dialogRef = useDialogFocus(Boolean(cataloguePickerMode));
+  const suggested = useMemo(() => {
+    const ids = new Set<number>();
+    if (cataloguePickerMode) {
+      for (const friend of friends) {
+        const game = gameForFriend(friend, catalogue);
+        if (game) ids.add(game.id);
+      }
+    }
+    return ids;
+  }, [cataloguePickerMode, friends, catalogue]);
   const [query, setQuery] = useState('');
   const [consoleFilter, setConsoleFilter] = useState<string>('All');
   const [railTab, setRailTab] = useState<'games' | 'platforms'>('games');
@@ -86,9 +100,9 @@ export function CataloguePicker() {
           const pb = pinnedGameSet.has(b.id) ? 0 : subscribedGameSet.has(b.id) ? 1 : 2;
           if (pa !== pb) return pa - pb;
         }
-        return a.name.localeCompare(b.name);
+        return Number(suggested.has(b.id)) - Number(suggested.has(a.id)) || a.name.localeCompare(b.name);
       });
-  }, [gamesSource, consoleFilter, query, cataloguePickerMode, pinnedGameSet, subscribedGameSet]);
+  }, [gamesSource, consoleFilter, query, cataloguePickerMode, pinnedGameSet, subscribedGameSet, suggested]);
 
   const allPlatforms = useMemo(() => getServerPlatforms(channels), [channels]);
 
@@ -175,6 +189,8 @@ export function CataloguePicker() {
     >
       <div
         className="modal-dialog"
+        ref={dialogRef}
+        aria-modal="true"
         role="dialog"
         aria-label={dialogAria}
         style={{ width: 'min(620px, 100%)' }}
@@ -351,6 +367,7 @@ export function CataloguePicker() {
                       </div>
                       <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginTop: 2 }}>
                         <span style={{ fontSize: 11.5, color: 'var(--text-muted)' }}>{g.console}</span>
+                        {suggested.has(g.id) && <span className="badge badge-teal">Friends playing</span>}
                         {g.status && (
                           <span className={`badge${g.status === 'live' ? ' badge-teal' : ''}`} style={{ textTransform: 'capitalize' }}>
                             {g.status}

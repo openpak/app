@@ -1,3 +1,6 @@
+import { preloadOnIntent } from '../utils/prefetch';
+import { MobileIntegration } from './MobileIntegration';
+import { MobileCallControls } from './MobileCallControls';
 import { ConnectionStatus } from './ConnectionStatus';
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import {
@@ -63,6 +66,7 @@ import { isHelpChannel, isPlatformChannel, resolveGlobalChannelName, resolvePlat
 export function AppShell({ children }: { children: ReactNode }) {
   const {
     client,
+    account,
     route,
     setRoute,
     prefs,
@@ -607,6 +611,7 @@ export function AppShell({ children }: { children: ReactNode }) {
             <button
               type="button"
               className={`icon-btn m-mentions-btn${route.kind === 'mentions' ? ' is-active' : ''}`}
+              {...preloadOnIntent('mentions')}
               onClick={() => setRoute({ kind: 'mentions' })}
               onMouseUp={(e) => e.currentTarget.blur()}
               title="Mentions"
@@ -659,6 +664,7 @@ export function AppShell({ children }: { children: ReactNode }) {
             <button
               type="button"
               className={`icon-btn app-titlebar-btn${route.kind === 'mentions' ? ' is-active' : ''}`}
+              {...preloadOnIntent('mentions')}
               onClick={() => setRoute({ kind: 'mentions' })}
               onMouseUp={(e) => e.currentTarget.blur()}
               title="Mentions"
@@ -701,6 +707,7 @@ export function AppShell({ children }: { children: ReactNode }) {
         </div>
       )}
       {isPhone && header}
+      {isPhone && route.kind !== 'voice' && <MobileCallControls />}
 
       {(() => {
         if (!updateState || updateState.installMode === 'play-store') return null;
@@ -850,6 +857,7 @@ export function AppShell({ children }: { children: ReactNode }) {
       {isPhone && <MobileTabBar active={mobileTab} onSelect={selectMobileTab} />}
       {sheet && <MessageActionSheet sheet={sheet} onClose={closeSheet} />}
 
+      {platformBridge.isMobile() && <MobileIntegration key={account?.account_id} setYouOpen={setYouOpen} />}
       <ProfilePopover />
       <QuickSwitcher />
       <CataloguePicker />

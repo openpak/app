@@ -1,5 +1,10 @@
 export const en = {
   // Main nav
+  'reading.title': 'Reading and accessibility',
+  'reading.size': 'Message size',
+  'reading.compactMessages': 'Compact messages',
+  'reading.highContrast': 'High contrast',
+  'reading.reduceMotion': 'Reduce motion',
   'connection.live': 'Connected',
   'connection.reconnecting': 'Reconnecting…',
   'connection.offline': 'Offline',
@@ -83,6 +88,10 @@ export const en = {
   // Mobile chrome & You tab
   'mobile.home': 'Home',
   'mobile.messages': 'Messages',
+  'mobile.push': 'Background push notifications',
+  'mobile.pushFailed': 'Couldn’t enable notifications. Check permissions and try again.',
+  'mobile.shareDraft': 'Add to a message draft',
+  'mobile.noRecipients': 'No friends or conversations yet.',
   'mobile.notifications': 'Notifications',
   'mobile.you': 'You',
   'mobile.editProfile': 'Edit Profile',

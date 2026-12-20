@@ -1,3 +1,4 @@
+import { ScreenRecovery } from './components/Diagnostics';
 import { lazy, Suspense, useState, type ComponentType } from 'react';
 import '@ionic/react/css/core.css';
 import './styles/tokens.css';
@@ -72,7 +73,7 @@ function ActiveView() {
     case 'reports':
       return <GameReportsView />;
     case 'find-players':
-      return <FindPlayersView />;
+      return <FindPlayersView key={route.title} title={route.title} initialNetwork={route.network} />;
     case 'status':
       return <NetworkStatusView />;
     case 'saves':
@@ -145,8 +146,8 @@ function CommunityRoot() {
 
   return (
     <AppShell>
-      <Suspense fallback={<div role="status">{t('connection.loading')}</div>}>
-        <ActiveView />
+      <Suspense fallback={<div className="screen-loading" role="status">{t('connection.loading')}</div>}>
+        <ScreenRecovery><ActiveView /></ScreenRecovery>
       </Suspense>
     </AppShell>
   );

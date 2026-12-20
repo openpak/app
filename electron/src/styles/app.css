@@ -2636,3 +2636,72 @@ body {
     clip-path: inset(50%);
   }
 }
+
+.reading-options { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 20px; }
+.reading-options legend { padding-inline: 5px; font-weight: 600; }
+.reading-options label { display: flex; align-items: center; gap: 8px; }
+.reading-options select { width: auto; }
+:root[data-message-size="large"] .app-root .msg-body { font-size: 16.2px; }
+:root[data-message-size="largest"] .app-root .msg-body { font-size: 18.9px; }
+:root.compact-messages .msg-row { padding-block: 1px; }
+:root.compact-messages .msg-row.is-group-start { margin-top: 3px; }
+:root.high-contrast {
+  --bg-base: #000 !important;
+  --bg-sidebar: #080808 !important;
+  --bg-panel: #111 !important;
+  --bg-surface: #151515 !important;
+  --bg-raised: #181818 !important;
+  --bg-input: #000 !important;
+  --bg-hover: #272727 !important;
+  --bg-active: #323232 !important;
+  --text-primary: white !important;
+  --text-secondary: #eee !important;
+  --text-muted: #ddd !important;
+  --text-faint: #ccc !important;
+  --border-default: #aaa !important;
+  --border-subtle: #888 !important;
+  --teal: #67ffe6 !important;
+  --teal-on: #000 !important;
+  color-scheme: dark;
+}
+:root.high-contrast .app-member-row.is-offline { opacity: 1; }
+:root :focus-visible { outline: 2px solid var(--teal); outline-offset: 2px; }
+:root.reduce-motion *, :root.reduce-motion *::before, :root.reduce-motion *::after {
+  transition-duration: 0s !important;
+  animation-duration: 0.01ms !important;
+  animation-iteration-count: 1 !important;
+  scroll-behavior: auto !important;
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    transition-duration: 0s !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+.game-session-tools {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 6px 12px;
+  background: var(--bg-panel);
+}
+.game-session-tools .game-session-tools { flex-basis: 100%; padding: 0; }
+.game-session-tools button[aria-pressed=true] { color: var(--teal); border-color: var(--teal); }
+.game-session-tools input { color: inherit; background: var(--bg-input); padding: 5px; }
+.game-session-tools a { text-decoration: none; }
+.app-member-row, .msg-friend-row { content-visibility: auto; contain-intrinsic-block-size: auto 44px; }
+
+.screen-loading { padding: 1.5rem; }
+.screen-loading::after {
+  content: "";
+  display: block;
+  margin-top: 1rem;
+  width: min(32rem, 85%);
+  height: 6rem;
+  background: repeating-linear-gradient(currentColor 0 0.8rem, transparent 0.8rem 2rem);
+  opacity: 0.12;
+}

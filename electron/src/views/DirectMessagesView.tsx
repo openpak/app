@@ -1,9 +1,12 @@
+import { InboxHistory } from '../components/InboxHistory';
+import { swipeReply, useMessageNavigation } from '../hooks/useMessageNavigation';
+import { ScheduleMessage, useOutbox } from '../components/MessageOutbox';
 import { MessageAttachment } from '../components/MessageAttachment';
 import {
-  arrayBufferToBase64, base64ToUint8Array, IMAGE_FILENAME_RE,
+  readChatFiles, arrayBufferToBase64, base64ToUint8Array, IMAGE_FILENAME_RE,
   REDUNDANT_ATTACHMENT_BODY_RE, type PendingAttachment,
 } from '../utils/messageAttachments';
-import { sessionDrafts, pendingSends, attachments, sessionDmCache, sessionGroupCache } from '../state/dmSession';
+import { syncDmHistory, sessionDrafts, attachments, sessionDmCache, sessionGroupCache } from '../state/dmSession';
 import {
   useCallback,
   useEffect,
@@ -41,7 +44,6 @@ import {
   PinOff,
   RefreshCw,
   Reply,
-  RotateCcw,
   Search,
   Send,
   Settings,
@@ -129,7 +131,6 @@ interface AutocompleteCandidate {
   insert: string;
 }
 
-const MAX_TEXT_ATTACHMENT_BYTES = 1048576; // 1 MiB
 const MAX_MEDIA_ATTACHMENT_BYTES = 4 * 1024 * 1024; // 4 MiB
 const MAX_REACTIONS_PER_MESSAGE = 20;
 const SAFE_FILENAME_RE = /^[a-zA-Z0-9][a-zA-Z0-9_. ()-]*\.(png|jpe?g|gif|log|txt)$/i;
@@ -139,16 +140,6 @@ const QUICK_REACTIONS = ['👍', '❤️', '😂', '🔥', '🎮'];
 
 function threadKey(target: ActiveTarget): string {
   return target.kind === 'dm' ? `dm:${target.peer}` : `group:${target.groupId}`;
-}
-
-function makeNonce(): string {
-  const bytes = new Uint8Array(16);
-  if (typeof crypto !== 'undefined' && crypto.getRandomValues) {
-    crypto.getRandomValues(bytes);
-  } else {
-    for (let i = 0; i < bytes.length; i++) bytes[i] = Math.floor(Math.random() * 256);
-  }
-  return Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('');
 }
 
 function redactSpoilers(text: string): string {
@@ -365,10 +356,9 @@ export function DirectMessagesView({ initialPeer, initialGroupId }: DirectMessag
 
   // Composer state
   const activeKey = active ? threadKey(active) : '';
-  const [draft, setDraft, clearSentDraft, draftVersion] = sessionDrafts.useDraft(activeKey);
+  const [draft, setDraft, clearSentDraft, draftVersion] = sessionDrafts.useDraft(account?.account_id, activeKey);
   const [replyTo, setReplyTo] = useState<{ id: number; author: string; preview: string } | null>(null);
   const [attachment, setAttachment, clearSentAttachment] = attachments.useDraft(activeKey);
-  const [sending, setSending] = pendingSends.useDraft(activeKey);
   const [sendError, setSendError] = useState<string | null>(null);
   const [dragOver, setDragOver] = useState(false);
   const [autocompleteIdx, setAutocompleteIdx] = useState(0);
@@ -390,11 +380,11 @@ export function DirectMessagesView({ initialPeer, initialGroupId }: DirectMessag
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const searchInputRef = useRef<HTMLInputElement | null>(null);
   const isNearBottomRef = useRef(true);
+  const navigation = useMessageNavigation(activeKey);
   const shouldSnapBottomRef = useRef(true);
   const skipAutoReadRef = useRef(false);
   const pendingJumpIdRef = useRef<number | null>(null);
   const readThroughRef = useRef<Record<string, number>>({});
-  const nonceRef = useRef<string | null>(null);
   const lastTypingSentRef = useRef(0);
   const loadSeqRef = useRef(0);
 
@@ -441,12 +431,13 @@ export function DirectMessagesView({ initialPeer, initialGroupId }: DirectMessag
 
   const updateDraft = (next: string) => {
     setDraft(next);
-    nonceRef.current = null;
   };
 
   const currentThread = useRef('');
+  const loadedThread = useRef('');
   useLayoutEffect(() => {
     currentThread.current = activeKey;
+    loadedThread.current = '';
     setDmMessages([]);
     setGroupHistory(null);
     setThreadError(null);
@@ -462,10 +453,9 @@ export function DirectMessagesView({ initialPeer, initialGroupId }: DirectMessag
     setSearchQuery('');
     setSearchIndex(0);
     setGroupConfirm(null);
-    nonceRef.current = null;
     if (!pendingJumpIdRef.current) {
       shouldSnapBottomRef.current = true;
-      isNearBottomRef.current = true;
+      isNearBottomRef.current = navigation.restore.current === undefined;
       skipAutoReadRef.current = false;
       setHighlightId(null);
     }
@@ -547,13 +537,16 @@ export function DirectMessagesView({ initialPeer, initialGroupId }: DirectMessag
 
       try {
         if (active.kind === 'dm') {
-          const res = await client.getDmMessages(active.peer, { sync: true });
-          if (seq !== loadSeqRef.current) return;
-          const sorted = [...(res.messages ?? [])].sort((a, b) => a.id - b.id);
+          const sorted = await syncDmHistory(client, active.peer, () => seq === loadSeqRef.current,
+            opts.background ? sessionDmCache.get(active.peer) : undefined);
+          if (!sorted || seq !== loadSeqRef.current) return;
+          loadedThread.current = threadKey(active);
           setDmMessages(sorted);
           sessionDmCache.set(active.peer, sorted);
           setCacheVersion((v) => v + 1);
 
+          const first = sorted.find((m) => m.from_account === active.peer && m.unread);
+          if (first && first.id > (readThroughRef.current[threadKey(active)] ?? 0)) navigation.setUnread((prev) => prev ?? first.id);
           const maxIncomingUnread = sorted.reduce(
             (max, m) => (m.from_account === active.peer && m.unread ? Math.max(max, m.id) : max),
             0,
@@ -567,6 +560,7 @@ export function DirectMessagesView({ initialPeer, initialGroupId }: DirectMessag
           });
           if (seq !== loadSeqRef.current) return;
           const sortedMsgs = [...(hist.messages ?? [])].sort((a, b) => a.id - b.id);
+          loadedThread.current = threadKey(active);
           setGroupHistory((prev) => {
             if (opts.before && prev) {
               const byId = new Map<number, PrivateGroupMessage>();
@@ -579,15 +573,17 @@ export function DirectMessagesView({ initialPeer, initialGroupId }: DirectMessag
               sessionGroupCache.set(active.groupId, merged);
               return merged;
             }
-            if (opts.background && prev && sortedMsgs.length > 0) {
+            const loaded = opts.background ? prev : pendingJumpIdRef.current !== null ? sessionGroupCache.get(active.groupId) : null;
+            if (loaded && sortedMsgs.length > 0) {
               const oldestFreshId = sortedMsgs[0].id;
-              const earlier = prev.messages.filter((m) => m.id < oldestFreshId);
+              const earlier = loaded.messages.filter((m) => m.id < oldestFreshId);
               if (earlier.length > 0) {
                 const byId = new Map<number, PrivateGroupMessage>();
                 for (const m of earlier) byId.set(m.id, m);
                 for (const m of sortedMsgs) byId.set(m.id, m);
                 const merged: PrivateGroupHistory = {
                   ...hist,
+                  older: loaded.older,
                   messages: Array.from(byId.values()).sort((a, b) => a.id - b.id),
                 };
                 sessionGroupCache.set(active.groupId, merged);
@@ -603,6 +599,8 @@ export function DirectMessagesView({ initialPeer, initialGroupId }: DirectMessag
           const maxId = sortedMsgs[sortedMsgs.length - 1]?.id ?? 0;
           const grp = groupsRef.current.find((g) => g.id === active.groupId);
           if (grp && grp.unread > 0 && maxId > 0) {
+            const first = sortedMsgs[Math.max(0, sortedMsgs.length - grp.unread)];
+            if (first && first.id > (readThroughRef.current[threadKey(active)] ?? 0)) navigation.setUnread((prev) => prev ?? first.id);
             markReadIfEligible(active, maxId);
           }
         }
@@ -640,16 +638,24 @@ export function DirectMessagesView({ initialPeer, initialGroupId }: DirectMessag
       : (groupHistory?.messages[groupHistory.messages.length - 1]?.id ?? 0);
 
   useEffect(() => {
-    if (loadingThread) return;
+    if (loadingThread || !activeMsgCount || loadedThread.current !== activeKey) return;
     if (pendingJumpIdRef.current !== null) {
       const targetId = pendingJumpIdRef.current;
       pendingJumpIdRef.current = null;
+      navigation.restore.current = undefined;
       focusMessageById(targetId);
+      return;
+    }
+    if (navigation.restorePosition(feedRef.current)) {
+      shouldSnapBottomRef.current = false;
+      isNearBottomRef.current = false;
+      setScrolledUp(true);
       return;
     }
     if (shouldSnapBottomRef.current || isNearBottomRef.current) {
       shouldSnapBottomRef.current = false;
-      requestAnimationFrame(() => scrollToBottom('auto'));
+      const frame = requestAnimationFrame(() => scrollToBottom('auto'));
+      return () => cancelAnimationFrame(frame);
     }
   }, [activeKey, activeMsgCount, lastMsgId, loadingThread, focusMessageById, scrollToBottom]);
 
@@ -717,7 +723,7 @@ export function DirectMessagesView({ initialPeer, initialGroupId }: DirectMessag
       seenPeers.add(c.peer);
       const user = lookupUser(c.peer);
       const key = `dm:${c.peer}`;
-      const d = sessionDrafts.get(key) ?? '';
+      const d = sessionDrafts.get(account?.account_id, key) ?? '';
       const rawPrev = c.newest?.deleted
         ? 'Message deleted'
         : c.newest?.body || (c.newest?.filename ? `📎 ${c.newest.filename}` : 'No messages yet');
@@ -740,7 +746,7 @@ export function DirectMessagesView({ initialPeer, initialGroupId }: DirectMessag
     if (active?.kind === 'dm' && !seenPeers.has(active.peer)) {
       const user = lookupUser(active.peer);
       const key = `dm:${active.peer}`;
-      const d = sessionDrafts.get(key) ?? '';
+      const d = sessionDrafts.get(account?.account_id, key) ?? '';
       list.push({
         key,
         target: active,
@@ -758,7 +764,7 @@ export function DirectMessagesView({ initialPeer, initialGroupId }: DirectMessag
 
     for (const g of groups) {
       const key = `group:${g.id}`;
-      const d = sessionDrafts.get(key) ?? '';
+      const d = sessionDrafts.get(account?.account_id, key) ?? '';
       const latestAuthor = g.latest?.author ? lookupUser(g.latest.author).handle : '';
       const rawPrev = !g.joined
         ? 'Group invitation'
@@ -785,7 +791,7 @@ export function DirectMessagesView({ initialPeer, initialGroupId }: DirectMessag
       }
       return b.atMs - a.atMs;
     });
-  }, [active, dmConversations, draftVersion, groups, lookupUser]);
+  }, [account?.account_id, active, dmConversations, draftVersion, groups, lookupUser]);
 
   const filteredInboxItems = useMemo(() => {
     if (inboxTab === 'unread') return inboxItems.filter((i) => i.unread > 0);
@@ -861,6 +867,7 @@ export function DirectMessagesView({ initialPeer, initialGroupId }: DirectMessag
     // Search loaded Group histories
     for (const [groupId, hist] of sessionGroupCache.entries()) {
       const grp = groups.find((g) => g.id === groupId);
+      if (!grp?.joined || grp.unavailable) continue;
       const title = grp?.title || hist.title || 'Private Group';
       for (const m of hist.messages) {
         if (m.deleted) continue;
@@ -1099,37 +1106,20 @@ export function DirectMessagesView({ initialPeer, initialGroupId }: DirectMessag
   };
 
   // Attachment validation helper (file picker, drag-drop, clipboard PNG paste)
-  const attachFile = async (file: File, forcedName?: string) => {
-    const filename = forcedName || file.name;
-    const isImg = IMAGE_FILENAME_RE.test(filename);
-    const maxBytes = isImg ? MAX_MEDIA_ATTACHMENT_BYTES : MAX_TEXT_ATTACHMENT_BYTES;
-    if (
-      file.size < 1 ||
-      file.size > maxBytes ||
-      filename.length > 96 ||
-      !SAFE_FILENAME_RE.test(filename)
-    ) {
-      setSendError('Choose a PNG, JPEG, or GIF up to 4 MiB, or TXT/LOG up to 1 MiB, with a simple filename.');
-      return;
-    }
+  const attachFile = async (input: File | File[], forcedName?: string) => {
+    const files = Array.isArray(input) ? input : [input];
     try {
-      const buf = await file.arrayBuffer();
-      if (buf.byteLength < 1 || buf.byteLength > maxBytes) {
-        setSendError(isImg ? 'Image/GIF exceeds 4 MiB limit.' : 'File exceeds 1 MiB limit.');
-        return;
-      }
-      setAttachment({ name: filename, size: buf.byteLength, base64: arrayBufferToBase64(buf) });
-      nonceRef.current = null;
+      setAttachment(await readChatFiles(files, forcedName));
       setSendError(null);
-    } catch {
-      setSendError('Could not read file.');
+    } catch (error) {
+      setSendError(error instanceof Error ? error.message : 'Could not read files.');
     }
   };
 
   const handleFileChange = (e: ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
+    const files = Array.from(e.target.files ?? []);
     e.target.value = '';
-    if (file) void attachFile(file);
+    if (files.length) void attachFile(files);
   };
 
   const handlePaste = (e: ClipboardEvent<HTMLTextAreaElement>) => {
@@ -1151,8 +1141,8 @@ export function DirectMessagesView({ initialPeer, initialGroupId }: DirectMessag
   const handleDrop = (e: DragEvent<HTMLDivElement>) => {
     e.preventDefault();
     setDragOver(false);
-    const file = e.dataTransfer?.files?.[0];
-    if (file) void attachFile(file);
+    const files = Array.from(e.dataTransfer?.files ?? []);
+    if (files.length) void attachFile(files);
   };
 
   // Throttled typing indicator in DMs
@@ -1164,40 +1154,18 @@ export function DirectMessagesView({ initialPeer, initialGroupId }: DirectMessag
     client.sendTyping(active.peer).catch(() => {});
   };
 
-  const sendDirectDmPayload = async (bodyText: string, fileAttachment?: PendingAttachment | null) => {
-    if (!active || sending) return;
-    const nonce = makeNonce();
-    setSending(true);
+  const outbox = useOutbox(client, activeKey, active, () => {
+    void loadActiveThread({ background: true });
+    void refreshDmsAndGroups();
+  });
+
+  const sendDirectDmPayload = (body: string, file?: PendingAttachment | null) => {
+    if (!active || currentThread.current !== activeKey || !outbox.submit(body, file, replyTo?.id)) return;
     setSendError(null);
-    try {
-      if (active.kind === 'dm') {
-        await client.sendDm(active.peer, {
-          body: bodyText || (fileAttachment ? `Attachment: ${fileAttachment.name}` : ''),
-          nonce,
-          ...(replyTo ? { reply_to: replyTo.id } : {}),
-          ...(fileAttachment ? { filename: fileAttachment.name, attachment: fileAttachment.base64 } : {}),
-        });
-      } else {
-        await client.chatGroups({
-          action: 'send',
-          room: active.groupId,
-          body: bodyText || (fileAttachment ? `Attachment: ${fileAttachment.name}` : ''),
-          nonce,
-          ...(replyTo ? { reply_to: replyTo.id } : {}),
-          ...(fileAttachment ? { filename: fileAttachment.name, attachment: fileAttachment.base64 } : {}),
-        });
-      }
-      if (currentThread.current !== activeKey) return;
-      setReplyTo((current) => current === replyTo ? null : current);
-      skipAutoReadRef.current = false;
-      shouldSnapBottomRef.current = true;
-      await Promise.all([loadActiveThread({ background: true }), refreshDmsAndGroups()]);
-    } catch (err: any) {
-      if (currentThread.current !== activeKey) return;
-      setSendError(err?.message || 'Delivery unconfirmed. Please try again.');
-    } finally {
-      setSending(false);
-    }
+    setReplyTo(null);
+    skipAutoReadRef.current = false;
+    shouldSnapBottomRef.current = true;
+    requestAnimationFrame(() => { if (currentThread.current === activeKey) scrollToBottom(); });
   };
 
   const handleInsertEmoji = (emoji: string) => {
@@ -1245,54 +1213,22 @@ export function DirectMessagesView({ initialPeer, initialGroupId }: DirectMessag
         await sendDirectDmPayload(`Attachment: ${pending.name}`, pending);
       } else {
         setAttachment(pending);
-        nonceRef.current = null;
       }
     } catch (err: any) {
       setSendError(err?.message || 'Could not load selected GIF.');
     }
   };
 
-  // Send message with idempotent nonce retry
-  const handleSend = async () => {
-    if (!active || sending) return;
-    const trimmed = draft.trim();
-    if (!trimmed && !attachment) return;
-
-    nonceRef.current ??= makeNonce();
-    setSending(true);
+  const handleSend = (at = 0) => {
+    const body = draft.trim();
+    if (!active || (!body && !attachment) || !outbox.submit(body, attachment, replyTo?.id, at)) return;
+    clearSentDraft();
+    clearSentAttachment();
     setSendError(null);
-    try {
-      if (active.kind === 'dm') {
-        await client.sendDm(active.peer, {
-          body: trimmed || (attachment ? `Attachment: ${attachment.name}` : ''),
-          nonce: nonceRef.current,
-          ...(replyTo ? { reply_to: replyTo.id } : {}),
-          ...(attachment ? { filename: attachment.name, attachment: attachment.base64 } : {}),
-        });
-      } else {
-        await client.chatGroups({
-          action: 'send',
-          room: active.groupId,
-          body: trimmed || (attachment ? `Attachment: ${attachment.name}` : ''),
-          nonce: nonceRef.current,
-          ...(replyTo ? { reply_to: replyTo.id } : {}),
-          ...(attachment ? { filename: attachment.name, attachment: attachment.base64 } : {}),
-        });
-      }
-      clearSentDraft();
-      clearSentAttachment();
-      if (currentThread.current !== activeKey) return;
-      nonceRef.current = null;
-      setReplyTo((current) => current === replyTo ? null : current);
-      skipAutoReadRef.current = false;
-      shouldSnapBottomRef.current = true;
-      await Promise.all([loadActiveThread({ background: true }), refreshDmsAndGroups()]);
-    } catch (err: any) {
-      if (currentThread.current !== activeKey) return;
-      setSendError(err?.message || 'Delivery unconfirmed. Retry to send safely with the same nonce.');
-    } finally {
-      setSending(false);
-    }
+    setReplyTo(null);
+    skipAutoReadRef.current = false;
+    shouldSnapBottomRef.current = true;
+    requestAnimationFrame(() => { if (currentThread.current === activeKey) scrollToBottom(); });
   };
 
   const handleComposerKeyDown = (e: KeyboardEvent<HTMLTextAreaElement>) => {
@@ -1549,6 +1485,7 @@ export function DirectMessagesView({ initialPeer, initialGroupId }: DirectMessag
     if (!el) return;
     const dist = el.scrollHeight - el.scrollTop - el.clientHeight;
     const near = dist < 72;
+    navigation.remember(el, near);
     isNearBottomRef.current = near;
     setScrolledUp(!near && el.scrollHeight > el.clientHeight + 120);
     if (near && active && !skipAutoReadRef.current) {
@@ -1666,10 +1603,18 @@ export function DirectMessagesView({ initialPeer, initialGroupId }: DirectMessag
           const hasOpenPicker = pickerForMsgId === m.id;
 
           return (
-            <div key={m.id}>
+            <div className="msg-history-item" key={m.id}>
               {showDay && <div className="msg-day-divider">{day}</div>}
               <div
                 data-msg-id={m.id}
+                {...(!m.deleted && !isEditing ? swipeReply(() => {
+                  setReplyTo({
+                    id: m.id,
+                    author: m.authorLabel,
+                    preview: redactSpoilers(m.body).replace(/\s+/g, ' ').trim().slice(0, 90),
+                  });
+                  composerRef.current?.focus();
+                }) : {})}
                 className={[
                   'msg-row',
                   isGrouped ? 'is-grouped' : 'is-group-start',
@@ -2192,6 +2137,7 @@ export function DirectMessagesView({ initialPeer, initialGroupId }: DirectMessag
                 </button>
               )}
             </div>
+            <InboxHistory onLoaded={() => setCacheVersion((v) => v + 1)} />
             <div className="msg-cross-search-chips">
               <button
                 type="button"
@@ -2249,8 +2195,15 @@ export function DirectMessagesView({ initialPeer, initialGroupId }: DirectMessag
                     skipAutoReadRef.current = true;
                     pendingJumpIdRef.current = hit.id;
                     if (activeKey === threadKey(hit.target)) {
-                      pendingJumpIdRef.current = null;
-                      focusMessageById(hit.id);
+                      if (hit.target.kind === 'group' && !groupHistory?.messages.some((m) => m.id === hit.id)) {
+                        const loaded = sessionGroupCache.get(hit.target.groupId);
+                        if (loaded) setGroupHistory(loaded);
+                      } else if (hit.target.kind === 'dm' && !dmMessages.some((m) => m.id === hit.id)) {
+                        setDmMessages(sessionDmCache.get(hit.target.peer) ?? []);
+                      } else {
+                        pendingJumpIdRef.current = null;
+                        focusMessageById(hit.id);
+                      }
                     } else {
                       setActive(hit.target);
                     }
@@ -2632,6 +2585,10 @@ export function DirectMessagesView({ initialPeer, initialGroupId }: DirectMessag
                   placeholder={`Search in ${activeTitle}…`}
                   aria-label="Search messages in conversation"
                 />
+                {active?.kind === 'group' && !!groupHistory?.older && (
+                  <button type="button" className="btn btn-sm" disabled={loadingThread}
+                    onClick={() => void loadActiveThread({ before: groupHistory.older })}>Search earlier</button>
+                )}
                 <span className="msg-search-count">
                   {searchQuery.trim()
                     ? activeSearchMatches.length > 0
@@ -2713,7 +2670,15 @@ export function DirectMessagesView({ initialPeer, initialGroupId }: DirectMessag
             <div className="msg-feed-wrap">
               <div ref={feedRef} className="msg-feed" onScroll={handleFeedScroll}>
                 {renderMessageList()}
+                {outbox.feedback}
               </div>
+
+              {navigation.unread && displayedMessages.some((m) => m.id === navigation.unread) ? (
+                <button type="button" className="msg-jump-latest msg-first-unread" onClick={() => {
+                  focusMessageById(navigation.unread!);
+                  navigation.setUnread(null);
+                }}>Jump to first unread</button>
+              ) : null}
 
               {scrolledUp && (
                 <button
@@ -2733,7 +2698,7 @@ export function DirectMessagesView({ initialPeer, initialGroupId }: DirectMessag
             {dragOver && (
               <div className="msg-drop-overlay">
                 <Paperclip size={26} />
-                Drop file to attach
+                Drop up to five files to attach
                 <small>PNG, JPEG, GIF up to 4 MiB, or TXT/LOG up to 1 MiB</small>
               </div>
             )}
@@ -2776,16 +2741,6 @@ export function DirectMessagesView({ initialPeer, initialGroupId }: DirectMessag
                     {sendError}
                   </span>
                   <div style={{ display: 'flex', gap: 4 }}>
-                    {nonceRef.current && (
-                      <button
-                        type="button"
-                        className="btn btn-sm"
-                        disabled={sending}
-                        onClick={() => void handleSend()}
-                      >
-                        <RotateCcw size={12} /> Retry
-                      </button>
-                    )}
                     <button
                       type="button"
                       className="icon-btn"
@@ -2821,7 +2776,7 @@ export function DirectMessagesView({ initialPeer, initialGroupId }: DirectMessag
                     <Paperclip size={13} style={{ color: 'var(--teal)' }} />
                     <strong>{attachment.name}</strong>
                     <span className="msg-attach-size">
-                      ({Math.ceil(attachment.size / 1024)} KB)
+                      {attachment.additional?.length ? "+" + attachment.additional.length + " more • sent separately" : "(" + Math.ceil(attachment.size / 1024) + " KB)"}
                     </span>
                   </span>
                   <button
@@ -2865,6 +2820,7 @@ export function DirectMessagesView({ initialPeer, initialGroupId }: DirectMessag
                   <div className="msg-composer-tools">
                     <input
                       ref={fileInputRef}
+                      multiple
                       type="file"
                       accept=".png,.jpg,.jpeg,.gif,.txt,.log,image/gif"
                       hidden
@@ -2903,14 +2859,15 @@ export function DirectMessagesView({ initialPeer, initialGroupId }: DirectMessag
                   </div>
 
                   <div className="msg-composer-right">
+                    <ScheduleMessage key={activeKey} disabled={!draft.trim() && !attachment} onSchedule={handleSend} />
                     <button
                       type="button"
                       className="btn btn-primary btn-sm"
-                      disabled={sending || (!draft.trim() && !attachment)}
+                      disabled={!draft.trim() && !attachment}
                       onClick={() => void handleSend()}
                     >
                       <Send size={13} />
-                      {sending ? 'Sending…' : 'Send'}
+                      Send
                     </button>
                   </div>
                 </div>

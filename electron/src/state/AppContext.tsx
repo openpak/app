@@ -1,3 +1,9 @@
+import { useGameActivity } from '../hooks/useGameActivity';
+import type { FindPlayersSnapshot } from '../api/types';
+import { App as CapApp } from '@capacitor/app';
+import { disablePush, pushStatus } from '../platform/mobilePush';
+import { inboxSnapshot, increasedUnread } from '../platform/notificationRoutes';
+import { resolveMentionDestination } from '../utils/mentions';
 import {
   createContext,
   useCallback,
@@ -35,7 +41,7 @@ import type {
   ShopThemeTokens,
   StaffLogEvent,
 } from '../api/types';
-import { resolveLanguage, translate, type ResolvedLanguage, type TranslationKey, type TranslationParams } from '../i18n';
+import { loadLanguage, resolveLanguage, translate, type ResolvedLanguage, type TranslationKey, type TranslationParams } from '../i18n';
 import { platformBridge } from '../platform/bridge';
 import { applyShopTheme } from '../styles/shopTheme';
 
@@ -265,6 +271,7 @@ export interface AppContextValue {
   gameAudience: GameAudience;
   typingPeers: Record<string, number>;
   activeRoomCount: number;
+  gameActivity: ReturnType<typeof useGameActivity>;
   unreadTotal: number;
   dmUnreadTotal: number;
   mentionUnreadTotal: number;
@@ -371,6 +378,7 @@ export function AppProvider({
   const [gameAudience, setGameAudienceState] = useState<GameAudience>('community');
   const [isIdle, setIsIdle] = useState(false);
   const [typingPeers, setTypingPeers] = useState<Record<string, number>>({});
+  const [roomSnapshot, setRoomSnapshot] = useState<FindPlayersSnapshot | null>(null);
   const [activeRoomCount, setActiveRoomCount] = useState(0);
 
   const [profilePopover, setProfilePopover] = useState<ProfilePopoverTarget | null>(null);
@@ -408,6 +416,7 @@ export function AppProvider({
   prefsRef.current = prefs;
   const channelPrefsSeqRef = useRef(0);
   const prevUnreadRef = useRef(0);
+  const previousInbox = useRef<ReturnType<typeof inboxSnapshot>>(new Map());
   const knownMentionPostsRef = useRef<Set<string> | null>(null);
   const mentionAlertTimerRef = useRef<number | null>(null);
   const routeRef = useRef<AppRoute>(route);
@@ -459,13 +468,14 @@ export function AppProvider({
 
   const resetSession = useCallback(async () => {
     liveRef.current?.stop();
+    void disablePush(client);
     sessionEpochRef.current += 1;
     channelPrefsSeqRef.current += 1;
     knownMentionPostsRef.current = null;
     dismissMentionAlert();
     client.setToken(null);
-    clearDmSessionCaches();
-    clearChannelDrafts();
+    clearDmSessionCaches(accountRef.current?.account_id);
+    clearChannelDrafts(accountRef.current?.account_id);
     accountRef.current = null;
     prefsRef.current = { ...prefsRef.current, subscribedGames: [], subscribedPlatforms: [] };
     setPrefs((prev) => ({ ...prev, subscribedGames: [], subscribedPlatforms: [] }));
@@ -480,6 +490,8 @@ export function AppProvider({
     setSnapshot(null);
     setRoles([]);
     setFriends([]);
+    setRoomSnapshot(null);
+    setActiveRoomCount(0);
     setIncomingRequests([]);
     setOutgoingRequests([]);
     setBlocked([]);
@@ -515,7 +527,36 @@ export function AppProvider({
     setMobileDrawerOpen(false);
   }, []);
 
-  const lang = useMemo(() => resolveLanguage(prefs.language), [prefs.language]);
+  const requestedLang = resolveLanguage(prefs.language);
+  const [lang, setLang] = useState<ResolvedLanguage>('en');
+  useEffect(() => {
+    let active = true;
+    const load = () => {
+      void loadLanguage(requestedLang).then(() => {
+        if (active) setLang(requestedLang);
+      }).catch(() => {
+        if (active) setLang('en');
+      });
+    };
+    load();
+    window.addEventListener('online', load);
+    return () => {
+      active = false;
+      window.removeEventListener('online', load);
+    };
+  }, [requestedLang]);
+
+  useEffect(() => {
+    const root = document.documentElement;
+    root.classList.toggle('high-contrast', Boolean(prefs.highContrast));
+    root.classList.toggle('reduce-motion', Boolean(prefs.reduceMotion));
+    root.classList.toggle('compact-messages', Boolean(prefs.compactMessages));
+    root.dataset.messageSize = prefs.messageSize ?? 'standard';
+    return () => {
+      root.classList.remove('high-contrast', 'reduce-motion', 'compact-messages');
+      delete root.dataset.messageSize;
+    };
+  }, [prefs.highContrast, prefs.reduceMotion, prefs.compactMessages, prefs.messageSize]);
   const t = useCallback(
     (key: TranslationKey, params?: TranslationParams) => translate(lang, key, params),
     [lang],
@@ -603,13 +644,17 @@ export function AppProvider({
     });
   }, []);
 
+  const friendSeq = useRef(0);
   const refreshFriends = useCallback(async () => {
+    const seq = ++friendSeq.current;
+    const epoch = sessionEpochRef.current;
     try {
       const [fr, req, blk] = await Promise.all([
         client.getFriends(),
         client.getFriendRequests().catch(() => ({ incoming: [], outgoing: [] })),
         client.getBlocked().catch(() => ({ blocked: [] })),
       ]);
+      if (seq !== friendSeq.current || epoch !== sessionEpochRef.current) return;
       setFriends(fr.friends ?? []);
       setIncomingRequests(req.incoming ?? []);
       setOutgoingRequests(req.outgoing ?? []);
@@ -669,7 +714,10 @@ export function AppProvider({
           ? 'Open Mentions to reveal spoiler preview'
           : (fresh.preview || '').slice(0, 140);
         if (document.hidden) {
-          void platformBridge.notify(title, body);
+          void platformBridge.notify(title, body, {
+            accountId: accountRef.current.account_id,
+            route: resolveMentionDestination(fresh, catalogueRef.current, false).route,
+          });
         } else if (routeRef.current.kind !== 'mentions') {
           setMentionAlert(fresh);
           if (mentionAlertTimerRef.current !== null) {
@@ -707,7 +755,16 @@ export function AppProvider({
 
   const refreshLobbyCount = useCallback(async () => {
     try {
+      const epoch = sessionEpochRef.current;
       const data = await client.getLobbies();
+      if (epoch !== sessionEpochRef.current) return;
+      // Retain only public room occupancy for the Friends view.
+      setRoomSnapshot({ games: (data.games ?? []).map(({ title, available, rooms }) => ({
+        title, available, rooms: (rooms ?? []).filter((r) => !r.private).map((r) => ({
+          capacity: r.capacity, players: r.players ?? [], open: r.open,
+          has_password: Boolean(r.password || r.has_password),
+        })),
+      })) });
       const count = (data.games ?? []).reduce(
         (sum, g) => sum + (g.available ? (g.rooms ?? []).filter((r) => r.players?.length > 0).length : 0),
         0,
@@ -1044,7 +1101,16 @@ export function AppProvider({
       for (const fn of liveListenersRef.current) fn(ev);
     });
     socket.start(client.liveWsUrl(), client.token);
+    // A mobile webview can resume with a half-open connection after suspension.
+    let active = true;
+    const resume = platformBridge.isMobile() ? CapApp.addListener('resume', () => {
+      if (active && client.token && accountRef.current?.account_id === accountId) {
+        socket.start(client.liveWsUrl(), client.token);
+      }
+    }).catch(() => null) : null;
     return () => {
+      active = false;
+      void resume?.then((handle) => handle?.remove()).catch(() => {});
       unsubState();
       unsubEv();
       socket.stop();
@@ -1170,7 +1236,10 @@ export function AppProvider({
     [mentions],
   );
 
+  const gameActivity = useGameActivity(accountId ?? undefined, catalogue, friends, roomSnapshot,
+    prefs.gameAlerts, prefs.desktopNotifications && !booting && presenceMode !== 'dnd' && !channels.some((c) => c.app_muted));
   const unreadTotal = dmUnreadTotal + channelUnreadTotal;
+  const currentInbox = useMemo(() => inboxSnapshot(dmConversations, groups, channels), [dmConversations, groups, channels]);
 
   useEffect(() => {
     if (
@@ -1180,10 +1249,14 @@ export function AppProvider({
       unreadTotal > prevUnreadRef.current &&
       document.hidden
     ) {
-      void platformBridge.notify('OpenPak Community', 'New Community activity');
+      const route = increasedUnread(previousInbox.current, currentInbox);
+      if (route.kind !== 'dms' || !route.peer || pushStatus() !== 'on') {
+        void platformBridge.notify('OpenPak Community', 'New Community activity', { accountId, route });
+      }
     }
+    previousInbox.current = currentInbox;
     prevUnreadRef.current = unreadTotal;
-  }, [accountId, prefs.desktopNotifications, presenceMode, unreadTotal]);
+  }, [accountId, currentInbox, prefs.desktopNotifications, presenceMode, unreadTotal]);
 
   // Tray actions from Electron main process
   const markAllRead = useCallback(async () => {
@@ -1252,6 +1325,7 @@ export function AppProvider({
 
   const signOut = useCallback(async () => {
     try {
+      await disablePush(client);
       await client.logout();
     } catch {
       // Offline or expired session still resets locally.
@@ -1482,6 +1556,7 @@ export function AppProvider({
     gameAudience,
     typingPeers,
     activeRoomCount,
+    gameActivity,
     unreadTotal,
     dmUnreadTotal,
     mentionUnreadTotal,

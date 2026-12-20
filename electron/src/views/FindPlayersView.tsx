@@ -1,3 +1,4 @@
+import { normalizeGame, publicSeats } from '../utils/gameActivity';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   AlertCircle,
@@ -102,7 +103,7 @@ function networkLabel(net: string): string {
 }
 
 function norm(s: string): string {
-  return s.toLowerCase().replace(/[^a-z0-9]/g, '');
+  return normalizeGame(s);
 }
 
 function formatClientName(client?: string): string {
@@ -261,7 +262,8 @@ function RoomMetadata({ room }: { room: FindPlayersRoom }) {
   );
 }
 
-export function FindPlayersView() {
+export function FindPlayersView({ title = '', initialNetwork = '' }: { title?: string; initialNetwork?: string }) {
+  const initial = canonicalNetwork(initialNetwork);
   const { client, account, isStaff, friends, catalogue, setRoute, setProfilePopover } = useApp();
 
   const [snapshot, setSnapshot] = useState<FindPlayersSnapshot | null>(null);
@@ -271,10 +273,11 @@ export function FindPlayersView() {
   const [refreshing, setRefreshing] = useState(false);
   const [updatedAt, setUpdatedAt] = useState<Date | null>(null);
 
-  const [network, setNetwork] = useState('');
-  const [query, setQuery] = useState('');
+  const [network, setNetwork] = useState(initial);
+  const [query, setQuery] = useState(title);
   const [filter, setFilter] = useState<'all' | 'friends' | 'spots'>('all');
-  const [expandedKeys, setExpandedKeys] = useState<Set<string>>(() => new Set());
+  const [expandedKeys, setExpandedKeys] = useState<Set<string>>(() =>
+    new Set(title ? [`${initial || 'switch'}:${norm(title)}`] : []));
   const [menuExpanded, setMenuExpanded] = useState(true);
   const [showEmptyNetworks, setShowEmptyNetworks] = useState(false);
 
@@ -372,7 +375,7 @@ export function FindPlayersView() {
         );
         // Never count private rooms toward public open spots.
         const publicSpots = g.rooms.reduce(
-          (sum, r) => sum + (r.private ? 0 : Math.max(0, r.capacity - r.players.length)),
+          (sum, r) => sum + publicSeats(r),
           0,
         );
         void myId;
@@ -634,9 +637,7 @@ export function FindPlayersView() {
           <div className="gm-room-list">
             {g.rooms.map((room, roomIdx) => {
               const isPrivate = room.private === true;
-              const openSeats = isPrivate
-                ? 0
-                : Math.max(0, room.capacity - room.players.length);
+              const openSeats = publicSeats(room);
               const occupancyPct =
                 room.capacity > 0
                   ? Math.max(
@@ -726,6 +727,9 @@ export function FindPlayersView() {
                     />
                   </div>
 
+                  {openSeats > 0 && room.players.some((id) => g.friends.some((f) => f.account_id === id)) && (
+                    <small>Open {g.title} on your console and use the in-game friends menu to join if available.</small>
+                  )}
                   {canInspect && <RoomMetadata room={room} />}
                   {visibleSlots.length > 0 ? (
                     <div className="gm-roster">{visibleSlots}</div>

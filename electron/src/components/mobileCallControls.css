@@ -1,0 +1,21 @@
+.mobile-call-controls {
+  display: flex;
+  flex: none;
+  gap: 4px;
+  align-items: center;
+  padding: 3px 8px;
+  background: var(--teal-soft);
+  border-bottom: 1px solid var(--teal-border);
+}
+.mobile-call-controls button { min-width: 40px; min-height: 40px; }
+.mobile-call-controls .btn {
+  flex: 1;
+  justify-content: flex-start;
+  color: var(--teal);
+}
+.mobile-call-controls .btn span {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.mobile-call-controls .is-danger { color: var(--danger); }

@@ -1068,3 +1068,54 @@
     min-width: 0;
   }
 }
+
+.mobile-push-setting {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+.mobile-share {
+  width: min(420px, 92vw);
+  max-height: 85dvh;
+  padding: 18px;
+  margin: auto;
+  background: var(--bg-base);
+  color: var(--text-primary);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-md);
+}
+.mobile-share::backdrop { background: rgb(0 0 0 / 55%); }
+.mobile-share h2 { font-size: 17px; }
+.mobile-share p {
+  max-height: 18dvh;
+  overflow: auto;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+  color: var(--text-secondary);
+}
+.mobile-share-list {
+  display: grid;
+  gap: 6px;
+  max-height: 38dvh;
+  margin-block: 12px;
+  overflow-y: auto;
+}
+.mobile-share-list .btn { min-height: 44px; overflow-wrap: anywhere; }
+.native-keyboard .app-mobile-tabbar { display: none; }
+.native-keyboard .app-root .msg-composer-wrap { padding-bottom: 4px; }
+.native-keyboard .msg-composer-textarea { max-height: min(92px, 25dvh) !important; }
+@media (pointer: coarse) and (min-width: 681px) and (max-width: 1100px) {
+  .app-root { --sidebar-w: clamp(165px, 22vw, 220px); --sidebar-rail-w: 48px; }
+  .app-root .msg-dm-shell.has-active .msg-dm-list-pane { width: 26vw; min-width: 160px; }
+  .app-root .app-header-desc { display: none; }
+  .app-root .msg-composer-foot { flex-wrap: wrap; }
+}
+@media (pointer: coarse) and (orientation: landscape) and (max-height: 540px) {
+  .app-root { --header-h: 36px; }
+  .app-root .msg-composer-wrap { padding-block: 4px; }
+  .app-root .app-titlebar { padding-top: env(safe-area-inset-top, 0px); }
+  .native-keyboard .app-root .app-titlebar { display: none; }
+  .native-keyboard .msg-composer-box { padding-block: 2px; }
+  .native-keyboard .msg-composer-textarea { max-height: 50px !important; }
+}

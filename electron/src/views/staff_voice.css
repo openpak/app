@@ -1555,3 +1555,16 @@
     grid-template-columns: 1fr;
   }
 }
+
+.voice-processing {
+  display: grid;
+  gap: 7px;
+  font-size: 13px;
+}
+.voice-processing label {
+  display: flex;
+  gap: 7px;
+  align-items: center;
+}
+.voice-processing input { accent-color: var(--teal); }
+.voice-processing .sv-muted { font-size: 12px; }

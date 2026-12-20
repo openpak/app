@@ -25,10 +25,41 @@ and version parsing dependencies. Check changes with `npm ci`, `npm audit`,
 Startup retries a failed account request every 15 seconds, on reconnect or on demand.
 Only a 401 for the request’s current bearer token triggers automatic sign-out.
 Inbox refreshes retain the last successful DM and group lists independently.
-The shared draft store keeps text and files in memory by channel or private thread
-until sign-out or app restart. Send completion clears only the submitted revisions.
+Chat text drafts use account-scoped local storage where available and clear on
+sign-out. Files, scroll positions and the outbox exist only in the running session.
+A scheduled send depends on an active signed-in client and may be late after sleep.
+Up to five attachments send separately. Retry reuses the original message nonce.
+Send completion clears only the submitted revisions. Inbox search optionally pages
+through all available private and joined group history, with up to 60 results.
 The regression suite in `src/test/session_recovery.test.tsx` simulates delayed replies,
 offline startup, account changes and partial inbox failures.
+
+## Calls, notifications and game activity
+
+Calls retry a dropped connection up to three times. Reconnection leaves video
+off. Both peers need the updated media layout to switch camera and screen tracks
+independently. Processing changes apply on the next call.
+
+Android remote notifications require an untracked `android/app/google-services.json`
+matching the application and a configured delivery service. Opt-in registers an
+FCM token with `POST /api/v1/me/push`. Disable and logout attempt removal with
+`DELETE /api/v1/me/push`. iOS uses local notifications only. Android accepts
+`ACTION_SEND` plain text up to 4096 characters into a selected chat draft.
+
+Friend alerts use observed presence transitions. Recent players are friends
+observed in the same public lobby this session. Lobby links open room details
+for joining in game. Invitations use the community composer and one-hour calendar
+exports are local. Diagnostics are opt-in, in-memory error counts with manual copy.
+
+## Browser checks
+
+After `npm ci`, set `CHROMIUM_PATH` if Chromium is outside `/usr/bin/chromium`.
+Run `npm run test:browser` for responsive layouts, offline recovery, header image
+comparison, lobby navigation and an 8 MiB heap growth limit over 15 dialog cycles.
+Set `COMMUNITY_STAGING_URL` to additionally check the HTTPS sign-in screen.
+Run `npm run test:voice` for local two-way video and track replacement.
+Production builds enforce a 500 KiB gzip budget for initial JavaScript, including
+static dependencies. Non-English dictionaries load on demand.
 
 ## Development & running
 

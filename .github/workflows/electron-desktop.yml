@@ -61,6 +61,12 @@ jobs:
       - run: npm run check
       - run: npm test
       - run: npm run build:web
+      - name: Check responsive layouts, reconnects and call media
+        env:
+          CHROMIUM_PATH: /usr/bin/google-chrome
+        run: |
+          npm run test:browser
+          npm run test:voice
       - name: Archive web bundle
         run: |
           PKG_VER="$(node -p "require('./package.json').version")"

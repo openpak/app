@@ -1,3 +1,4 @@
+import { GameSessionPlanner } from '../components/GameSessionPlanner';
 import {
   useCallback,
   useEffect,
@@ -304,7 +305,7 @@ export function OpenVerseView({ gameId }: { gameId: number }) {
   const [highlightId, setHighlightId] = useState<string | null>(null);
 
   // Composer state
-  const draftKey = `game:${gameId}:root`;
+  const draftKey = `${account?.account_id}:game:${gameId}:root`;
   const [draft, setDraft] = useState(() => sessionDrafts.get(draftKey)?.text ?? '');
   const [composerCursor, setComposerCursor] = useState(0);
   const [mentionIdx, setMentionIdx] = useState(0);
@@ -883,10 +884,9 @@ export function OpenVerseView({ gameId }: { gameId: number }) {
       }
 
       if (override === undefined) {
-        setDraft('');
+        setDraft((current) => current === draft ? '' : current);
         setSpoiler(false);
-        setPickedFile(null);
-        sessionDrafts.delete(draftKey);
+        setPickedFile((current) => current === fileToSend ? null : current);
       }
       setComposerPickerOpen(false);
       setSort('fresh');
@@ -1465,6 +1465,17 @@ export function OpenVerseView({ gameId }: { gameId: number }) {
       {/* Main Feed Timeline */}
       <div className="gm-scroll" ref={feedScrollRef}>
         <div className="gm-inner gm-verse-inner">
+          {game && <GameSessionPlanner game={game} canWrite={canWrite} onDraft={(text) => {
+            if (sending) return;
+            const next = draft ? draft + '\n' + text : text;
+            if (countRunes(next) > MAX_RUNES) {
+              setComposerError('Make space in your draft before adding an invitation.');
+              return;
+            }
+            setDraft(next);
+            setComposerCursor(next.length);
+            requestAnimationFrame(() => composerRef.current?.focus());
+          }} />}
           {game && (
             <div className="gm-verse-overview">
               {hasVerseCommunity ? (

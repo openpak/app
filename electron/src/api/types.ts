@@ -947,7 +947,7 @@ export type AppRoute =
   | { kind: 'calendar' }
   | { kind: 'events'; id?: string }
   | { kind: 'reports' }
-  | { kind: 'find-players' }
+  | { kind: 'find-players'; title?: string; network?: string }
   | { kind: 'rules' }
   | { kind: 'status' }
   | { kind: 'saves' }
@@ -974,6 +974,13 @@ export interface LayoutPreferences {
   subscribedChannels?: string[];
   desktopNotifications: boolean;
   pttKey: '' | 'F6' | 'F7' | 'F8' | 'F9';
+  echoCancellation?: boolean;
+  noiseSuppression?: boolean;
+  messageSize?: 'standard' | 'large' | 'largest';
+  compactMessages?: boolean;
+  highContrast?: boolean;
+  reduceMotion?: boolean;
+  gameAlerts?: number[];
   audioInputId: string;
   audioOutputId: string;
 }

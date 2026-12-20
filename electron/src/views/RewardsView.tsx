@@ -1,3 +1,4 @@
+import { platformBridge } from '../platform/bridge';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Activity,
@@ -138,6 +139,7 @@ export function RewardsView({ initialTab, initialShopCategory }: RewardsViewProp
   const scrollRef = useRef<HTMLDivElement | null>(null);
   const [rewards, setRewards] = useState<RewardsSnapshot | null>(null);
   const [activity, setActivity] = useState<PlayActivityData | null>(null);
+  const [copiedTrophy, setCopiedTrophy] = useState<number | null>(null);
   const [trophies, setTrophies] = useState<CompanionCard | null>(null);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
@@ -1540,7 +1542,12 @@ export function RewardsView({ initialTab, initialShopCategory }: RewardsViewProp
                                   <strong className="rw-trophy-card-title truncate">{row.title}</strong>
                                   {subText && <div className="rw-trophy-card-sub">{subText}</div>}
                                 </div>
-                                {valText && <span className="rw-trophy-count">{valText}</span>}
+                                {valText && <button type="button" className="rw-trophy-count"
+                                  title="Copy achievement summary" aria-label={`Copy achievement summary for ${row.title}`}
+                                  onClick={async () => {
+                                    const ok = await platformBridge.copyText(`${row.title} · ${valText} · PlayStation 3`);
+                                    setCopiedTrophy(ok ? i : null);
+                                  }}>{copiedTrophy === i ? 'Copied' : valText}</button>}
                               </div>
                               {typeof row.percent === 'number' && row.percent >= 0 && (
                                 <div className="rw-bar">

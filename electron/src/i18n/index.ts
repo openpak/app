@@ -1,15 +1,4 @@
-import { de } from './locales/de';
 import { en, type TranslationKey, type TranslationTable } from './locales/en';
-import { es } from './locales/es';
-import { fr } from './locales/fr';
-import { it } from './locales/it';
-import { ja } from './locales/ja';
-import { ko } from './locales/ko';
-import { nl } from './locales/nl';
-import { pl } from './locales/pl';
-import { pt } from './locales/pt';
-import { ru } from './locales/ru';
-
 export type { TranslationKey, TranslationTable };
 
 export type ResolvedLanguage =
@@ -79,26 +68,39 @@ export function resolveLanguage(
   return 'en';
 }
 
-export const TRANSLATIONS: Record<ResolvedLanguage, TranslationTable> = {
-  en,
-  de,
-  es,
-  fr,
-  it,
-  pt,
-  ru,
-  ja,
-  ko,
-  pl,
-  nl,
+const tables: Partial<Record<ResolvedLanguage, TranslationTable>> = { en };
+const pending = new Map<ResolvedLanguage, Promise<TranslationTable>>();
+const loaders = {
+  de: () => import('./locales/de').then((m) => m.de),
+  es: () => import('./locales/es').then((m) => m.es),
+  fr: () => import('./locales/fr').then((m) => m.fr),
+  it: () => import('./locales/it').then((m) => m.it),
+  ja: () => import('./locales/ja').then((m) => m.ja),
+  ko: () => import('./locales/ko').then((m) => m.ko),
+  nl: () => import('./locales/nl').then((m) => m.nl),
+  pl: () => import('./locales/pl').then((m) => m.pl),
+  pt: () => import('./locales/pt').then((m) => m.pt),
+  ru: () => import('./locales/ru').then((m) => m.ru),
 };
+
+export function loadLanguage(lang: ResolvedLanguage): Promise<TranslationTable> {
+  const cached = tables[lang];
+  if (cached) return Promise.resolve(cached);
+  if (lang === 'en') return Promise.resolve(en);
+  const request = pending.get(lang) ?? loaders[lang]().then((table) => {
+    tables[lang] = table;
+    return table;
+  }).finally(() => pending.delete(lang));
+  pending.set(lang, request);
+  return request;
+}
 
 export function translate(
   lang: ResolvedLanguage,
   key: TranslationKey,
   params?: TranslationParams,
 ): string {
-  let out = TRANSLATIONS[lang]?.[key] ?? en[key];
+  let out = tables[lang]?.[key] ?? en[key];
   if (params) {
     for (const [k, v] of Object.entries(params)) {
       out = out.replaceAll(`{${k}}`, String(v));

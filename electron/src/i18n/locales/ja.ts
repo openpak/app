@@ -1,6 +1,11 @@
 import type { TranslationTable } from './en';
 
 export const ja: TranslationTable = {
+  'reading.title': '表示とアクセシビリティ',
+  'reading.size': 'メッセージの文字サイズ',
+  'reading.compactMessages': 'メッセージの間隔を狭くする',
+  'reading.highContrast': 'ハイコントラスト',
+  'reading.reduceMotion': '視差効果を減らす',
   'connection.live': '接続中',
   'connection.reconnecting': '再接続中…',
   'connection.offline': 'オフライン',
@@ -78,6 +83,10 @@ export const ja: TranslationTable = {
 
   'mobile.home': 'ホーム',
   'mobile.messages': 'メッセージ',
+  'mobile.push': 'バックグラウンド通知',
+  'mobile.pushFailed': '通知を有効にできません。権限を確認して再試行してください。',
+  'mobile.shareDraft': 'メッセージの下書きに追加',
+  'mobile.noRecipients': 'まだフレンドや会話はありません。',
   'mobile.notifications': '通知',
   'mobile.you': 'マイページ',
   'mobile.editProfile': 'プロフィールを編集',

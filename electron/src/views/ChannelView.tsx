@@ -1,9 +1,11 @@
+import { swipeReply, useMessageNavigation } from '../hooks/useMessageNavigation';
+import { ScheduleMessage, useOutbox } from '../components/MessageOutbox';
 import { MessageAttachment } from '../components/MessageAttachment';
 import {
-  arrayBufferToBase64, base64ToUint8Array, IMAGE_FILENAME_RE,
+  readChatFiles, arrayBufferToBase64, base64ToUint8Array, IMAGE_FILENAME_RE,
   REDUNDANT_ATTACHMENT_BODY_RE, type PendingAttachment,
 } from '../utils/messageAttachments';
-import { createDraftStore } from '../hooks/useSessionDraft';
+import { createDraftStore, createTextDrafts } from '../hooks/useSessionDraft';
 import {
   useCallback,
   useEffect,
@@ -47,7 +49,6 @@ import {
   PinOff,
   RefreshCw,
   Reply,
-  RotateCcw,
   Search,
   Send,
   Share2,
@@ -112,19 +113,18 @@ interface ShareModalState {
 
 const OPENPAK_ORIGIN = 'https://openpak.org';
 const VERSE_ORIGIN = 'https://verse.openpak.org';
-const MAX_TEXT_ATTACHMENT_BYTES = 1048576; // 1 MiB
 const MAX_MEDIA_ATTACHMENT_BYTES = 4 * 1024 * 1024; // 4 MiB
 const SAFE_FILENAME_RE = /^[a-zA-Z0-9][a-zA-Z0-9_. ()-]*\.(png|jpe?g|gif|log|txt)$/i;
 
 const POST_LINK_RE = /(^|\n)openpak:\/\/post\/(?:[^/\s]+\/)?([1-9][0-9]{0,18})$/;
 
-const channelDrafts = createDraftStore('');
+const channelDrafts = createTextDrafts('channel');
 const pendingSends = createDraftStore<boolean>(false);
 const attachments = createDraftStore<PendingAttachment | null>(null);
 const verseFiles = createDraftStore<File | null>(null);
 
-export function clearChannelDrafts(): void {
-  channelDrafts.clear();
+export function clearChannelDrafts(accountId?: string): void {
+  channelDrafts.clear(accountId);
   attachments.clear();
   pendingSends.clear();
   verseFiles.clear();
@@ -141,16 +141,6 @@ const VERSE_REPORT_REASONS: Array<{ id: number; label: string }> = [
   { id: 23, label: 'Impersonation' },
   { id: 9, label: 'Something else' },
 ];
-
-function makeNonce(): string {
-  const bytes = new Uint8Array(16);
-  if (typeof crypto !== 'undefined' && crypto.getRandomValues) {
-    crypto.getRandomValues(bytes);
-  } else {
-    for (let i = 0; i < bytes.length; i++) bytes[i] = Math.floor(Math.random() * 256);
-  }
-  return Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('');
-}
 
 function countRunes(text: string): number {
   return Array.from(text).length;
@@ -491,7 +481,7 @@ export function ChannelView({ channelName, highlightPostId }: ChannelViewProps) 
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
 
   // Composer state
-  const [draft, setDraft, clearSentDraft] = channelDrafts.useDraft(channelName);
+  const [draft, setDraft, clearSentDraft] = channelDrafts.useDraft(account?.account_id, channelName);
   const [composerCursor, setComposerCursor] = useState(0);
   const [mentionIdx, setMentionIdx] = useState(0);
   const [mentionDismissedAt, setMentionDismissedAt] = useState<number | null>(null);
@@ -518,8 +508,8 @@ export function ChannelView({ channelName, highlightPostId }: ChannelViewProps) 
   const searchInputRef = useRef<HTMLInputElement | null>(null);
   const muteMenuRef = useRef<HTMLDivElement | null>(null);
   const isNearBottomRef = useRef(true);
+  const navigation = useMessageNavigation(mode === 'chat' ? 'channel:' + channelName : '');
   const shouldSnapBottomRef = useRef(true);
-  const nonceRef = useRef<string | null>(null);
   const loadSeqRef = useRef(0);
   const readThroughRef = useRef(0);
 
@@ -548,10 +538,9 @@ export function ChannelView({ channelName, highlightPostId }: ChannelViewProps) 
     setMuteMenuOpen(false);
     setShareModal(null);
     setReportModal(null);
-    nonceRef.current = null;
     readThroughRef.current = 0;
     shouldSnapBottomRef.current = true;
-    isNearBottomRef.current = true;
+    isNearBottomRef.current = navigation.restore.current === undefined;
   }, [channelName]);
 
   // Close mute menu on outside click
@@ -683,6 +672,10 @@ export function ChannelView({ channelName, highlightPostId }: ChannelViewProps) 
 
           const ch = data.channels?.find((c) => c.name === channelName);
           const maxId = sorted[sorted.length - 1]?.id ?? 0;
+          if (!opts.before && ch?.unread_count && sorted.length && maxId > readThroughRef.current) {
+            const first = sorted[Math.max(0, sorted.length - ch.unread_count)];
+            navigation.setUnread((prev) => prev ?? first.id);
+          }
           if (
             (ch?.unread || (ch?.unread_count ?? 0) > 0) &&
             (maxId > readThroughRef.current || maxId === 0) &&
@@ -742,6 +735,13 @@ export function ChannelView({ channelName, highlightPostId }: ChannelViewProps) 
     if (loading) return;
     if (mode === 'updates' || mode === 'rules') return;
     if (mode === 'verse' && verseSort === 'popular' && !verseThread) return;
+    if (highlightPostId) return;
+    if (mode === 'chat' && posts.length && navigation.restorePosition(feedRef.current)) {
+      shouldSnapBottomRef.current = false;
+      isNearBottomRef.current = false;
+      setScrolledUp(true);
+      return;
+    }
     if (shouldSnapBottomRef.current || isNearBottomRef.current) {
       shouldSnapBottomRef.current = false;
       requestAnimationFrame(() => scrollToBottom('auto'));
@@ -903,7 +903,6 @@ export function ChannelView({ channelName, highlightPostId }: ChannelViewProps) 
     setComposerCursor(nextCursor);
     setMentionIdx(0);
     setMentionDismissedAt(null);
-    nonceRef.current = null;
     requestAnimationFrame(() => {
       composerRef.current?.focus();
       composerRef.current?.setSelectionRange(nextCursor, nextCursor);
@@ -1113,8 +1112,14 @@ export function ChannelView({ channelName, highlightPostId }: ChannelViewProps) 
   };
 
   // Attachment selection (chat & OpenVerse)
-  const attachFile = async (file: File, forcedName?: string) => {
+  const attachFile = async (input: File | File[], forcedName?: string) => {
+    const files = Array.isArray(input) ? input : [input];
+    const file = files[0];
     const filename = forcedName || file.name;
+    if (mode === 'verse' && files.length > 1) {
+      setSendError('Choose one file per OpenVerse post.');
+      return;
+    }
     if (mode === 'verse') {
       const lower = filename.toLowerCase();
       const isMp4 = file.type === 'video/mp4' || lower.endsWith('.mp4');
@@ -1141,35 +1146,18 @@ export function ChannelView({ channelName, highlightPostId }: ChannelViewProps) 
       setSendError(null);
       return;
     }
-    const isImg = IMAGE_FILENAME_RE.test(filename);
-    const maxBytes = isImg ? MAX_MEDIA_ATTACHMENT_BYTES : MAX_TEXT_ATTACHMENT_BYTES;
-    if (
-      file.size < 1 ||
-      file.size > maxBytes ||
-      filename.length > 96 ||
-      !SAFE_FILENAME_RE.test(filename)
-    ) {
-      setSendError('Choose a PNG, JPEG, or GIF up to 4 MiB, or TXT/LOG up to 1 MiB, with a simple filename.');
-      return;
-    }
     try {
-      const buf = await file.arrayBuffer();
-      if (buf.byteLength < 1 || buf.byteLength > maxBytes) {
-        setSendError(isImg ? 'Image/GIF exceeds 4 MiB limit.' : 'File exceeds 1 MiB limit.');
-        return;
-      }
-      setAttachment({ name: filename, size: buf.byteLength, base64: arrayBufferToBase64(buf) });
-      nonceRef.current = null;
+      setAttachment(await readChatFiles(files, forcedName));
       setSendError(null);
-    } catch {
-      setSendError('Could not read file.');
+    } catch (error) {
+      setSendError(error instanceof Error ? error.message : 'Could not read files.');
     }
   };
 
   const handleFileChange = (e: ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
+    const files = Array.from(e.target.files ?? []);
     e.target.value = '';
-    if (file) void attachFile(file);
+    if (files.length) void attachFile(files);
   };
 
   const handlePaste = (e: ClipboardEvent<HTMLTextAreaElement>) => {
@@ -1193,9 +1181,13 @@ export function ChannelView({ channelName, highlightPostId }: ChannelViewProps) 
     e.preventDefault();
     setDragOver(false);
     if (!canWriteChat && !canWriteVerse) return;
-    const file = e.dataTransfer?.files?.[0];
-    if (file) void attachFile(file);
+    const files = Array.from(e.dataTransfer?.files ?? []);
+    if (files.length) void attachFile(files);
   };
+
+  const outbox = useOutbox(client, 'channel:' + channelName, { kind: 'channel', name: channelName }, () => {
+    void loadChannel({ background: true });
+  });
 
   const sendDirectPayload = async (bodyText: string, fileAttachment?: PendingAttachment | null) => {
     if (sending) return;
@@ -1225,36 +1217,11 @@ export function ChannelView({ channelName, highlightPostId }: ChannelViewProps) 
       }
       return;
     }
-    if (mode === 'chat' && canWriteChat) {
-      nonceRef.current ??= makeNonce();
-      setSending(true);
+    if (mode === 'chat' && canWriteChat && outbox.submit(bodyText, fileAttachment, replyTo?.id)) {
       setSendError(null);
-      try {
-        const cmd: Record<string, unknown> = {
-          action: 'send',
-          channel: channelName,
-          body: bodyText || 'Attachment',
-          nonce: nonceRef.current,
-          post: replyTo?.id ?? 0,
-        };
-        if (fileAttachment) {
-          cmd.filename = fileAttachment.name;
-          cmd.attachment = fileAttachment.base64;
-        }
-        const data = await client.community(cmd);
-        nonceRef.current = null;
-        setReplyTo(null);
-        setComposerPickerOpen(false);
-        shouldSnapBottomRef.current = true;
-        setSnap(data);
-        if (Array.isArray(data.posts)) {
-          setPosts([...data.posts].sort((a, b) => a.id - b.id));
-        }
-      } catch (err: any) {
-        setSendError(err?.message || 'Delivery unconfirmed. Retry sending.');
-      } finally {
-        setSending(false);
-      }
+      setReplyTo(null);
+      setComposerPickerOpen(false);
+      requestAnimationFrame(() => scrollToBottom());
     }
   };
 
@@ -1265,7 +1232,6 @@ export function ChannelView({ channelName, highlightPostId }: ChannelViewProps) 
     setDraft(next);
     const caret = start + emoji.length;
     setComposerCursor(caret);
-    nonceRef.current = null;
     setComposerPickerOpen(false);
     requestAnimationFrame(() => {
       composerRef.current?.focus();
@@ -1283,7 +1249,6 @@ export function ChannelView({ channelName, highlightPostId }: ChannelViewProps) 
     const next = `${draft}${sep}${token}`;
     setDraft(next);
     setComposerCursor(next.length);
-    nonceRef.current = null;
     requestAnimationFrame(() => composerRef.current?.focus());
   };
 
@@ -1330,7 +1295,6 @@ export function ChannelView({ channelName, highlightPostId }: ChannelViewProps) 
         await sendDirectPayload('Attachment', pending);
       } else {
         setAttachment(pending);
-        nonceRef.current = null;
       }
     } catch (err: any) {
       setSendError(err?.message || 'Could not load selected GIF.');
@@ -1338,7 +1302,7 @@ export function ChannelView({ channelName, highlightPostId }: ChannelViewProps) 
   };
 
   // Send message / OpenVerse post
-  const handleSend = async () => {
+  const handleSend = async (at = 0) => {
     if (sending) return;
     const trimmed = draft.trim();
 
@@ -1386,36 +1350,12 @@ export function ChannelView({ channelName, highlightPostId }: ChannelViewProps) 
         setSendError('Messages are limited to 1000 characters.');
         return;
       }
-      nonceRef.current ??= makeNonce();
-      setSending(true);
+      if (!outbox.submit(trimmed, attachment, replyTo?.id, at)) return;
+      clearSentDraft();
+      clearSentAttachment();
+      setReplyTo(null);
       setSendError(null);
-      try {
-        const cmd: Record<string, unknown> = {
-          action: 'send',
-          channel: channelName,
-          body: trimmed || 'Attachment',
-          nonce: nonceRef.current,
-          post: replyTo?.id ?? 0,
-        };
-        if (attachment) {
-          cmd.filename = attachment.name;
-          cmd.attachment = attachment.base64;
-        }
-        const data = await client.community(cmd);
-        nonceRef.current = null;
-        clearSentDraft();
-        setReplyTo((current) => current === replyTo ? null : current);
-        clearSentAttachment();
-        shouldSnapBottomRef.current = true;
-        setSnap(data);
-        if (Array.isArray(data.posts)) {
-          setPosts([...data.posts].sort((a, b) => a.id - b.id));
-        }
-      } catch (err: any) {
-        setSendError(err?.message || 'Delivery unconfirmed. Retry sending.');
-      } finally {
-        setSending(false);
-      }
+      requestAnimationFrame(() => scrollToBottom());
     }
   };
 
@@ -1451,7 +1391,6 @@ export function ChannelView({ channelName, highlightPostId }: ChannelViewProps) 
         draft,
         (next) => {
           setDraft(next);
-          nonceRef.current = null;
         },
       );
       if (handled) {
@@ -1611,6 +1550,17 @@ export function ChannelView({ channelName, highlightPostId }: ChannelViewProps) 
     if (!el) return;
     const dist = el.scrollHeight - el.scrollTop - el.clientHeight;
     const near = dist < 72;
+    navigation.remember(el, near);
+    if (near && !isNearBottomRef.current && mode === 'chat' && document.visibilityState === 'visible') {
+      const maxId = posts[posts.length - 1]?.id ?? 0;
+      if (maxId > readThroughRef.current && (channelMeta?.unread || channelMeta?.unread_count || navigation.unread)) {
+        readThroughRef.current = maxId;
+        clearChannelUnread(channelName);
+        void client.community({ action: 'read', channel: channelName, post: maxId })
+          .then(() => refreshCommunity())
+          .catch(() => { readThroughRef.current = 0; });
+      }
+    }
     isNearBottomRef.current = near;
     setScrolledUp(!near && el.scrollHeight > el.clientHeight + 120);
   };
@@ -2540,10 +2490,18 @@ export function ChannelView({ channelName, highlightPostId }: ChannelViewProps) 
           const isConfirming = confirmAction?.id === p.id;
 
           return (
-            <div key={p.id}>
+            <div className="msg-history-item" key={p.id}>
               {showDay && <div className="msg-day-divider">{day}</div>}
               <div
                 data-msg-id={p.id}
+                {...(canWriteChat ? swipeReply(() => {
+                  setReplyTo({
+                    id: p.id,
+                    author: authorLabel,
+                    preview: redactSpoilers(noteBody).replace(/\s+/g, ' ').trim().slice(0, 90),
+                  });
+                  composerRef.current?.focus();
+                }) : {})}
                 className={[
                   'msg-row',
                   isGrouped ? 'is-grouped' : 'is-group-start',
@@ -3146,6 +3104,10 @@ export function ChannelView({ channelName, highlightPostId }: ChannelViewProps) 
             placeholder={`Search in #${channelName}…`}
             aria-label={`Search in #${channelName}`}
           />
+          {mode === 'chat' && !!snap?.older && (
+            <button type="button" className="btn btn-sm" disabled={loading || refreshing}
+              onClick={() => void loadChannel({ before: snap.older })}>Search earlier</button>
+          )}
           <span className="msg-search-count">
             {searchQuery.trim()
               ? searchMatches.length > 0
@@ -3228,7 +3190,15 @@ export function ChannelView({ channelName, highlightPostId }: ChannelViewProps) 
           ) : (
             renderStandardChat()
           )}
+          {mode === 'chat' && outbox.feedback}
         </div>
+
+        {mode === 'chat' && navigation.unread && postById.has(navigation.unread) ? (
+          <button type="button" className="msg-jump-latest msg-first-unread" onClick={() => {
+            focusMessageById(navigation.unread!);
+            navigation.setUnread(null);
+          }}>Jump to first unread</button>
+        ) : null}
 
         {scrolledUp && mode !== 'updates' && mode !== 'rules' && (
           <button
@@ -3244,7 +3214,7 @@ export function ChannelView({ channelName, highlightPostId }: ChannelViewProps) 
         {dragOver && (
           <div className="msg-drop-overlay">
             <Paperclip size={26} />
-            Drop file to attach
+            {mode === 'verse' ? 'Drop file to attach' : 'Drop up to five files to attach'}
             <small>
               {mode === 'verse'
                 ? 'MP4 up to 16 MiB, or GIF/PNG/JPEG up to 8 MiB'
@@ -3272,16 +3242,6 @@ export function ChannelView({ channelName, highlightPostId }: ChannelViewProps) 
                 {sendError}
               </span>
               <div style={{ display: 'flex', gap: 4 }}>
-                {mode === 'chat' && nonceRef.current && (
-                  <button
-                    type="button"
-                    className="btn btn-sm"
-                    disabled={sending}
-                    onClick={() => void handleSend()}
-                  >
-                    <RotateCcw size={12} /> Retry
-                  </button>
-                )}
                 <button
                   type="button"
                   className="icon-btn"
@@ -3317,7 +3277,7 @@ export function ChannelView({ channelName, highlightPostId }: ChannelViewProps) 
                 <Paperclip size={13} style={{ color: 'var(--teal)' }} />
                 <strong>{attachment?.name || verseFile?.name}</strong>
                 <span className="msg-attach-size">
-                  ({Math.ceil((attachment?.size || verseFile?.size || 0) / 1024)} KB)
+                  {attachment?.additional?.length ? "+" + attachment.additional.length + " more • sent separately" : "(" + Math.ceil((attachment?.size || verseFile?.size || 0) / 1024) + " KB)"}
                 </span>
               </span>
               <button
@@ -3345,7 +3305,6 @@ export function ChannelView({ channelName, highlightPostId }: ChannelViewProps) 
                 setComposerCursor(e.target.selectionStart ?? e.target.value.length);
                 setMentionIdx(0);
                 setMentionDismissedAt(null);
-                nonceRef.current = null;
               }}
               onClick={(e) => {
                 setComposerCursor(e.currentTarget.selectionStart ?? draft.length);
@@ -3369,6 +3328,7 @@ export function ChannelView({ channelName, highlightPostId }: ChannelViewProps) 
               <div className="msg-composer-tools">
                 <input
                   ref={fileInputRef}
+                  multiple={mode === 'chat'}
                   type="file"
                   accept={
                     mode === 'verse'
@@ -3428,6 +3388,7 @@ export function ChannelView({ channelName, highlightPostId }: ChannelViewProps) 
               </div>
 
               <div className="msg-composer-right">
+                {mode === 'chat' && <ScheduleMessage disabled={overLimit || (!draft.trim() && !attachment)} onSchedule={handleSend} />}
                 {(mode === 'verse' || charCount > 750) && (
                   <span className={`msg-char-count ${overLimit ? 'is-over' : ''}`}>
                     {charCount} / {maxChars}

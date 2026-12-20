@@ -1,3 +1,7 @@
+import { microphoneSettings } from '../state/voiceMedia';
+import { DiagnosticsSetting } from './Diagnostics';
+import { useDialogFocus } from '../hooks/useDialogFocus';
+import { MobilePushSetting } from './MobileIntegration';
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import {
   Baby,
@@ -41,7 +45,7 @@ const TABS: Array<{ id: PrefTabId; label: string; keywords: string; icon: ReactN
   { id: 'security', label: 'Security & 2FA', keywords: 'password two factor 2fa totp recovery codes sessions revoke', icon: <Shield size={15} /> },
   { id: 'privacy', label: 'Privacy & Presence', keywords: 'privacy presence rich presence game playing opt out hide audience friends community nobody blocked unblock', icon: <Eye size={15} /> },
   { id: 'parental', label: 'Parental Controls', keywords: 'parental controls switch pairing pin play activity rename remove', icon: <Baby size={15} /> },
-  { id: 'appearance', label: 'Appearance & Notifications', keywords: 'theme dark light sidebar members notifications desktop mute', icon: <Palette size={15} /> },
+  { id: 'appearance', label: 'Appearance & Notifications', keywords: 'theme dark light sidebar members notifications desktop mute accessibility motion density font size contrast', icon: <Palette size={15} /> },
   { id: 'voice', label: 'Voice & Audio', keywords: 'voice audio microphone input output speaker push to talk ptt mic test', icon: <Volume2 size={15} /> },
   { id: 'updates', label: 'App Updates', keywords: 'updates version download install restart release', icon: <Download size={15} /> },
 ];
@@ -175,6 +179,7 @@ export function PreferencesModal() {
     signOut,
     t,
   } = useApp();
+  const dialogRef = useDialogFocus(preferencesOpen);
   const voice = useVoice();
 
   const [tab, setTab] = useState<PrefTabId>('account');
@@ -626,7 +631,7 @@ export function PreferencesModal() {
     }
     try {
       const stream = await navigator.mediaDevices.getUserMedia({
-        audio: prefs.audioInputId ? { deviceId: { exact: prefs.audioInputId } } : true,
+        audio: microphoneSettings(prefs),
         video: false,
       });
       const AudioCtx = window.AudioContext || (window as any).webkitAudioContext;
@@ -699,6 +704,8 @@ export function PreferencesModal() {
     >
       <div
         className="modal-dialog is-wide"
+        ref={dialogRef}
+        aria-modal="true"
         role="dialog"
         aria-label="Preferences"
         style={{ height: 'min(82vh, 680px)' }}
@@ -2100,6 +2107,26 @@ export function PreferencesModal() {
             {/* 5. Appearance & Notifications */}
             {tab === 'appearance' && (
               <>
+                <fieldset className="surface-card reading-options">
+                  <legend>{t('reading.title')}</legend>
+                  <label>
+                    {t('reading.size')}
+                    <select className="input" value={prefs.messageSize ?? 'standard'}
+                      onChange={(e) => updatePrefs({ messageSize: e.target.value as 'standard' | 'large' | 'largest' })}>
+                      <option value="standard">100%</option>
+                      <option value="large">120%</option>
+                      <option value="largest">140%</option>
+                    </select>
+                  </label>
+                  {(['compactMessages', 'highContrast', 'reduceMotion'] as const).map((key) => (
+                    <label key={key}>
+                      <input type="checkbox" checked={Boolean(prefs[key])}
+                        onChange={(e) => updatePrefs({ [key]: e.target.checked })} />
+                      {t(`reading.${key}`)}
+                    </label>
+                  ))}
+                </fieldset>
+                <DiagnosticsSetting />
                 <div className="surface-card" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
                   <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
                     <div>
@@ -2198,13 +2225,14 @@ export function PreferencesModal() {
                 <div className="surface-card" style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
                   <div style={{ fontWeight: 600, fontSize: 13 }}>Notifications</div>
                   <label style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10, cursor: 'pointer' }}>
-                    <span>Desktop notifications</span>
+                    <span>{platformBridge.isMobile() ? t('mobile.notifications') : 'Desktop notifications'}</span>
                     <input
                       type="checkbox"
                       checked={prefs.desktopNotifications}
                       onChange={(e) => updatePrefs({ desktopNotifications: e.target.checked })}
                     />
                   </label>
+                  {platformBridge.isMobile() && <MobilePushSetting />}
                   <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10 }}>
                     <div>
                       <div>App-wide mute</div>

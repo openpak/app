@@ -16,6 +16,11 @@
   "ios": {
     "backgroundColor": "#0a0a0b",
     "contentInset": "never",
+    "includePlugins": [
+      "@capacitor/app", "@capacitor/browser", "@capacitor/haptics",
+      "@capacitor/keyboard", "@capacitor/local-notifications",
+      "@capacitor/preferences", "@capacitor/share", "@capacitor/status-bar"
+    ],
     "limitsNavigationsToAppBoundDomains": false
   },
   "plugins": {

@@ -1,6 +1,11 @@
 import type { TranslationTable } from './en';
 
 export const de: TranslationTable = {
+  'reading.title': 'Lesen und Barrierefreiheit',
+  'reading.size': 'Nachrichtengröße',
+  'reading.compactMessages': 'Kompakte Nachrichten',
+  'reading.highContrast': 'Hoher Kontrast',
+  'reading.reduceMotion': 'Bewegung reduzieren',
   'connection.live': 'Verbunden',
   'connection.reconnecting': 'Verbindung wird hergestellt…',
   'connection.offline': 'Offline',
@@ -78,6 +83,10 @@ export const de: TranslationTable = {
 
   'mobile.home': 'Start',
   'mobile.messages': 'Nachrichten',
+  'mobile.push': 'Push-Nachrichten im Hintergrund',
+  'mobile.pushFailed': 'Aktivierung fehlgeschlagen. Prüfe die Berechtigungen und versuche es erneut.',
+  'mobile.shareDraft': 'Zu einem Entwurf hinzufügen',
+  'mobile.noRecipients': 'Noch keine Freunde oder Unterhaltungen.',
   'mobile.notifications': 'Mitteilungen',
   'mobile.you': 'Du',
   'mobile.editProfile': 'Profil bearbeiten',

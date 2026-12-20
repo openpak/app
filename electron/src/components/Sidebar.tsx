@@ -1,3 +1,4 @@
+import { preloadOnIntent } from '../utils/prefetch';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   PartyPopper,
@@ -732,6 +733,7 @@ export function Sidebar() {
               <button
                 type="button"
                 className={`app-nav-item${route.kind === 'calendar' ? ' is-active' : ''}`}
+                {...preloadOnIntent('calendar')}
                 onClick={() => setRoute({ kind: 'calendar' })}
                 onContextMenu={(e) => openNavItemMenu(e, t('nav.calendar'), () => setRoute({ kind: 'calendar' }))}
                 title={t('nav.calendar')}
@@ -743,6 +745,7 @@ export function Sidebar() {
               <button
                 type="button"
                 className={`app-nav-item${route.kind === 'events' ? ' is-active' : ''}`}
+                {...preloadOnIntent('events')}
                 onClick={() => setRoute({ kind: 'events' })}
                 title={t('nav.events')}
               >
@@ -806,6 +809,7 @@ export function Sidebar() {
               <button
                 type="button"
                 className={`app-nav-item${route.kind === 'saves' ? ' is-active' : ''}`}
+                {...preloadOnIntent('saves')}
                 onClick={() => setRoute({ kind: 'saves' })}
                 onContextMenu={(e) => openNavItemMenu(e, t('nav.saves'), () => setRoute({ kind: 'saves' }))}
                 title={t('nav.saves')}
@@ -817,6 +821,7 @@ export function Sidebar() {
               <button
                 type="button"
                 className={`app-nav-item${route.kind === 'rewards' ? ' is-active' : ''}`}
+                {...preloadOnIntent('rewards')}
                 onClick={() => setRoute({ kind: 'rewards' })}
                 onContextMenu={(e) => openNavItemMenu(e, t('nav.rewards'), () => setRoute({ kind: 'rewards' }))}
                 title={t('nav.rewards')}
@@ -945,6 +950,7 @@ export function Sidebar() {
                     <button
                       type="button"
                       className={`app-nav-item${active ? ' is-active' : ''}${unread ? ' is-unread' : ''}`}
+                      {...preloadOnIntent('game')}
                       onClick={() => setRoute({ kind: 'game', gameId: g.id })}
                       onContextMenu={(e) => openGameMenu(e, g, unread)}
                       title={`${g.name} (${g.console})`}
@@ -1103,6 +1109,7 @@ export function Sidebar() {
             <button
               type="button"
               className={`app-nav-item${route.kind === 'voice' ? ' is-active' : ''}`}
+              {...preloadOnIntent('voice')}
               onClick={() => setRoute({ kind: 'voice' })}
               title={t('cat.voice')}
             >
@@ -1310,6 +1317,7 @@ export function Sidebar() {
               <button
                 type="button"
                 className="icon-btn is-active"
+                {...preloadOnIntent('voice')}
                 onClick={() => setRoute({ kind: 'voice' })}
                 title={`Return to ${voice.room.title || voice.room.code}`}
               >
@@ -1338,6 +1346,7 @@ export function Sidebar() {
                 <button
                   type="button"
                   className="app-voice-dock-status"
+                  {...preloadOnIntent('voice')}
                   onClick={() => setRoute({ kind: 'voice' })}
                   title="Return to voice"
                 >
@@ -1349,6 +1358,7 @@ export function Sidebar() {
                 <button
                   type="button"
                   className="btn btn-sm"
+                  {...preloadOnIntent('voice')}
                   onClick={() => setRoute({ kind: 'voice' })}
                   style={{ padding: '3px 7px', fontSize: 11.5 }}
                 >

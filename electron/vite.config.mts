@@ -1,3 +1,4 @@
+import { gzipSync } from 'node:zlib';
 import { defineConfig, type Plugin } from 'vite';
 import react from '@vitejs/plugin-react';
 
@@ -15,7 +16,25 @@ function devLocalhostCsp(): Plugin {
 }
 
 export default defineConfig({
-  plugins: [react(), devLocalhostCsp()],
+  plugins: [react(), devLocalhostCsp(), {
+    name: 'startup-script-budget',
+    generateBundle(_, bundle) {
+      const visited = new Set<string>();
+      let bytes = 0;
+      function visit(file: string) {
+        const chunk = bundle[file];
+        if (!chunk || chunk.type !== 'chunk' || visited.has(file)) return;
+        visited.add(file);
+        bytes += gzipSync(chunk.code).length;
+        chunk.imports.forEach(visit);
+      }
+      for (const chunk of Object.values(bundle)) {
+        if (chunk.type === 'chunk' && chunk.isEntry) visit(chunk.fileName);
+      }
+      this.info(`Initial JavaScript (gzip) ${bytes} bytes`);
+      if (bytes > 500 * 1024) this.error('Initial JavaScript exceeds 500 KiB compressed');
+    },
+  }],
   base: process.env.ELECTRON_RENDERER_BASE || '/',
   build: {
     outDir: 'dist/web',

@@ -5,7 +5,7 @@ import { DemoOpenPakClient } from '../api/mock';
 import {
   LANGUAGE_OPTIONS,
   SUPPORTED_LANGUAGES,
-  TRANSLATIONS,
+  loadLanguage,
   resolveLanguage,
   translate,
   type TranslationKey,
@@ -16,7 +16,7 @@ beforeEach(() => {
 });
 
 describe('Multi-language i18n coverage (all 11 Community languages)', () => {
-  it('ships complete, non-empty translations and matching interpolation placeholders across all 11 locales', () => {
+  it('ships complete, non-empty translations and matching interpolation placeholders across all 11 locales', async () => {
     expect(SUPPORTED_LANGUAGES).toEqual([
       'en',
       'de',
@@ -33,14 +33,15 @@ describe('Multi-language i18n coverage (all 11 Community languages)', () => {
     // System default + 11 languages
     expect(LANGUAGE_OPTIONS).toHaveLength(12);
 
-    const enKeys = Object.keys(TRANSLATIONS.en) as TranslationKey[];
+    const en = await loadLanguage('en');
+    const enKeys = Object.keys(en) as TranslationKey[];
     expect(enKeys.length).toBeGreaterThan(100);
 
     const placeholders = (str: string) =>
       [...str.matchAll(/\{([a-zA-Z0-9_]+)\}/g)].map((m) => m[1]).sort();
 
     for (const lang of SUPPORTED_LANGUAGES) {
-      const table = TRANSLATIONS[lang];
+      const table = await loadLanguage(lang);
       expect(table).toBeDefined();
       for (const key of enKeys) {
         const val = table[key];
@@ -48,12 +49,13 @@ describe('Multi-language i18n coverage (all 11 Community languages)', () => {
         expect(
           placeholders(val),
           `${lang}.${key} placeholders must match en.${key}`,
-        ).toEqual(placeholders(TRANSLATIONS.en[key]));
+        ).toEqual(placeholders(en[key]));
       }
     }
   });
 
-  it('resolves BCP-47 browser locales and interpolates parameters', () => {
+  it('resolves BCP-47 browser locales and interpolates parameters', async () => {
+    await Promise.all([loadLanguage('ru'), loadLanguage('ja')]);
     expect(resolveLanguage('auto', 'ru-RU')).toBe('ru');
     expect(resolveLanguage('auto', 'ja-JP')).toBe('ja');
     expect(resolveLanguage('auto', 'ko-KR')).toBe('ko');

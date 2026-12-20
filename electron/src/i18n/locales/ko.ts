@@ -1,6 +1,11 @@
 import type { TranslationTable } from './en';
 
 export const ko: TranslationTable = {
+  'reading.title': '읽기 및 접근성',
+  'reading.size': '메시지 크기',
+  'reading.compactMessages': '메시지 간격 좁게',
+  'reading.highContrast': '고대비',
+  'reading.reduceMotion': '동작 줄이기',
   'connection.live': '연결됨',
   'connection.reconnecting': '다시 연결 중…',
   'connection.offline': '오프라인',
@@ -78,6 +83,10 @@ export const ko: TranslationTable = {
 
   'mobile.home': '홈',
   'mobile.messages': '메시지',
+  'mobile.push': '백그라운드 알림',
+  'mobile.pushFailed': '알림을 켤 수 없습니다. 권한을 확인하고 다시 시도하세요.',
+  'mobile.shareDraft': '메시지 초안에 추가',
+  'mobile.noRecipients': '친구 또는 대화가 아직 없습니다.',
   'mobile.notifications': '알림',
   'mobile.you': '나',
   'mobile.editProfile': '프로필 편집',

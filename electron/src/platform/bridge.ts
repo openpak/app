@@ -1,3 +1,4 @@
+import type { NotificationTarget } from './notificationRoutes';
 import { Capacitor, registerPlugin } from '@capacitor/core';
 import { App as CapApp } from '@capacitor/app';
 import { Browser } from '@capacitor/browser';
@@ -58,11 +59,12 @@ interface AppUpdaterNativePlugin {
 }
 
 interface AppDistributionNativePlugin {
-  getDistribution(): Promise<{ distribution: 'direct' | 'play'; isPlayBuild?: boolean }>;
+  getDistribution(): Promise<{ distribution: 'direct' | 'play'; isPlayBuild?: boolean; pushConfigured?: boolean }>;
+  addListener(event: 'sharedText', cb: (event: { text: string }) => void): Promise<{ remove(): Promise<void> }>;
 }
 
 const AndroidAppUpdater = registerPlugin<AppUpdaterNativePlugin>('AppUpdater');
-const AndroidAppDistribution = registerPlugin<AppDistributionNativePlugin>('AppDistribution');
+export const AndroidAppDistribution = registerPlugin<AppDistributionNativePlugin>('AppDistribution');
 const PLAY_STORE_URL = 'https://play.google.com/store/apps/details?id=org.openpak.openpak';
 
 export interface TraySyncPayload {
@@ -324,6 +326,9 @@ export const platformBridge = {
   },
 
   async setToken(token: string, persist = true): Promise<void> {
+    if (isCapacitorNative() && !persist) {
+      await Preferences.remove({ key: TOKEN_STORAGE_KEY }).catch(() => {});
+    }
     if (isElectronApp()) {
       await window.openpakDesktop!.setToken(token);
       return;
@@ -356,6 +361,7 @@ export const platformBridge = {
   },
 
   async clearToken(): Promise<void> {
+    if (isMobileApp()) void LocalNotifications.removeAllDeliveredNotifications().catch(() => {});
     if (isElectronApp()) {
       await window.openpakDesktop!.clearToken();
       return;
@@ -480,7 +486,7 @@ export const platformBridge = {
     }
   },
 
-  async notify(title: string, body: string): Promise<void> {
+  async notify(title: string, body: string, target?: NotificationTarget): Promise<void> {
     if (isElectronApp()) {
       await window.openpakDesktop!.notify(title, body);
       return;
@@ -498,6 +504,7 @@ export const platformBridge = {
               id: Math.floor(Date.now() % 2147483647),
               title: title.slice(0, 80),
               body: body.slice(0, 160),
+              extra: target,
             },
           ],
         });

@@ -1,6 +1,11 @@
 import type { TranslationTable } from './en';
 
 export const ru: TranslationTable = {
+  'reading.title': 'Чтение и доступность',
+  'reading.size': 'Размер сообщений',
+  'reading.compactMessages': 'Компактные сообщения',
+  'reading.highContrast': 'Высокая контрастность',
+  'reading.reduceMotion': 'Уменьшить движение',
   'connection.live': 'На связи',
   'connection.reconnecting': 'Переподключение…',
   'connection.offline': 'Нет сети',
@@ -78,6 +83,10 @@ export const ru: TranslationTable = {
 
   'mobile.home': 'Главная',
   'mobile.messages': 'Сообщения',
+  'mobile.push': 'Уведомления в фоновом режиме',
+  'mobile.pushFailed': 'Не удалось включить уведомления. Проверьте разрешения и повторите попытку.',
+  'mobile.shareDraft': 'Добавить в черновик сообщения',
+  'mobile.noRecipients': 'Пока нет друзей и чатов.',
   'mobile.notifications': 'Уведомления',
   'mobile.you': 'Профиль',
   'mobile.editProfile': 'Редактировать профиль',

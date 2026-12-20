@@ -31,6 +31,8 @@ import {
   ZoomOut,
 } from 'lucide-react';
 import { useApp } from '../state/AppContext';
+import { SpeakerTest } from '../components/SpeakerTest';
+import { callQuality, microphoneSettings } from '../state/voiceMedia';
 import { useVoice } from '../state/VoiceContext';
 import type { CallHistoryEntry, LayoutPreferences, VoiceRoom } from '../api/types';
 import { platformBridge, type ScreenSourceInfo } from '../platform/bridge';
@@ -115,6 +117,9 @@ export function VoiceView() {
   const [micLevel, setMicLevel] = useState(0);
   const [micTestError, setMicTestError] = useState<string | null>(null);
 
+  const micEpoch = useRef(0);
+  const previewEpoch = useRef(0);
+  const previewRef = useRef<MediaStream | null>(null);
   const micStreamRef = useRef<MediaStream | null>(null);
   const micCtxRef = useRef<AudioContext | null>(null);
   const micRafRef = useRef<number | null>(null);
@@ -204,6 +209,7 @@ export function VoiceView() {
 
   // Stop local 15s mic test cleanly
   const stopMicTest = useCallback(() => {
+    micEpoch.current++;
     if (micRafRef.current !== null) {
       cancelAnimationFrame(micRafRef.current);
       micRafRef.current = null;
@@ -227,11 +233,12 @@ export function VoiceView() {
 
   // Stop mic check automatically if entering a call
   useEffect(() => {
-    if (inCall && micTestActive) stopMicTest();
-  }, [inCall, micTestActive, stopMicTest]);
+    if (inCall) stopMicTest();
+  }, [inCall, stopMicTest]);
 
   const startMicTest = useCallback(async () => {
     stopMicTest();
+    const epoch = micEpoch.current;
     setMicTestError(null);
     if (!navigator.mediaDevices?.getUserMedia) {
       setMicTestError('Microphone capture is not available in this environment.');
@@ -239,9 +246,13 @@ export function VoiceView() {
     }
     try {
       const stream = await navigator.mediaDevices.getUserMedia({
-        audio: prefs.audioInputId ? { deviceId: { exact: prefs.audioInputId } } : true,
+        audio: microphoneSettings(prefs),
         video: false,
       });
+      if (micEpoch.current !== epoch) {
+        stream.getTracks().forEach((t) => t.stop());
+        return;
+      }
       micStreamRef.current = stream;
       void loadDevices();
 
@@ -281,10 +292,11 @@ export function VoiceView() {
         }
       }, 1000);
     } catch {
+      if (micEpoch.current !== epoch) return;
       setMicTestError('Microphone permission denied or device unavailable.');
       stopMicTest();
     }
-  }, [loadDevices, prefs.audioInputId, stopMicTest]);
+  }, [loadDevices, prefs, stopMicTest]);
 
   // Directory actions
   const handleCreateRoom = async (listed: boolean) => {
@@ -364,15 +376,16 @@ export function VoiceView() {
 
   // Camera preview modal lifecycle
   const stopCameraPreview = useCallback(() => {
-    setPreviewStream((prev) => {
-      prev?.getTracks().forEach((t) => t.stop());
-      return null;
-    });
+    previewEpoch.current++;
+    previewRef.current?.getTracks().forEach((t) => t.stop());
+    previewRef.current = null;
+    setPreviewStream(null);
   }, []);
 
   const openCameraPreview = useCallback(
     async (deviceId?: string) => {
       stopCameraPreview();
+      const epoch = previewEpoch.current;
       setPreviewError(null);
       setCameraModalOpen(true);
       if (!navigator.mediaDevices?.getUserMedia) {
@@ -389,9 +402,15 @@ export function VoiceView() {
           },
           audio: false,
         });
+        if (previewEpoch.current !== epoch) {
+          stream.getTracks().forEach((track) => track.stop());
+          return;
+        }
+        previewRef.current = stream;
         setPreviewStream(stream);
         void loadDevices();
       } catch {
+        if (previewEpoch.current !== epoch) return;
         setPreviewError('Could not access camera. Check device permissions.');
       }
     },
@@ -399,6 +418,13 @@ export function VoiceView() {
   );
 
   useEffect(() => () => stopCameraPreview(), [stopCameraPreview]);
+
+  useEffect(() => {
+    if (voice.status === 'connected') return;
+    stopCameraPreview();
+    setCameraModalOpen(false);
+    setScreenModalOpen(false);
+  }, [voice.status, stopCameraPreview]);
 
   const handleCameraToggle = () => {
     setStageError(null);
@@ -485,10 +511,11 @@ export function VoiceView() {
         kind: 'camera',
       });
     }
-    for (const [peerId, stream] of Object.entries(voice.remoteVideoStreams)) {
+    for (const [key, stream] of Object.entries(voice.remoteVideoStreams)) {
+      const peerId = key.slice(0, key.lastIndexOf(':'));
       const peer = voice.peers.find((p) => p.id === peerId);
       list.push({
-        id: `remote-${peerId}`,
+        id: `remote-${key}`,
         label: peer?.name || peerId,
         stream,
         isLocal: false,
@@ -587,6 +614,7 @@ export function VoiceView() {
       <button
         type="button"
         className={`voice-ctrl-btn ${voice.cameraOn ? 'is-active' : ''}`}
+        disabled={voice.status !== 'connected'}
         onClick={handleCameraToggle}
       >
         {voice.cameraOn ? <Video size={16} /> : <VideoOff size={16} />}
@@ -596,6 +624,8 @@ export function VoiceView() {
       <button
         type="button"
         className={`voice-ctrl-btn ${voice.screenOn ? 'is-active' : ''}`}
+        disabled={voice.status !== 'connected' || (!platformBridge.isElectron() && !navigator.mediaDevices?.getDisplayMedia)}
+        title={!platformBridge.isElectron() && !navigator.mediaDevices?.getDisplayMedia ? 'Screen sharing is unavailable on this device' : undefined}
         onClick={() => void handleScreenToggle()}
       >
         {voice.screenOn ? <MonitorOff size={16} /> : <Monitor size={16} />}
@@ -608,7 +638,7 @@ export function VoiceView() {
           {prefs.pttKey
             ? voice.pttActive
               ? `PTT live (${prefs.pttKey})`
-              : `Hold ${prefs.pttKey} to talk`
+              : voice.pttToggle ? `Press ${prefs.pttKey} to talk or stop` : `Hold ${prefs.pttKey} to talk`
             : 'Open mic'}
         </span>
       )}
@@ -631,6 +661,7 @@ export function VoiceView() {
 
   if (inCall && voice.room) {
     const selfLabel = account?.handle ? `@${account.handle}` : account?.display_name || 'You';
+    const quality = callQuality(remotePeers.map((p) => voice.peerStats[p.id]).filter(Boolean));
     const statusBadgeClass =
       voice.status === 'connected' ? 'badge-teal' : voice.status === 'error' ? 'badge-danger' : 'badge-warn';
     const statusLabel =
@@ -651,6 +682,11 @@ export function VoiceView() {
               {copiedCode ? <Check size={12} /> : <Copy size={12} />}
             </button>
             <span className={`badge ${statusBadgeClass}`}>{statusLabel}</span>
+            {quality && (
+              <span className={`badge ${quality === 'Good' ? 'badge-teal' : quality === 'Fair' ? 'badge-warn' : 'badge-danger'}`}>
+                {quality} audio link
+              </span>
+            )}
           </div>
 
           <div className="sv-row">
@@ -658,7 +694,7 @@ export function VoiceView() {
               type="button"
               className={`btn btn-sm ${showStats ? 'btn-primary' : ''}`}
               onClick={() => setShowStats((s) => !s)}
-              title="Toggle local WebRTC audio quality metrics"
+              title="Show call quality details"
             >
               <Activity size={13} />
               <span>Quality stats</span>
@@ -672,7 +708,7 @@ export function VoiceView() {
 
         {showStats && (
           <div className="voice-stats-drawer">
-            <span className="sv-muted">Local WebRTC stats:</span>
+            <span className="sv-muted">Call quality:</span>
             {remotePeers.length === 0 ? (
               <span className="sv-faint">Waiting for other peers to join.</span>
             ) : (
@@ -734,7 +770,7 @@ export function VoiceView() {
                   >
                     <StreamVideo
                       stream={feed.stream}
-                      muted={feed.isLocal}
+                      muted
                       style={feed.kind === 'camera' ? { transform: 'scaleX(-1)' } : undefined}
                     />
                     <div className="voice-video-tile-overlay">
@@ -1080,7 +1116,7 @@ export function VoiceView() {
             >
               <StreamVideo
                 stream={expandedFeed.stream}
-                muted={expandedFeed.isLocal}
+                muted
                 style={{
                   transform: `translate(${pan.x}px, ${pan.y}px) scale(${zoom})${expandedFeed.kind === 'camera' ? ' scaleX(-1)' : ''}`,
                 }}
@@ -1100,6 +1136,17 @@ export function VoiceView() {
     <div className="view-page">
       <div className="view-scroll">
         <div className="voice-dir">
+          {voice.status === 'connecting' && (
+            <div className="sv-banner" role="status">Connecting to voice…
+              <button type="button" className="btn btn-sm" onClick={voice.leaveRoom}>Cancel</button>
+            </div>
+          )}
+          {voice.error && (
+            <div className="sv-banner is-error" role="alert">
+              {voice.error}
+              <button type="button" className="btn btn-sm" onClick={voice.leaveRoom}>Dismiss</button>
+            </div>
+          )}
           {dirError && (
             <div className="sv-banner is-error">
               <span>{dirError}</span>
@@ -1383,6 +1430,21 @@ export function VoiceView() {
                   <option value="F8">F8</option>
                   <option value="F9">F9</option>
                 </select>
+              </div>
+
+              <SpeakerTest output={prefs.audioOutputId} />
+              <div className="voice-processing">
+                <label>
+                  <input type="checkbox" checked={prefs.echoCancellation ?? true}
+                    onChange={(e) => { stopMicTest(); updatePrefs({ echoCancellation: e.target.checked }); }} />
+                  Echo cancellation
+                </label>
+                <label>
+                  <input type="checkbox" checked={prefs.noiseSuppression ?? true}
+                    onChange={(e) => { stopMicTest(); updatePrefs({ noiseSuppression: e.target.checked }); }} />
+                  Noise suppression
+                </label>
+                <span className="sv-muted">Applies to the next mic check or call on supported devices.</span>
               </div>
 
               {/* Local 15-second Microphone Check (no signaling) */}

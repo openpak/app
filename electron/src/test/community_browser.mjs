@@ -1,0 +1,86 @@
+// Bundle a fixture client in memory. All external requests stay blocked in fixture mode.
+import assert from 'node:assert/strict';
+import { build } from 'esbuild';
+import { chromium } from 'playwright-core';
+
+const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH || '/usr/bin/chromium' });
+try {
+  if (process.env.COMMUNITY_STAGING_URL) {
+    const url = new URL(process.env.COMMUNITY_STAGING_URL);
+    assert.equal(url.protocol, 'https:');
+    const page = await browser.newPage();
+    await page.goto(url.href);
+    await page.getByLabel('Email or handle').waitFor();
+    await page.close();
+  }
+
+  const result = await build({
+    stdin: {
+      contents: `import { createRoot } from 'react-dom/client';
+        import App from './src/App';
+        import { DemoOpenPakClient } from './src/api/mock';
+        import './src/styles/mobile.css';
+        createRoot(document.getElementById('root')).render(<App clientOverride={new DemoOpenPakClient()} />);`,
+      resolveDir: process.cwd(), loader: 'tsx',
+    },
+    define: { 'import.meta.env': '{"DEV":true,"MODE":"test"}', 'process.env.NODE_ENV': '"production"' },
+    format: 'esm', jsx: 'automatic', write: false, bundle: true, minify: true,
+    outdir: 'fixture', loader: { '.svg': 'dataurl', '.png': 'dataurl', '.woff2': 'dataurl' },
+  });
+  const errors = [];
+  for (const [width, height] of [[1440, 900], [768, 1024], [390, 844], [844, 390]]) {
+    const page = await browser.newPage({ viewport: { width, height }, reducedMotion: 'reduce' });
+    page.setDefaultTimeout(7500);
+    page.on('pageerror', (err) => { console.error(err.message); errors.push(err.message); });
+    await page.route('**/*', (route) => {
+      const url = new URL(route.request().url());
+      if (url.origin !== 'https://fixture.invalid') return route.abort();
+      if (url.pathname === '/') return route.fulfill({ contentType: 'text/html',
+        body: '<!doctype html><meta charset="utf-8"><link rel="stylesheet" href="/app.css"><div id="root"></div><script type="module" src="/app.js"></script>' });
+      const file = result.outputFiles.find((item) => url.pathname === '/app.' + item.path.split('.').pop());
+      return file ? route.fulfill({ contentType: url.pathname.endsWith('.js') ? 'text/javascript' : 'text/css', body: Buffer.from(file.contents) }) : route.abort();
+    });
+    await page.goto('https://fixture.invalid/', { waitUntil: 'domcontentloaded' });
+    const status = page.locator('.connection-status');
+    await status.waitFor();
+    const header = page.locator('.app-header').first();
+    const original = await header.screenshot({ animations: 'disabled' });
+    await page.context().setOffline(true);
+    await page.locator('.connection-status.is-offline').waitFor();
+    await page.context().setOffline(false);
+    await page.locator('.connection-status.is-live').waitFor();
+    const restored = await header.screenshot({ animations: 'disabled' });
+    assert.ok(original.equals(restored), 'Header changed after reconnection at ' + width);
+    const bounds = await status.boundingBox();
+    assert.ok(bounds && bounds.x >= 0 && bounds.x + bounds.width <= width);
+    if (width === 1440) {
+      const nav = page.getByRole('complementary', { name: 'Primary navigation' });
+      await nav.getByText('Friends', { exact: true }).click();
+      await page.getByRole('button', { name: /View marta’s lobbies/ }).click();
+      await page.getByText(/in-game friends menu/).waitFor();
+      const session = await page.context().newCDPSession(page);
+      const measure = async () => {
+        await session.send('HeapProfiler.collectGarbage');
+        return session.send('Runtime.getHeapUsage');
+      };
+      const cycle = async () => {
+        await page.keyboard.press('Control+k');
+        await page.getByRole('dialog', { name: 'Quick Switcher' }).waitFor();
+        await page.keyboard.press('Escape');
+        await page.getByRole('dialog', { name: 'Quick Switcher' }).waitFor({ state: 'hidden' });
+      };
+      await cycle();
+      const start = await measure();
+      for (let i = 0; i < 15; i++) await cycle();
+      const end = await measure();
+      const delta = end.usedSize - start.usedSize;
+      console.log('Heap delta after 15 dialog cycles', delta);
+      assert.ok(delta < 8 * 1024 * 1024);
+    }
+    console.log('Layout and reconnect passed', width, height);
+    await page.close();
+  }
+  assert.deepEqual(errors, []);
+} finally {
+  await browser.close();
+}

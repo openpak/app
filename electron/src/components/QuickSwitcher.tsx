@@ -1,3 +1,4 @@
+import { useDialogFocus } from '../hooks/useDialogFocus';
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import {
   Activity,
@@ -48,6 +49,7 @@ export function QuickSwitcher() {
     isStaff,
     prefs,
   } = useApp();
+  const dialogRef = useDialogFocus(quickSwitcherOpen);
 
   const [query, setQuery] = useState('');
   const [activeIndex, setActiveIndex] = useState(0);
@@ -224,6 +226,8 @@ export function QuickSwitcher() {
     >
       <div
         className="modal-dialog"
+        ref={dialogRef}
+        aria-modal="true"
         role="dialog"
         aria-label="Quick Switcher"
         onKeyDown={onKeyDown}

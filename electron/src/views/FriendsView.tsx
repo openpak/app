@@ -1,3 +1,4 @@
+import { gameForFriend, normalizeGame } from '../utils/gameActivity';
 import { useMemo, useState, type FormEvent } from 'react';
 import {
   Ban,
@@ -20,7 +21,7 @@ import {
 } from 'lucide-react';
 import { useApp } from '../state/AppContext';
 import { useVoice } from '../state/VoiceContext';
-import { isPakkaAuthor, PAKKA_OFFICIAL_HANDLE, PakkaBadge, UserAvatar } from '../components/BrandIcons';
+import { GameArt, isPakkaAuthor, PAKKA_OFFICIAL_HANDLE, PakkaBadge, UserAvatar } from '../components/BrandIcons';
 import { IonSearchField, SectionTabs } from '../components/IonUI';
 import { useContextMenu, type ContextMenuItem } from '../components/ContextMenu';
 import { platformBridge } from '../platform/bridge';
@@ -112,6 +113,7 @@ export function FriendsView() {
     blocked,
     invitations,
     catalogue,
+    gameActivity,
     setRoute,
     setProfilePopover,
     refreshFriends,
@@ -417,6 +419,11 @@ export function FriendsView() {
                   const handle = isOfficial ? 'Pakka' : rawHandle;
                   const isBusy = busyIds.has(f.account_id);
                   const isLobby = f.game_activity === 'lobby';
+                  const game = gameForFriend(f, catalogue);
+                  const room = gameActivity.rooms.get(f.account_id);
+                  const matchingRoom = isLobby && room && normalizeGame(room.title) === normalizeGame(f.title_name || '') ? room : null;
+                  const since = f.since ? Date.parse(f.since) : NaN;
+                  const minutes = Math.floor((Date.now() - since) / 60000);
                   const deviceLabel = f.online ? friendDeviceLabel(f) : '';
                   const isConfirming = confirming?.id === f.account_id;
 
@@ -506,6 +513,8 @@ export function FriendsView() {
                             )}
                         </div>
 
+                        {gameActivity.recent.includes(f.account_id) &&
+                          <small>{matchingRoom?.together ? 'In your room' : 'Recently in your room'}</small>}
                         <div className="msg-friend-sub">
                           {f.online && f.title_name ? (
                             <>
@@ -515,7 +524,13 @@ export function FriendsView() {
                                 <Gamepad2 size={11} />
                                 {isLobby ? 'In lobby' : 'Connected'}
                               </span>
-                              <span className="msg-friend-game">{f.title_name}</span>
+                              {game?.art_url && <GameArt src={game.art_url} size={19} radius={4} />}
+                              {game ? (
+                                <button type="button" className="msg-friend-game" title="View game and plan a session"
+                                  onClick={() => setRoute({ kind: 'game', gameId: game.id })}>{f.title_name}</button>
+                              ) : <span className="msg-friend-game">{f.title_name}</span>}
+                              {minutes >= 1 && <span title="Online duration">{minutes} min online</span>}
+                              {matchingRoom && matchingRoom.seats > 0 && <span>{matchingRoom.seats} open</span>}
                               {deviceLabel && <span className="msg-friend-device">on {deviceLabel}</span>}
                             </>
                           ) : f.online && deviceLabel ? (
@@ -532,6 +547,13 @@ export function FriendsView() {
                       </div>
 
                       <div className="msg-friend-actions">
+                        {!isOfficial && !isConfirming && f.online && isLobby && f.title_name && (
+                          <button type="button" className="btn btn-sm"
+                            aria-label={`View ${handle}’s lobbies for ${f.title_name}`}
+                            onClick={() => setRoute({ kind: 'find-players', title: f.title_name, network: f.namespace })}>
+                            <Gamepad2 size={14} /> Lobbies
+                          </button>
+                        )}
                         {isOfficial ? (
                           <button
                             type="button"
