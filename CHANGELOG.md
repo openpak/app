@@ -11,9 +11,18 @@
 Generated from git history on 2026-09-15. `git log` stays the source
 of truth; this file is the readable summary.
 
-## Unreleased
+## v0.48.0 — 2026-12-20
 
-- **Full localized country list (`lib/countries.dart`, `lib/account_details_page.dart`, `electron/src/utils/countries.ts`, `electron/src/components/PreferencesModal.tsx`, `electron/src/components/AuthScreen.tsx`, `openpak/prds#645`):** expanded profile and registration country selectors to all 250 ISO 3166-1 alpha-2 countries and territories (plus Kosovo `XK`), including Chile and every LATAM country, localized and alphabetically sorted; upgraded the Flutter account details selector to a searchable country sheet and upgraded the desktop/web/mobile Preferences and Sign-up country inputs to a `<select>` dropdown.
+**OpenPak Community v0.48.0** ships across desktop, web, **Android**, and **iOS** with full 11-language UI translation, server-driven channels/platforms/mentions (including Russian `#русский` and `#помощь`), copy-message and full-thread copy across tickets and chat, Help forum deep links and inline guide links, and the full 250-country localized selector.
+
+- **All 11 Community UI languages (`electron/src/i18n/`, `openpak/prds#650`):** Expanded interface translations with full **Русский**, **日本語**, **한국어**, **Polski**, and **Nederlands** locales alongside expanded English, Deutsch, Español, Français, Italiano, and Português tables (plus System default auto-detection), wired across navigation, mobile bottom tabs & You screen, pickers, members, preferences, update banners, Help forum, Friends, Rewards, and Mentions.
+- **Copy messages & full ticket threads (`openpak/prds#652`):** Added inline Copy buttons (with checkmark feedback), full-thread Copy buttons, right-click copy menus (`Copy message`, `Copy full thread`, `Copy ticket #ID`), and selectable message text on both user Support Tickets and Staff Tickets, plus inline & right-click copy on Help forum / Suggestions topics & replies, inline copy on OpenVerse posts & replies, and unified `platformBridge.copyText` fallback in channels and DMs/groups.
+- **Server-driven channels, platforms & mentions (`openpak/prds#647`):** Loaded community channels, Help forum languages (including Russian `#помощь`), platform channels, rail pins, subscriber rosters, and `@channel`/`@platform` mentions dynamically from the server so newly added server channels, games, or platforms appear automatically without requiring an app release.
+- **Help forum deep links, inline guide links & Pakka badges (`openpak/prds#651`):** Added deep-linking directly to Help forum posts, clickable inline `openpak://guides` links, and Pakka badges in Help forum discussions.
+- **Full localized country list (`openpak/prds#645`):** Expanded profile and registration country selectors to all 250 ISO 3166-1 alpha-2 countries and territories (plus Kosovo `XK`), localized and alphabetically sorted, with a searchable sheet on Flutter and `<select>` dropdowns across desktop/web/mobile.
+- **All-platform packages:** Linux x64/ARM64 (`.AppImage`, `.deb`, `.tar.gz`), Windows x64/ARM64 (`.exe`, `.zip`), macOS Intel/Apple Silicon (`.dmg`, `.zip`), shared web bundle, signed Android APK (`versionCode` `14800`), and unsigned arm64 iOS `.ipa`.
+
+[App guide](https://docs.openpak.org/players/app/) · [Desktop updates](https://docs.openpak.org/players/friends/#desktop-release-updates)
 
 ## v0.47.0 — 2026-12-20
 
