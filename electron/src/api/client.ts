@@ -339,6 +339,19 @@ export class OpenPakClient {
     return this.request('POST', '/api/v1/me/2fa/disable', { body: { password, code }, signOutOn401: false });
   }
 
+  /**
+   * DELETE /api/v1/me — schedules account deletion (30-day restore grace period)
+   * and immediately invalidates all sessions.
+   */
+  async deleteAccount(password: string, code?: string): Promise<void> {
+    const body: { password: string; code?: string } = { password };
+    if (code && code.trim()) {
+      body.code = code.trim();
+    }
+    await this.request('DELETE', '/api/v1/me', { body, signOutOn401: false });
+    this.token = null;
+  }
+
   async getSessions(): Promise<{ sessions: WebSession[] }> {
     return this.request('GET', '/api/v1/me/sessions');
   }

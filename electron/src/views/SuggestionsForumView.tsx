@@ -13,6 +13,7 @@ import {
   Check,
   Clock,
   Copy,
+  Flag,
   Flame,
   HelpCircle,
   Lightbulb,
@@ -167,6 +168,7 @@ export function SuggestionsForumView({
     () => initialChannel || 'help',
   );
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
+  const [reportedIds, setReportedIds] = useState<Set<string>>(() => new Set());
   const contextMenu = useContextMenu();
 
   const copyForumText = useCallback((key: string, text: string) => {
@@ -194,6 +196,33 @@ export function SuggestionsForumView({
   const channelMetaRef = useRef(channelMeta);
   channelMetaRef.current = channelMeta;
   const isVerse = Boolean(channelMeta?.verse_url && channelMeta.history !== false);
+
+  const handleReportEntry = useCallback(
+    async (id: string, rawId?: number | string) => {
+      if (reportedIds.has(id)) return;
+      try {
+        if (isVerse) {
+          await client.verse({
+            channel: activeChannel,
+            action: 'report',
+            post: id,
+            reason: 11,
+            body: '',
+          });
+        } else {
+          await client.community({
+            action: 'report',
+            channel: activeChannel,
+            post: Number(rawId ?? id),
+          });
+        }
+        setReportedIds((prev) => new Set(prev).add(id));
+      } catch (err: any) {
+        setError(err?.message || 'Could not submit report.');
+      }
+    },
+    [activeChannel, client, isVerse, reportedIds],
+  );
 
   const { memberMap, memberByHandle } = useMemo(() => {
     const byId = new Map<string, { handle: string; avatar_url?: string }>();
@@ -684,6 +713,11 @@ export function SuggestionsForumView({
                 const fullText = activeTopic.body
                   ? `${activeTopic.title}\n\n${activeTopic.body}`
                   : activeTopic.title;
+                const canReportTopic =
+                  !activeTopic.official &&
+                  Boolean(activeTopic.authorId) &&
+                  activeTopic.authorId !== account?.account_id &&
+                  !reportedIds.has(activeTopic.id);
                 contextMenu.open(e, [
                   {
                     id: 'forum-copy-topic',
@@ -691,22 +725,60 @@ export function SuggestionsForumView({
                     icon: <Copy size={14} />,
                     onSelect: () => copyForumText(`topic:${activeTopic.id}`, fullText),
                   },
+                  ...(canReportTopic
+                    ? [
+                        {
+                          id: 'forum-report-topic',
+                          label: 'Report post',
+                          icon: <Flag size={14} />,
+                          danger: true,
+                          onSelect: () => void handleReportEntry(activeTopic.id, activeTopic.rawId),
+                        },
+                      ]
+                    : []),
                 ]);
               }}
             >
               <div className="gm-verse-post-head">
-                <UserAvatar
-                  label={activeTopic.author}
-                  url={activeTopic.avatarUrl}
-                  size={24}
-                  isPakka={activeTopic.official}
-                />
-                <strong style={{ fontSize: 13 }}>{activeTopic.author}</strong>
+                <button
+                  type="button"
+                  style={{ display: 'inline-flex', alignItems: 'center', gap: 6, background: 'none', border: 0, padding: 0, color: 'inherit', cursor: 'pointer' }}
+                  aria-label={`View profile for ${activeTopic.author}`}
+                  onClick={() => {
+                    if (!activeTopic.authorId) return;
+                    setProfilePopover({
+                      accountId: activeTopic.authorId,
+                      fallbackHandle: activeTopic.author,
+                      fallbackAvatarUrl: activeTopic.avatarUrl,
+                    });
+                  }}
+                >
+                  <UserAvatar
+                    label={activeTopic.author}
+                    url={activeTopic.avatarUrl}
+                    size={24}
+                    isPakka={activeTopic.official}
+                  />
+                  <strong style={{ fontSize: 13 }}>{activeTopic.author}</strong>
+                </button>
                 {activeTopic.official && <PakkaBadge />}
                 {activeTopic.created && (
                   <span className="gm-verse-time">{formatTime(activeTopic.created)}</span>
                 )}
                 <span style={{ flex: 1 }} />
+                {!activeTopic.official && activeTopic.authorId && activeTopic.authorId !== account?.account_id && (
+                  <button
+                    type="button"
+                    className="icon-btn"
+                    style={{ width: 26, height: 26 }}
+                    disabled={reportedIds.has(activeTopic.id)}
+                    title={reportedIds.has(activeTopic.id) ? 'Reported' : 'Report post'}
+                    aria-label={reportedIds.has(activeTopic.id) ? 'Reported' : 'Report post'}
+                    onClick={() => void handleReportEntry(activeTopic.id, activeTopic.rawId)}
+                  >
+                    <Flag size={13} />
+                  </button>
+                )}
                 <button
                   type="button"
                   className="icon-btn"
@@ -746,34 +818,90 @@ export function SuggestionsForumView({
                 {activeReplies.map((r) => {
                   const rKey = `reply:${r.id}`;
                   const isCopied = copiedKey === rKey;
+                  const isReported = reportedIds.has(r.id);
+                  const canReportReply = !r.official && Boolean(r.authorId) && r.authorId !== account?.account_id;
                   return (
                     <article
                       key={r.id}
                       className="gm-verse-post"
                       onContextMenu={(e) => {
-                        if (!r.body) return;
                         contextMenu.open(e, [
-                          {
-                            id: 'forum-copy-reply',
-                            label: 'Copy text',
-                            icon: <Copy size={14} />,
-                            onSelect: () => copyForumText(rKey, r.body),
-                          },
+                          ...(r.body
+                            ? [
+                                {
+                                  id: 'forum-copy-reply',
+                                  label: 'Copy text',
+                                  icon: <Copy size={14} />,
+                                  onSelect: () => copyForumText(rKey, r.body),
+                                },
+                              ]
+                            : []),
+                          ...(canReportReply && !isReported
+                            ? [
+                                {
+                                  id: 'forum-report-reply',
+                                  label: 'Report reply',
+                                  icon: <Flag size={14} />,
+                                  danger: true,
+                                  onSelect: () => void handleReportEntry(r.id),
+                                },
+                              ]
+                            : []),
                         ]);
                       }}
                     >
-                      <UserAvatar
-                        label={r.author}
-                        url={r.avatarUrl}
-                        size={28}
-                        isPakka={r.official}
-                      />
+                      <button
+                        type="button"
+                        style={{ background: 'none', border: 0, padding: 0, cursor: 'pointer', alignSelf: 'flex-start' }}
+                        aria-label={`View profile for ${r.author}`}
+                        onClick={() => {
+                          if (!r.authorId) return;
+                          setProfilePopover({
+                            accountId: r.authorId,
+                            fallbackHandle: r.author,
+                            fallbackAvatarUrl: r.avatarUrl,
+                          });
+                        }}
+                      >
+                        <UserAvatar
+                          label={r.author}
+                          url={r.avatarUrl}
+                          size={28}
+                          isPakka={r.official}
+                        />
+                      </button>
                       <div className="gm-verse-post-main">
                         <div className="gm-verse-post-head">
-                          <strong style={{ fontSize: 13 }}>{r.author}</strong>
+                          <button
+                            type="button"
+                            style={{ background: 'none', border: 0, padding: 0, color: 'inherit', cursor: 'pointer', fontWeight: 600, fontSize: 13 }}
+                            onClick={() => {
+                              if (!r.authorId) return;
+                              setProfilePopover({
+                                accountId: r.authorId,
+                                fallbackHandle: r.author,
+                                fallbackAvatarUrl: r.avatarUrl,
+                              });
+                            }}
+                          >
+                            {r.author}
+                          </button>
                           {r.official && <PakkaBadge />}
                           {r.created && <span className="gm-verse-time">{formatTime(r.created)}</span>}
                           <span style={{ flex: 1 }} />
+                          {canReportReply && (
+                            <button
+                              type="button"
+                              className="icon-btn"
+                              style={{ width: 26, height: 26 }}
+                              disabled={isReported}
+                              title={isReported ? 'Reported' : 'Report reply'}
+                              aria-label={isReported ? 'Reported' : 'Report reply'}
+                              onClick={() => void handleReportEntry(r.id)}
+                            >
+                              <Flag size={13} />
+                            </button>
+                          )}
                           {r.body && (
                             <button
                               type="button"

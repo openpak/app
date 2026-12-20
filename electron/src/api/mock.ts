@@ -1,4 +1,4 @@
-import { OpenPakClient, type LoginResult } from './client';
+import { OpenPakClient, OpenPakError, type LoginResult } from './client';
 import type {
   Account,
   AvatarChoice,
@@ -891,6 +891,16 @@ export class DemoOpenPakClient extends OpenPakClient {
   }
 
   override async logout() {
+    this.token = null;
+  }
+
+  override async deleteAccount(password: string, code?: string): Promise<void> {
+    if (!password) {
+      throw new OpenPakError(400, 'wrong_password', 'wrong password');
+    }
+    if (this.account.two_factor_enabled && (!code || !code.trim())) {
+      throw new OpenPakError(400, 'wrong_code', 'wrong code');
+    }
     this.token = null;
   }
 

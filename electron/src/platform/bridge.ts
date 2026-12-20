@@ -27,6 +27,7 @@ export type UpdateInstallMode =
   | 'auto-restart'
   | 'installer'
   | 'android-apk'
+  | 'play-store'
   | 'ios-manual'
   | 'web-reload'
   | 'external';
@@ -56,7 +57,13 @@ interface AppUpdaterNativePlugin {
   ): Promise<{ remove: () => Promise<void> }>;
 }
 
+interface AppDistributionNativePlugin {
+  getDistribution(): Promise<{ distribution: 'direct' | 'play'; isPlayBuild?: boolean }>;
+}
+
 const AndroidAppUpdater = registerPlugin<AppUpdaterNativePlugin>('AppUpdater');
+const AndroidAppDistribution = registerPlugin<AppDistributionNativePlugin>('AppDistribution');
+const PLAY_STORE_URL = 'https://play.google.com/store/apps/details?id=org.openpak.openpak';
 
 export interface TraySyncPayload {
   unreadCount: number;
@@ -144,11 +151,56 @@ let pendingAndroidAsset: { url: string; sha256: string; fileName: string; versio
 let stagedAndroidApk: { filePath: string; sha256: string; version: string } | null = null;
 let nonDesktopCheckInFlight: Promise<UpdateState> | null = null;
 let androidDownloadInFlight: Promise<UpdateState> | null = null;
+let cachedAndroidDistribution: 'direct' | 'play' | null = null;
 const updateStateListeners = new Set<(state: UpdateState) => void>();
+
+function isEnvPlayBuild(): boolean {
+  try {
+    return String((import.meta as unknown as { env?: Record<string, string> }).env?.VITE_ANDROID_DISTRIBUTION || '').toLowerCase() === 'play';
+  } catch {
+    return false;
+  }
+}
+
+async function resolveAndroidDistribution(): Promise<'direct' | 'play'> {
+  if (isEnvPlayBuild()) {
+    cachedAndroidDistribution = 'play';
+    return 'play';
+  }
+  if (cachedAndroidDistribution) return cachedAndroidDistribution;
+  if (!isMobileApp() || Capacitor.getPlatform() !== 'android') {
+    return 'direct';
+  }
+  try {
+    const info = await AndroidAppDistribution.getDistribution();
+    if (info?.distribution === 'play' || info?.isPlayBuild === true) {
+      cachedAndroidDistribution = 'play';
+      return 'play';
+    }
+  } catch {
+    // Plugin unavailable (e.g. non-Android or legacy build)
+  }
+  cachedAndroidDistribution = 'direct';
+  return 'direct';
+}
+
+function playStoreUpdateState(): UpdateState {
+  return {
+    managed: false,
+    currentVersion: APP_VERSION,
+    status: 'up-to-date',
+    autoDownload: false,
+    installMode: 'play-store',
+    releaseUrl: PLAY_STORE_URL,
+  };
+}
 
 function detectInitialUpdateState(): UpdateState {
   if (isMobileApp()) {
     const isAndroid = Capacitor.getPlatform() === 'android';
+    if (isAndroid && isEnvPlayBuild()) {
+      return playStoreUpdateState();
+    }
     return {
       managed: isAndroid,
       currentVersion: APP_VERSION,
@@ -482,6 +534,14 @@ export const platformBridge = {
 
   async getUpdateState(): Promise<UpdateState> {
     if (isElectronApp()) return window.openpakDesktop!.getUpdateState();
+    if (isMobileApp() && Capacitor.getPlatform() === 'android') {
+      const dist = await resolveAndroidDistribution();
+      if (dist === 'play') {
+        const st = playStoreUpdateState();
+        emitUpdateState(st);
+        return st;
+      }
+    }
     return { ...nonDesktopUpdateState };
   },
 
@@ -508,7 +568,17 @@ export const platformBridge = {
 
     const isAndroid = isMobileApp() && Capacitor.getPlatform() === 'android';
     if (isAndroid) {
+      if (isEnvPlayBuild()) {
+        emitUpdateState(playStoreUpdateState());
+        return;
+      }
+      void resolveAndroidDistribution().then((dist) => {
+        if (dist === 'play') {
+          emitUpdateState(playStoreUpdateState());
+        }
+      }).catch(() => {});
       void this.getPrefs<boolean>(PREF_AUTO_DOWNLOAD_KEY).then((saved) => {
+        if (cachedAndroidDistribution === 'play') return;
         if (typeof saved === 'boolean') {
           emitUpdateState({ ...nonDesktopUpdateState, autoDownload: saved });
         }
@@ -516,6 +586,7 @@ export const platformBridge = {
     }
 
     const runIfDue = (force = false) => {
+      if (cachedAndroidDistribution === 'play') return;
       const now = Date.now();
       if (!force && now - lastCheckStartedAt < RESUME_CHECK_COOLDOWN_MS) return;
       void this.checkForUpdates();
@@ -551,6 +622,12 @@ export const platformBridge = {
     const isMobile = isMobileApp();
     const isAndroid = isMobile && Capacitor.getPlatform() === 'android';
     const isIos = isMobile && Capacitor.getPlatform() === 'ios';
+
+    if (isAndroid && (await resolveAndroidDistribution()) === 'play') {
+      const st = playStoreUpdateState();
+      emitUpdateState(st);
+      return st;
+    }
 
     emitUpdateState({
       ...nonDesktopUpdateState,
@@ -765,6 +842,11 @@ export const platformBridge = {
       return window.openpakDesktop!.checkForUpdates();
     }
     if (isMobileApp() && Capacitor.getPlatform() === 'android') {
+      if ((await resolveAndroidDistribution()) === 'play') {
+        const st = playStoreUpdateState();
+        emitUpdateState(st);
+        return st;
+      }
       if (!pendingAndroidAsset) {
         await this.checkForUpdates();
       }
@@ -832,18 +914,24 @@ export const platformBridge = {
       await window.openpakDesktop!.installStagedUpdate();
       return;
     }
-    if (isMobileApp() && Capacitor.getPlatform() === 'android' && stagedAndroidApk) {
-      const res = await AndroidAppUpdater.installApk({
-        filePath: stagedAndroidApk.filePath,
-        sha256: stagedAndroidApk.sha256,
-      });
-      if (res?.permissionRequired) {
-        emitUpdateState({
-          ...nonDesktopUpdateState,
-          error: 'Allow "Install unknown apps" for OpenPak in Android settings, then tap Install update again.',
-        });
+    if (isMobileApp() && Capacitor.getPlatform() === 'android') {
+      if ((await resolveAndroidDistribution()) === 'play') {
+        await this.openExternal(PLAY_STORE_URL);
+        return;
       }
-      return;
+      if (stagedAndroidApk) {
+        const res = await AndroidAppUpdater.installApk({
+          filePath: stagedAndroidApk.filePath,
+          sha256: stagedAndroidApk.sha256,
+        });
+        if (res?.permissionRequired) {
+          emitUpdateState({
+            ...nonDesktopUpdateState,
+            error: 'Allow "Install unknown apps" for OpenPak in Android settings, then tap Install update again.',
+          });
+        }
+        return;
+      }
     }
     if (!isMobileApp() && nonDesktopUpdateState.installMode === 'web-reload') {
       try {

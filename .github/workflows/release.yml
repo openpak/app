@@ -59,7 +59,7 @@ jobs:
         with:
           packages: platform-tools
       - name: Android SDK packages
-        run: sdkmanager "platform-tools" "platforms;android-35" "build-tools;35.0.0"
+        run: sdkmanager "platform-tools" "platforms;android-36" "build-tools;36.0.0"
 
       - run: npm ci
       - run: npm run check
@@ -76,7 +76,8 @@ jobs:
           fi
 
       # A real release refuses to fall back to the debug key; only a dry run (which
-      # publishes nothing) builds debug-signed.
+      # publishes nothing) builds debug-signed. An optional separate Play upload key
+      # (ANDROID_PLAY_KEYSTORE_*) signs the play flavor; otherwise key.properties is used.
       - name: Set up release signing
         if: env.DRY_RUN != 'true'
         env:
@@ -84,6 +85,10 @@ jobs:
           STORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
           KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
           KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+          PLAY_KEYSTORE_B64: ${{ secrets.ANDROID_PLAY_KEYSTORE_BASE64 }}
+          PLAY_STORE_PASSWORD: ${{ secrets.ANDROID_PLAY_KEYSTORE_PASSWORD }}
+          PLAY_KEY_ALIAS: ${{ secrets.ANDROID_PLAY_KEY_ALIAS }}
+          PLAY_KEY_PASSWORD: ${{ secrets.ANDROID_PLAY_KEY_PASSWORD }}
         run: |
           if [ -z "$KEYSTORE_B64" ]; then
             echo "::error::ANDROID_KEYSTORE_BASE64 is not set — release would be debug-signed and would not update over installed builds."
@@ -96,38 +101,87 @@ jobs:
           keyAlias=$KEY_ALIAS
           keyPassword=$KEY_PASSWORD
           EOF
+          if [ -n "$PLAY_KEYSTORE_B64" ]; then
+            echo "$PLAY_KEYSTORE_B64" | base64 -d > android/app/openpak-play-upload.jks
+            cat > android/play-key.properties <<EOF
+          storeFile=openpak-play-upload.jks
+          storePassword=$PLAY_STORE_PASSWORD
+          keyAlias=$PLAY_KEY_ALIAS
+          keyPassword=$PLAY_KEY_PASSWORD
+          EOF
+          fi
 
-      - name: Build Capacitor Android APK
+      - name: Build Capacitor Android direct APK and Play AAB
         run: |
-          npm run mobile:android
-          cd android
-          ./gradlew assembleRelease
+          npm run mobile:android:direct
+          (cd android && ./gradlew assembleDirectRelease)
+          npm run mobile:android:play
+          (cd android && ./gradlew bundlePlayRelease)
 
-      # The keystore must not outlive the job.
+      # Keystores must not outlive the job.
       - name: Remove signing material
         if: always()
-        run: rm -f android/app/openpak-release.jks android/key.properties
+        run: rm -f android/app/openpak-release.jks android/key.properties android/app/openpak-play-upload.jks android/play-key.properties
 
-      - name: Verify signed APK and prepare release filenames
+      - name: Verify signed direct APK, Play AAB, and merged manifests
         run: |
           VER="$(node -p "require('./package.json').version")"
-          APK="android/app/build/outputs/apk/release/app-release.apk"
+          APK="android/app/build/outputs/apk/direct/release/app-direct-release.apk"
+          AAB="android/app/build/outputs/bundle/playRelease/app-play-release.aab"
           test -s "$APK"
-          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify "$APK"
-          BADGING="$("$ANDROID_HOME/build-tools/35.0.0/aapt2" dump badging "$APK" | head -n 1)"
-          echo "$BADGING"
+          test -s "$AAB"
+
+          # 1. Verify direct APK signature, package ID, and targetSdk 36
+          "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify "$APK"
+          BADGING="$("$ANDROID_HOME/build-tools/36.0.0/aapt2" dump badging "$APK")"
+          echo "$BADGING" | head -n 5
           echo "$BADGING" | grep -q "name='org.openpak.openpak'"
-          mkdir -p release-android
+          echo "$BADGING" | grep -q "targetSdkVersion:'36'"
+          echo "$BADGING" | grep -q "android.permission.REQUEST_INSTALL_PACKAGES"
+
+          # 2. Verify Play merged manifest: package ID, targetSdk 36, NO REQUEST_INSTALL_PACKAGES
+          PLAY_MANIFEST="$(find android/app/build/intermediates/merged_manifest/playRelease -name AndroidManifest.xml | head -n 1)"
+          test -s "$PLAY_MANIFEST"
+          grep -q 'package="org.openpak.openpak"' "$PLAY_MANIFEST"
+          grep -q 'android:targetSdkVersion="36"' "$PLAY_MANIFEST"
+          if grep -q 'android.permission.REQUEST_INSTALL_PACKAGES' "$PLAY_MANIFEST"; then
+            echo "::error::Play merged manifest unexpectedly includes REQUEST_INSTALL_PACKAGES"
+            exit 1
+          fi
+          if grep -q 'android.permission.USE_BIOMETRIC' "$PLAY_MANIFEST"; then
+            echo "::error::Play merged manifest unexpectedly includes unused USE_BIOMETRIC"
+            exit 1
+          fi
+          # Verify Play AAB signature and confirm a release/upload cert is used on real releases
+          jarsigner -verify "$AAB" | grep -q "jar verified."
+          if [ "$DRY_RUN" != "true" ]; then
+            CERT_INFO="$(jarsigner -verify -verbose -certs "$AAB" | grep -E "CN=|X\.509" | head -n 5)"
+            echo "$CERT_INFO"
+            if echo "$CERT_INFO" | grep -qi "Android Debug"; then
+              echo "::error::Play AAB is debug-signed on a non-dry-run release"
+              exit 1
+            fi
+          fi
+
+          mkdir -p release-android release-play
           cp "$APK" "release-android/openpak-community-${VER}-android.apk"
-          # Preserve ABI release names so existing Flutter Android installs upgrade in place.
+          # Preserve ABI release names so existing sideloaded installs upgrade in place.
           for arch in arm64-v8a armeabi-v7a x86_64; do
             cp "$APK" "release-android/app-${arch}-release.apk"
           done
+          cp "$AAB" "release-play/openpak-community-${VER}-android-play.aab"
+          (cd release-play && sha256sum "openpak-community-${VER}-android-play.aab" > "openpak-community-${VER}-android-play.aab.sha256")
 
       - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
         with:
           name: release-apks
           path: electron/release-android/*.apk
+          if-no-files-found: error
+
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        with:
+          name: release-play-aab
+          path: electron/release-play/*
           if-no-files-found: error
 
   publish:

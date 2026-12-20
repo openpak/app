@@ -226,6 +226,13 @@ export function PreferencesModal() {
   const [disablePw, setDisablePw] = useState('');
   const [disableCode, setDisableCode] = useState('');
 
+  // Account deletion state
+  const [deleteOpen, setDeleteOpen] = useState(false);
+  const [deletePw, setDeletePw] = useState('');
+  const [deleteCode, setDeleteCode] = useState('');
+  const [deletingAccount, setDeletingAccount] = useState(false);
+  const [deleteError, setDeleteError] = useState<string | null>(null);
+
   // Parental Controls state
   const [parentalUnlocked, setParentalUnlocked] = useState(false);
   const [parentalPassword, setParentalPassword] = useState('');
@@ -1146,7 +1153,167 @@ export function PreferencesModal() {
                   </div>
                 )}
 
-                <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
+                {/* Delete account (in-app deletion + 30-day restore grace period) */}
+                <div
+                  className="surface-card"
+                  style={{
+                    display: 'flex',
+                    flexDirection: 'column',
+                    gap: 10,
+                    borderColor: 'rgb(248 113 113 / 28%)',
+                  }}
+                >
+                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10 }}>
+                    <div>
+                      <div style={{ fontWeight: 600, fontSize: 13, color: 'var(--danger)' }}>
+                        {t('account.deleteTitle')}
+                      </div>
+                      <div style={{ fontSize: 12, color: 'var(--text-muted)', marginTop: 2, lineHeight: 1.45 }}>
+                        {t('account.deleteSummary')}
+                      </div>
+                    </div>
+                  </div>
+
+                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, flexWrap: 'wrap' }}>
+                    <button
+                      type="button"
+                      className="btn btn-ghost btn-sm"
+                      onClick={() => void platformBridge.openExternal('https://openpak.org/privacy#delete')}
+                    >
+                      {t('account.deletePolicyLink')}
+                    </button>
+                    {!deleteOpen && (
+                      <button
+                        type="button"
+                        className="btn btn-danger btn-sm"
+                        onClick={() => {
+                          setDeleteOpen(true);
+                          setDeleteError(null);
+                          setDeletePw('');
+                          setDeleteCode('');
+                        }}
+                      >
+                        {t('account.deleteTrigger')}
+                      </button>
+                    )}
+                  </div>
+
+                  {deleteOpen && (
+                    <form
+                      style={{ display: 'flex', flexDirection: 'column', gap: 8, paddingTop: 6, borderTop: '1px solid var(--border-subtle)' }}
+                      onSubmit={async (e) => {
+                        e.preventDefault();
+                        if (deletingAccount) return;
+                        const needs2fa = Boolean(activeAccount?.two_factor_enabled);
+                        if (!deletePw) {
+                          setDeleteError(t('account.deleteNeedPassword'));
+                          return;
+                        }
+                        if (needs2fa && !deleteCode.trim()) {
+                          setDeleteError(t('account.deleteNeedCode'));
+                          return;
+                        }
+                        setDeletingAccount(true);
+                        setDeleteError(null);
+                        try {
+                          await client.deleteAccount(deletePw, needs2fa ? deleteCode.trim() : undefined);
+                          setDeleteOpen(false);
+                          setDeletePw('');
+                          setDeleteCode('');
+                          setPreferencesOpen(false);
+                          await signOut();
+                        } catch (err: any) {
+                          const code = String(err?.code || err?.message || '').toLowerCase();
+                          if (code === 'wrong_password' || code === 'wrong password') {
+                            setDeleteError(t('account.deleteWrongPassword'));
+                          } else if (code === 'wrong_code' || code === 'wrong code') {
+                            setDeleteError(t('account.deleteWrongCode'));
+                          } else if (err?.status === 429) {
+                            setDeleteError(t('account.deleteLocked'));
+                          } else {
+                            setDeleteError(err?.message || 'Could not delete account.');
+                          }
+                        } finally {
+                          setDeletingAccount(false);
+                        }
+                      }}
+                    >
+                      <input
+                        type="password"
+                        className="input"
+                        autoComplete="current-password"
+                        value={deletePw}
+                        onChange={(e) => setDeletePw(e.target.value)}
+                        placeholder={t('account.deletePasswordPlaceholder')}
+                        aria-label={t('account.deletePasswordPlaceholder')}
+                        disabled={deletingAccount}
+                      />
+                      {activeAccount?.two_factor_enabled && (
+                        <>
+                          <input
+                            type="text"
+                            className="input"
+                            inputMode="numeric"
+                            autoComplete="one-time-code"
+                            value={deleteCode}
+                            onChange={(e) => setDeleteCode(e.target.value)}
+                            placeholder={t('account.deleteCodePlaceholder')}
+                            aria-label={t('account.deleteCodePlaceholder')}
+                            disabled={deletingAccount}
+                          />
+                          <div style={{ fontSize: 11.5, color: 'var(--text-muted)' }}>
+                            {t('account.deleteCodeHelp')}
+                          </div>
+                        </>
+                      )}
+                      {deleteError && (
+                        <div role="alert" style={{ fontSize: 12, color: 'var(--danger)' }}>
+                          {deleteError}
+                        </div>
+                      )}
+                      <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8 }}>
+                        <button
+                          type="button"
+                          className="btn btn-sm"
+                          disabled={deletingAccount}
+                          onClick={() => {
+                            setDeleteOpen(false);
+                            setDeleteError(null);
+                            setDeletePw('');
+                            setDeleteCode('');
+                          }}
+                        >
+                          {t('common.cancel')}
+                        </button>
+                        <button
+                          type="submit"
+                          className="btn btn-danger btn-sm"
+                          disabled={deletingAccount}
+                        >
+                          {deletingAccount ? t('account.deleteDeleting') : t('account.deleteConfirmBtn')}
+                        </button>
+                      </div>
+                    </form>
+                  )}
+                </div>
+
+                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10, flexWrap: 'wrap' }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 12, fontSize: 12 }}>
+                    <button
+                      type="button"
+                      className="btn btn-ghost btn-sm"
+                      onClick={() => void platformBridge.openExternal('https://openpak.org/privacy')}
+                    >
+                      {t('legal.privacy')}
+                    </button>
+                    <button
+                      type="button"
+                      className="btn btn-ghost btn-sm"
+                      onClick={() => void platformBridge.openExternal('https://openpak.org/terms')}
+                    >
+                      {t('legal.terms')}
+                    </button>
+                  </div>
                   <button type="button" className="btn btn-danger btn-sm" onClick={() => void signOut()}>
                     <LogOut size={13} />
                     Sign out
@@ -2156,6 +2323,30 @@ export function PreferencesModal() {
             {/* 7. App Updates */}
             {tab === 'updates' && (
               <div className="surface-card" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+                {updateState?.installMode === 'play-store' ? (
+                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10, flexWrap: 'wrap' }}>
+                    <div>
+                      <div style={{ fontWeight: 600, fontSize: 13.5 }}>
+                        Version {updateState.currentVersion || platformBridge.version()}
+                      </div>
+                      <div style={{ fontSize: 12, color: 'var(--text-muted)', marginTop: 2 }}>
+                        {t('prefs.playManaged')}
+                      </div>
+                    </div>
+                    <button
+                      type="button"
+                      className="btn btn-primary btn-sm"
+                      onClick={() =>
+                        void platformBridge.openExternal(
+                          updateState.releaseUrl || 'https://play.google.com/store/apps/details?id=org.openpak.openpak',
+                        )
+                      }
+                    >
+                      {t('prefs.openPlayStore')}
+                    </button>
+                  </div>
+                ) : (
+                  <>
                 <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
                   <div>
                     <div style={{ fontWeight: 600, fontSize: 13.5 }}>
@@ -2313,6 +2504,34 @@ export function PreferencesModal() {
                     </button>
                   </div>
                 )}
+                  </>
+                )}
+
+                <div
+                  style={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: 12,
+                    paddingTop: 10,
+                    borderTop: '1px solid var(--border-subtle)',
+                    fontSize: 12,
+                  }}
+                >
+                  <button
+                    type="button"
+                    className="btn btn-ghost btn-sm"
+                    onClick={() => void platformBridge.openExternal('https://openpak.org/privacy')}
+                  >
+                    {t('legal.privacy')}
+                  </button>
+                  <button
+                    type="button"
+                    className="btn btn-ghost btn-sm"
+                    onClick={() => void platformBridge.openExternal('https://openpak.org/terms')}
+                  >
+                    {t('legal.terms')}
+                  </button>
+                </div>
               </div>
             )}
           </div>

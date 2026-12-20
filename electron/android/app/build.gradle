@@ -14,9 +14,21 @@ if (hasReleaseKey) {
     keystoreProperties.load(new FileInputStream(keystorePropertiesFile))
 }
 
+// Optional separate upload keystore for Google Play App Signing.
+// Falls back to key.properties when play-key.properties is not present.
+def playKeystorePropertiesFile = rootProject.file('play-key.properties')
+def playKeystoreProperties = new Properties()
+def hasPlayUploadKey = playKeystorePropertiesFile.exists()
+if (hasPlayUploadKey) {
+    playKeystoreProperties.load(new FileInputStream(playKeystorePropertiesFile))
+}
+
 android {
     namespace "org.openpak.openpak"
     compileSdk rootProject.ext.compileSdkVersion
+    buildFeatures {
+        buildConfig true
+    }
     defaultConfig {
         applicationId "org.openpak.openpak"
         minSdkVersion rootProject.ext.minSdkVersion
@@ -37,10 +49,45 @@ android {
                 storePassword keystoreProperties['storePassword']
             }
         }
+        playRelease {
+            if (hasPlayUploadKey) {
+                keyAlias playKeystoreProperties['keyAlias']
+                keyPassword playKeystoreProperties['keyPassword']
+                storeFile file(playKeystoreProperties['storeFile'])
+                storePassword playKeystoreProperties['storePassword']
+            } else if (hasReleaseKey) {
+                keyAlias keystoreProperties['keyAlias']
+                keyPassword keystoreProperties['keyPassword']
+                storeFile file(keystoreProperties['storeFile'])
+                storePassword keystoreProperties['storePassword']
+            }
+        }
+    }
+    flavorDimensions "distribution"
+    productFlavors {
+        direct {
+            dimension "distribution"
+            buildConfigField "boolean", "IS_PLAY_BUILD", "false"
+            if (hasReleaseKey) {
+                signingConfig signingConfigs.release
+            }
+        }
+        play {
+            dimension "distribution"
+            buildConfigField "boolean", "IS_PLAY_BUILD", "true"
+            if (hasPlayUploadKey || hasReleaseKey) {
+                signingConfig signingConfigs.playRelease
+            }
+        }
     }
     buildTypes {
+        debug {
+            signingConfig signingConfigs.debug
+        }
         release {
-            signingConfig hasReleaseKey ? signingConfigs.release : signingConfigs.debug
+            if (!hasReleaseKey && !hasPlayUploadKey) {
+                signingConfig signingConfigs.debug
+            }
             minifyEnabled false
             proguardFiles getDefaultProguardFile('proguard-android.txt'), 'proguard-rules.pro'
         }

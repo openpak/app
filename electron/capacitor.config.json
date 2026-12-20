@@ -10,7 +10,8 @@
   "android": {
     "backgroundColor": "#0a0a0b",
     "allowMixedContent": false,
-    "webContentsDebuggingEnabled": false
+    "webContentsDebuggingEnabled": false,
+    "adjustMarginsForEdgeToEdge": "auto"
   },
   "ios": {
     "backgroundColor": "#0a0a0b",

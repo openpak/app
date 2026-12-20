@@ -217,6 +217,27 @@ export const en = {
   'common.copy': 'Copy',
   'common.refresh': 'Refresh',
   'common.search': 'Search',
+
+  // Account deletion & legal
+  'account.deleteTitle': 'Delete account',
+  'account.deleteSummary':
+    'Deleting your account signs out all devices and schedules your profile, friends, linked consoles, cloud saves, messages, and rewards for erasure. You have 30 days to sign back in and restore your account before it is permanently erased.',
+  'account.deleteTrigger': 'Delete account…',
+  'account.deletePasswordPlaceholder': 'Current password',
+  'account.deleteCodePlaceholder': '2FA or recovery code',
+  'account.deleteCodeHelp': 'Enter your 6-digit authenticator code or a recovery code.',
+  'account.deleteConfirmBtn': 'Confirm account deletion',
+  'account.deleteDeleting': 'Deleting…',
+  'account.deleteNeedPassword': 'Enter your current password to confirm.',
+  'account.deleteNeedCode': 'Enter your 2FA or recovery code to confirm.',
+  'account.deleteWrongPassword': 'Incorrect password. Please try again.',
+  'account.deleteWrongCode': 'Invalid 2FA or recovery code.',
+  'account.deleteLocked': 'Too many failed attempts. Please wait and try again.',
+  'account.deletePolicyLink': 'Account deletion policy',
+  'legal.privacy': 'Privacy Policy',
+  'legal.terms': 'Terms of Use',
+  'prefs.playManaged': 'Updates are delivered automatically through Google Play.',
+  'prefs.openPlayStore': 'Open in Google Play',
 } as const;
 
 export type TranslationKey = keyof typeof en;

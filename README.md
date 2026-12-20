@@ -83,11 +83,15 @@ Unsigned arm64 iOS `.ipa` builds (`openpak-community-<version>-ios-unsigned.ipa`
 ## Build
 
 ```sh
-flutter pub get
-flutter run                     # against https://openpak.org
+cd electron
+npm ci
+npm run check
+npm test
+npm run android:direct   # Direct GitHub Releases APK (API 36)
+npm run android:play     # Google Play Store App Bundle (.aab, API 36)
 ```
 
-See [deploy](docs/deploy.md).
+See [deploy](docs/deploy.md) and the [Google Play Store guide](docs/play-store.md).
 
 ## Docs
 

@@ -41,20 +41,27 @@ jobs:
       - uses: android-actions/setup-android@9fc6c4e9069bf8d3d10b2204b1fb8f6ef7065407
         with:
           packages: platform-tools
-      - run: sdkmanager "platform-tools" "platforms;android-35" "build-tools;35.0.0"
+      - run: sdkmanager "platform-tools" "platforms;android-36" "build-tools;36.0.0"
       - run: npm ci
       - run: npm run check
       - run: npm test
-      - name: Build Capacitor Android test APK
+      - name: Build and verify Capacitor Android direct APK and Play AAB
         run: |
-          npm run mobile:android
-          cd android
-          ./gradlew assembleRelease
-          test -s app/build/outputs/apk/release/app-release.apk
+          npm run mobile:android:direct
+          (cd android && ./gradlew assembleDirectRelease)
+          test -s android/app/build/outputs/apk/direct/release/app-direct-release.apk
+          npm run mobile:android:play
+          (cd android && ./gradlew bundlePlayRelease)
+          test -s android/app/build/outputs/bundle/playRelease/app-play-release.aab
+          PLAY_MANIFEST="$(find android/app/build/intermediates/merged_manifest/playRelease -name AndroidManifest.xml | head -n 1)"
+          test -s "$PLAY_MANIFEST"
+          grep -q 'package="org.openpak.openpak"' "$PLAY_MANIFEST"
+          grep -q 'android:targetSdkVersion="36"' "$PLAY_MANIFEST"
+          ! grep -q 'android.permission.REQUEST_INSTALL_PACKAGES' "$PLAY_MANIFEST"
       - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
         with:
           name: OpenPak-android-test-apk
-          path: electron/android/app/build/outputs/apk/release/app-release.apk
+          path: electron/android/app/build/outputs/apk/direct/release/app-direct-release.apk
           if-no-files-found: error
   ios:
     if: ${{ !inputs.desktop_only }}

@@ -26,7 +26,7 @@ function isAtLeast16(birthdayIso: string): boolean {
 }
 
 export function AuthScreen() {
-  const { client, signIn, completeTwoFactor, restoreAndSignIn } = useApp();
+  const { client, signIn, completeTwoFactor, restoreAndSignIn, t } = useApp();
 
   const [view, setView] = useState<AuthView>('login');
   const [busy, setBusy] = useState(false);
@@ -541,6 +541,35 @@ export function AuthScreen() {
               </div>
             </form>
           )}
+
+          <div
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              gap: 14,
+              paddingTop: 10,
+              borderTop: '1px solid var(--border-subtle)',
+              fontSize: 12,
+              color: 'var(--text-muted)',
+            }}
+          >
+            <button
+              type="button"
+              onClick={() => void platformBridge.openExternal('https://openpak.org/privacy')}
+              style={{ color: 'var(--text-muted)', textDecoration: 'underline', cursor: 'pointer' }}
+            >
+              {t('legal.privacy')}
+            </button>
+            <span aria-hidden="true">·</span>
+            <button
+              type="button"
+              onClick={() => void platformBridge.openExternal('https://openpak.org/terms')}
+              style={{ color: 'var(--text-muted)', textDecoration: 'underline', cursor: 'pointer' }}
+            >
+              {t('legal.terms')}
+            </button>
+          </div>
         </div>
       </div>
     </div>

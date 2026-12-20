@@ -25,6 +25,7 @@ import {
   Edit3,
   Eye,
   FileText,
+  Flag,
   GitBranch,
   Image as ImageIcon,
   LogOut,
@@ -498,6 +499,29 @@ export function DirectMessagesView({ initialPeer, initialGroupId }: DirectMessag
   const [pickerForMsgId, setPickerForMsgId] = useState<number | null>(null);
   const [composerEmojiOpen, setComposerEmojiOpen] = useState(false);
   const [copiedId, setCopiedId] = useState<number | null>(null);
+  const [reportedMsgIds, setReportedMsgIds] = useState<Set<number>>(() => new Set());
+  const [reportingMsgId, setReportingMsgId] = useState<number | null>(null);
+
+  const handleReportDmMessage = useCallback(
+    async (msg: { id: number; authorLabel: string; authorId?: string; body: string }) => {
+      if (reportedMsgIds.has(msg.id) || reportingMsgId === msg.id) return;
+      setReportingMsgId(msg.id);
+      try {
+        const excerpt = (msg.body || '(attachment)').slice(0, 800);
+        await client.createPlayerTicket({
+          subject: `Report message from @${msg.authorLabel.replace(/^@+/, '')}`,
+          category: 'other',
+          message: `Reported direct/group message #${msg.id} from @${msg.authorLabel.replace(/^@+/, '')}${msg.authorId ? ` (${msg.authorId})` : ''}:\n\n${excerpt}`,
+        });
+        setReportedMsgIds((prev) => new Set(prev).add(msg.id));
+      } catch (err: any) {
+        setSendError(err?.message || 'Could not report message.');
+      } finally {
+        setReportingMsgId(null);
+      }
+    },
+    [client, reportedMsgIds, reportingMsgId],
+  );
 
   // Composer state
   const [draft, setDraft] = useState('');
@@ -1900,6 +1924,20 @@ export function DirectMessagesView({ initialPeer, initialGroupId }: DirectMessag
                     items.push(
                       { kind: 'separator' },
                       {
+                        id: 'dm-report',
+                        label: reportedMsgIds.has(m.id) ? 'Reported' : 'Report message',
+                        icon: <Flag size={14} />,
+                        danger: true,
+                        disabled: reportedMsgIds.has(m.id) || reportingMsgId === m.id,
+                        onSelect: () =>
+                          void handleReportDmMessage({
+                            id: m.id,
+                            authorLabel: m.authorLabel,
+                            authorId: m.authorId,
+                            body: m.body,
+                          }),
+                      },
+                      {
                         id: 'dm-profile',
                         label: `View ${m.authorLabel} profile`,
                         icon: <User size={14} />,
@@ -2193,6 +2231,25 @@ export function DirectMessagesView({ initialPeer, initialGroupId }: DirectMessag
                     >
                       {copiedId === m.id ? <Check size={14} /> : <Copy size={14} />}
                     </button>
+                    {!m.isMine && (
+                      <button
+                        type="button"
+                        className="icon-btn is-danger"
+                        disabled={reportedMsgIds.has(m.id) || reportingMsgId === m.id}
+                        title={reportedMsgIds.has(m.id) ? 'Reported' : 'Report message'}
+                        aria-label={reportedMsgIds.has(m.id) ? 'Reported' : 'Report message'}
+                        onClick={() =>
+                          void handleReportDmMessage({
+                            id: m.id,
+                            authorLabel: m.authorLabel,
+                            authorId: m.authorId,
+                            body: m.body,
+                          })
+                        }
+                      >
+                        <Flag size={14} />
+                      </button>
+                    )}
                     {m.isMine && (
                       <>
                         <button

@@ -25,7 +25,11 @@
     "pack:win": "npm run build:electron && electron-builder --win",
     "pack:mac": "npm run build:electron && electron-builder --mac",
     "mobile:sync": "vite build --base=./ && cap sync",
-    "mobile:android": "vite build --base=./ && cap sync android",
+    "mobile:android": "VITE_ANDROID_DISTRIBUTION=direct vite build --base=./ && cap sync android",
+    "mobile:android:direct": "VITE_ANDROID_DISTRIBUTION=direct vite build --base=./ && cap sync android",
+    "mobile:android:play": "VITE_ANDROID_DISTRIBUTION=play vite build --base=./ && cap sync android",
+    "android:direct": "npm run mobile:android:direct && cd android && ./gradlew assembleDirectRelease",
+    "android:play": "npm run mobile:android:play && cd android && ./gradlew bundlePlayRelease",
     "mobile:ios": "vite build --base=./ && cap sync ios"
   },
   "dependencies": {

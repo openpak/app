@@ -701,7 +701,7 @@ export function AppShell({ children }: { children: ReactNode }) {
       {isPhone && header}
 
       {(() => {
-        if (!updateState) return null;
+        if (!updateState || updateState.installMode === 'play-store') return null;
         const { status, availableVersion, installMode, downloadProgress } = updateState;
         const actionable = status === 'staged' || status === 'available' || status === 'downloading';
         if (!actionable) return null;
