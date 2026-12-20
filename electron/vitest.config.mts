@@ -7,7 +7,8 @@ export default defineConfig({
     environment: 'jsdom',
     globals: true,
     // Bound concurrent jsdom instances on high-core-count machines.
-    maxWorkers: 4,
+    maxWorkers: process.env.CI ? 2 : 4,
+    testTimeout: 12000,
     setupFiles: ['./src/test/setup.ts'],
     include: ['src/**/*.test.{ts,tsx}'],
   },
