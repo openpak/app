@@ -1,11 +1,28 @@
 import { Fragment, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { ExternalLink, Search, X } from 'lucide-react';
-import type { CatalogueGame } from '../api/types';
+import {
+  Activity,
+  BookOpen,
+  Calendar,
+  ChevronRight,
+  Cloud,
+  ExternalLink,
+  Gamepad2,
+  Gift,
+  Globe,
+  Hash,
+  PartyPopper,
+  PlayCircle,
+  Search,
+  Tag,
+  Users,
+  X,
+} from 'lucide-react';
+import type { AppRoute, CatalogueGame } from '../api/types';
 import { platformBridge } from '../platform/bridge';
 import { useOptionalApp, type AppContextValue } from '../state/AppContext';
 import { buildGameMentionIndex, findChannelMention } from '../utils/mentions';
 import { resolveStickerAsset, STANDALONE_STICKER_RE, STICKER_TOKEN_RE } from '../utils/stickers';
-import { isPakkaAuthor, PAKKA_OFFICIAL_HANDLE, PAKKA_OFFICIAL_ID } from './BrandIcons';
+import { GameArt, isPakkaAuthor, OpenPakMark, PAKKA_OFFICIAL_HANDLE, PAKKA_OFFICIAL_ID } from './BrandIcons';
 
 function StickerGraphic({ tokenId, solo, baseUrl }: { tokenId: string; solo: boolean; baseUrl?: string }) {
   const resolved = resolveStickerAsset(tokenId, baseUrl);
@@ -217,22 +234,236 @@ function safeParseHttpUrl(raw: string): URL | null {
 const INLINE_TOKEN_RE =
   /(`[^`\n]+`|\|\|.+?\|\||\*\*[^*\n]+?\*\*|__[^_\n]+?__|~~[^~\n]+?~~|\*(?!\s)[^*\n]+?(?<!\s)\*|\[[^\]\n]+\]\(<?https?:\/\/[^\s<>)]+>?\)?|<https?:\/\/[^\s<>]+>|https?:\/\/[^\s<>]+|openpak:\/\/(?:post|channel|dm)\/[^\s<>)\]]+|@[\p{L}\p{N}][\p{L}\p{N}_.-]{1,47})/gu;
 
-function openHrefInAppOrExternal(parsed: URL, app: AppContextValue | null) {
-  if (app && parsed.origin === 'https://verse.openpak.org') {
-    const cleanPath = parsed.pathname.replace(/\/+$/, '');
+interface LinkCardMeta {
+  provider: string;
+  title: string;
+  subtitle: string;
+  icon: ReactNode;
+  accent?: boolean;
+  inAppRoute?: AppRoute;
+  isArtwork?: boolean;
+}
+
+function humanizeSlug(raw: string): string {
+  return decodeURIComponent(raw)
+    .replace(/[-_]+/g, ' ')
+    .replace(/\b\w/g, (c) => c.toUpperCase())
+    .trim();
+}
+
+function describeLinkCard(parsed: URL, app: AppContextValue | null): LinkCardMeta {
+  const host = parsed.hostname.toLowerCase().replace(/^www\./, '');
+  const cleanPath = parsed.pathname.replace(/\/+$/, '') || '/';
+  const segs = cleanPath.split('/').filter(Boolean);
+
+  if (host === 'verse.openpak.org') {
     const normalized = `${parsed.origin}${cleanPath}`;
-    const matchedGame = app.catalogue.find(
+    const matchedGame = app?.catalogue.find(
       (g) => g.verse_url && g.verse_url.replace(/\/+$/, '') === normalized,
     );
     if (matchedGame) {
-      app.setRoute({ kind: 'game', gameId: matchedGame.id });
-      return;
+      return {
+        provider: 'OpenVerse',
+        title: matchedGame.name,
+        subtitle: `${matchedGame.console} · Open game feed`,
+        icon: <GameArt src={matchedGame.art_url} size={38} radius={8} />,
+        accent: true,
+        inAppRoute: { kind: 'game', gameId: matchedGame.id },
+        isArtwork: true,
+      };
     }
-    const matchedChannel = app.channels.find(
+    const matchedChannel = app?.channels.find(
       (c) => c.verse_url && c.verse_url.replace(/\/+$/, '') === normalized,
     );
     if (matchedChannel) {
-      app.setRoute({ kind: 'channel', channel: matchedChannel.name });
+      return {
+        provider: 'OpenVerse',
+        title: `#${matchedChannel.name}`,
+        subtitle: 'Open community channel',
+        icon: <Hash size={17} />,
+        accent: true,
+        inAppRoute: { kind: 'channel', channel: matchedChannel.name },
+      };
+    }
+    return {
+      provider: 'OpenVerse',
+      title: segs.length > 0 ? humanizeSlug(segs[segs.length - 1]) : 'OpenVerse Community',
+      subtitle: cleanPath === '/' ? 'verse.openpak.org' : cleanPath,
+      icon: <OpenPakMark size={18} />,
+      accent: true,
+    };
+  }
+
+  if (host === 'openpak.org') {
+    if (cleanPath === '/account/rewards' || cleanPath === '/rewards') {
+      return {
+        provider: 'OpenPak',
+        title: 'OpenPak Rewards',
+        subtitle: 'Points, missions & shop',
+        icon: <Gift size={17} />,
+        accent: true,
+        inAppRoute: { kind: 'rewards' },
+      };
+    }
+    if (cleanPath === '/titles' || cleanPath.startsWith('/titles/') || cleanPath === '/games') {
+      const hashMatch = /^#t-(\d+)$/i.exec(parsed.hash);
+      const pathIdMatch = /^\/titles\/(\d+)$/i.exec(cleanPath);
+      const targetId = Number(hashMatch?.[1] ?? pathIdMatch?.[1] ?? 0);
+      const matchedGame = targetId > 0 ? app?.catalogue.find((g) => g.id === targetId) : undefined;
+      if (matchedGame) {
+        return {
+          provider: 'OpenPak Games',
+          title: matchedGame.name,
+          subtitle: `${matchedGame.console} · Open in app`,
+          icon: <GameArt src={matchedGame.art_url} size={38} radius={8} />,
+          accent: true,
+          inAppRoute: { kind: 'game', gameId: matchedGame.id },
+          isArtwork: true,
+        };
+      }
+      const hasAnchor = Boolean(parsed.hash && parsed.hash !== '#');
+      return {
+        provider: 'OpenPak',
+        title: 'Supported Games',
+        subtitle: hasAnchor ? `${cleanPath}${parsed.hash}` : 'Browse compatible titles & status',
+        icon: <Gamepad2 size={17} />,
+        accent: true,
+        inAppRoute: hasAnchor ? undefined : { kind: 'reports' },
+      };
+    }
+    if (cleanPath === '/account/saves' || cleanPath === '/saves') {
+      return {
+        provider: 'OpenPak',
+        title: 'Cloud Saves',
+        subtitle: 'Backup & sync saved games',
+        icon: <Cloud size={17} />,
+        accent: true,
+        inAppRoute: { kind: 'saves' },
+      };
+    }
+    if (cleanPath === '/account/friends' || cleanPath === '/friends') {
+      return {
+        provider: 'OpenPak',
+        title: 'Friends',
+        subtitle: 'Friends & invitations',
+        icon: <Users size={17} />,
+        accent: true,
+        inAppRoute: { kind: 'friends' },
+      };
+    }
+    if (cleanPath === '/events' || cleanPath.startsWith('/events/')) {
+      return {
+        provider: 'OpenPak',
+        title: segs[1] ? humanizeSlug(segs[1]) : 'Community Events',
+        subtitle: 'Upcoming events & schedules',
+        icon: <PartyPopper size={17} />,
+        accent: true,
+        inAppRoute: { kind: 'events', id: segs[1] || undefined },
+      };
+    }
+    if (cleanPath === '/calendar') {
+      return {
+        provider: 'OpenPak',
+        title: 'Calendar',
+        subtitle: 'Community schedule',
+        icon: <Calendar size={17} />,
+        accent: true,
+        inAppRoute: { kind: 'calendar' },
+      };
+    }
+    return {
+      provider: 'OpenPak',
+      title: segs.length > 0 ? humanizeSlug(segs[segs.length - 1]) : 'OpenPak',
+      subtitle: cleanPath === '/' ? 'openpak.org' : `${cleanPath}${parsed.hash}`,
+      icon: <OpenPakMark size={18} />,
+      accent: true,
+    };
+  }
+
+  if (host === 'status.openpak.org') {
+    return {
+      provider: 'OpenPak',
+      title: 'Network Status',
+      subtitle: 'Live service health',
+      icon: <Activity size={17} />,
+      accent: true,
+      inAppRoute: { kind: 'status' },
+    };
+  }
+
+  if (host === 'splat.openpak.org') {
+    return {
+      provider: 'OpenPak',
+      title: 'Splatfest',
+      subtitle: 'Live teams, votes & results',
+      icon: <PartyPopper size={17} />,
+      accent: true,
+      inAppRoute: { kind: 'events', id: 'splatfest' },
+    };
+  }
+
+  if (host === 'docs.openpak.org') {
+    const pageTitle = segs.length > 0 ? humanizeSlug(segs[segs.length - 1]) : 'Documentation';
+    const section = segs.length > 1 ? humanizeSlug(segs[0]) : 'OpenPak Docs';
+    return {
+      provider: section === 'OpenPak Docs' ? 'OpenPak Docs' : `OpenPak Docs · ${section}`,
+      title: pageTitle,
+      subtitle: `${cleanPath}${parsed.hash}`,
+      icon: <BookOpen size={17} />,
+      accent: true,
+    };
+  }
+
+  if (host === 'github.com' && segs.length >= 2) {
+    const repo = `${segs[0]}/${segs[1]}`;
+    if (segs[2] === 'releases' && segs[3] === 'tag' && segs[4]) {
+      return {
+        provider: 'GitHub Release',
+        title: `${repo} · ${decodeURIComponent(segs[4])}`,
+        subtitle: 'Download & release notes',
+        icon: <Tag size={17} />,
+      };
+    }
+    if ((segs[2] === 'issues' || segs[2] === 'pull') && segs[3]) {
+      return {
+        provider: segs[2] === 'pull' ? 'GitHub Pull Request' : 'GitHub Issue',
+        title: `${repo} #${segs[3]}`,
+        subtitle: cleanPath,
+        icon: <Globe size={17} />,
+      };
+    }
+    return {
+      provider: 'GitHub',
+      title: repo,
+      subtitle: segs.length > 2 ? `/${segs.slice(2).join('/')}` : 'Repository',
+      icon: <Globe size={17} />,
+    };
+  }
+
+  if (host === 'youtube.com' || host === 'youtu.be' || host === 'm.youtube.com') {
+    return {
+      provider: 'YouTube',
+      title: 'Watch video',
+      subtitle: `${host}${cleanPath}${parsed.search}`,
+      icon: <PlayCircle size={17} />,
+    };
+  }
+
+  const tail = segs.length > 0 ? humanizeSlug(segs[segs.length - 1].replace(/\.[a-z0-9]{1,5}$/i, '')) : '';
+  const fullPath = cleanPath !== '/' ? `${cleanPath}${parsed.search}${parsed.hash}` : parsed.hash || 'Open link';
+  return {
+    provider: host,
+    title: tail && tail.length >= 2 && tail.length <= 48 ? tail : host,
+    subtitle: fullPath,
+    icon: <Globe size={17} />,
+  };
+}
+
+function openHrefInAppOrExternal(parsed: URL, app: AppContextValue | null) {
+  if (app) {
+    const meta = describeLinkCard(parsed, app);
+    if (meta.inAppRoute) {
+      app.setRoute(meta.inAppRoute);
       return;
     }
   }
@@ -780,55 +1011,29 @@ export function FormattedText({ text, query }: { text: string; query?: string })
     <div style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
       {blocks}
       {links.length > 0 && (
-        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginTop: 6 }}>
+        <div className="rich-link-cards">
           {links.map((u) => {
-            const pathPreview = u.pathname && u.pathname !== '/' ? `${u.pathname}${u.search}` : '';
+            const meta = describeLinkCard(u, app);
+            const isInApp = Boolean(app && meta.inAppRoute);
             return (
               <button
                 key={u.href}
                 type="button"
+                className={`rich-link-card${meta.accent ? ' is-accent' : ''}`}
                 onClick={() => openHrefInAppOrExternal(u, app)}
-                style={{
-                  display: 'inline-flex',
-                  alignItems: 'center',
-                  gap: 8,
-                  maxWidth: 320,
-                  padding: '6px 10px',
-                  borderRadius: 'var(--radius-sm)',
-                  border: '1px solid var(--border-subtle)',
-                  borderLeft: '2.5px solid var(--teal)',
-                  background: 'var(--bg-surface)',
-                  textAlign: 'left',
-                }}
+                title={u.href}
               >
-                <div style={{ minWidth: 0, flex: 1 }}>
-                  <div
-                    style={{
-                      fontSize: 12,
-                      fontWeight: 600,
-                      color: 'var(--text-primary)',
-                      overflow: 'hidden',
-                      textOverflow: 'ellipsis',
-                      whiteSpace: 'nowrap',
-                    }}
-                  >
-                    {u.hostname}
-                  </div>
-                  {pathPreview && (
-                    <div
-                      style={{
-                        fontSize: 11,
-                        color: 'var(--text-muted)',
-                        overflow: 'hidden',
-                        textOverflow: 'ellipsis',
-                        whiteSpace: 'nowrap',
-                      }}
-                    >
-                      {pathPreview}
-                    </div>
-                  )}
-                </div>
-                <ExternalLink size={13} style={{ color: 'var(--text-muted)', flexShrink: 0 }} />
+                <span className={`rich-link-thumb${meta.isArtwork ? ' is-art' : ''}${meta.accent ? ' is-accent' : ''}`}>
+                  {meta.icon}
+                </span>
+                <span className="rich-link-meta">
+                  <span className="rich-link-provider">{meta.provider}</span>
+                  <span className="rich-link-title">{meta.title}</span>
+                  {meta.subtitle && <span className="rich-link-sub">{meta.subtitle}</span>}
+                </span>
+                <span className="rich-link-action" aria-hidden="true">
+                  {isInApp ? <ChevronRight size={15} /> : <ExternalLink size={14} />}
+                </span>
               </button>
             );
           })}

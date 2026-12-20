@@ -18,7 +18,123 @@ body {
   padding-right: env(safe-area-inset-right, 0px);
 }
 
-/* ── Unified Continuous Top Header ───────────────────────────────────────── */
+/* ── Unified Full-Width Titlebar (Discord-style, over rail/sidebar/main) ─── */
+
+.app-titlebar {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+  height: 36px;
+  min-height: 36px;
+  padding-left: 12px;
+  background: var(--bg-base);
+  flex-shrink: 0;
+  user-select: none;
+  -webkit-app-region: drag;
+  z-index: 40;
+}
+
+.app-root.is-mac-desktop .app-titlebar {
+  padding-left: 76px;
+}
+
+.app-titlebar button,
+.app-titlebar input,
+.app-titlebar a {
+  -webkit-app-region: no-drag;
+}
+
+.app-titlebar-start {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+}
+
+.app-titlebar-brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 3px 7px;
+  border-radius: var(--radius-sm);
+  color: var(--text-secondary);
+  font-size: 12.5px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  transition: background 120ms ease, color 120ms ease;
+}
+
+.app-titlebar-brand:hover {
+  background: var(--bg-hover);
+  color: var(--text-primary);
+}
+
+.app-titlebar-search {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 220px;
+  max-width: 360px;
+  width: 28vw;
+  height: 24px;
+  padding: 0 8px 0 10px;
+  border-radius: var(--radius-sm);
+  background: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
+  color: var(--text-muted);
+  font-size: 12px;
+  transition: border-color 120ms ease, background 120ms ease, color 120ms ease;
+}
+
+.app-titlebar-search:hover {
+  border-color: var(--border-default);
+  background: var(--bg-raised);
+  color: var(--text-primary);
+}
+
+.app-titlebar-search span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.app-titlebar-end {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 4px;
+  height: 100%;
+  padding-right: 8px;
+}
+
+.app-titlebar-end:has(.app-win-controls) {
+  padding-right: 0;
+}
+
+.app-titlebar-btn {
+  position: relative;
+  width: 28px;
+  height: 28px;
+}
+
+.app-titlebar-badge {
+  position: absolute;
+  top: 2px;
+  right: 1px;
+  min-width: 14px;
+  height: 14px;
+  padding: 0 3px;
+  border-radius: 999px;
+  background: var(--teal);
+  color: var(--teal-on);
+  font-size: 9.5px;
+  font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  line-height: 1;
+}
+
+/* ── Channel / View Header ───────────────────────────────────────────────── */
 
 .app-header {
   display: flex;
@@ -26,12 +142,19 @@ body {
   height: calc(var(--header-h) + env(safe-area-inset-top, 0px));
   min-height: calc(var(--header-h) + env(safe-area-inset-top, 0px));
   padding-top: env(safe-area-inset-top, 0px);
-  background: var(--bg-sidebar);
+  background: var(--bg-base);
   border-bottom: 1px solid var(--border-subtle);
   flex-shrink: 0;
   user-select: none;
   -webkit-app-region: drag;
   z-index: 30;
+}
+
+.app-root.has-titlebar .app-header {
+  height: var(--header-h);
+  min-height: var(--header-h);
+  padding-top: 0;
+  -webkit-app-region: no-drag;
 }
 
 .app-header button,
@@ -164,19 +287,15 @@ body {
   display: flex;
   align-items: center;
   height: 100%;
-  border-left: 1px solid var(--border-subtle);
+  margin-left: 4px;
   flex-shrink: 0;
-}
-
-.app-header-main + .app-win-controls {
-  background: var(--bg-base);
 }
 
 .app-win-btn {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 38px;
+  width: 40px;
   height: 100%;
   color: var(--text-muted);
   transition: background 100ms ease, color 100ms ease;
@@ -192,12 +311,209 @@ body {
   color: #ffffff;
 }
 
-/* ── Main 3-Column Body ──────────────────────────────────────────────────── */
+/* ── Main Discord-Style Body (Server Rail + Channel Sidebar + Main Area) ─── */
 
 .app-body {
   display: flex;
   flex: 1;
   min-height: 0;
+  position: relative;
+  overflow: hidden;
+  background: var(--bg-base);
+}
+
+/* ── Shared Server Rail (Desktop + Mobile Home) ──────────────────────────── */
+
+.m-rail {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  width: 64px;
+  min-width: 64px;
+  height: 100%;
+  background: var(--bg-base);
+  flex-shrink: 0;
+  z-index: 20;
+  user-select: none;
+}
+
+.m-rail-list {
+  flex: 1;
+  min-height: 0;
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 0 12px;
+  overflow-y: auto;
+  scrollbar-width: none;
+}
+
+.m-rail-list::-webkit-scrollbar {
+  display: none;
+}
+
+.m-rail-foot {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 8px 0 10px;
+  border-top: 1px solid var(--border-subtle);
+  flex-shrink: 0;
+}
+
+.m-rail-user-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 3px;
+  border-radius: 50%;
+  transition: background 120ms ease;
+}
+
+.m-rail-user-btn:hover {
+  background: var(--bg-hover);
+}
+
+.m-rail-item {
+  position: relative;
+  flex-shrink: 0;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--bg-surface);
+  color: var(--text-secondary);
+  transition: border-radius 160ms ease, background 160ms ease, color 160ms ease;
+}
+
+.m-rail-item:hover {
+  border-radius: 14px;
+  background: var(--bg-hover);
+  color: var(--text-primary);
+}
+
+.m-rail-item.is-active,
+.m-rail-item.is-selected {
+  border-radius: 14px;
+  background: var(--teal-soft);
+  color: var(--teal);
+}
+
+.m-rail-item.is-add {
+  color: var(--teal);
+}
+
+.m-rail-item.is-add:hover {
+  background: var(--teal-soft);
+  color: var(--teal);
+}
+
+.m-rail-icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  border-radius: inherit;
+}
+
+.m-rail-icon img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  border-radius: 0 !important;
+}
+
+.m-rail-icon img.m-rail-platform {
+  width: 24px;
+  height: 24px;
+  object-fit: contain;
+}
+
+.m-rail-pill {
+  position: absolute;
+  left: -10px;
+  top: 50%;
+  width: 4px;
+  height: 8px;
+  border-radius: 0 4px 4px 0;
+  background: var(--text-primary);
+  transform: translateY(-50%);
+  opacity: 0;
+  transition: height 160ms ease, opacity 160ms ease;
+}
+
+.m-rail-item.is-unread .m-rail-pill {
+  opacity: 1;
+}
+
+.m-rail-item:hover .m-rail-pill {
+  opacity: 1;
+  height: 20px;
+}
+
+.m-rail-item.is-active .m-rail-pill,
+.m-rail-item.is-selected .m-rail-pill {
+  opacity: 1;
+  height: 32px;
+}
+
+.m-rail-badge {
+  position: absolute;
+  right: -4px;
+  bottom: -4px;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 4px;
+  border-radius: var(--radius-pill);
+  border: 2.5px solid var(--bg-base);
+  background: var(--danger);
+  color: #ffffff;
+  font-size: 10px;
+  font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  line-height: 1;
+}
+
+.m-rail-sep {
+  flex-shrink: 0;
+  width: 28px;
+  height: 2px;
+  border-radius: 1px;
+  background: var(--border-default);
+}
+
+/* ── Main Right Area (Channel Header + Content + Members Sidebar) ────────── */
+
+.app-main {
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  border-top: 1px solid var(--border-subtle);
+  background: var(--bg-base);
+}
+
+.app-root.is-nav-collapsed:not(.is-phone) .app-main {
+  border-left: 1px solid var(--border-subtle);
+  border-top-left-radius: var(--radius-lg);
+}
+
+.app-main-body {
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
   position: relative;
   overflow: hidden;
 }
@@ -211,15 +527,58 @@ body {
   min-width: var(--sidebar-w);
   height: 100%;
   background: var(--bg-sidebar);
+  border-top: 1px solid var(--border-subtle);
+  border-left: 1px solid var(--border-subtle);
   border-right: 1px solid var(--border-subtle);
+  border-top-left-radius: var(--radius-lg);
   flex-shrink: 0;
   overflow: hidden;
-  transition: width 150ms ease, min-width 150ms ease;
+  transition: width 160ms ease, min-width 160ms ease, opacity 120ms ease;
 }
 
-.app-root.is-nav-collapsed .app-sidebar {
-  width: var(--sidebar-rail-w);
-  min-width: var(--sidebar-rail-w);
+.app-sidebar-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  height: var(--header-h);
+  min-height: var(--header-h);
+  padding: 0 10px 0 14px;
+  border-bottom: 1px solid var(--border-subtle);
+  flex-shrink: 0;
+  user-select: none;
+}
+
+.app-sidebar-brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  flex: 1;
+  padding: 4px 0;
+  color: var(--text-primary);
+  font-size: 14px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  text-align: left;
+}
+
+.app-sidebar-brand-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.app-root.is-nav-collapsed:not(.is-phone) .app-sidebar {
+  width: 0;
+  min-width: 0;
+  border: 0;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.app-root.has-titlebar:not(.is-phone) .app-sidebar-search-trigger {
+  display: none;
 }
 
 .app-sidebar-scroll {
@@ -560,13 +919,13 @@ body {
   padding: 6px;
 }
 
-.app-root.is-nav-collapsed .app-nav-item-label,
-.app-root.is-nav-collapsed .app-nav-badge,
-.app-root.is-nav-collapsed .app-nav-section-head,
-.app-root.is-nav-collapsed .app-nav-remove,
-.app-root.is-nav-collapsed .app-nav-empty,
-.app-root.is-nav-collapsed .app-sidebar-search-trigger span,
-.app-root.is-nav-collapsed .app-kbd {
+.app-root.is-nav-collapsed .app-sidebar .app-nav-item-label,
+.app-root.is-nav-collapsed .app-sidebar .app-nav-badge,
+.app-root.is-nav-collapsed .app-sidebar .app-nav-section-head,
+.app-root.is-nav-collapsed .app-sidebar .app-nav-remove,
+.app-root.is-nav-collapsed .app-sidebar .app-nav-empty,
+.app-root.is-nav-collapsed .app-sidebar .app-sidebar-search-trigger span,
+.app-root.is-nav-collapsed .app-sidebar .app-kbd {
   display: none;
 }
 
@@ -1866,6 +2225,134 @@ body {
   font-weight: 600;
 }
 
+/* ── Rich Message Link Preview Cards ─────────────────────────────────────── */
+
+.rich-link-cards {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.rich-link-card {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 210px;
+  max-width: 340px;
+  padding: 9px 11px 9px 13px;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--border-subtle);
+  background: var(--bg-panel);
+  text-align: left;
+  overflow: hidden;
+  transition: background 120ms ease, border-color 120ms ease, transform 120ms ease;
+}
+
+.rich-link-card::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  width: 3px;
+  background: var(--border-strong);
+  transition: background 120ms ease;
+}
+
+.rich-link-card.is-accent::before {
+  background: var(--teal);
+}
+
+.rich-link-card:hover {
+  background: var(--bg-raised);
+  border-color: var(--border-default);
+}
+
+.rich-link-card:hover::before {
+  background: var(--teal);
+}
+
+.rich-link-thumb {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 38px;
+  height: 38px;
+  border-radius: var(--radius-sm);
+  background: var(--bg-raised);
+  color: var(--text-secondary);
+  flex-shrink: 0;
+  overflow: hidden;
+}
+
+.rich-link-thumb.is-accent {
+  background: var(--teal-soft);
+  color: var(--teal);
+}
+
+.rich-link-thumb.is-art {
+  background: var(--bg-surface);
+  padding: 0;
+}
+
+.rich-link-meta {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+  flex: 1;
+}
+
+.rich-link-provider {
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--text-faint);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.rich-link-card.is-accent .rich-link-provider {
+  color: var(--teal);
+}
+
+.rich-link-title {
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.25;
+  color: var(--text-primary);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.rich-link-sub {
+  font-size: 11.5px;
+  line-height: 1.25;
+  color: var(--text-muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.rich-link-action {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--text-faint);
+  flex-shrink: 0;
+  transition: color 120ms ease, transform 120ms ease;
+}
+
+.rich-link-card:hover .rich-link-action {
+  color: var(--teal);
+  transform: translateX(1px);
+}
+
 /* ── Responsive Narrow / Mobile Breakpoints ──────────────────────────────── */
 
 .mobile-menu-btn {
@@ -1888,7 +2375,7 @@ body {
   }
 }
 
-@media (max-width: 920px) {
+@media (max-width: 980px) {
   .app-header-members-cap {
     display: none;
   }
@@ -1903,6 +2390,10 @@ body {
 }
 
 @media (max-width: 680px) {
+  .rich-link-card {
+    flex: 1 1 220px;
+    max-width: 100%;
+  }
   .app-header-nav {
     width: auto;
     border-right: 0;

@@ -2168,13 +2168,18 @@ button.gm-cal-cell:hover {
 }
 
 .rw-chip {
-  padding: 5px 11px;
+  display: inline-flex;
+  align-items: center;
+  height: 26px;
+  padding: 0 10px;
   border-radius: var(--radius-pill);
   border: 1px solid var(--border-subtle);
   background: var(--bg-surface);
   color: var(--text-secondary);
   font-size: 12px;
   font-weight: 550;
+  white-space: nowrap;
+  flex-shrink: 0;
   transition: background 120ms ease, border-color 120ms ease, color 120ms ease;
 }
 
@@ -2189,20 +2194,51 @@ button.gm-cal-cell:hover {
   color: var(--teal);
 }
 
-.rw-shop-nav {
+.rw-affordable-btn {
+  height: 32px;
+  border-radius: var(--radius-sm);
+  padding: 0 11px;
+}
+
+/* ── Pinned Shop Filter Dock (never scrolls away while browsing items) ──── */
+
+.rw-shop-dock {
+  flex-shrink: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  padding: 8px 16px;
+  background: var(--bg-sidebar);
+  border-bottom: 1px solid var(--border-subtle);
+  z-index: 12;
+}
+
+.rw-shop-dock-main {
   display: flex;
   align-items: center;
   flex-wrap: wrap;
   gap: 8px 12px;
+  min-width: 0;
+}
+
+.rw-shop-nav {
+  display: flex;
+  align-items: center;
+  flex-wrap: nowrap;
+  gap: 8px;
+  min-width: 0;
+  flex-shrink: 1;
 }
 
 .rw-crumbs {
   display: flex;
   align-items: center;
-  flex-wrap: wrap;
-  gap: 4px;
+  flex-wrap: nowrap;
+  gap: 3px;
+  min-width: 0;
   font-size: 12.5px;
   color: var(--text-muted);
+  overflow: hidden;
 }
 
 .rw-crumb {
@@ -2211,6 +2247,9 @@ button.gm-cal-cell:hover {
   color: var(--text-secondary);
   padding: 2px 4px;
   border-radius: var(--radius-xs);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 button.rw-crumb:hover {
@@ -2226,34 +2265,66 @@ button.rw-crumb:hover {
 .rw-shop-tools {
   display: flex;
   align-items: center;
-  flex-wrap: wrap;
-  gap: 8px;
+  flex-wrap: nowrap;
+  gap: 6px;
+  margin-left: auto;
+  flex: 1 1 260px;
+  justify-content: flex-end;
+  min-width: 0;
 }
 
-.rw-search-wrap {
-  position: relative;
+.rw-shop-tools ion-searchbar.opk-searchbar {
+  flex: 1 1 160px;
+  min-width: 120px;
+  max-width: 280px;
+}
+
+.rw-shop-dock-strip {
   display: flex;
   align-items: center;
-  flex: 1 1 220px;
-  min-width: 180px;
+  gap: 8px;
+  padding-top: 7px;
+  border-top: 1px solid var(--border-subtle);
+  overflow-x: auto;
+  scrollbar-width: none;
+  -webkit-overflow-scrolling: touch;
 }
 
-.rw-search-icon {
-  position: absolute;
-  left: 10px;
-  color: var(--text-muted);
-  pointer-events: none;
+.rw-shop-dock-strip::-webkit-scrollbar {
+  display: none;
 }
 
-.rw-search-input {
-  width: 100%;
-  padding-left: 30px;
-  padding-right: 30px;
+.rw-chip-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  flex-shrink: 0;
 }
 
-.rw-search-wrap .icon-btn {
-  position: absolute;
-  right: 4px;
+.rw-filter-sep {
+  width: 1px;
+  height: 16px;
+  background: var(--border-default);
+  flex-shrink: 0;
+}
+
+@media (max-width: 680px) {
+  .rw-shop-dock {
+    padding: 7px 10px;
+    gap: 6px;
+  }
+  .rw-shop-tools {
+    margin-left: 0;
+    width: 100%;
+    flex: 1 1 100%;
+    justify-content: flex-start;
+  }
+  .rw-shop-tools ion-searchbar.opk-searchbar {
+    max-width: none;
+  }
+  .rw-affordable-btn {
+    height: 34px;
+  }
 }
 
 .rw-cat-grid {
@@ -2587,19 +2658,31 @@ button.rw-crumb:hover {
   transition: width 220ms ease;
 }
 
+.gm-toolbar.rw-toolbar {
+  flex-wrap: nowrap;
+  gap: 6px;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.gm-toolbar.rw-toolbar::-webkit-scrollbar {
+  display: none;
+}
+
 .rw-toolbar-stats {
   display: inline-flex;
   align-items: center;
-  gap: 8px;
+  gap: 6px;
   min-width: 0;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
+  flex-shrink: 0;
 }
 
 .rw-toolbar-today {
   display: inline-flex;
   flex-direction: column;
   gap: 3px;
-  min-width: 96px;
+  min-width: 66px;
 }
 
 .rw-toolbar-today-text {

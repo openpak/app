@@ -204,6 +204,7 @@ export function IonSearchField({
       const input = host.querySelector<HTMLInputElement>('input.searchbar-input');
       if (!input) return;
       input.setAttribute('aria-label', ariaLabel);
+      input.setAttribute('placeholder', placeholder);
       if (boundInput !== input) {
         boundInput?.removeEventListener('change', onNativeChange);
         boundInput = input;
@@ -216,7 +217,7 @@ export function IonSearchField({
       window.clearTimeout(timer);
       boundInput?.removeEventListener('change', onNativeChange);
     };
-  }, [ariaLabel]);
+  }, [ariaLabel, placeholder]);
 
   return (
     <IonSearchbar

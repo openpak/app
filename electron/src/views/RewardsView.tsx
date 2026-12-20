@@ -12,7 +12,6 @@ import {
   History,
   Layers,
   RefreshCw,
-  Search,
   ShoppingBag,
   Sparkles,
   Trophy,
@@ -27,7 +26,7 @@ import type {
   RewardsTile,
 } from '../api/types';
 import { useApp } from '../state/AppContext';
-import { SectionTabs } from '../components/IonUI';
+import { IonSearchField, SectionTabs } from '../components/IonUI';
 import {
   SHOP_PAGE_SIZE,
   buildShopCategories,
@@ -598,9 +597,26 @@ export function RewardsView({
     );
   };
 
+  const showSubChips =
+    shopScreenMode === 'items' &&
+    Boolean(activeShopCategory) &&
+    shopSubCategories.length >= 2 &&
+    shopSubCategories.length <= 16;
+  const showRarityChips =
+    shopScreenMode === 'items' &&
+    Boolean(activeShopCategory?.isGame) &&
+    availableRarities.length >= 2 &&
+    activeShopSub?.filterBy !== 'rarity';
+  const showSlotChips =
+    shopScreenMode === 'items' &&
+    Boolean(activeShopSub) &&
+    activeShopSub!.filterBy !== 'slot' &&
+    activeShopSub!.slots.length >= 2;
+  const showShopFilterStrip = showSubChips || showRarityChips || showSlotChips;
+
   return (
     <section className="gm-view" aria-label="Rewards and activity">
-      <div className="gm-toolbar">
+      <div className="gm-toolbar rw-toolbar">
         <SectionTabs
           ariaLabel="Rewards tabs"
           value={tab}
@@ -667,6 +683,207 @@ export function RewardsView({
           <RefreshCw size={14} className={refreshing ? 'gm-spin' : ''} />
         </button>
       </div>
+
+      {tab === 'shop' && rewards && shopCategories.length > 0 && (
+        <div className="rw-shop-dock" role="region" aria-label="Shop filters">
+          <div className="rw-shop-dock-main">
+            {(shopScreenMode !== 'categories' || trimmedShopQuery || shopAffordableOnly) && (
+              <nav className="rw-shop-nav" aria-label="Shop categories breadcrumb">
+                <button
+                  type="button"
+                  className="btn btn-sm"
+                  onClick={openShopRoot}
+                >
+                  <ArrowLeft size={13} /> All categories
+                </button>
+                <div className="rw-crumbs">
+                  <button type="button" className="rw-crumb" onClick={openShopRoot}>
+                    Shop
+                  </button>
+                  {activeShopCategory && (
+                    <>
+                      <ChevronRight size={12} style={{ color: 'var(--text-muted)', flexShrink: 0 }} />
+                      {shopSub ? (
+                        <button
+                          type="button"
+                          className="rw-crumb"
+                          onClick={() => openShopCategory(activeShopCategory.key)}
+                        >
+                          {activeShopCategory.label}
+                        </button>
+                      ) : (
+                        <span className="rw-crumb is-current">{activeShopCategory.label}</span>
+                      )}
+                    </>
+                  )}
+                  {activeShopCategory && shopSub && (
+                    <>
+                      <ChevronRight size={12} style={{ color: 'var(--text-muted)', flexShrink: 0 }} />
+                      <span className="rw-crumb is-current">
+                        {shopSub === 'all' ? 'All' : activeShopSub?.label || shopSub}
+                      </span>
+                    </>
+                  )}
+                  {!activeShopCategory && (trimmedShopQuery || shopAffordableOnly) && (
+                    <>
+                      <ChevronRight size={12} style={{ color: 'var(--text-muted)', flexShrink: 0 }} />
+                      <span className="rw-crumb is-current">
+                        {trimmedShopQuery ? `Search: ${trimmedShopQuery}` : 'Affordable'}
+                      </span>
+                    </>
+                  )}
+                </div>
+              </nav>
+            )}
+
+            <div className="rw-shop-tools">
+              <IonSearchField
+                value={shopQuery}
+                onChange={(next) => {
+                  setShopQuery(next);
+                  setShopPage(1);
+                }}
+                placeholder={shopSearchPlaceholder}
+                ariaLabel={shopSearchPlaceholder}
+              />
+
+              <button
+                type="button"
+                className={`rw-chip rw-affordable-btn${shopAffordableOnly ? ' is-active' : ''}`}
+                aria-pressed={shopAffordableOnly}
+                onClick={() => {
+                  setShopAffordableOnly((v) => !v);
+                  setShopPage(1);
+                  scrollShopTop();
+                }}
+              >
+                Affordable only
+              </button>
+
+              {hasShopFilter && (
+                <button
+                  type="button"
+                  className="btn btn-sm"
+                  onClick={() => {
+                    setShopQuery('');
+                    setShopAffordableOnly(false);
+                    setShopSlot('');
+                    setShopRarity('');
+                    setShopPage(1);
+                    scrollShopTop();
+                  }}
+                >
+                  Clear
+                </button>
+              )}
+
+              {shopScreenMode === 'subcategories' && activeShopCategory && (
+                <button
+                  type="button"
+                  className="btn btn-sm"
+                  onClick={() => openShopSubCategory('all')}
+                >
+                  View all {activeShopCategory.items.length}
+                </button>
+              )}
+            </div>
+          </div>
+
+          {showShopFilterStrip && (
+            <div className="rw-shop-dock-strip">
+              {showSubChips && (
+                <div className="rw-chip-group" role="group" aria-label="Item types">
+                  <button
+                    type="button"
+                    className={`rw-chip${!shopSub || shopSub === 'all' ? ' is-active' : ''}`}
+                    onClick={() => openShopSubCategory('all')}
+                  >
+                    All
+                  </button>
+                  {shopSubCategories.map((sub) => (
+                    <button
+                      key={sub.key}
+                      type="button"
+                      className={`rw-chip${shopSub === sub.key ? ' is-active' : ''}`}
+                      onClick={() => openShopSubCategory(sub.key)}
+                    >
+                      {sub.label}
+                    </button>
+                  ))}
+                </div>
+              )}
+
+              {showSubChips && (showRarityChips || showSlotChips) && (
+                <span className="rw-filter-sep" aria-hidden="true" />
+              )}
+
+              {showRarityChips && (
+                <div className="rw-chip-group" role="group" aria-label="Rarities">
+                  <button
+                    type="button"
+                    className={`rw-chip${shopRarity === '' ? ' is-active' : ''}`}
+                    onClick={() => {
+                      setShopRarity('');
+                      setShopPage(1);
+                      scrollShopTop();
+                    }}
+                  >
+                    All rarities
+                  </button>
+                  {availableRarities.map((r) => (
+                    <button
+                      key={r}
+                      type="button"
+                      className={`rw-chip${shopRarity === r ? ' is-active' : ''}`}
+                      onClick={() => {
+                        setShopRarity(r);
+                        setShopPage(1);
+                        scrollShopTop();
+                      }}
+                    >
+                      {formatRarityLabel(r)}
+                    </button>
+                  ))}
+                </div>
+              )}
+
+              {showRarityChips && showSlotChips && (
+                <span className="rw-filter-sep" aria-hidden="true" />
+              )}
+
+              {showSlotChips && activeShopSub && (
+                <div className="rw-chip-group" role="group" aria-label="Item slots">
+                  <button
+                    type="button"
+                    className={`rw-chip${shopSlot === '' ? ' is-active' : ''}`}
+                    onClick={() => {
+                      setShopSlot('');
+                      setShopPage(1);
+                      scrollShopTop();
+                    }}
+                  >
+                    All slots
+                  </button>
+                  {activeShopSub.slots.map((sl) => (
+                    <button
+                      key={sl}
+                      type="button"
+                      className={`rw-chip${shopSlot === sl ? ' is-active' : ''}`}
+                      onClick={() => {
+                        setShopSlot(sl);
+                        setShopPage(1);
+                        scrollShopTop();
+                      }}
+                    >
+                      {formatSlotLabel(sl)}
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
+          )}
+        </div>
+      )}
 
       <div className="gm-scroll" ref={scrollRef}>
         <div className="gm-inner rw-inner">
@@ -767,123 +984,6 @@ export function RewardsView({
               </div>
             ) : (
               <>
-                {(shopScreenMode !== 'categories' || trimmedShopQuery || shopAffordableOnly) && (
-                  <nav className="rw-shop-nav" aria-label="Shop categories breadcrumb">
-                    <button
-                      type="button"
-                      className="btn btn-sm"
-                      onClick={openShopRoot}
-                    >
-                      <ArrowLeft size={13} /> All categories
-                    </button>
-                    <div className="rw-crumbs">
-                      <button type="button" className="rw-crumb" onClick={openShopRoot}>
-                        Shop
-                      </button>
-                      {activeShopCategory && (
-                        <>
-                          <ChevronRight size={12} style={{ color: 'var(--text-muted)', flexShrink: 0 }} />
-                          {shopSub ? (
-                            <button
-                              type="button"
-                              className="rw-crumb"
-                              onClick={() => openShopCategory(activeShopCategory.key)}
-                            >
-                              {activeShopCategory.label}
-                            </button>
-                          ) : (
-                            <span className="rw-crumb is-current">{activeShopCategory.label}</span>
-                          )}
-                        </>
-                      )}
-                      {activeShopCategory && shopSub && (
-                        <>
-                          <ChevronRight size={12} style={{ color: 'var(--text-muted)', flexShrink: 0 }} />
-                          <span className="rw-crumb is-current">
-                            {shopSub === 'all' ? 'All' : activeShopSub?.label || shopSub}
-                          </span>
-                        </>
-                      )}
-                      {!activeShopCategory && (trimmedShopQuery || shopAffordableOnly) && (
-                        <>
-                          <ChevronRight size={12} style={{ color: 'var(--text-muted)', flexShrink: 0 }} />
-                          <span className="rw-crumb is-current">
-                            {trimmedShopQuery ? `Search: ${trimmedShopQuery}` : 'Affordable'}
-                          </span>
-                        </>
-                      )}
-                    </div>
-                  </nav>
-                )}
-
-                <div className="rw-shop-tools">
-                  <div className="rw-search-wrap">
-                    <Search size={14} className="rw-search-icon" />
-                    <input
-                      type="search"
-                      className="gm-search rw-search-input"
-                      value={shopQuery}
-                      onChange={(e) => {
-                        setShopQuery(e.target.value);
-                        setShopPage(1);
-                      }}
-                      placeholder={shopSearchPlaceholder}
-                      aria-label={shopSearchPlaceholder}
-                    />
-                    {shopQuery && (
-                      <button
-                        type="button"
-                        className="icon-btn"
-                        aria-label="Clear search"
-                        onClick={() => {
-                          setShopQuery('');
-                          setShopPage(1);
-                        }}
-                      >
-                        <X size={13} />
-                      </button>
-                    )}
-                  </div>
-
-                  <button
-                    type="button"
-                    className={`rw-chip${shopAffordableOnly ? ' is-active' : ''}`}
-                    aria-pressed={shopAffordableOnly}
-                    onClick={() => {
-                      setShopAffordableOnly((v) => !v);
-                      setShopPage(1);
-                    }}
-                  >
-                    Affordable only
-                  </button>
-
-                  {hasShopFilter && (
-                    <button
-                      type="button"
-                      className="btn btn-sm"
-                      onClick={() => {
-                        setShopQuery('');
-                        setShopAffordableOnly(false);
-                        setShopSlot('');
-                        setShopRarity('');
-                        setShopPage(1);
-                      }}
-                    >
-                      Clear
-                    </button>
-                  )}
-
-                  {shopScreenMode === 'subcategories' && activeShopCategory && (
-                    <button
-                      type="button"
-                      className="btn btn-sm"
-                      onClick={() => openShopSubCategory('all')}
-                    >
-                      View all {activeShopCategory.items.length}
-                    </button>
-                  )}
-                </div>
-
                 {shopScreenMode === 'categories' ? (
                   <div aria-label="Shop categories" style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
                     {coreShopCategories.length > 0 && gameShopCategories.length > 0 ? (
@@ -1070,96 +1170,6 @@ export function RewardsView({
                   </div>
                 ) : (
                   <>
-                    {activeShopCategory &&
-                      shopSubCategories.length >= 2 &&
-                      shopSubCategories.length <= 8 &&
-                      !trimmedShopQuery &&
-                      !shopAffordableOnly && (
-                        <div className="gm-filter-row" style={{ gap: 6, flexWrap: 'wrap' }}>
-                          <button
-                            type="button"
-                            className={`rw-chip${!shopSub || shopSub === 'all' ? ' is-active' : ''}`}
-                            onClick={() => openShopSubCategory('all')}
-                          >
-                            All
-                          </button>
-                          {shopSubCategories.map((sub) => (
-                            <button
-                              key={sub.key}
-                              type="button"
-                              className={`rw-chip${shopSub === sub.key ? ' is-active' : ''}`}
-                              onClick={() => openShopSubCategory(sub.key)}
-                            >
-                              {sub.label}
-                            </button>
-                          ))}
-                        </div>
-                      )}
-
-                    {activeShopCategory?.isGame &&
-                      availableRarities.length >= 2 &&
-                      activeShopSub?.filterBy !== 'rarity' &&
-                      !trimmedShopQuery &&
-                      !shopAffordableOnly && (
-                        <div className="gm-filter-row" style={{ gap: 6, flexWrap: 'wrap' }}>
-                          <button
-                            type="button"
-                            className={`rw-chip${shopRarity === '' ? ' is-active' : ''}`}
-                            onClick={() => {
-                              setShopRarity('');
-                              setShopPage(1);
-                            }}
-                          >
-                            All rarities
-                          </button>
-                          {availableRarities.map((r) => (
-                            <button
-                              key={r}
-                              type="button"
-                              className={`rw-chip${shopRarity === r ? ' is-active' : ''}`}
-                              onClick={() => {
-                                setShopRarity(r);
-                                setShopPage(1);
-                              }}
-                            >
-                              {formatRarityLabel(r)}
-                            </button>
-                          ))}
-                        </div>
-                      )}
-
-                    {activeShopSub &&
-                      activeShopSub.filterBy !== 'slot' &&
-                      activeShopSub.slots.length >= 2 &&
-                      !trimmedShopQuery &&
-                      !shopAffordableOnly && (
-                        <div className="gm-filter-row" style={{ gap: 6, flexWrap: 'wrap' }}>
-                          <button
-                            type="button"
-                            className={`rw-chip${shopSlot === '' ? ' is-active' : ''}`}
-                            onClick={() => {
-                              setShopSlot('');
-                              setShopPage(1);
-                            }}
-                          >
-                            All slots
-                          </button>
-                          {activeShopSub.slots.map((sl) => (
-                            <button
-                              key={sl}
-                              type="button"
-                              className={`rw-chip${shopSlot === sl ? ' is-active' : ''}`}
-                              onClick={() => {
-                                setShopSlot(sl);
-                                setShopPage(1);
-                              }}
-                            >
-                              {formatSlotLabel(sl)}
-                            </button>
-                          ))}
-                        </div>
-                      )}
-
                     {shopFilteredItems.length === 0 ? (
                       <div className="empty-state" style={{ minHeight: 200 }}>
                         <ShoppingBag size={24} />

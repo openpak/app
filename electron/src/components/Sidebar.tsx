@@ -25,6 +25,7 @@ import {
   Mic,
   MicOff,
   Palette,
+  PanelLeftClose,
   PhoneOff,
   PlayCircle,
   Plus,
@@ -343,6 +344,24 @@ export function Sidebar() {
 
   return (
     <aside className="app-sidebar" aria-label="Primary navigation">
+      <div className="app-sidebar-head">
+        <button
+          type="button"
+          className="app-sidebar-brand"
+          onClick={() => setRoute({ kind: 'updates' })}
+        >
+          <span className="app-sidebar-brand-name">OpenPak</span>
+        </button>
+        <button
+          type="button"
+          className="icon-btn desktop-nav-toggle"
+          onClick={() => updatePrefs({ navCollapsed: !prefs.navCollapsed })}
+          title={prefs.navCollapsed ? 'Expand navigation' : 'Collapse navigation'}
+          aria-label={prefs.navCollapsed ? 'Expand navigation' : 'Collapse navigation'}
+        >
+          <PanelLeftClose size={15} />
+        </button>
+      </div>
       <div className="app-sidebar-scroll">
         <button
           type="button"

@@ -17,7 +17,6 @@ import {
   Menu,
   MessageSquare,
   Minus,
-  PanelLeftClose,
   PanelLeftOpen,
   PartyPopper,
   PhoneIncoming,
@@ -25,6 +24,7 @@ import {
   PlayCircle,
   Radar,
   ScrollText,
+  Search,
   Shield,
   Square,
   Users,
@@ -182,13 +182,13 @@ export function AppShell({ children }: { children: ReactNode }) {
 
   const isElectron = platformBridge.isElectron();
   const [isNarrow, setIsNarrow] = useState(() =>
-    typeof window !== 'undefined' ? window.innerWidth < 920 : false,
+    typeof window !== 'undefined' ? window.innerWidth < 980 : false,
   );
   const [narrowMembersOpen, setNarrowMembersOpen] = useState(false);
 
   useEffect(() => {
     const onResize = () => {
-      const narrow = window.innerWidth < 920;
+      const narrow = window.innerWidth < 980;
       setIsNarrow(narrow);
       if (!narrow) setNarrowMembersOpen(false);
     };
@@ -517,61 +517,54 @@ export function AppShell({ children }: { children: ReactNode }) {
     .filter(Boolean)
     .join(' ');
 
-  return (
-    <div className={rootClass}>
-      <header className="app-header">
+  const showTitlebar = isElectron || !isPhone;
+  const isMacDesktop = isElectron && typeof navigator !== 'undefined' && /Mac/i.test(navigator.platform);
+
+  const header = (
+    <header className="app-header">
+      {isPhone && (
         <div className="app-header-nav">
           <button
             type="button"
-            className={`icon-btn mobile-menu-btn${isPhone && mobileMode === 'home' ? ' is-active' : ''}`}
-            onClick={isPhone ? toggleMobileMenu : () => setMobileDrawerOpen(!mobileDrawerOpen)}
-            aria-label={(isPhone ? mobileMode === 'home' : mobileDrawerOpen) ? 'Close navigation' : 'Open navigation'}
-            aria-expanded={isPhone ? mobileMode === 'home' : mobileDrawerOpen}
+            className={`icon-btn mobile-menu-btn${mobileMode === 'home' ? ' is-active' : ''}`}
+            onClick={toggleMobileMenu}
+            aria-label={mobileMode === 'home' ? 'Close navigation' : 'Open navigation'}
+            aria-expanded={mobileMode === 'home'}
           >
             <Menu size={16} />
           </button>
-
-          {!prefs.navCollapsed && (
-            <button
-              type="button"
-              className="app-brand-btn"
-              onClick={() => setRoute({ kind: 'updates' })}
-              style={{ flex: 1 }}
-            >
-              <OpenPakMark size={19} />
-              <span className="app-brand-wordmark">OpenPak</span>
-            </button>
-          )}
-
+        </div>
+      )}
+      <div className="app-header-main">
+        {!isPhone && prefs.navCollapsed && (
           <button
             type="button"
             className="icon-btn desktop-nav-toggle"
-            onClick={() => updatePrefs({ navCollapsed: !prefs.navCollapsed })}
-            title={prefs.navCollapsed ? 'Expand navigation' : 'Collapse navigation'}
-            aria-label={prefs.navCollapsed ? 'Expand navigation' : 'Collapse navigation'}
+            onClick={() => updatePrefs({ navCollapsed: false })}
+            title="Expand navigation"
+            aria-label="Expand navigation"
           >
-            {prefs.navCollapsed ? <PanelLeftOpen size={16} /> : <PanelLeftClose size={16} />}
+            <PanelLeftOpen size={15} />
           </button>
+        )}
+        <div className="app-header-title-wrap">
+          <span className="app-header-icon">{headerMeta.icon}</span>
+          <h1 className="app-header-title">
+            {isPhone && mobileMode === 'home'
+              ? 'OpenPak'
+              : isPhone && mobileMode === 'notifications'
+                ? 'Notifications'
+                : isPhone && mobileMode === 'you'
+                  ? 'You'
+                  : isPhone && mobileMode === 'messages' && route.kind === 'dms' && !route.peer && !route.groupId
+                    ? 'Messages'
+                    : headerMeta.title}
+          </h1>
+          {headerMeta.desc && <span className="app-header-desc">{headerMeta.desc}</span>}
         </div>
 
-        <div className="app-header-main">
-          <div className="app-header-title-wrap">
-            <span className="app-header-icon">{headerMeta.icon}</span>
-            <h1 className="app-header-title">
-              {isPhone && mobileMode === 'home'
-                ? 'OpenPak'
-                : isPhone && mobileMode === 'notifications'
-                  ? 'Notifications'
-                  : isPhone && mobileMode === 'you'
-                    ? 'You'
-                    : isPhone && mobileMode === 'messages' && route.kind === 'dms' && !route.peer && !route.groupId
-                      ? 'Messages'
-                      : headerMeta.title}
-            </h1>
-            {headerMeta.desc && <span className="app-header-desc">{headerMeta.desc}</span>}
-          </div>
-
-          <div className="app-header-actions">
+        <div className="app-header-actions">
+          {!showTitlebar && (
             <button
               type="button"
               className={`icon-btn m-mentions-btn${route.kind === 'mentions' ? ' is-active' : ''}`}
@@ -583,72 +576,92 @@ export function AppShell({ children }: { children: ReactNode }) {
             >
               <AtSign size={15} />
               {mentionUnreadTotal > 0 && (
-                <span
-                  style={{
-                    position: 'absolute',
-                    top: 1,
-                    right: 1,
-                    minWidth: 14,
-                    height: 14,
-                    padding: '0 3px',
-                    borderRadius: 999,
-                    background: 'var(--teal)',
-                    color: 'var(--teal-on)',
-                    fontSize: 9.5,
-                    fontWeight: 700,
-                    display: 'inline-flex',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    lineHeight: 1,
-                  }}
-                >
-                  {mentionUnreadTotal > 99 ? '99+' : mentionUnreadTotal}
-                </span>
+                <span className="app-titlebar-badge">{mentionUnreadTotal > 99 ? '99+' : mentionUnreadTotal}</span>
               )}
             </button>
+          )}
 
+          <button
+            type="button"
+            className={`icon-btn${showMembers ? ' is-active' : ''}`}
+            onClick={toggleMembers}
+            onMouseUp={(e) => e.currentTarget.blur()}
+            title={showMembers ? 'Hide members' : 'Show members'}
+            aria-label={showMembers ? 'Hide members' : 'Show members'}
+          >
+            <Users size={15} />
+          </button>
+        </div>
+      </div>
+    </header>
+  );
+
+  return (
+    <div className={`${rootClass}${showTitlebar ? ' has-titlebar' : ''}${isMacDesktop ? ' is-mac-desktop' : ''}`}>
+      {showTitlebar && (
+        <div className="app-titlebar">
+          <div className="app-titlebar-start">
+            <button type="button" className="app-titlebar-brand" onClick={() => setRoute({ kind: 'updates' })}>
+              <OpenPakMark size={15} />
+              <span>OpenPak</span>
+            </button>
+          </div>
+          <button
+            type="button"
+            className="app-titlebar-search"
+            onClick={() => setQuickSwitcherOpen(true)}
+            title="Quick switcher (Ctrl+K)"
+          >
+            <Search size={13} />
+            <span>{t('nav.jumpTo')}</span>
+            <kbd className="app-kbd">{typeof navigator !== 'undefined' && /Mac/i.test(navigator.platform) ? '⌘K' : 'Ctrl+K'}</kbd>
+          </button>
+          <div className="app-titlebar-end">
             <button
               type="button"
-              className={`icon-btn${showMembers ? ' is-active' : ''}`}
-              onClick={toggleMembers}
+              className={`icon-btn app-titlebar-btn${route.kind === 'mentions' ? ' is-active' : ''}`}
+              onClick={() => setRoute({ kind: 'mentions' })}
               onMouseUp={(e) => e.currentTarget.blur()}
-              title={showMembers ? 'Hide members' : 'Show members'}
-              aria-label={showMembers ? 'Hide members' : 'Show members'}
+              title="Mentions"
+              aria-label="Mentions"
             >
-              <Users size={15} />
+              <AtSign size={15} />
+              {mentionUnreadTotal > 0 && (
+                <span className="app-titlebar-badge">{mentionUnreadTotal > 99 ? '99+' : mentionUnreadTotal}</span>
+              )}
             </button>
+            {isElectron && (
+              <div className="app-win-controls">
+                <button
+                  type="button"
+                  className="app-win-btn"
+                  onClick={() => void window.openpakDesktop?.windowMinimize()}
+                  aria-label="Minimize window"
+                >
+                  <Minus size={14} />
+                </button>
+                <button
+                  type="button"
+                  className="app-win-btn"
+                  onClick={() => void window.openpakDesktop?.windowToggleMaximize()}
+                  aria-label="Maximize window"
+                >
+                  <Square size={12} />
+                </button>
+                <button
+                  type="button"
+                  className="app-win-btn is-close"
+                  onClick={() => void window.openpakDesktop?.windowClose()}
+                  aria-label="Close window"
+                >
+                  <X size={14} />
+                </button>
+              </div>
+            )}
           </div>
         </div>
-
-        {isElectron && (
-          <div className="app-win-controls">
-            <button
-              type="button"
-              className="app-win-btn"
-              onClick={() => void window.openpakDesktop?.windowMinimize()}
-              aria-label="Minimize window"
-            >
-              <Minus size={14} />
-            </button>
-            <button
-              type="button"
-              className="app-win-btn"
-              onClick={() => void window.openpakDesktop?.windowToggleMaximize()}
-              aria-label="Maximize window"
-            >
-              <Square size={12} />
-            </button>
-            <button
-              type="button"
-              className="app-win-btn is-close"
-              onClick={() => void window.openpakDesktop?.windowClose()}
-              aria-label="Close window"
-            >
-              <X size={14} />
-            </button>
-          </div>
-        )}
-      </header>
+      )}
+      {isPhone && header}
 
       {previewTheme && (
         <div className="call-ring-banner" role="status" style={{ justifyContent: 'space-between' }}>
@@ -692,11 +705,27 @@ export function AppShell({ children }: { children: ReactNode }) {
             setNarrowMembersOpen(false);
           }}
         />
-        {isPhone && mobileMode === 'home' && <MobileRail onShowMessages={() => selectMobileTab('messages')} />}
-        <Sidebar />
-        <main className="app-content">{children}</main>
-        {isPhone && youOpen && <MobileYouScreen onClose={() => setYouOpen(false)} />}
-        {showMembers && <MembersSidebar />}
+        {isPhone ? (
+          <>
+            {mobileMode === 'home' && <MobileRail onShowMessages={() => selectMobileTab('messages')} />}
+            <Sidebar />
+            <main className="app-content">{children}</main>
+            {youOpen && <MobileYouScreen onClose={() => setYouOpen(false)} />}
+            {showMembers && <MembersSidebar />}
+          </>
+        ) : (
+          <>
+            <MobileRail onShowMessages={() => setRoute({ kind: 'dms' })} showBottomUser={prefs.navCollapsed} />
+            <Sidebar />
+            <div className="app-main">
+              {header}
+              <div className="app-main-body">
+                <main className="app-content">{children}</main>
+                {showMembers && <MembersSidebar />}
+              </div>
+            </div>
+          </>
+        )}
       </div>
 
       {isPhone && <MobileTabBar active={mobileTab} onSelect={selectMobileTab} />}

@@ -20,21 +20,22 @@ npm run start:electron # compile Electron main/preload + renderer and launch des
 - Run offline UI verification against synthetic data with `http://localhost:5173/?demo=1` or `OPENPAK_DEMO=1 npm run start:electron`.
 - Run Electron against Vite HMR with `VITE_DEV_SERVER_URL=http://localhost:5173 npx electron .`.
 
-## Mobile & touch layout
+## Desktop, mobile & touch layout
 
 The UI uses [Ionic React](https://ionicframework.com/docs/react) components (`@ionic/react`, iOS mode, set up by `initIonic()` in `src/components/IonUI.tsx`). `App.tsx` wraps everything in `<IonApp>` and imports Ionic's `core.css` plus `src/styles/ionic-theme.css`. That file only **bridges** `--ion-*` variables onto the existing theme tokens (`tokens.css`, Rewards Shop palettes in `shopTheme.ts`) and styles the `opk-*` wrappers, so theming works exactly as before. Phone and touch layout rules live in `src/styles/mobile.css`, imported last from `src/main.tsx`.
 
 Shared controls (use these instead of hand-rolled tabs, searches and selects):
 
 - `SectionTabs`: an `IonSegment` on desktop. On phones (`useIsPhone()`, width ≤ 680 px) `placement="auto"` renders a fixed bottom `IonTabBar`; pages with a message composer (channels, DMs, game feeds, Saves) pass `placement="top"` to keep a segment above the content. Items accept `shortLabel`, `badge` and `badgeTone`. Role and ARIA attributes are mirrored onto host elements because Ionic keeps them in its shadow DOM.
-- `IonSearchField` (`IonSearchbar`) and `IonFilterSelect` (`IonSelect`: popover on desktop, action sheet on phones). Both forward native `change` events so tests can drive them with `fireEvent.change`. Toolbar fields are 34 px high on phones.
+- `IonSearchField` (`IonSearchbar`) and `IonFilterSelect` (`IonSelect`: popover on desktop, action sheet on phones). Both forward native `change` events and mirror dynamic `aria-label`/`placeholder` attributes onto the inner input so tests can drive them with `fireEvent.change`. Toolbar fields are 34 px high on phones.
 
-Phone shell (`AppShell.tsx`, `MobileChrome.tsx`):
+Desktop & phone shell (`AppShell.tsx`, `Sidebar.tsx`, `MobileChrome.tsx`):
 
-- `.is-phone` plus `m-mode-{home|messages|notifications|you|detail}` and `m-route-<kind>` classes on the shell. Home shows a server rail and channel list; the bottom `IonTabBar` switches Home, Messages, Notifications and You (profile, status, preferences as an `IonList`).
-- The top bar stays visible with a compact menu button (`mobile-menu-btn`, "Open navigation"/"Close navigation") and the members button. Edge swipes open and close the drawer, Android back closes sheets and returns to Home.
+- **Unified titlebar & server rail:** On desktop (`!isPhone`) and Electron (`isElectron`), `.app-titlebar` spans the full window above the server rail, channel sidebar, main view header, and members list (brand, centered Quick Switcher, Mentions `@`, and Electron window controls; macOS adds left traffic-light clearance). Both desktop and mobile Home share `<MobileRail />` (OpenPak, DMs/Friends, subscribed games, platforms, and `+`). On desktop, `.app-sidebar` renders an inset rounded top-left panel with a 44 px `.app-sidebar-head`; collapsing (`is-nav-collapsed`) hides the sidebar cleanly and docks the user avatar at the bottom of `.m-rail`. Members slides over below 980 px.
+- **Phone shell:** `.is-phone` plus `m-mode-{home|messages|notifications|you|detail}` and `m-route-<kind>` classes on the shell. Home shows the server rail and channel list; the bottom `IonTabBar` switches Home, Messages, Notifications and You (profile, status, preferences as an `IonList`). The top bar stays visible with a compact menu button (`mobile-menu-btn`, "Open navigation"/"Close navigation") and the members button. Edge swipes open and close the drawer, Android back closes sheets and returns to Home.
 - Long-pressing a message opens an `IonModal` action sheet ("Message actions"); the click that follows a long press is swallowed for 450 ms.
 - `(hover: none), (pointer: coarse)`: icon buttons are at least 36 px, form fields use 16 px text so iOS does not zoom on focus, and the tab bar hides while a text field has focus. Wide dialogs go full screen and other dialogs become bottom sheets.
+- **Rich link cards & pinned shop filters:** `RichMessage.tsx` renders `.rich-link-card` previews with flush left accent strips, icons/game art, and in-app routing for OpenPak URLs. `RewardsView.tsx` renders `.rw-shop-dock` outside `.gm-scroll` so breadcrumbs, `IonSearchField`, Affordable only, and item-type/rarity/slot chips remain pinned while scrolling or filtering.
 
 Events: `src/views/EventsView.tsx` renders the hub (`openpak://events`), a page per calendar event (`openpak://events/<id>`) and the live Splatfest page (`openpak://splatfest`). `src/api/splatfest.ts` reads `https://splat.openpak.org/api/splatfest`, `/api/s2/splatfest` and `/api/s3/fests` (allowlisted in the CSP of `index.html` and `electron/main.ts`; demo data under `?demo=1`). In dev, Vite proxies `/opensplat` to that host, and API calls go through the `/api` proxy (`DEFAULT_BASE_URL` is the page origin in dev) to avoid CORS.
 

@@ -51,8 +51,27 @@ function countLabel(n: number) {
 
 /* ── Server rail ─────────────────────────────────────────────────────────── */
 
-export function MobileRail({ onShowMessages }: { onShowMessages: () => void }) {
-  const { prefs, catalogue, route, setRoute, gameUnreads, dmUnreadTotal, setCataloguePickerMode, t } = useApp();
+export function MobileRail({
+  onShowMessages,
+  showBottomUser = false,
+}: {
+  onShowMessages: () => void;
+  showBottomUser?: boolean;
+}) {
+  const {
+    account,
+    effectiveStatus,
+    prefs,
+    catalogue,
+    route,
+    setRoute,
+    gameUnreads,
+    dmUnreadTotal,
+    incomingRequests,
+    setCataloguePickerMode,
+    setPreferencesOpen,
+    t,
+  } = useApp();
 
   const games = useMemo(
     () =>
@@ -66,39 +85,65 @@ export function MobileRail({ onShowMessages }: { onShowMessages: () => void }) {
     [prefs.subscribedPlatforms],
   );
 
+  const isDmRoute = route.kind === 'dms' || route.kind === 'friends';
+  const isGameRoute = route.kind === 'game' && prefs.subscribedGames.includes(route.gameId);
+  const isPlatformRoute = route.kind === 'channel' && prefs.subscribedPlatforms.includes(route.channel);
+  const isHomeActive = !isDmRoute && !isGameRoute && !isPlatformRoute;
+  const dmBadge = dmUnreadTotal + incomingRequests.length;
+
   return (
     <nav className="m-rail" aria-label="Servers">
-      <RailItem label="OpenPak" active onClick={() => setRoute({ kind: 'updates' })}>
-        <OpenPakMark size={26} />
-      </RailItem>
-      <RailItem label={t('nav.dms')} badge={dmUnreadTotal} onClick={onShowMessages}>
-        <MessageSquare size={20} />
-      </RailItem>
-      <div className="m-rail-sep" role="separator" />
-      {games.map((g) => (
-        <RailItem
-          key={`g-${g.id}`}
-          label={g.name}
-          selected={route.kind === 'game' && route.gameId === g.id}
-          badge={gameUnreads[g.id] || 0}
-          onClick={() => setRoute({ kind: 'game', gameId: g.id })}
-        >
-          <GameArt src={g.art_url} size={48} radius={16} />
+      <div className="m-rail-list">
+        <RailItem label="OpenPak" active={isHomeActive} onClick={() => setRoute({ kind: 'updates' })}>
+          <OpenPakMark size={24} />
         </RailItem>
-      ))}
-      {platforms.map((p) => (
-        <RailItem
-          key={`p-${p.slug}`}
-          label={p.name}
-          selected={route.kind === 'channel' && route.channel === p.slug}
-          onClick={() => setRoute({ kind: 'channel', channel: p.slug })}
-        >
-          <img src={p.icon} alt="" className="m-rail-platform" />
+        <RailItem label={t('nav.dms')} selected={isDmRoute} badge={dmBadge} onClick={onShowMessages}>
+          <MessageSquare size={19} />
         </RailItem>
-      ))}
-      <RailItem label="Add a game" className="is-add" onClick={() => setCataloguePickerMode('games')}>
-        <Plus size={22} />
-      </RailItem>
+        <div className="m-rail-sep" role="separator" />
+        {games.map((g) => (
+          <RailItem
+            key={`g-${g.id}`}
+            label={g.name}
+            selected={route.kind === 'game' && route.gameId === g.id}
+            badge={gameUnreads[g.id] || 0}
+            onClick={() => setRoute({ kind: 'game', gameId: g.id })}
+          >
+            <GameArt src={g.art_url} size={48} radius={16} />
+          </RailItem>
+        ))}
+        {platforms.map((p) => (
+          <RailItem
+            key={`p-${p.slug}`}
+            label={p.name}
+            selected={route.kind === 'channel' && route.channel === p.slug}
+            onClick={() => setRoute({ kind: 'channel', channel: p.slug })}
+          >
+            <img src={p.icon} alt="" className="m-rail-platform" />
+          </RailItem>
+        ))}
+        <RailItem label="Add a game" className="is-add" onClick={() => setCataloguePickerMode('games')}>
+          <Plus size={20} />
+        </RailItem>
+      </div>
+      {showBottomUser && account && (
+        <div className="m-rail-foot">
+          <button
+            type="button"
+            className="m-rail-user-btn"
+            onClick={() => setPreferencesOpen(true)}
+            title={account.display_name || account.handle}
+            aria-label="Preferences"
+          >
+            <UserAvatar
+              label={account.handle || account.display_name || '?'}
+              url={account.avatar_url}
+              size={34}
+              status={effectiveStatus}
+            />
+          </button>
+        </div>
+      )}
     </nav>
   );
 }

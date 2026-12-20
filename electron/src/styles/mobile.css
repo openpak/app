@@ -312,7 +312,17 @@
  */
 
 @media (max-width: 680px) {
-  /* ── Header ── */
+  /* ── Electron narrow titlebar + Header ── */
+  .app-root.is-phone .app-titlebar {
+    display: flex;
+    justify-content: space-between;
+    height: 32px;
+    min-height: 32px;
+    border-bottom: 1px solid var(--border-subtle);
+  }
+  .app-root.is-phone .app-titlebar-search,
+  .app-root.is-phone .app-titlebar-btn,
+  .app-root.is-phone .app-sidebar-head,
   .app-root.is-phone .app-brand-btn,
   .app-root.is-phone .m-mentions-btn,
   .app-root.is-phone .m-hide {
@@ -397,6 +407,9 @@
     display: none;
   }
   .app-root.is-phone .app-sidebar {
+    border-top: 0;
+    border-left: 0;
+    border-top-left-radius: 0;
     transition: transform 200ms cubic-bezier(0.2, 0.8, 0.2, 1);
   }
   .app-root.is-phone.m-mode-home .app-sidebar {
@@ -423,108 +436,48 @@
     min-height: 34px;
   }
 
-  .m-rail {
+  .app-root.is-phone .m-rail {
     position: absolute;
     top: 0;
     bottom: 0;
     left: 0;
     width: 72px;
+    min-width: 72px;
     z-index: 61;
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    gap: 8px;
+  }
+  .app-root.is-phone .m-rail-list {
     padding: 10px 0 20px;
-    overflow-y: auto;
-    scrollbar-width: none;
-    background: var(--bg-base);
   }
-  .m-rail::-webkit-scrollbar {
-    display: none;
-  }
-  .m-rail-item {
-    position: relative;
-    flex-shrink: 0;
+  .app-root.is-phone .m-rail-item {
     width: 48px;
     height: 48px;
-    border-radius: 50%;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    background: var(--bg-surface);
-    color: var(--text-secondary);
-    transition: border-radius 160ms ease, background 160ms ease, color 160ms ease;
   }
-  .m-rail-item.is-active,
-  .m-rail-item.is-selected {
+  .app-root.is-phone .m-rail-item.is-active,
+  .app-root.is-phone .m-rail-item.is-selected {
     border-radius: 16px;
-    background: var(--teal-soft);
-    color: var(--teal);
   }
-  .m-rail-item.is-add {
-    color: var(--teal);
-  }
-  .m-rail-icon {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    width: 100%;
-    height: 100%;
-    overflow: hidden;
-    border-radius: inherit;
-  }
-  .m-rail-icon img {
-    border-radius: 0 !important;
-  }
-  .m-rail-platform {
+  .app-root.is-phone .m-rail-icon img.m-rail-platform {
     width: 26px;
     height: 26px;
-    object-fit: contain;
   }
-  .m-rail-pill {
-    position: absolute;
+  .app-root.is-phone .m-rail-pill {
     left: -12px;
-    top: 50%;
-    width: 4px;
-    height: 8px;
-    border-radius: 0 4px 4px 0;
-    background: var(--text-primary);
-    transform: translateY(-50%);
-    opacity: 0;
-    transition: height 160ms ease, opacity 160ms ease;
   }
-  .m-rail-item.is-unread .m-rail-pill {
-    opacity: 1;
-  }
-  .m-rail-item.is-active .m-rail-pill,
-  .m-rail-item.is-selected .m-rail-pill {
-    opacity: 1;
+  .app-root.is-phone .m-rail-item.is-active .m-rail-pill,
+  .app-root.is-phone .m-rail-item.is-selected .m-rail-pill {
     height: 36px;
   }
-  .m-rail-badge {
-    position: absolute;
+  .app-root.is-phone .m-rail-badge {
     right: -5px;
     bottom: -5px;
     min-width: 20px;
     height: 20px;
     padding: 0 5px;
-    border-radius: var(--radius-pill);
     border: 3px solid var(--bg-base);
-    background: var(--danger);
-    color: var(--text-primary);
     font-size: 10.5px;
-    font-weight: 700;
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    line-height: 1;
   }
-  .m-rail-sep {
-    flex-shrink: 0;
+  .app-root.is-phone .m-rail-sep {
     width: 32px;
-    height: 2px;
-    border-radius: 1px;
-    background: var(--border-default);
   }
 
   /* ── Detail views slide in like a pushed screen ── */
