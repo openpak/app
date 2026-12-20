@@ -369,8 +369,16 @@ function StaffTicketsTool({ canManageTickets }: { canManageTickets: boolean }) {
   const [composerMode, setComposerMode] = useState<'reply' | 'note'>('reply');
   const [message, setMessage] = useState('');
   const [busyAction, setBusyAction] = useState<string | null>(null);
+  const [copiedKey, setCopiedKey] = useState<string | null>(null);
   const ticketReplyRef = useRef<HTMLTextAreaElement | null>(null);
   useAutoResizeTextarea(ticketReplyRef, message, { minHeight: 64, maxHeight: 140 });
+
+  const copyTicketText = useCallback((key: string, text: string) => {
+    if (!text) return;
+    void platformBridge.copyText(text);
+    setCopiedKey(key);
+    window.setTimeout(() => setCopiedKey((curr) => (curr === key ? null : curr)), 1500);
+  }, []);
 
   const [t3ConfirmOpen, setT3ConfirmOpen] = useState(false);
   const [t3Note, setT3Note] = useState('');
@@ -671,6 +679,34 @@ function StaffTicketsTool({ canManageTickets }: { canManageTickets: boolean }) {
 
           {detail && (
             <div className="sv-row">
+              {(detail.messages?.length ?? 0) > 0 && (
+                <button
+                  type="button"
+                  className={`icon-btn ticket-msg-copy-btn${copiedKey === `staff-thread:${detail.ticket.id}` ? ' is-copied' : ''}`}
+                  title={copiedKey === `staff-thread:${detail.ticket.id}` ? 'Copied' : 'Copy full thread'}
+                  aria-label="Copy full thread"
+                  onClick={() => {
+                    const transcript = (detail.messages ?? [])
+                      .map((m) => {
+                        const label = m.internal
+                          ? 'Internal note'
+                          : m.from === 'staff'
+                            ? 'Pakka'
+                            : creatorHandle
+                              ? `@${creatorHandle}`
+                              : 'Player';
+                        return `[${label}] ${m.body}`;
+                      })
+                      .join('\n\n');
+                    copyTicketText(
+                      `staff-thread:${detail.ticket.id}`,
+                      `#${detail.ticket.id} ${detail.ticket.subject}\n\n${transcript}`,
+                    );
+                  }}
+                >
+                  {copiedKey === `staff-thread:${detail.ticket.id}` ? <Check size={14} /> : <Copy size={14} />}
+                </button>
+              )}
               {activeT3?.opened && t3Url && (
                 <button
                   type="button"
@@ -789,10 +825,56 @@ function StaffTicketsTool({ canManageTickets }: { canManageTickets: boolean }) {
               {(detail.messages ?? []).map((msg) => {
                 const isInternal = Boolean(msg.internal);
                 const isPakka = msg.from === 'staff' && !isInternal;
+                const msgKey = `staff-msg:${msg.id}`;
+                const isCopied = copiedKey === msgKey;
+                const buildTranscript = () =>
+                  (detail.messages ?? [])
+                    .map((m) => {
+                      const label = m.internal
+                        ? 'Internal note'
+                        : m.from === 'staff'
+                          ? 'Pakka'
+                          : creatorHandle
+                            ? `@${creatorHandle}`
+                            : 'Player';
+                      return `[${label}] ${m.body}`;
+                    })
+                    .join('\n\n');
                 return (
                   <article
                     key={msg.id}
                     className={`ticket-msg ${isInternal ? 'is-internal' : isPakka ? 'is-pakka' : ''}`}
+                    onContextMenu={(e) => {
+                      contextMenu.open(e, [
+                        ...(msg.body
+                          ? [
+                              {
+                                id: 'staff-ticket-copy-msg',
+                                label: 'Copy message',
+                                icon: <Copy size={14} />,
+                                onSelect: () => copyTicketText(msgKey, msg.body),
+                              },
+                            ]
+                          : []),
+                        {
+                          id: 'staff-ticket-copy-thread',
+                          label: 'Copy full thread',
+                          icon: <Copy size={14} />,
+                          onSelect: () =>
+                            copyTicketText(
+                              `staff-thread:${detail.ticket.id}`,
+                              `#${detail.ticket.id} ${detail.ticket.subject}\n\n${buildTranscript()}`,
+                            ),
+                        },
+                        {
+                          id: 'staff-ticket-copy-id',
+                          label: `Copy ticket #${detail.ticket.id}`,
+                          icon: <Hash size={14} />,
+                          onSelect: () =>
+                            copyTicketText(`staff-id:${detail.ticket.id}`, `#${detail.ticket.id}`),
+                        },
+                      ]);
+                    }}
                   >
                     <div className="ticket-msg-head">
                       {isPakka ? (
@@ -818,6 +900,17 @@ function StaffTicketsTool({ canManageTickets }: { canManageTickets: boolean }) {
                       <span className="sv-faint" style={{ fontSize: 11.5 }}>
                         {formatTime(msg.created_at)}
                       </span>
+                      {msg.body && (
+                        <button
+                          type="button"
+                          className={`icon-btn ticket-msg-copy-btn${isCopied ? ' is-copied' : ''}`}
+                          title={isCopied ? 'Copied' : 'Copy message'}
+                          aria-label={isCopied ? 'Copied' : 'Copy message'}
+                          onClick={() => copyTicketText(msgKey, msg.body)}
+                        >
+                          {isCopied ? <Check size={13} /> : <Copy size={13} />}
+                        </button>
+                      )}
                     </div>
 
                     <div className="ticket-msg-body">

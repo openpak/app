@@ -380,6 +380,7 @@ export function OpenVerseView({ gameId }: { gameId: number }) {
     setRemindingEventId(null);
   }, [gameId]);
 
+  const [copiedPostId, setCopiedPostId] = useState<string | null>(null);
   const handleCopyEventCode = useCallback((evId: string, code: string) => {
     try {
       void navigator.clipboard?.writeText(code);
@@ -1912,6 +1913,25 @@ export function OpenVerseView({ gameId }: { gameId: number }) {
                           )}
 
                           <div className="gm-post-actions">
+                            {!isHiddenSpoiler && targetPost.body && (
+                              <button
+                                type="button"
+                                className="icon-btn"
+                                style={{ color: copiedPostId === id ? 'var(--teal)' : undefined }}
+                                title={copiedPostId === id ? 'Copied' : 'Copy text'}
+                                aria-label={copiedPostId === id ? 'Copied' : 'Copy text'}
+                                onClick={() => {
+                                  void platformBridge.copyText(targetPost.body);
+                                  setCopiedPostId(id);
+                                  window.setTimeout(
+                                    () => setCopiedPostId((curr) => (curr === id ? null : curr)),
+                                    1400,
+                                  );
+                                }}
+                              >
+                                {copiedPostId === id ? <Check size={13} /> : <Copy size={13} />}
+                              </button>
+                            )}
                             {targetPost.canReport && !targetPost.canDelete && (
                               <button
                                 type="button"

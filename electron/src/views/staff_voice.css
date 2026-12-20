@@ -898,6 +898,24 @@
   line-height: 1.5;
   color: var(--text-primary);
   word-break: break-word;
+  user-select: text;
+  -webkit-user-select: text;
+}
+
+.ticket-msg-copy-btn {
+  width: 26px;
+  height: 26px;
+  color: var(--text-muted);
+  flex-shrink: 0;
+}
+
+.ticket-msg-copy-btn:hover,
+.ticket-msg-copy-btn:focus-visible {
+  color: var(--text-primary);
+}
+
+.ticket-msg-copy-btn.is-copied {
+  color: var(--teal);
 }
 
 .ticket-composer {

@@ -1757,7 +1757,7 @@ export function ChannelView({ channelName, highlightPostId }: ChannelViewProps) 
   };
 
   const copyText = (key: string, value: string) => {
-    void navigator.clipboard?.writeText(value);
+    void platformBridge.copyText(value);
     setCopiedKey(key);
     window.setTimeout(() => setCopiedKey((c) => (c === key ? null : c)), 1400);
   };

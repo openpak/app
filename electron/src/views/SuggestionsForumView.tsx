@@ -10,7 +10,9 @@ import {
   AlertCircle,
   ArrowLeft,
   ArrowUp,
+  Check,
   Clock,
+  Copy,
   Flame,
   HelpCircle,
   Lightbulb,
@@ -24,8 +26,10 @@ import {
 } from 'lucide-react';
 import type { CommunityPost, VerseFeed, VersePost } from '../api/types';
 import { isPakkaAuthor, PakkaBadge, UserAvatar } from '../components/BrandIcons';
+import { useContextMenu } from '../components/ContextMenu';
 import { FormattedText } from '../components/RichMessage';
 import { useAutoResizeTextarea } from '../hooks/useAutoResizeTextarea';
+import { platformBridge } from '../platform/bridge';
 import { useApp } from '../state/AppContext';
 import { formatHelpChannelLabel, isHelpChannel } from '../utils/channels';
 import { IonFilterSelect, IonSearchField, SectionTabs } from '../components/IonUI';
@@ -162,6 +166,15 @@ export function SuggestionsForumView({
   const [selectedHelpChannel, setSelectedHelpChannel] = useState<string>(
     () => initialChannel || 'help',
   );
+  const [copiedKey, setCopiedKey] = useState<string | null>(null);
+  const contextMenu = useContextMenu();
+
+  const copyForumText = useCallback((key: string, text: string) => {
+    if (!text) return;
+    void platformBridge.copyText(text);
+    setCopiedKey(key);
+    window.setTimeout(() => setCopiedKey((curr) => (curr === key ? null : curr)), 1500);
+  }, []);
 
   useEffect(() => {
     if (!isHelp) return;
@@ -665,7 +678,22 @@ export function SuggestionsForumView({
 
         <div className="gm-scroll">
           <div className="gm-inner">
-            <article className="gm-forum-hero">
+            <article
+              className="gm-forum-hero"
+              onContextMenu={(e) => {
+                const fullText = activeTopic.body
+                  ? `${activeTopic.title}\n\n${activeTopic.body}`
+                  : activeTopic.title;
+                contextMenu.open(e, [
+                  {
+                    id: 'forum-copy-topic',
+                    label: 'Copy text',
+                    icon: <Copy size={14} />,
+                    onSelect: () => copyForumText(`topic:${activeTopic.id}`, fullText),
+                  },
+                ]);
+              }}
+            >
               <div className="gm-verse-post-head">
                 <UserAvatar
                   label={activeTopic.author}
@@ -678,6 +706,22 @@ export function SuggestionsForumView({
                 {activeTopic.created && (
                   <span className="gm-verse-time">{formatTime(activeTopic.created)}</span>
                 )}
+                <span style={{ flex: 1 }} />
+                <button
+                  type="button"
+                  className="icon-btn"
+                  style={{ width: 26, height: 26, color: copiedKey === `topic:${activeTopic.id}` ? 'var(--teal)' : undefined }}
+                  title={copiedKey === `topic:${activeTopic.id}` ? 'Copied' : 'Copy text'}
+                  aria-label={copiedKey === `topic:${activeTopic.id}` ? 'Copied' : 'Copy text'}
+                  onClick={() => {
+                    const fullText = activeTopic.body
+                      ? `${activeTopic.title}\n\n${activeTopic.body}`
+                      : activeTopic.title;
+                    copyForumText(`topic:${activeTopic.id}`, fullText);
+                  }}
+                >
+                  {copiedKey === `topic:${activeTopic.id}` ? <Check size={13} /> : <Copy size={13} />}
+                </button>
               </div>
               <h2 className="gm-forum-hero-title">{activeTopic.title}</h2>
               {activeTopic.body && (
@@ -699,26 +743,57 @@ export function SuggestionsForumView({
               </div>
             ) : (
               <div className="gm-verse-feed">
-                {activeReplies.map((r) => (
-                  <article key={r.id} className="gm-verse-post">
-                    <UserAvatar
-                      label={r.author}
-                      url={r.avatarUrl}
-                      size={28}
-                      isPakka={r.official}
-                    />
-                    <div className="gm-verse-post-main">
-                      <div className="gm-verse-post-head">
-                        <strong style={{ fontSize: 13 }}>{r.author}</strong>
-                        {r.official && <PakkaBadge />}
-                        {r.created && <span className="gm-verse-time">{formatTime(r.created)}</span>}
+                {activeReplies.map((r) => {
+                  const rKey = `reply:${r.id}`;
+                  const isCopied = copiedKey === rKey;
+                  return (
+                    <article
+                      key={r.id}
+                      className="gm-verse-post"
+                      onContextMenu={(e) => {
+                        if (!r.body) return;
+                        contextMenu.open(e, [
+                          {
+                            id: 'forum-copy-reply',
+                            label: 'Copy text',
+                            icon: <Copy size={14} />,
+                            onSelect: () => copyForumText(rKey, r.body),
+                          },
+                        ]);
+                      }}
+                    >
+                      <UserAvatar
+                        label={r.author}
+                        url={r.avatarUrl}
+                        size={28}
+                        isPakka={r.official}
+                      />
+                      <div className="gm-verse-post-main">
+                        <div className="gm-verse-post-head">
+                          <strong style={{ fontSize: 13 }}>{r.author}</strong>
+                          {r.official && <PakkaBadge />}
+                          {r.created && <span className="gm-verse-time">{formatTime(r.created)}</span>}
+                          <span style={{ flex: 1 }} />
+                          {r.body && (
+                            <button
+                              type="button"
+                              className="icon-btn"
+                              style={{ width: 26, height: 26, color: isCopied ? 'var(--teal)' : undefined }}
+                              title={isCopied ? 'Copied' : 'Copy text'}
+                              aria-label={isCopied ? 'Copied' : 'Copy text'}
+                              onClick={() => copyForumText(rKey, r.body)}
+                            >
+                              {isCopied ? <Check size={13} /> : <Copy size={13} />}
+                            </button>
+                          )}
+                        </div>
+                        <div className="gm-verse-body">
+                          <FormattedText text={r.body} />
+                        </div>
                       </div>
-                      <div className="gm-verse-body">
-                        <FormattedText text={r.body} />
-                      </div>
-                    </div>
-                  </article>
-                ))}
+                    </article>
+                  );
+                })}
               </div>
             )}
           </div>

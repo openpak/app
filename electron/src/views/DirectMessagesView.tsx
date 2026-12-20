@@ -2183,10 +2183,10 @@ export function DirectMessagesView({ initialPeer, initialGroupId }: DirectMessag
                     <button
                       type="button"
                       className="icon-btn"
-                      title="Copy text"
+                      title={copiedId === m.id ? 'Copied' : 'Copy text'}
                       aria-label="Copy text"
                       onClick={() => {
-                        void navigator.clipboard?.writeText(m.body);
+                        void platformBridge.copyText(m.body);
                         setCopiedId(m.id);
                         window.setTimeout(() => setCopiedId((c) => (c === m.id ? null : c)), 1400);
                       }}

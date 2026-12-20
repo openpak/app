@@ -2,8 +2,11 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowLeft,
   Bug,
+  Check,
   CheckCircle2,
   CircleDot,
+  Copy,
+  Hash,
   Inbox,
   Paperclip,
   Plus,
@@ -15,9 +18,11 @@ import { useApp } from '../state/AppContext';
 import { SectionTabs } from '../components/IonUI';
 import type { PlayerTicket } from '../api/types';
 import { PakkaBadge, UserAvatar } from '../components/BrandIcons';
+import { useContextMenu } from '../components/ContextMenu';
 import { FormattedText } from '../components/RichMessage';
 import { TicketAttachmentPreview } from '../components/TicketAttachmentPreview';
 import { useAutoResizeTextarea } from '../hooks/useAutoResizeTextarea';
+import { platformBridge } from '../platform/bridge';
 import './staff_voice.css';
 
 const MAX_ATTACHMENT_BYTES = 10 * 1024 * 1024; // 10 MiB
@@ -68,6 +73,7 @@ function isBugTicket(t: PlayerTicket): boolean {
 
 export function SupportTicketsView({ mode = 'support' }: { mode?: 'support' | 'bugs' }) {
   const { client, account, channels, clearChannelUnread, refreshCommunity } = useApp();
+  const contextMenu = useContextMenu();
   const isBugs = mode === 'bugs';
   const bugsUnread = Boolean(
     isBugs && channels.some((c) => c.name === 'bugs' && (c.unread || (c.unread_count ?? 0) > 0)),
@@ -101,6 +107,14 @@ export function SupportTicketsView({ mode = 'support' }: { mode?: 'support' | 'b
   const [replyFile, setReplyFile] = useState<File | null>(null);
   const [sendingReply, setSendingReply] = useState(false);
   const replyFileInputRef = useRef<HTMLInputElement | null>(null);
+  const [copiedKey, setCopiedKey] = useState<string | null>(null);
+
+  const copyTicketText = useCallback((key: string, text: string) => {
+    if (!text) return;
+    void platformBridge.copyText(text);
+    setCopiedKey(key);
+    window.setTimeout(() => setCopiedKey((curr) => (curr === key ? null : curr)), 1500);
+  }, []);
 
   useEffect(() => {
     setSelectedId(null);
@@ -302,6 +316,26 @@ export function SupportTicketsView({ mode = 'support' }: { mode?: 'support' | 'b
               )}
             </div>
 
+            {selectedTicket && (selectedTicket.thread?.length ?? 0) > 0 && (
+              <button
+                type="button"
+                className={`icon-btn ticket-msg-copy-btn${copiedKey === `thread:${selectedTicket.id}` ? ' is-copied' : ''}`}
+                onClick={() => {
+                  const transcript = (selectedTicket.thread ?? [])
+                    .map((m) => {
+                      const author = m.from !== 'player' && m.from !== 'you' ? 'Pakka' : playerLabel;
+                      return `[${author}] ${m.body}`;
+                    })
+                    .join('\n\n');
+                  copyTicketText(`thread:${selectedTicket.id}`, `#${selectedTicket.id} ${selectedTicket.subject}\n\n${transcript}`);
+                }}
+                title={copiedKey === `thread:${selectedTicket.id}` ? 'Copied' : 'Copy full thread'}
+                aria-label="Copy full thread"
+              >
+                {copiedKey === `thread:${selectedTicket.id}` ? <Check size={14} /> : <Copy size={14} />}
+              </button>
+            )}
+
             <button
               type="button"
               className="icon-btn"
@@ -338,10 +372,48 @@ export function SupportTicketsView({ mode = 'support' }: { mode?: 'support' | 'b
               <div className="staff-thread-scroll">
                 {(selectedTicket.thread ?? []).map((msg) => {
                   const isStaffReply = msg.from !== 'player' && msg.from !== 'you';
+                  const msgKey = `msg:${msg.id}`;
+                  const isCopied = copiedKey === msgKey;
+                  const transcript = (selectedTicket.thread ?? [])
+                    .map((m) => {
+                      const author = m.from !== 'player' && m.from !== 'you' ? 'Pakka' : playerLabel;
+                      return `[${author}] ${m.body}`;
+                    })
+                    .join('\n\n');
                   return (
                     <article
                       key={msg.id}
                       className={`ticket-msg ${isStaffReply ? 'is-pakka' : ''}`}
+                      onContextMenu={(e) => {
+                        contextMenu.open(e, [
+                          ...(msg.body
+                            ? [
+                                {
+                                  id: 'ticket-copy-msg',
+                                  label: 'Copy message',
+                                  icon: <Copy size={14} />,
+                                  onSelect: () => copyTicketText(msgKey, msg.body),
+                                },
+                              ]
+                            : []),
+                          {
+                            id: 'ticket-copy-thread',
+                            label: 'Copy full thread',
+                            icon: <Copy size={14} />,
+                            onSelect: () =>
+                              copyTicketText(
+                                `thread:${selectedTicket.id}`,
+                                `#${selectedTicket.id} ${selectedTicket.subject}\n\n${transcript}`,
+                              ),
+                          },
+                          {
+                            id: 'ticket-copy-id',
+                            label: `Copy ticket #${selectedTicket.id}`,
+                            icon: <Hash size={14} />,
+                            onSelect: () => copyTicketText(`id:${selectedTicket.id}`, `#${selectedTicket.id}`),
+                          },
+                        ]);
+                      }}
                     >
                       <div className="ticket-msg-head">
                         {isStaffReply ? (
@@ -360,6 +432,17 @@ export function SupportTicketsView({ mode = 'support' }: { mode?: 'support' | 'b
                         <span className="sv-faint" style={{ fontSize: 11.5 }}>
                           {formatTime(msg.created_at)}
                         </span>
+                        {msg.body && (
+                          <button
+                            type="button"
+                            className={`icon-btn ticket-msg-copy-btn${isCopied ? ' is-copied' : ''}`}
+                            title={isCopied ? 'Copied' : 'Copy message'}
+                            aria-label={isCopied ? 'Copied' : 'Copy message'}
+                            onClick={() => copyTicketText(msgKey, msg.body)}
+                          >
+                            {isCopied ? <Check size={13} /> : <Copy size={13} />}
+                          </button>
+                        )}
                       </div>
 
                       <div className="ticket-msg-body">
