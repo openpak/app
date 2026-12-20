@@ -3,7 +3,8 @@ import { BadgeCheck, Copy, Gamepad2, MessageSquare, Shield, User } from 'lucide-
 import { useApp } from '../state/AppContext';
 import type { CommunityMember } from '../api/types';
 import { platformBridge } from '../platform/bridge';
-import { isPakkaAuthor, PAKKA_OFFICIAL_HANDLE, PAKKA_OFFICIAL_ID, PLATFORM_CATALOGUE, UserAvatar } from './BrandIcons';
+import { isPakkaAuthor, PAKKA_OFFICIAL_HANDLE, PAKKA_OFFICIAL_ID, UserAvatar } from './BrandIcons';
+import { isPlatformChannel, normalizePlatformSlug } from '../utils/channels';
 import { useContextMenu, type ContextMenuItem } from './ContextMenu';
 
 type OnlineRoleKey = 'bot' | 'admin' | 'developer' | 'moderator' | 'online';
@@ -58,15 +59,6 @@ function isStaffRole(role?: string): boolean {
   return normalizeRole(role) !== 'online';
 }
 
-const PLATFORM_SLUG_SET = new Set(PLATFORM_CATALOGUE.map((p) => p.slug));
-
-function normalizePlatformSlug(raw: string): string {
-  const lower = raw.trim().toLowerCase();
-  if (lower === 'wiiu') return 'wii-u';
-  if (lower === 'xbox360' || lower === 'x360') return 'xbox-360';
-  return lower;
-}
-
 function roleColor(role?: string): string {
   const key = normalizeRole(role);
   return ONLINE_GROUPS.find((g) => g.key === key)?.colorVar ?? 'var(--text-primary)';
@@ -109,7 +101,7 @@ function normalizeTitleKey(name: string): string {
 type RosterEntry = CommunityMember;
 
 export function MembersSidebar() {
-  const { members, friends, catalogue, route, account, prefs, isStaff, client, setProfilePopover, setRoute } = useApp();
+  const { members, friends, catalogue, channels, route, account, prefs, isStaff, client, setProfilePopover, setRoute } = useApp();
   const contextMenu = useContextMenu();
   const [subscribersState, setSubscribersState] = useState<{ key: string; ids: Set<string> } | null>(null);
 
@@ -119,12 +111,12 @@ export function MembersSidebar() {
     }
     if (route.kind === 'channel') {
       const slug = normalizePlatformSlug(route.channel);
-      if (PLATFORM_SLUG_SET.has(slug)) {
+      if (isPlatformChannel(slug, channels)) {
         return { kind: 'platform' as const, platform: slug, key: `platform:${slug}` };
       }
     }
     return null;
-  }, [route]);
+  }, [channels, route]);
 
   const subscribedGamesKey = prefs.subscribedGames.join(',');
   const subscribedPlatformsKey = prefs.subscribedPlatforms.map(normalizePlatformSlug).join(',');

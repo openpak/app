@@ -1,5 +1,5 @@
 import type { AppRoute, CatalogueGame, CommunityChannel, CommunityMember, Friend, MentionItem } from '../api/types';
-import { PLATFORM_CATALOGUE } from '../components/BrandIcons';
+import { getServerPlatforms, normalizePlatformSlug } from './channels';
 
 export type MentionCandidateKind = 'user' | 'everyone' | 'game' | 'platform' | 'channel';
 
@@ -151,6 +151,7 @@ const KNOWN_CHAT_CHANNELS = new Set([
   'rules',
   'updates',
   'status',
+  'global',
   'english',
   'español',
   'deutsch',
@@ -159,6 +160,7 @@ const KNOWN_CHAT_CHANNELS = new Set([
   'italiano',
   'nederlands',
   'polski',
+  'русский',
   '日本語',
   '한국어',
   'help',
@@ -169,6 +171,7 @@ const KNOWN_CHAT_CHANNELS = new Set([
   'aiuto',
   'hulp',
   'pomoc',
+  'помощь',
   'ヘルプ',
   '도움말',
   'bugs',
@@ -223,13 +226,19 @@ export function buildGameMentionIndex(catalogue: CatalogueGame[]): Map<string, C
   return map;
 }
 
-export function findPlatformMentionSlug(rawTag: string): string | null {
+export function findPlatformMentionSlug(rawTag: string, channels: CommunityChannel[] = []): string | null {
   const clean = rawTag.trim().toLowerCase().replace(/^@+/, '');
+  if (!clean) return null;
+  const canonical = normalizePlatformSlug(clean);
+  const livePlatform = channels.find(
+    (c) => c.category === 'platforms' && normalizePlatformSlug(c.name) === canonical,
+  );
+  if (livePlatform) return normalizePlatformSlug(livePlatform.name);
   return PLATFORM_ALIAS_MAP[clean] ?? null;
 }
 
 export function findChannelMention(rawTag: string, channels: CommunityChannel[] = []): string | null {
-  const plat = findPlatformMentionSlug(rawTag);
+  const plat = findPlatformMentionSlug(rawTag, channels);
   if (plat) return plat;
   const clean = rawTag.trim().toLowerCase().replace(/^@+/, '');
   const matched = channels.find((c) => c.name.toLowerCase() === clean);
@@ -431,9 +440,9 @@ export function buildMentionCandidates(opts: {
     }
   }
 
-  // 4. Platform sidebar tags (@switch, @wii-u, ... — staff & Pakka only)
+  // 4. Platform sidebar tags (@switch, @wii-u, ... — staff & Pakka only, server-driven)
   if (allowBroadcast) {
-    for (const plat of PLATFORM_CATALOGUE) {
+    for (const plat of getServerPlatforms(opts.channels ?? [])) {
       const slug = plat.slug.toLowerCase();
       const nameLower = plat.name.toLowerCase();
       let score = 0;

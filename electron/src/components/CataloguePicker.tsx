@@ -1,8 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Check, Gamepad2, Hash, Monitor, Pin, PinOff, Plus, Search, X } from 'lucide-react';
 import { useApp } from '../state/AppContext';
-import { isCommunityChannel, resolveGlobalChannelName } from '../utils/channels';
-import { GameArt, PLATFORM_CATALOGUE } from './BrandIcons';
+import { getServerPlatforms, isCommunityChannel, normalizePlatformSlug, resolveGlobalChannelName } from '../utils/channels';
+import { GameArt } from './BrandIcons';
 import { SectionTabs } from './IonUI';
 
 export function CataloguePicker() {
@@ -37,21 +37,11 @@ export function CataloguePicker() {
   const pinnedGameSet = useMemo(() => new Set(prefs.pinnedRailGames ?? []), [prefs.pinnedRailGames]);
 
   const subscribedPlatformSet = useMemo(
-    () =>
-      new Set(
-        prefs.subscribedPlatforms.map((raw) =>
-          raw === 'wiiu' ? 'wii-u' : raw === 'xbox360' ? 'xbox-360' : raw,
-        ),
-      ),
+    () => new Set(prefs.subscribedPlatforms.map(normalizePlatformSlug)),
     [prefs.subscribedPlatforms],
   );
   const pinnedPlatformSet = useMemo(
-    () =>
-      new Set(
-        (prefs.pinnedRailPlatforms ?? []).map((raw) =>
-          raw === 'wiiu' ? 'wii-u' : raw === 'xbox360' ? 'xbox-360' : raw,
-        ),
-      ),
+    () => new Set((prefs.pinnedRailPlatforms ?? []).map(normalizePlatformSlug)),
     [prefs.pinnedRailPlatforms],
   );
 
@@ -99,20 +89,7 @@ export function CataloguePicker() {
       });
   }, [gamesSource, consoleFilter, query, cataloguePickerMode, pinnedGameSet, subscribedGameSet]);
 
-  const allPlatforms = useMemo(() => {
-    const metaBySlug = new Map(PLATFORM_CATALOGUE.map((p) => [p.slug, p]));
-    const serverPlatforms = channels.filter((c) => c.category === 'platforms' && !c.private);
-    return serverPlatforms.length > 0
-      ? serverPlatforms.map((c) => {
-          const meta = metaBySlug.get(c.name);
-          return {
-            slug: c.name,
-            name: meta?.name || c.name.replace(/-/g, ' ').replace(/\b\w/g, (l) => l.toUpperCase()),
-            icon: meta?.icon || './consoles/generic-dark.svg',
-          };
-        })
-      : PLATFORM_CATALOGUE;
-  }, [channels]);
+  const allPlatforms = useMemo(() => getServerPlatforms(channels), [channels]);
 
   const platformsSource = useMemo(
     () =>

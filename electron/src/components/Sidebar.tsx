@@ -49,9 +49,9 @@ import { useApp } from '../state/AppContext';
 import { useVoice } from '../state/VoiceContext';
 import type { PresenceMode } from '../api/types';
 import { platformBridge } from '../platform/bridge';
-import { GameArt, PLATFORM_CATALOGUE, UserAvatar } from './BrandIcons';
+import { GameArt, UserAvatar } from './BrandIcons';
 import { useContextMenu, type ContextMenuItem } from './ContextMenu';
-import { isCommunityChannel, isHelpChannel, resolveGlobalChannelName } from '../utils/channels';
+import { isCommunityChannel, isHelpChannel, normalizePlatformSlug, resolveGlobalChannelName, resolvePlatformInfo } from '../utils/channels';
 
 const PRESENCE_OPTIONS: Array<{ mode: PresenceMode; label: string; dotClass: string }> = [
   { mode: 'online', label: 'Online', dotClass: 'is-online' },
@@ -214,21 +214,23 @@ export function Sidebar() {
   );
 
   const subscribedPlatformsList = useMemo(() => {
-    const bySlug = new Map(PLATFORM_CATALOGUE.map((p) => [p.slug, p]));
-    const chByName = new Map(channels.map((c) => [c.name, c]));
+    const chByName = new Map(channels.map((c) => [normalizePlatformSlug(c.name), c]));
     return prefs.subscribedPlatforms
-      .map((raw) => (raw === 'wiiu' ? 'wii-u' : raw === 'xbox360' ? 'xbox-360' : raw))
+      .map(normalizePlatformSlug)
       .filter(
         (slug, idx, arr) =>
           arr.indexOf(slug) === idx &&
           !pinnedRailPlatformSet.has(slug) &&
           (chByName.size === 0 || chByName.has(slug)),
       )
-      .map((slug) => ({
-        slug,
-        info: bySlug.get(slug),
-        channel: chByName.get(slug),
-      }));
+      .map((slug) => {
+        const channel = chByName.get(slug);
+        return {
+          slug,
+          info: resolvePlatformInfo(slug, channel),
+          channel,
+        };
+      });
   }, [channels, pinnedRailPlatformSet, prefs.subscribedPlatforms]);
 
   const pinnedPlatformsCount = useMemo(

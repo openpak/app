@@ -26,7 +26,7 @@ import { PakkaBadge, UserAvatar } from '../components/BrandIcons';
 import { FormattedText } from '../components/RichMessage';
 import { useAutoResizeTextarea } from '../hooks/useAutoResizeTextarea';
 import { useApp } from '../state/AppContext';
-import { HELP_CHANNEL_LABELS, isHelpChannel } from '../utils/channels';
+import { formatHelpChannelLabel, isHelpChannel } from '../utils/channels';
 import { IonFilterSelect, IonSearchField, SectionTabs } from '../components/IonUI';
 import './gaming.css';
 
@@ -767,7 +767,7 @@ export function SuggestionsForumView({
             }}
             options={helpChannels.map((c) => ({
               value: c.name,
-              label: HELP_CHANNEL_LABELS[c.name.toLowerCase()] || `#${c.name}`,
+              label: formatHelpChannelLabel(c),
             }))}
           />
         )}

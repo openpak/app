@@ -34,7 +34,8 @@ import {
 } from 'lucide-react';
 import { useApp } from '../state/AppContext';
 import { platformBridge } from '../platform/bridge';
-import { GameArt, OpenPakMark, PLATFORM_CATALOGUE, UserAvatar } from './BrandIcons';
+import { GameArt, OpenPakMark, UserAvatar } from './BrandIcons';
+import { normalizePlatformSlug, resolvePlatformInfo } from '../utils/channels';
 import { useContextMenu } from './ContextMenu';
 import type { PresenceMode } from '../api/types';
 
@@ -66,6 +67,7 @@ export function MobileRail({
     effectiveStatus,
     prefs,
     catalogue,
+    channels,
     route,
     setRoute,
     gameUnreads,
@@ -86,9 +88,11 @@ export function MobileRail({
   );
   const pinnedPlatformSlugs = useMemo(
     () =>
-      (prefs.pinnedRailPlatforms ?? []).filter((slug) =>
-        prefs.subscribedPlatforms.some((raw) => (raw === 'wiiu' ? 'wii-u' : raw === 'xbox360' ? 'xbox-360' : raw) === slug),
-      ),
+      (prefs.pinnedRailPlatforms ?? [])
+        .map(normalizePlatformSlug)
+        .filter((slug) =>
+          prefs.subscribedPlatforms.some((raw) => normalizePlatformSlug(raw) === slug),
+        ),
     [prefs.pinnedRailPlatforms, prefs.subscribedPlatforms],
   );
 
@@ -100,11 +104,13 @@ export function MobileRail({
     [catalogue, pinnedGameIds],
   );
   const platforms = useMemo(
-    () =>
-      pinnedPlatformSlugs
-        .map((slug) => PLATFORM_CATALOGUE.find((p) => p.slug === slug))
-        .filter((p): p is NonNullable<typeof p> => Boolean(p)),
-    [pinnedPlatformSlugs],
+    () => {
+      const chBySlug = new Map(channels.map((c) => [normalizePlatformSlug(c.name), c]));
+      return pinnedPlatformSlugs
+        .filter((slug) => chBySlug.size === 0 || chBySlug.has(slug))
+        .map((slug) => resolvePlatformInfo(slug, chBySlug.get(slug)));
+    },
+    [channels, pinnedPlatformSlugs],
   );
 
   const isDmRoute = route.kind === 'dms';

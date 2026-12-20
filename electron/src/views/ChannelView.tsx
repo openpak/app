@@ -56,7 +56,8 @@ import {
   ZoomOut,
 } from 'lucide-react';
 import { useApp } from '../state/AppContext';
-import { isPakkaAuthor, PakkaBadge, PLATFORM_CATALOGUE, UserAvatar } from '../components/BrandIcons';
+import { isPakkaAuthor, PakkaBadge, UserAvatar } from '../components/BrandIcons';
+import { isPlatformChannel, normalizePlatformSlug } from '../utils/channels';
 import { useContextMenu, type ContextMenuItem } from '../components/ContextMenu';
 import { MentionAutocomplete } from '../components/MentionAutocomplete';
 import { MediaPicker } from '../components/MediaPicker';
@@ -557,13 +558,10 @@ export function ChannelView({ channelName, highlightPostId }: ChannelViewProps) 
   const channelMetaRef = useRef<CommunityChannel | undefined>(undefined);
   channelMetaRef.current = channelMeta;
 
-  const platformSlug =
-    channelName === 'wiiu' ? 'wii-u' : channelName === 'xbox360' ? 'xbox-360' : channelName;
-  const isPlatformChannel =
-    channelMeta?.category === 'platforms' ||
-    PLATFORM_CATALOGUE.some((p) => p.slug === platformSlug);
+  const platformSlug = normalizePlatformSlug(channelName);
+  const isPlatformChannelRoute = isPlatformChannel(platformSlug, channels);
   const isPlatformPinned = prefs.subscribedPlatforms.some(
-    (raw) => (raw === 'wiiu' ? 'wii-u' : raw === 'xbox360' ? 'xbox-360' : raw) === platformSlug,
+    (raw) => normalizePlatformSlug(raw) === platformSlug,
   );
 
   const isUpdates = channelName === 'updates';
@@ -3194,7 +3192,7 @@ export function ChannelView({ channelName, highlightPostId }: ChannelViewProps) 
         <div className="msg-toolbar-spacer" />
 
         <div className="msg-toolbar-group" style={{ position: 'relative' }} ref={muteMenuRef}>
-          {isPlatformChannel && (
+          {isPlatformChannelRoute && (
             <button
               type="button"
               className={`btn btn-sm ${isPlatformPinned ? 'btn-ghost' : 'btn-primary'}`}

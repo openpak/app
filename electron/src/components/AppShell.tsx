@@ -37,7 +37,7 @@ import {
 import { useApp } from '../state/AppContext';
 import { useVoice } from '../state/VoiceContext';
 import { platformBridge, type UpdateState } from '../platform/bridge';
-import { isPakkaAuthor, OpenPakMark, PLATFORM_CATALOGUE, PakkaBadge } from './BrandIcons';
+import { isPakkaAuthor, OpenPakMark, PakkaBadge } from './BrandIcons';
 import { Sidebar } from './Sidebar';
 import { MembersSidebar } from './MembersSidebar';
 import { ProfilePopover } from './ProfilePopover';
@@ -57,7 +57,7 @@ import {
   formatMentionTargetLabel,
   resolveMentionDestination,
 } from '../utils/mentions';
-import { isHelpChannel, resolveGlobalChannelName } from '../utils/channels';
+import { isHelpChannel, isPlatformChannel, resolveGlobalChannelName, resolvePlatformInfo } from '../utils/channels';
 
 export function AppShell({ children }: { children: ReactNode }) {
   const {
@@ -154,7 +154,9 @@ export function AppShell({ children }: { children: ReactNode }) {
         return { icon: <Headphones size={15} />, title: t('cat.voice') };
       case 'channel': {
         const ch = channels.find((c) => c.name === route.channel);
-        const plat = PLATFORM_CATALOGUE.find((p) => p.slug === route.channel);
+        const plat = isPlatformChannel(route.channel, channels)
+          ? resolvePlatformInfo(route.channel, ch)
+          : null;
         if (route.channel === 'suggestions') {
           return {
             icon: <Lightbulb size={15} />,

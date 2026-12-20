@@ -395,4 +395,48 @@ describe('Sidebar collapsing, non-duplicate pickers, and removal flows', () => {
     fireEvent.click(helpBtn);
     await screen.findByRole('region', { name: 'Help forum' });
   });
+
+  it('loads newly added server channels, help rooms, and platforms dynamically without hardcoding', async () => {
+    const demo = new DemoOpenPakClient();
+    const origCommunity = demo.community.bind(demo);
+    vi.spyOn(demo, 'community').mockImplementation(async (cmd) => {
+      const snap = await origCommunity(cmd);
+      return {
+        ...snap,
+        channels: [
+          ...snap.channels,
+          { name: 'русский', category: 'community', history: true, write: true, private: false },
+          { name: 'помощь', category: 'support', history: true, write: true, private: false },
+          { name: 'switch-2', category: 'platforms', history: true, write: true, private: false },
+        ],
+      };
+    });
+
+    render(<App clientOverride={demo} />);
+
+    const nav = await screen.findByRole('complementary', { name: 'Primary navigation' });
+    const rail = screen.getByRole('navigation', { name: 'Servers' });
+
+    // Dynamic Russian community channel appears in Community browser automatically
+    const communityRegion = within(nav).getByRole('region', { name: 'Community channels' });
+    fireEvent.click(within(communityRegion).getByRole('button', { name: 'Browse community channels' }));
+    const chDialog = await screen.findByRole('dialog', { name: 'Browse community channels' });
+    const ruRow = (await within(chDialog).findByText('#русский')).closest('.surface-card') as HTMLElement;
+    fireEvent.click(within(ruRow).getByRole('button', { name: /^Add$/i }));
+    fireEvent.click(within(chDialog).getByRole('button', { name: 'Done' }));
+    await within(communityRegion).findByText('русский');
+
+    // Dynamic unseen server platform (switch-2) appears in Platforms picker and can be pinned to rail
+    const platRegion = within(nav).getByRole('region', { name: 'Platforms' });
+    fireEvent.click(within(platRegion).getByRole('button', { name: 'Add platforms' }));
+    const platDialog = await screen.findByRole('dialog', { name: 'Add platforms to sidebar' });
+    const s2Row = (await within(platDialog).findByText('Switch 2')).closest('.surface-card') as HTMLElement;
+    fireEvent.click(within(s2Row).getByRole('button', { name: /^Pin$/i }));
+    fireEvent.click(within(platDialog).getByRole('button', { name: 'Done' }));
+
+    await waitFor(() => {
+      expect(within(rail).getByRole('button', { name: 'Switch 2' })).toBeInTheDocument();
+      expect(within(platRegion).queryByText('Switch 2')).toBeNull();
+    });
+  });
 });
