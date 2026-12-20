@@ -116,6 +116,7 @@ export function FriendsView() {
     setProfilePopover,
     refreshFriends,
     refreshInvitations,
+    t,
   } = useApp();
   const voice = useVoice();
   const contextMenu = useContextMenu();
@@ -289,17 +290,17 @@ export function FriendsView() {
           value={tab}
           onChange={setTab}
           items={[
-            { value: 'all', label: 'All', icon: <Users size={13} />, badge: friends.length, badgeTone: 'neutral' },
-            { value: 'online', label: 'Online', icon: <UserCheck size={13} />, badge: onlineFriends.length, badgeTone: 'neutral' },
+            { value: 'all', label: t('friends.all'), icon: <Users size={13} />, badge: friends.length, badgeTone: 'neutral' },
+            { value: 'online', label: t('friends.online'), icon: <UserCheck size={13} />, badge: onlineFriends.length, badgeTone: 'neutral' },
             {
               value: 'pending',
-              label: 'Pending',
+              label: t('friends.pending'),
               icon: <Clock size={13} />,
               badge: incomingRequests.length > 0 ? incomingRequests.length : pendingTotal,
               badgeTone: incomingRequests.length > 0 ? 'accent' : 'neutral',
             },
             { value: 'invitations', label: 'Invitations', icon: <Mail size={13} />, badge: invitations.length, badgeTone: 'accent' },
-            { value: 'blocked', label: 'Blocked', icon: <Ban size={13} />, badge: blocked.length, badgeTone: 'neutral' },
+            { value: 'blocked', label: t('friends.blocked'), icon: <Ban size={13} />, badge: blocked.length, badgeTone: 'neutral' },
           ]}
         />
 
@@ -308,7 +309,7 @@ export function FriendsView() {
         <IonSearchField
           value={search}
           onChange={setSearch}
-          placeholder="Filter friends…"
+          placeholder={t('friends.filter')}
           ariaLabel="Filter friends"
         />
 
@@ -319,7 +320,7 @@ export function FriendsView() {
           aria-expanded={showAddFriend}
         >
           <UserPlus size={13} />
-          Add friend
+          {t('friends.addFriend')}
         </button>
 
         <button

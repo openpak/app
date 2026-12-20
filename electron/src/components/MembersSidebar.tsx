@@ -9,12 +9,16 @@ import { useContextMenu, type ContextMenuItem } from './ContextMenu';
 
 type OnlineRoleKey = 'bot' | 'admin' | 'developer' | 'moderator' | 'online';
 
-const ONLINE_GROUPS: Array<{ key: OnlineRoleKey; label: string; colorVar: string }> = [
-  { key: 'bot', label: 'Bot', colorVar: 'var(--role-bot)' },
-  { key: 'admin', label: 'Admin', colorVar: 'var(--role-admin)' },
-  { key: 'developer', label: 'Developer', colorVar: 'var(--role-developer)' },
-  { key: 'moderator', label: 'Moderator', colorVar: 'var(--role-moderator)' },
-  { key: 'online', label: 'Online', colorVar: 'var(--role-member)' },
+const ONLINE_GROUPS: Array<{
+  key: OnlineRoleKey;
+  labelKey: 'members.bot' | 'members.admin' | 'members.developer' | 'members.moderator' | 'members.online';
+  colorVar: string;
+}> = [
+  { key: 'bot', labelKey: 'members.bot', colorVar: 'var(--role-bot)' },
+  { key: 'admin', labelKey: 'members.admin', colorVar: 'var(--role-admin)' },
+  { key: 'developer', labelKey: 'members.developer', colorVar: 'var(--role-developer)' },
+  { key: 'moderator', labelKey: 'members.moderator', colorVar: 'var(--role-moderator)' },
+  { key: 'online', labelKey: 'members.online', colorVar: 'var(--role-member)' },
 ];
 
 function normalizeRole(role?: string): OnlineRoleKey {
@@ -101,7 +105,7 @@ function normalizeTitleKey(name: string): string {
 type RosterEntry = CommunityMember;
 
 export function MembersSidebar() {
-  const { members, friends, catalogue, channels, route, account, prefs, isStaff, client, setProfilePopover, setRoute } = useApp();
+  const { members, friends, catalogue, channels, route, account, prefs, isStaff, client, setProfilePopover, setRoute, t } = useApp();
   const contextMenu = useContextMenu();
   const [subscribersState, setSubscribersState] = useState<{ key: string; ids: Set<string> } | null>(null);
 
@@ -384,13 +388,13 @@ export function MembersSidebar() {
         </div>
       ) : (
         <>
-          {ONLINE_GROUPS.map(({ key, label, colorVar }) => {
+          {ONLINE_GROUPS.map(({ key, labelKey, colorVar }) => {
             const list = onlineBuckets[key];
             if (list.length === 0) return null;
             return (
               <div key={key} className="app-members-section">
                 <div className="app-members-group-title">
-                  {label} — {list.length}
+                  {t(labelKey)} — {list.length}
                 </div>
                 {list.map((m) => {
                   const isPakka = isPakkaEntry(m);
@@ -472,7 +476,7 @@ export function MembersSidebar() {
           {offlineList.length > 0 && (
             <div className="app-members-section">
               <div className="app-members-group-title">
-                Offline — {offlineList.length}
+                {t('members.offline')} — {offlineList.length}
               </div>
               {offlineList.map((m) => {
                 const roleKey = normalizeRole(m.role);

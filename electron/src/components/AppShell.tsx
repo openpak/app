@@ -131,7 +131,7 @@ export function AppShell({ children }: { children: ReactNode }) {
       case 'calendar':
         return { icon: <Calendar size={15} />, title: t('nav.calendar') };
       case 'events':
-        return { icon: <PartyPopper size={15} />, title: route.id === 'splatfest' ? 'Splatfest' : 'Events' };
+        return { icon: <PartyPopper size={15} />, title: route.id === 'splatfest' ? t('events.splatfest') : t('nav.events') };
       case 'reports':
         return { icon: <Gamepad2 size={15} />, title: t('nav.games') };
       case 'find-players':
@@ -174,8 +174,8 @@ export function AppShell({ children }: { children: ReactNode }) {
         if (isHelpChannel(route.channel, ch?.category)) {
           return {
             icon: <HelpCircle size={15} />,
-            title: 'Help forum',
-            desc: 'Troubleshooting questions, setup help & community answers',
+            title: t('sidebar.helpForum'),
+            desc: t('sidebar.helpForumDesc'),
           };
         }
         const globalName = resolveGlobalChannelName(channels);
@@ -713,15 +713,13 @@ export function AppShell({ children }: { children: ReactNode }) {
         const primaryLabel =
           status === 'staged'
             ? installMode === 'web-reload'
-              ? 'Reload to update'
+              ? t('prefs.reloadUpdate')
               : installMode === 'android-apk'
-                ? 'Install update'
-                : 'Restart to update'
-            : installMode === 'ios-manual' || installMode === 'external'
-              ? `Download ${verLabel}`
-              : installMode === 'web-reload'
-                ? 'Reload to update'
-                : `Download ${verLabel}`;
+                ? t('prefs.installUpdate')
+                : t('prefs.restartInstall')
+            : installMode === 'web-reload'
+              ? t('prefs.reloadUpdate')
+              : `${t('prefs.downloadUpdate')} (${verLabel})`;
 
         const handlePrimary = () => {
           if (status === 'staged' || installMode === 'ios-manual' || installMode === 'external' || installMode === 'web-reload') {
@@ -741,15 +739,19 @@ export function AppShell({ children }: { children: ReactNode }) {
               )}
               <span style={{ fontWeight: 550, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
                 {status === 'downloading'
-                  ? `Downloading OpenPak Community ${verLabel}${typeof downloadProgress === 'number' ? ` (${downloadProgress}%)` : '…'}`
+                  ? availableVersion
+                    ? t('update.downloading', { version: availableVersion, percent: typeof downloadProgress === 'number' ? downloadProgress : 0 })
+                    : `Downloading OpenPak Community ${verLabel}…`
                   : status === 'staged'
                     ? needsVoiceExit
                       ? `Update ${verLabel} ready — leave your voice call to apply`
                       : installMode === 'web-reload'
-                        ? 'A new version of OpenPak Community is ready'
-                        : `OpenPak Community ${verLabel} is ready to install`
-                    : installMode === 'ios-manual'
-                      ? `OpenPak Community ${verLabel} is available — download the .ipa to update`
+                        ? t('update.webReady')
+                        : availableVersion
+                          ? t('update.ready', { version: availableVersion })
+                          : `OpenPak Community ${verLabel} is ready to install`
+                    : availableVersion
+                      ? t('update.available', { version: availableVersion })
                       : `OpenPak Community ${verLabel} is available`}
               </span>
             </div>
@@ -768,7 +770,7 @@ export function AppShell({ children }: { children: ReactNode }) {
                 type="button"
                 className="icon-btn"
                 aria-label="Dismiss update notice"
-                title="Dismiss"
+                title={t('update.dismiss')}
                 onClick={() => setDismissedUpdateKey(bannerKey)}
               >
                 <X size={13} />

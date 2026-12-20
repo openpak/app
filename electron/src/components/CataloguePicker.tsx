@@ -17,6 +17,7 @@ export function CataloguePicker() {
     togglePinnedRailGame,
     togglePinnedRailPlatform,
     toggleSubscribedChannel,
+    t,
   } = useApp();
 
   const [query, setQuery] = useState('');
@@ -143,26 +144,26 @@ export function CataloguePicker() {
   const showingPlatforms = isPlatforms || (isRail && railTab === 'platforms');
 
   const dialogTitle = isGames
-    ? 'Game communities'
+    ? t('picker.gamesTitle')
     : isPlatforms
-      ? 'Platform channels'
+      ? t('picker.platformsTitle')
       : isChannels
-        ? 'Community channels'
-        : 'Pin to rail';
+        ? t('picker.channelsTitle')
+        : t('picker.railTitle');
 
   const dialogAria = isGames
     ? 'Add games to sidebar'
     : isPlatforms
       ? 'Add platforms to sidebar'
       : isChannels
-        ? 'Browse community channels'
+        ? t('sidebar.browseCommunity')
         : 'Pin games or platforms to rail';
 
   const placeholder = showingGames
-    ? 'Search OpenVerse games...'
+    ? t('picker.searchGames')
     : showingPlatforms
-      ? 'Search platforms...'
-      : 'Search community channels...';
+      ? t('picker.searchPlatforms')
+      : t('picker.searchChannels');
 
   return (
     <div
@@ -212,8 +213,8 @@ export function CataloguePicker() {
                 setConsoleFilter('All');
               }}
               items={[
-                { value: 'games', label: 'Games', icon: <Gamepad2 size={13} /> },
-                { value: 'platforms', label: 'Platforms', icon: <Monitor size={13} /> },
+                { value: 'games', label: t('cat.games'), icon: <Gamepad2 size={13} /> },
+                { value: 'platforms', label: t('cat.platforms'), icon: <Monitor size={13} /> },
               ]}
             />
           )}
@@ -248,7 +249,7 @@ export function CataloguePicker() {
 
           {isChannels && globalChannelName && (
             <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>
-              <strong>#{globalChannelName}</strong> is always pinned in your sidebar. Add any additional language or community channels below.
+              {t('picker.globalPinnedNote', { name: globalChannelName })}
             </div>
           )}
 
@@ -490,7 +491,7 @@ export function CataloguePicker() {
             className="btn btn-primary"
             onClick={() => setCataloguePickerMode(null)}
           >
-            Done
+            {t('picker.done')}
           </button>
         </div>
       </div>

@@ -124,6 +124,7 @@ export function RewardsView({
     refreshAll,
     syncRewardsSnapshot,
     openPreferences,
+    t,
   } = useApp();
   const resolveMediaUrl = (p?: string | null) => client.mediaUrl(p) ?? '';
 
@@ -625,11 +626,11 @@ export function RewardsView({
           value={tab}
           onChange={setTab}
           items={[
-            { value: 'missions', label: 'Missions', icon: <Gift size={13} />, badge: rewards?.ready ?? 0, badgeTone: 'accent' },
-            { value: 'shop', label: 'Shop', icon: <ShoppingBag size={13} /> },
-            { value: 'mine', label: 'My items', icon: <Layers size={13} />, badge: rewards?.owned ?? 0, badgeTone: 'neutral' },
-            { value: 'activity', label: 'Activity', icon: <Activity size={13} /> },
-            { value: 'trophies', label: 'Trophies', icon: <Trophy size={13} /> },
+            { value: 'missions', label: t('rewards.missions'), icon: <Gift size={13} />, badge: rewards?.ready ?? 0, badgeTone: 'accent' },
+            { value: 'shop', label: t('rewards.shop'), icon: <ShoppingBag size={13} /> },
+            { value: 'mine', label: t('rewards.myItems'), icon: <Layers size={13} />, badge: rewards?.owned ?? 0, badgeTone: 'neutral' },
+            { value: 'activity', label: t('rewards.activity'), icon: <Activity size={13} /> },
+            { value: 'trophies', label: t('rewards.trophies'), icon: <Trophy size={13} /> },
           ]}
         />
 
@@ -760,7 +761,7 @@ export function RewardsView({
                   scrollShopTop();
                 }}
               >
-                Affordable only
+                {t('rewards.affordableOnly')}
               </button>
 
               {hasShopFilter && (

@@ -744,10 +744,10 @@ export function Sidebar() {
                 type="button"
                 className={`app-nav-item${route.kind === 'events' ? ' is-active' : ''}`}
                 onClick={() => setRoute({ kind: 'events' })}
-                title="Events"
+                title={t('nav.events')}
               >
                 <span className="app-nav-item-icon"><PartyPopper size={15} /></span>
-                <span className="app-nav-item-label">Events</span>
+                <span className="app-nav-item-label">{t('nav.events')}</span>
               </button>
 
               <button
@@ -853,8 +853,8 @@ export function Sidebar() {
               type="button"
               className="app-nav-section-add"
               onClick={() => setCataloguePickerMode('channels')}
-              title="Browse community channels"
-              aria-label="Browse community channels"
+              title={t('sidebar.browseCommunity')}
+              aria-label={t('sidebar.browseCommunity')}
             >
               <Plus size={13} />
             </button>
@@ -933,7 +933,7 @@ export function Sidebar() {
           {(!isSectionCollapsed('games') || collapsed) &&
             (subscribedGamesList.length === 0 ? (
               <div className="app-nav-empty">
-                {pinnedGamesCount > 0 ? 'All followed games are pinned to the rail.' : t('sidebar.noGames')}
+                {pinnedGamesCount > 0 ? t('sidebar.allGamesPinned') : t('sidebar.noGames')}
               </div>
             ) : (
               subscribedGamesList.map((g) => {
@@ -1018,7 +1018,7 @@ export function Sidebar() {
           {(!isSectionCollapsed('platforms') || collapsed) &&
             (subscribedPlatformsList.length === 0 ? (
               <div className="app-nav-empty">
-                {pinnedPlatformsCount > 0 ? 'All followed platforms are pinned to the rail.' : t('sidebar.noPlatforms')}
+                {pinnedPlatformsCount > 0 ? t('sidebar.allPlatformsPinned') : t('sidebar.noPlatforms')}
               </div>
             ) : (
               subscribedPlatformsList.map(({ slug, info, channel }) => {
@@ -1157,10 +1157,10 @@ export function Sidebar() {
                     onContextMenu={(e) =>
                       openChannelMenu(e, troubleshootingChannels[0] ?? { name: primaryHelp })
                     }
-                    title="Help forum"
+                    title={t('sidebar.helpForum')}
                   >
                     <span className="app-nav-item-icon"><HelpCircle size={15} /></span>
-                    <span className="app-nav-item-label">Help forum</span>
+                    <span className="app-nav-item-label">{t('sidebar.helpForum')}</span>
                     {helpUnread && (
                       <span className="app-nav-badge is-unread">
                         {formatUnreadBadge(troubleshootingUnreadTotal)}

@@ -10,6 +10,8 @@ export interface LinkedPlatform {
   friend_code?: string;
 }
 
+import type { AppLanguage } from '../i18n';
+
 export interface Account {
   account_id: string;
   display_name: string;
@@ -960,7 +962,7 @@ export type AppRoute =
 
 export interface LayoutPreferences {
   theme: 'dark' | 'light';
-  language?: 'auto' | 'en' | 'de' | 'es' | 'fr' | 'it' | 'pt';
+  language?: AppLanguage;
   navCollapsed: boolean;
   membersOpen: boolean;
   shortcutsCollapsed: boolean;

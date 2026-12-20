@@ -287,12 +287,12 @@ export function MobileTabBar({ active, onSelect }: { active: MobileTab | null; o
 
   return (
     <IonTabBar className="opk-tabbar app-mobile-tabbar" role="navigation" aria-label="Primary mobile navigation">
-      {item('home', 'Home', <Home size={20} />)}
-      {item('messages', t('nav.dms') === 'DMs' ? 'Messages' : t('nav.dms'), <MessageSquare size={20} />, messagesBadge)}
-      {item('notifications', 'Notifications', <Bell size={20} />, mentionUnreadTotal)}
+      {item('home', t('mobile.home'), <Home size={20} />)}
+      {item('messages', t('mobile.messages'), <MessageSquare size={20} />, messagesBadge)}
+      {item('notifications', t('mobile.notifications'), <Bell size={20} />, mentionUnreadTotal)}
       {item(
         'you',
-        'You',
+        t('mobile.you'),
         <UserAvatar
           label={account?.handle || account?.display_name || '?'}
           url={account?.avatar_url}
@@ -306,11 +306,11 @@ export function MobileTabBar({ active, onSelect }: { active: MobileTab | null; o
 
 /* ── You screen (Ionic IonList / IonItem) ────────────────────────────────── */
 
-const PRESENCE: Array<{ mode: PresenceMode; label: string; dot: string }> = [
-  { mode: 'online', label: 'Online', dot: 'is-online' },
-  { mode: 'away', label: 'Away', dot: 'is-away' },
-  { mode: 'dnd', label: 'Do Not Disturb', dot: 'is-dnd' },
-  { mode: 'invisible', label: 'Invisible', dot: 'is-offline' },
+const PRESENCE: Array<{ mode: PresenceMode; key: 'presence.online' | 'presence.away' | 'presence.dnd' | 'presence.invisible'; dot: string }> = [
+  { mode: 'online', key: 'presence.online', dot: 'is-online' },
+  { mode: 'away', key: 'presence.away', dot: 'is-away' },
+  { mode: 'dnd', key: 'presence.dnd', dot: 'is-dnd' },
+  { mode: 'invisible', key: 'presence.invisible', dot: 'is-offline' },
 ];
 
 export function MobileYouScreen({ onClose }: { onClose: () => void }) {
@@ -359,7 +359,7 @@ export function MobileYouScreen({ onClose }: { onClose: () => void }) {
         <div className="m-you-actions">
           <button type="button" className="btn btn-primary m-you-edit" onClick={go(() => openPreferences('account'))}>
             <Pencil size={15} />
-            Edit Profile
+            {t('mobile.editProfile')}
           </button>
           <button
             type="button"
@@ -368,11 +368,11 @@ export function MobileYouScreen({ onClose }: { onClose: () => void }) {
             onClick={go(() => setStatusOpen((o) => !o))}
           >
             <span className={`avatar-status-dot ${current.dot}`} />
-            {current.label}
+            {t(current.key)}
           </button>
         </div>
         {statusOpen && (
-          <IonList className="opk-inset-list m-you-status-list" role="radiogroup" aria-label="Status">
+          <IonList className="opk-inset-list m-you-status-list" role="radiogroup" aria-label={t('mobile.status')}>
             {PRESENCE.map((p) => (
               <IonItem
                 key={p.mode}
@@ -387,24 +387,24 @@ export function MobileYouScreen({ onClose }: { onClose: () => void }) {
                 })}
               >
                 <span slot="start" className={`avatar-status-dot ${p.dot}`} style={{ position: 'static', border: 0, width: 10, height: 10, marginRight: 12 }} />
-                <IonLabel>{p.label}</IonLabel>
+                <IonLabel>{t(p.key)}</IonLabel>
               </IonItem>
             ))}
           </IonList>
         )}
       </div>
 
-      <div className="m-you-section-title">Your OpenPak</div>
+      <div className="m-you-section-title">{t('mobile.yourOpenPak')}</div>
       <IonList className="opk-inset-list">
-        <YouRow icon={<Users size={18} />} label={t('nav.friends')} meta={`${onlineFriends} online`} badge={incomingRequests.length} onClick={go(() => setRoute({ kind: 'friends' }))} />
+        <YouRow icon={<Users size={18} />} label={t('nav.friends')} meta={t('mobile.friendsOnline', { count: onlineFriends })} badge={incomingRequests.length} onClick={go(() => setRoute({ kind: 'friends' }))} />
         <YouRow icon={<Gift size={18} />} label={t('nav.rewards')} badge={rewardsReadyCount} onClick={go(() => setRoute({ kind: 'rewards' }))} />
         <YouRow icon={<Cloud size={18} />} label={t('nav.saves')} onClick={go(() => setRoute({ kind: 'saves' }))} />
         <YouRow icon={<Radar size={18} />} label={t('nav.lobbies')} onClick={go(() => setRoute({ kind: 'find-players' }))} />
-        <YouRow icon={<PartyPopper size={18} />} label="Events" onClick={go(() => setRoute({ kind: 'events' }))} />
+        <YouRow icon={<PartyPopper size={18} />} label={t('nav.events')} onClick={go(() => setRoute({ kind: 'events' }))} />
         <YouRow icon={<Calendar size={18} />} label={t('nav.calendar')} onClick={go(() => setRoute({ kind: 'calendar' }))} />
       </IonList>
 
-      <div className="m-you-section-title">Help</div>
+      <div className="m-you-section-title">{t('mobile.help')}</div>
       <IonList className="opk-inset-list">
         <YouRow icon={<PlayCircle size={18} />} label={t('sidebar.guides')} onClick={go(() => setRoute({ kind: 'guides' }))} />
         <YouRow icon={<LifeBuoy size={18} />} label={t('sidebar.supportTickets')} onClick={go(() => setRoute({ kind: 'support' }))} />
@@ -414,13 +414,13 @@ export function MobileYouScreen({ onClose }: { onClose: () => void }) {
         )}
       </IonList>
 
-      <div className="m-you-section-title">App Settings</div>
+      <div className="m-you-section-title">{t('mobile.appSettings')}</div>
       <IonList className="opk-inset-list">
-        <YouRow icon={<Settings size={18} />} label="Account & Privacy" onClick={go(() => openPreferences('account'))} />
-        <YouRow icon={<Palette size={18} />} label="Appearance & Notifications" onClick={go(() => openPreferences('appearance'))} />
+        <YouRow icon={<Settings size={18} />} label={t('mobile.accountPrivacy')} onClick={go(() => openPreferences('account'))} />
+        <YouRow icon={<Palette size={18} />} label={t('mobile.appearanceNotifications')} onClick={go(() => openPreferences('appearance'))} />
         <YouRow
           icon={<LogOut size={18} />}
-          label="Sign out"
+          label={t('presence.signOut')}
           danger
           onClick={go(() => {
             onClose();

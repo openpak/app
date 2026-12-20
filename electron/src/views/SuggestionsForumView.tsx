@@ -140,6 +140,7 @@ export function SuggestionsForumView({
     subscribeLive,
     refreshCommunity,
     clearChannelUnread,
+    t,
   } = useApp();
 
   const helpChannels = useMemo(
@@ -752,8 +753,8 @@ export function SuggestionsForumView({
           value={sort}
           onChange={setSort}
           items={[
-            { value: 'newest', label: 'Newest', icon: <Clock size={13} /> },
-            { value: 'votes', label: isHelp ? 'Most helpful' : 'Top voted', icon: <Flame size={13} /> },
+            { value: 'newest', label: t('forum.newest'), icon: <Clock size={13} /> },
+            { value: 'votes', label: isHelp ? t('forum.mostHelpful') : t('forum.mostVoted'), icon: <Flame size={13} /> },
           ]}
         />
 
@@ -775,7 +776,7 @@ export function SuggestionsForumView({
         <IonSearchField
           value={query}
           onChange={setQuery}
-          placeholder={isHelp ? 'Search help topics…' : 'Search suggestions…'}
+          placeholder={isHelp ? t('forum.searchHelp') : t('forum.searchSuggestions')}
           ariaLabel={isHelp ? 'Search help topics' : 'Search suggestions'}
         />
 
@@ -791,7 +792,7 @@ export function SuggestionsForumView({
               setCreateOpen(true);
             }}
           >
-            <Plus size={14} /> {isHelp ? 'Ask for help' : 'New suggestion'}
+            <Plus size={14} /> {isHelp ? t('forum.askForHelp') : t('forum.newSuggestion')}
           </button>
         )}
 
@@ -856,15 +857,15 @@ export function SuggestionsForumView({
                     ? 'No matching help topics'
                     : 'No matching suggestions'
                   : isHelp
-                    ? 'No help topics yet'
-                    : 'No suggestions yet'}
+                    ? t('forum.noHelpTopics')
+                    : t('forum.noSuggestions')}
               </strong>
               <p>
                 {query || tagFilter !== 'all'
                   ? 'Try clearing your filter or search term.'
                   : isHelp
-                    ? 'Ask a setup, console, or troubleshooting question and get replies in a thread.'
-                    : 'Pitch a feature, game request, or quality-of-life improvement for OpenPak.'}
+                    ? t('forum.noHelpHint')
+                    : t('forum.noSuggestionsHint')}
               </p>
               {canWrite && !query && tagFilter === 'all' && (
                 <button
@@ -872,7 +873,7 @@ export function SuggestionsForumView({
                   className="btn btn-primary btn-sm"
                   onClick={() => setCreateOpen(true)}
                 >
-                  <Plus size={14} /> {isHelp ? 'Ask for help' : 'New suggestion'}
+                  <Plus size={14} /> {isHelp ? t('forum.askForHelp') : t('forum.newSuggestion')}
                 </button>
               )}
             </div>

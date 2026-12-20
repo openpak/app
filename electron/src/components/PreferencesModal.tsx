@@ -173,6 +173,7 @@ export function PreferencesModal() {
     refreshCommunity,
     refreshFriends,
     signOut,
+    t,
   } = useApp();
   const voice = useVoice();
 
@@ -696,7 +697,7 @@ export function PreferencesModal() {
         style={{ height: 'min(82vh, 680px)' }}
       >
         <div className="modal-head">
-          <h2>Preferences</h2>
+          <h2>{t('prefs.title')}</h2>
           <button
             type="button"
             className="icon-btn"
@@ -723,20 +724,32 @@ export function PreferencesModal() {
             </div>
 
             <div className="prefs-nav-list">
-              {filteredTabs.map((t) => (
-                <button
-                  key={t.id}
-                  type="button"
-                  className={`app-nav-item${tab === t.id ? ' is-active' : ''}`}
-                  onClick={() => {
-                    setTab(t.id);
-                    setStatusMsg(null);
-                  }}
-                >
-                  <span className="app-nav-item-icon">{t.icon}</span>
-                  <span className="app-nav-item-label">{t.label}</span>
-                </button>
-              ))}
+              {filteredTabs.map((item) => {
+                const localizedLabel =
+                  item.id === 'privacy'
+                    ? t('prefs.tabPrivacy')
+                    : item.id === 'appearance'
+                      ? t('mobile.appearanceNotifications')
+                      : item.id === 'voice'
+                        ? t('prefs.tabVoice')
+                        : item.id === 'updates'
+                          ? t('prefs.tabUpdates')
+                          : item.label;
+                return (
+                  <button
+                    key={item.id}
+                    type="button"
+                    className={`app-nav-item${tab === item.id ? ' is-active' : ''}`}
+                    onClick={() => {
+                      setTab(item.id);
+                      setStatusMsg(null);
+                    }}
+                  >
+                    <span className="app-nav-item-icon">{item.icon}</span>
+                    <span className="app-nav-item-label">{localizedLabel}</span>
+                  </button>
+                );
+              })}
             </div>
           </nav>
 
@@ -1978,7 +1991,8 @@ export function PreferencesModal() {
                 </div>
 
                 <div className="surface-card" style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-                  <div style={{ fontWeight: 600, fontSize: 13 }}>Language</div>
+                  <div style={{ fontWeight: 600, fontSize: 13 }}>{t('prefs.language')}</div>
+                  <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>{t('prefs.languageHelp')}</div>
                   <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
                     {LANGUAGE_OPTIONS.map((opt) => (
                       <button
@@ -1988,7 +2002,7 @@ export function PreferencesModal() {
                         onClick={() => updatePrefs({ language: opt.value as AppLanguage })}
                       >
                         {(prefs.language ?? 'auto') === opt.value && <Check size={12} />}
-                        {opt.label}
+                        {opt.value === 'auto' ? t('prefs.systemDefault') : opt.label}
                       </button>
                     ))}
                   </div>

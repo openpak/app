@@ -35,7 +35,7 @@ import type {
   ShopThemeTokens,
   StaffLogEvent,
 } from '../api/types';
-import { resolveLanguage, translate, type ResolvedLanguage, type TranslationKey } from '../i18n';
+import { resolveLanguage, translate, type ResolvedLanguage, type TranslationKey, type TranslationParams } from '../i18n';
 import { platformBridge } from '../platform/bridge';
 import { applyShopTheme } from '../styles/shopTheme';
 
@@ -218,7 +218,7 @@ export interface AppContextValue {
   prefs: LayoutPreferences;
   updatePrefs: (patch: Partial<LayoutPreferences>) => void;
   lang: ResolvedLanguage;
-  t: (key: TranslationKey) => string;
+  t: (key: TranslationKey, params?: TranslationParams) => string;
   channels: CommunityChannel[];
   gameUnreads: Record<number, number>;
   roles: string[];
@@ -500,7 +500,10 @@ export function AppProvider({
   }, []);
 
   const lang = useMemo(() => resolveLanguage(prefs.language), [prefs.language]);
-  const t = useCallback((key: TranslationKey) => translate(lang, key), [lang]);
+  const t = useCallback(
+    (key: TranslationKey, params?: TranslationParams) => translate(lang, key, params),
+    [lang],
+  );
 
   // Apply theme class, active shop theme tokens, & document lang on root
   useEffect(() => {

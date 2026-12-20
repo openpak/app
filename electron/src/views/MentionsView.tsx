@@ -52,6 +52,7 @@ export function MentionsView() {
     setProfilePopover,
     refreshMentions,
     subscribeLive,
+    t,
   } = useApp();
 
   const gameIndex = useMemo(() => buildGameMentionIndex(catalogue), [catalogue]);
@@ -173,8 +174,8 @@ export function MentionsView() {
           value={filter}
           onChange={setFilter}
           items={[
-            { value: 'all', label: 'All' },
-            { value: 'unread', label: 'Unread', badge: unreadOnPage.length > 0 ? unreadOnPage.length : undefined, badgeTone: 'accent' },
+            { value: 'all', label: t('mentions.all') },
+            { value: 'unread', label: t('mentions.unread'), badge: unreadOnPage.length > 0 ? unreadOnPage.length : undefined, badgeTone: 'accent' },
           ]}
         />
 
