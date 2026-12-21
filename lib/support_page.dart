@@ -101,6 +101,43 @@ class _SupportPageState extends State<SupportPage> {
   String? _category;
   TicketUpload? _file;
   bool _sending = false;
+  bool _checking = false;
+
+  Future<void> _guide() async {
+    final draft = (_subject.text.trim(), _category, _message.text.trim());
+    if (draft.$1.isEmpty || draft.$2 == null || draft.$3.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Enter a subject, category and description first.')));
+      return;
+    }
+    setState(() => _checking = true);
+    var answer = '';
+    try {
+      answer = await widget.api.suggestTicket(draft.$1, draft.$2!, draft.$3);
+    } catch (_) {
+      answer = 'Guide check unavailable. You can still send this to support.';
+    } finally {
+      if (mounted) setState(() => _checking = false);
+    }
+    if (!mounted || draft != (_subject.text.trim(), _category, _message.text.trim())) return;
+    final add = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Before sending'),
+        content: SingleChildScrollView(child: Column(mainAxisSize: MainAxisSize.min, children: [
+          SelectableText(answer.isEmpty ? 'No guide found. You can send this to support.' : answer),
+          for (final match in RegExp(r'https://[^\s]+').allMatches(answer))
+            TextButton(onPressed: () => openExternalUrl(Uri.parse(match[0]!)), child: const Text('Open guide')),
+        ])),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(context), child: const Text('Back')),
+          TextButton(onPressed: () => Navigator.pop(context, true), child: const Text('Add what you tried')),
+        ],
+      ),
+    );
+    if (mounted && add == true && _message.text.length < 19950) {
+      _message.text += '\n\nWhat I tried: \nWhat happened: ';
+    }
+  }
 
   @override
   void initState() {
@@ -238,6 +275,10 @@ class _SupportPageState extends State<SupportPage> {
                           maxLines: 12,
                           textCapitalization: TextCapitalization.sentences,
                           decoration: InputDecoration(labelText: l.supportMessage, alignLabelWithHint: true),
+                        ),
+                        TextButton(
+                          onPressed: _checking || _sending ? null : _guide,
+                          child: const Text('Check for a guide before sending'),
                         ),
                         if (list.attachments) ...[
                           const SizedBox(height: 8),

@@ -1900,6 +1900,10 @@ export class DemoOpenPakClient extends OpenPakClient {
     return { ...found };
   }
 
+  override async suggestTicket() {
+    return {answer: '', guide: ''};
+  }
+
   override async createPlayerTicket(payload: { subject: string; category: string; message: string }) {
     const t: PlayerTicket = {
       id: ++this.nextTicketId,

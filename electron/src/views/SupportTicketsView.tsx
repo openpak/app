@@ -95,7 +95,21 @@ export function SupportTicketsView({ mode = 'support' }: { mode?: 'support' | 'b
   // New ticket form state
   const [newCategory, setNewCategory] = useState(isBugs ? 'app' : DEFAULT_CATEGORIES[0]);
   const [newSubject, setNewSubject] = useState('');
+  const [checking, setChecking] = useState(false);
+  const [suggestion, setSuggestion] = useState<{draft: string; answer: string}>();
   const [newBody, setNewBody] = useState('');
+  const draft = JSON.stringify([newSubject, newCategory, newBody]);
+  const checkGuide = async () => {
+    setChecking(true);
+    try {
+      const result = await client.suggestTicket({subject: newSubject.trim(), category: newCategory, message: newBody.trim()});
+      setSuggestion({draft, answer: result.answer || 'No guide found. You can send this to support.'});
+    } catch {
+      setSuggestion({draft, answer: 'Guide check unavailable. You can still send this to support.'});
+    } finally {
+      setChecking(false);
+    }
+  };
   const [newFile, setNewFile] = useState<File | null>(null);
   const [submittingNew, setSubmittingNew] = useState(false);
   const newFileInputRef = useRef<HTMLInputElement | null>(null);
@@ -673,6 +687,19 @@ export function SupportTicketsView({ mode = 'support' }: { mode?: 'support' | 'b
                     onChange={(e) => setNewBody(e.target.value)}
                   />
                 </div>
+
+                {!isBugs && <div className="voice-field">
+                  <button type="button" className="btn btn-sm" disabled={checking || !newSubject.trim() || !newBody.trim()} onClick={checkGuide}>
+                    {checking ? 'Checking…' : 'Check for a guide before sending'}
+                  </button>
+                  {suggestion?.draft === draft && <div role="status">
+                    <FormattedText text={suggestion.answer} />
+                    <button type="button" className="btn btn-sm" onClick={() => {
+                      setNewBody(newBody + '\n\nWhat I tried: \nWhat happened: ');
+                      document.getElementById('support-description')?.focus();
+                    }}>Still need help? Add what you tried</button>
+                  </div>}
+                </div>}
 
                 {attachmentsAllowed && (
                   <div className="voice-field">

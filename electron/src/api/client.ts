@@ -807,6 +807,10 @@ export class OpenPakClient {
     return this.request('GET', `/api/v1/me/tickets/${id}`);
   }
 
+  async suggestTicket(body: { subject: string; category: string; message: string }) {
+    return this.request<{answer: string; guide: string}>('POST', '/api/v1/me/tickets/suggest', { body });
+  }
+
   async createPlayerTicket(payload: { subject: string; category: string; message: string; file?: File }) {
     if (payload.file) {
       const fd = new FormData();

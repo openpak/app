@@ -6,12 +6,13 @@ import 'package:url_launcher/url_launcher.dart';
 import 'api.dart';
 import 'l10n.dart';
 import 'theme.dart';
+import 'support_page.dart' show SupportPage;
 import 'widgets.dart';
 
 const _metaTermsUrl = 'https://dev.meta.ai/legal/terms-of-service';
 const _privacyUrl = 'https://openpak.org/privacy#pakka';
 
-// The app has no ticket flow of its own; the website's Help page is it.
+// Fallback for accounts without a chat session.
 const _helpUrl = 'https://openpak.org/help';
 
 Future<void> _open(String url) => launchUrl(Uri.parse(url), mode: LaunchMode.externalApplication);
@@ -253,6 +254,29 @@ class _PakkaPageState extends State<PakkaPage> {
     );
   }
 
+  Future<void> _handoff() async {
+    final notes = _lines.reversed.where((line) => !line.fromPakka && line.text.trim().isNotEmpty)
+        .take(3).map((line) => line.text.trim()).toList().reversed.join('\n');
+    final include = notes.isNotEmpty && await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Include your last messages?'),
+        content: const Text('Copy up to three of your own messages into an editable draft. Remove any private details before sending.'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Blank ticket')),
+          TextButton(onPressed: () => Navigator.pop(context, true), child: const Text('Review draft')),
+        ],
+      ),
+    ) == true;
+    if (!mounted) return;
+    await Navigator.of(context).push(MaterialPageRoute<void>(
+      builder: (_) => SupportPage(
+        api: widget.api,
+        message: include ? 'What I asked:\n${String.fromCharCodes(notes.runes.take(3000))}\n\nWhat I tried: \nWhat happened: ' : '',
+      ),
+    ));
+  }
+
   Widget _chat(BuildContext context, PakkaState s) {
     final t = tokensOf(context);
     final l = context.l10n;
@@ -362,7 +386,7 @@ class _PakkaPageState extends State<PakkaPage> {
                   ],
                 ),
               ),
-              SafeArea(top: false, child: _Footer(l: l)),
+              SafeArea(top: false, child: _Footer(l: l, onTicket: _handoff)),
             ],
           ),
         ),
@@ -373,7 +397,8 @@ class _PakkaPageState extends State<PakkaPage> {
 
 /// The two fixed lines under every Pakka screen, and the way to a person.
 class _Footer extends StatelessWidget {
-  const _Footer({required this.l});
+  const _Footer({required this.l, required this.onTicket});
+  final VoidCallback onTicket;
   final AppLocalizations l;
 
   @override
@@ -389,7 +414,7 @@ class _Footer extends StatelessWidget {
             textAlign: TextAlign.center,
             style: TextStyle(color: t.muted, fontSize: 12),
           ),
-          TextButton(onPressed: () => _open(_helpUrl), child: Text(l.pakkaTicket, textAlign: TextAlign.center)),
+          TextButton(onPressed: onTicket, child: Text(l.pakkaTicket, textAlign: TextAlign.center)),
         ],
       ),
     );

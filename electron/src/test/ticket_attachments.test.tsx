@@ -149,4 +149,17 @@ describe('TicketAttachmentPreview in Staff and Player Ticket views', () => {
     expect(await screen.findByText(/\[mock\] Attachment content/i)).toBeInTheDocument();
     expect(openExtSpy).not.toHaveBeenCalled();
   });
+  it('checks a draft without sending and keeps the text for staff', async () => {
+    const demo = new DemoOpenPakClient();
+    vi.spyOn(demo, 'suggestTicket').mockResolvedValue({answer: 'Try the guide', guide: 'faq'});
+    const send = vi.spyOn(demo, 'createPlayerTicket');
+    render(<AppProvider clientOverride={demo}><SupportTicketsView mode="support" /></AppProvider>);
+    fireEvent.click(await screen.findByText('New ticket'));
+    fireEvent.change(screen.getByLabelText('Subject'), {target:{value:'Help'}});
+    fireEvent.change(screen.getByLabelText('Description'), {target:{value:'Game needs update'}});
+    fireEvent.click(screen.getByText('Check for a guide before sending'));
+    fireEvent.click(await screen.findByText(/Still need help/));
+    expect((screen.getByLabelText('Description') as HTMLTextAreaElement).value).toContain('Game needs update\n\nWhat I tried');
+    expect(send).not.toHaveBeenCalled();
+  });
 });

@@ -263,6 +263,15 @@ extension OpenPakAccountApi on OpenPakApi {
   Future<Ticket> ticket(int id) async =>
       Ticket.fromJson(await _decode(await _http.get(_uri('/me/tickets/$id'), headers: _headers())));
 
+  Future<String> suggestTicket(String subject, String category, String message) async {
+    final result = await _sendTicket('/me/tickets/suggest', {
+      'subject': subject,
+      'category': category,
+      'message': message,
+    }, null);
+    return result['answer'] as String? ?? '';
+  }
+
   /// POST /me/tickets — JSON, or multipart when a file comes along.
   Future<Ticket> openTicket({
     required String subject,

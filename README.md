@@ -422,3 +422,12 @@ Public-facing ticket replies show Pakka. Internal notes remain staff-only. Staff
 ### Network friend requests
 
 Open Friends in Community. The Add friend button shows Received or Sent and a count when requests are pending. Open it to see both directions and add another player. The mobile Friends tab also lists pending requests. Visible lists refresh on a friends event, reconnect, resume and every 30 seconds in the foreground. An incoming request can be accepted or declined. Cancelling an outgoing request uses the pending request endpoint. Fluxer has separate relationships until its server integration is available.
+
+### Support guide previews
+
+The Electron and Flutter support forms send only the subject, category and
+description to authenticated `POST /api/v1/me/tickets/suggest` on an explicit
+guide check. Submission remains available when suggestions are unavailable.
+The player can add failed steps to the draft. Flutter chat can also copy the
+last three player messages into a draft with permission. The player reviews
+and sends it separately. No chat transcript is sent automatically.
