@@ -9,6 +9,7 @@ import { AppProvider, useApp } from '../state/AppContext';
 import { VoiceProvider } from '../state/VoiceContext';
 import { DirectMessagesView } from '../views/DirectMessagesView';
 import { createDraftStore } from '../hooks/useSessionDraft';
+import { clearChannelDrafts } from '../views/ChannelView';
 
 afterEach(() => {
   vi.restoreAllMocks();
@@ -169,4 +170,59 @@ it('opens the changed chat from a background browser alert and stays quiet on st
   expect(result.current.route).toEqual({ kind: 'dms', peer: 'new-peer' });
   await act(() => result.current.refreshDmsAndGroups());
   expect(shown).toHaveLength(1);
+});
+
+it('finishes a private draft away from its ticket and clears only the sent reply', async () => {
+  const demo = new DemoOpenPakClient();
+  const gate = deferred<void>();
+  const original = demo.staffTickets.bind(demo);
+  const calls = vi.spyOn(demo, 'staffTickets').mockImplementation(async (cmd) => {
+    if (cmd.action === 'draft') await gate.promise;
+    return original(cmd);
+  });
+  render(<App clientOverride={demo} />);
+  const nav = await screen.findByRole('complementary', { name: 'Primary navigation' });
+  const tickets = () => fireEvent.click(within(nav).getByText('Tickets'));
+  tickets();
+  fireEvent.click(await screen.findByText(/Wii U Mario Kart 8 connection drops/i));
+  fireEvent.click(await screen.findByRole('button', { name: 'Draft with Pakka' }));
+  fireEvent.click(within(nav).getByText('Calendar'));
+  await screen.findByRole("button", {name: "Today"});
+  tickets();
+  fireEvent.click(await screen.findByText(/Recovery code confirmation/i));
+  const other = await screen.findByPlaceholderText('Write a reply…');
+  fireEvent.change(other, { target: { value: 'Separate reply' } });
+  await act(async () => gate.resolve());
+  expect(other).toHaveValue('Separate reply');
+  fireEvent.click(screen.getByRole('button', { name: 'Back' }));
+  fireEvent.click(await screen.findByText(/Wii U Mario Kart 8 connection drops/i));
+  const box = await screen.findByPlaceholderText('Write a reply…');
+  await waitFor(() => expect((box as HTMLTextAreaElement).value).toContain('118-0516'));
+  expect(calls.mock.calls.filter(([cmd]) => cmd.action === 'draft')).toHaveLength(1);
+  expect(calls.mock.calls.some(([cmd]) => cmd.action === 'reply')).toBe(false);
+  fireEvent.click(screen.getByRole('tab', { name: /Internal note/i }));
+  expect(screen.getByPlaceholderText(/private staff-only/)).toHaveValue('');
+  fireEvent.click(screen.getByRole('tab', { name: 'Reply' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Send' }));
+  await waitFor(() => expect(calls).toHaveBeenCalledWith(expect.objectContaining({ action: 'personal_reply', id: 1041 })));
+  await waitFor(() => expect(screen.getByPlaceholderText('Write a reply…')).toHaveValue(''));
+});
+
+it('drafts a channel reply against the chosen message and sends only on explicit approval', async () => {
+  const demo = new DemoOpenPakClient();
+  clearChannelDrafts();
+  const draft = vi.spyOn(demo, 'draftChannelReply').mockResolvedValue({result: '¡Claro!'});
+  const calls = vi.spyOn(demo, 'community');
+  render(<App clientOverride={demo} />);
+  const nav = await screen.findByRole('complementary', { name: 'Primary navigation' });
+  fireEvent.click(await within(nav).findByText('general'));
+  fireEvent.contextMenu(await screen.findByText(/Earlier chat archive snapshot/));
+  fireEvent.click(await screen.findByText('Draft reply with Pakka'));
+  await waitFor(() => expect(draft).toHaveBeenCalledWith("general", 190));
+  await waitFor(() => expect(screen.getByPlaceholderText(/Message #general/i)).toHaveValue('¡Claro!'));
+  expect(calls.mock.calls.some(([cmd]) => cmd.action === 'send')).toBe(false);
+  fireEvent.click(screen.getByRole('button', { name: 'Send as Pakka' }));
+  await waitFor(() => expect(calls).toHaveBeenCalledWith(expect.objectContaining({
+    action: 'send', channel: 'general', post: 190, as_pakka: true, body: '¡Claro!',
+  })));
 });

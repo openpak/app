@@ -1,3 +1,4 @@
+import { canSpeakAsPakka } from '../state/staffDrafts';
 import {
   useCallback,
   useEffect,
@@ -142,6 +143,7 @@ export function SuggestionsForumView({
 
   const {
     client,
+    roles,
     account,
     channels,
     members,
@@ -559,7 +561,28 @@ export function SuggestionsForumView({
     }
   };
 
-  const handleCreateSuggestion = async () => {
+  const staffSender = !isVerse && canWrite && canSpeakAsPakka(roles);
+  const draftTarget = useRef('');
+  draftTarget.current = activeChannel + ':' + activeTopicId;
+  const [generating, setGenerating] = useState(false);
+  const draftMenu = (post: number) => !staffSender ? [] : [{
+    id: 'forum-draft', label: 'Draft reply with Pakka',
+    disabled: generating || replying || Boolean(replyDraft),
+    onSelect: async () => {
+      const selected = draftTarget.current;
+      setGenerating(true);
+      try {
+        const { result } = await client.draftChannelReply(activeChannel, post);
+        if (draftTarget.current === selected) setReplyDraft((text) => text || result);
+      } catch {
+        if (draftTarget.current === selected) setReplyError('Could not draft a reply. Please try again.');
+      } finally {
+        setGenerating(false);
+      }
+    },
+  }];
+
+  const handleCreateSuggestion = async (asPakka = false) => {
     const title = newTitle.trim();
     const details = newBody.trim();
     if (!title || creating) return;
@@ -585,6 +608,7 @@ export function SuggestionsForumView({
       } else {
         await client.community({
           action: 'send',
+          ...(asPakka && staffSender ? { as_pakka: true } : {}),
           channel: activeChannel,
           body: combined,
           nonce: makeNonce(),
@@ -601,7 +625,7 @@ export function SuggestionsForumView({
     }
   };
 
-  const handleSendReply = async () => {
+  const handleSendReply = async (asPakka = false) => {
     if (!activeTopic || !replyDraft.trim() || replying) return;
     setReplying(true);
     setReplyError(null);
@@ -619,6 +643,7 @@ export function SuggestionsForumView({
       } else {
         await client.community({
           action: 'send',
+          ...(asPakka && staffSender ? { as_pakka: true } : {}),
           channel: activeChannel,
           body: replyDraft.trim(),
           post: Number(activeTopic.rawId),
@@ -725,6 +750,7 @@ export function SuggestionsForumView({
                     icon: <Copy size={14} />,
                     onSelect: () => copyForumText(`topic:${activeTopic.id}`, fullText),
                   },
+                  ...draftMenu(Number(activeTopic.rawId)),
                   ...(canReportTopic
                     ? [
                         {
@@ -826,6 +852,7 @@ export function SuggestionsForumView({
                       className="gm-verse-post"
                       onContextMenu={(e) => {
                         contextMenu.open(e, [
+                          ...draftMenu(Number(r.id)),
                           ...(r.body
                             ? [
                                 {
@@ -948,6 +975,9 @@ export function SuggestionsForumView({
                 <span style={{ fontSize: 11.5, color: 'var(--text-faint)' }}>
                   Enter to reply · Shift+Enter for newline
                 </span>
+                {generating && <span role="status">Drafting…</span>}
+                {staffSender && <button type="button" className="btn btn-sm" disabled={replying || !replyDraft.trim()}
+                  onClick={() => void handleSendReply(true)}>Send as Pakka</button>}
                 <button
                   type="button"
                   className="btn btn-primary btn-sm"
@@ -955,7 +985,7 @@ export function SuggestionsForumView({
                   onClick={() => void handleSendReply()}
                 >
                   <Send size={13} />
-                  {replying ? 'Sending…' : 'Reply'}
+                  {replying ? 'Sending…' : staffSender ? 'Send' : 'Reply'}
                 </button>
               </div>
             </div>
@@ -1248,6 +1278,8 @@ export function SuggestionsForumView({
               >
                 Cancel
               </button>
+              {staffSender && <button type="button" className="btn btn-sm" disabled={creating || !newTitle.trim()}
+                onClick={() => void handleCreateSuggestion(true)}>Send as Pakka</button>}
               <button
                 type="button"
                 className="btn btn-primary btn-sm"

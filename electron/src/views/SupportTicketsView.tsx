@@ -337,7 +337,7 @@ export function SupportTicketsView({ mode = 'support' }: { mode?: 'support' | 'b
                 onClick={() => {
                   const transcript = (selectedTicket.thread ?? [])
                     .map((m) => {
-                      const author = m.from !== 'player' && m.from !== 'you' ? 'Pakka' : playerLabel;
+                      const author = m.from !== 'player' && m.from !== 'you' ? (m.sender || 'Pakka') : playerLabel;
                       return `[${author}] ${m.body}`;
                     })
                     .join('\n\n');
@@ -390,7 +390,7 @@ export function SupportTicketsView({ mode = 'support' }: { mode?: 'support' | 'b
                   const isCopied = copiedKey === msgKey;
                   const transcript = (selectedTicket.thread ?? [])
                     .map((m) => {
-                      const author = m.from !== 'player' && m.from !== 'you' ? 'Pakka' : playerLabel;
+                      const author = m.from !== 'player' && m.from !== 'you' ? (m.sender || 'Pakka') : playerLabel;
                       return `[${author}] ${m.body}`;
                     })
                     .join('\n\n');
@@ -430,7 +430,7 @@ export function SupportTicketsView({ mode = 'support' }: { mode?: 'support' | 'b
                       }}
                     >
                       <div className="ticket-msg-head">
-                        {isStaffReply ? (
+                        {isStaffReply && msg.sender && msg.sender !== 'Pakka' ? <strong>{msg.sender}</strong> : isStaffReply ? (
                           <>
                             <UserAvatar label="Pakka" size={22} isPakka />
                             <strong>Pakka</strong>
@@ -629,8 +629,8 @@ export function SupportTicketsView({ mode = 'support' }: { mode?: 'support' | 'b
                     </h2>
                     <p className="sv-muted" style={{ margin: '2px 0 0', fontSize: 12 }}>
                       {isBugs
-                        ? 'Opens a private bug ticket with OpenPak staff. Updates arrive from Pakka.'
-                        : 'Private conversation with OpenPak staff. Replies arrive from Pakka.'}
+                        ? 'Opens a private bug ticket with OpenPak staff. Updates appear here.'
+                        : 'Private conversation with OpenPak staff.'}
                     </p>
                   </div>
                 </div>

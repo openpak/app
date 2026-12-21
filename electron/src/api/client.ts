@@ -518,6 +518,12 @@ export class OpenPakClient {
 
   // ── Community Channels, News, Mentions, Lobbies, Reports ──────────────────
 
+  async draftChannelReply(channel: string, post: number) {
+    return this.request<{ result: string }>('POST', '/api/v1/me/community', {
+      body: { action: 'draft_reply', channel, post },
+    });
+  }
+
   async community(cmd: Record<string, unknown>): Promise<CommunitySnapshot> {
     return this.request<CommunitySnapshot>('POST', '/api/v1/me/community', { body: cmd });
   }
@@ -842,7 +848,7 @@ export class OpenPakClient {
   }
 
   async staffTickets<T = any>(cmd: {
-    action: 'list' | 'view' | 'reply' | 'note' | 'close' | 'reopen' | 'draft' | 't3' | 't3_status';
+    action: 'list' | 'view' | 'reply' | 'personal_reply' | 'note' | 'close' | 'reopen' | 'draft' | 't3' | 't3_status';
     status?: string;
     id?: number;
     message?: string;

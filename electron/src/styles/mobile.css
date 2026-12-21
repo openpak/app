@@ -1119,3 +1119,24 @@
   .native-keyboard .msg-composer-box { padding-block: 2px; }
   .native-keyboard .msg-composer-textarea { max-height: 50px !important; }
 }
+
+/* Keep both staff sender choices legible on narrow screens. */
+@media (max-width: 760px) {
+  .app-root.is-phone .ticket-composer .sv-row,
+  .app-root.is-phone .gm-composer-bar {
+    flex-wrap: wrap;
+  }
+  .app-root.is-phone .ticket-composer .sv-row .btn-primary,
+  .app-root.is-phone .msg-composer-right .btn-primary {
+    width: auto;
+    min-width: 40px;
+    font-size: 13px;
+    border-radius: 16px;
+    padding: 0 10px;
+  }
+  .app-root.is-phone .msg-composer-right:has(.btn:not(.btn-primary)) {
+    grid-column: 1 / -1;
+    grid-row: 2;
+    justify-content: flex-end;
+  }
+}

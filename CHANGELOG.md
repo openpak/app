@@ -11,6 +11,16 @@
 Generated from git history on 2026-09-15. `git log` stays the source
 of truth; this file is the readable summary.
 
+## v0.49.0 — 2026-12-21
+
+**OpenPak Community v0.49.0** brings clearer support conversations and prepares the first Google Play build.
+
+- Browse other channels while a ticket reply is being drafted. Return to the ticket to review, edit and send it.
+- Staff can reply under their own name or as Pakka. Channel replies can be drafted in the language of the original message.
+- Help requests waiting for your reply close after 48 hours. Reply anytime to reopen the conversation.
+- See suggested guides before submitting a request and keep your message if you still need help.
+- Fix a blank screen on older iPhones.
+
 ## v0.48.0 — 2026-12-20
 
 **OpenPak Community v0.48.0** ships across desktop, web, **Android**, and **iOS** with full 11-language UI translation, server-driven channels/platforms/mentions (including Russian `#русский` and `#помощь`), copy-message and full-thread copy across tickets and chat, Help forum deep links and inline guide links, and the full 250-country localized selector.

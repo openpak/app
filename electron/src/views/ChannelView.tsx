@@ -61,6 +61,7 @@ import {
   ZoomIn,
   ZoomOut,
 } from 'lucide-react';
+import { canSpeakAsPakka } from '../state/staffDrafts';
 import { useApp } from '../state/AppContext';
 import { isPakkaAuthor, PakkaBadge, UserAvatar } from '../components/BrandIcons';
 import { isPlatformChannel, normalizePlatformSlug } from '../utils/channels';
@@ -119,12 +120,16 @@ const SAFE_FILENAME_RE = /^[a-zA-Z0-9][a-zA-Z0-9_. ()-]*\.(png|jpe?g|gif|log|txt
 const POST_LINK_RE = /(^|\n)openpak:\/\/post\/(?:[^/\s]+\/)?([1-9][0-9]{0,18})$/;
 
 const channelDrafts = createTextDrafts('channel');
+const replyTargets = createDraftStore<{id: number; author: string; preview: string} | null>(null);
+const generating = createDraftStore<boolean>(false);
 const pendingSends = createDraftStore<boolean>(false);
 const attachments = createDraftStore<PendingAttachment | null>(null);
 const verseFiles = createDraftStore<File | null>(null);
 
 export function clearChannelDrafts(accountId?: string): void {
   channelDrafts.clear(accountId);
+  generating.clear();
+  replyTargets.clear();
   attachments.clear();
   pendingSends.clear();
   verseFiles.clear();
@@ -386,6 +391,7 @@ export function ChannelView({ channelName, highlightPostId }: ChannelViewProps) 
     friends,
     prefs,
     isStaff,
+    roles,
     setProfilePopover,
     refreshCommunity,
     clearChannelUnread,
@@ -485,9 +491,9 @@ export function ChannelView({ channelName, highlightPostId }: ChannelViewProps) 
   const [composerCursor, setComposerCursor] = useState(0);
   const [mentionIdx, setMentionIdx] = useState(0);
   const [mentionDismissedAt, setMentionDismissedAt] = useState<number | null>(null);
-  const [replyTo, setReplyTo] = useState<{ id: number; author: string; preview: string } | null>(
-    null,
-  );
+  const replyKey = account ? account.account_id + ':' + channelName : '';
+  const [replyTo, setReplyTo] = replyTargets.useDraft(replyKey);
+  const [drafting, setDrafting] = generating.useDraft(replyKey);
   const [attachment, setAttachment, clearSentAttachment] = attachments.useDraft(channelName);
   const [composerPickerOpen, setComposerPickerOpen] = useState(false);
   const [sending, setSending] = pendingSends.useDraft(channelName);
@@ -527,7 +533,6 @@ export function ChannelView({ channelName, highlightPostId }: ChannelViewProps) 
     setComposerCursor(0);
     setMentionIdx(0);
     setMentionDismissedAt(null);
-    setReplyTo(null);
     setComposerPickerOpen(false);
     setSendError(null);
     setConfirmAction(null);
@@ -781,6 +786,24 @@ export function ChannelView({ channelName, highlightPostId }: ChannelViewProps) 
 
   const canWriteChat =
     mode === 'chat' && !earlierMessages && activeChannel?.write === true;
+  const staffSender = canWriteChat && canSpeakAsPakka(roles);
+  const requestDraft = async (post: CommunityPost, author: string, preview: string) => {
+    if (!staffSender || !replyKey || generating.get(replyKey) || channelDrafts.get(account?.account_id, channelName)) return;
+    const target = { id: post.id, author, preview };
+    setReplyTo(target);
+    setDrafting(true);
+    setSendError(null);
+    try {
+      const { result } = await client.draftChannelReply(channelName, post.id);
+      if (replyTargets.get(replyKey) === target && !channelDrafts.get(account?.account_id, channelName)) {
+        setDraft(result);
+      }
+    } catch {
+      if (replyTargets.get(replyKey) === target) setSendError('Could not draft a reply. Please try again.');
+    } finally {
+      setDrafting(false);
+    }
+  };
   const canReactChat = mode === 'chat' && !earlierMessages && activeChannel?.react === true;
   const canManageChat = mode === 'chat' && activeChannel?.manage === true;
   const canWriteVerse = mode === 'verse' && verseFeed?.writable === true;
@@ -1302,7 +1325,8 @@ export function ChannelView({ channelName, highlightPostId }: ChannelViewProps) 
   };
 
   // Send message / OpenVerse post
-  const handleSend = async (at = 0) => {
+  const handleSend = async (at = 0, asPakka = false) => {
+    if (asPakka && !staffSender) return;
     if (sending) return;
     const trimmed = draft.trim();
 
@@ -1350,7 +1374,7 @@ export function ChannelView({ channelName, highlightPostId }: ChannelViewProps) 
         setSendError('Messages are limited to 1000 characters.');
         return;
       }
-      if (!outbox.submit(trimmed, attachment, replyTo?.id, at)) return;
+      if (!outbox.submit(trimmed, attachment, replyTo?.id, at, asPakka)) return;
       clearSentDraft();
       clearSentAttachment();
       setReplyTo(null);
@@ -2550,6 +2574,15 @@ export function ChannelView({ channelName, highlightPostId }: ChannelViewProps) 
                       },
                     });
                   }
+                  if (staffSender) {
+                    items.push({
+                      id: 'chm-draft',
+                      label: 'Draft reply with Pakka',
+                      icon: <Reply size={14} />,
+                      disabled: drafting || Boolean(draft),
+                      onSelect: () => void requestDraft(p, authorLabel, redactSpoilers(noteBody).trim().slice(0, 90)),
+                    });
+                  }
                   if (shareDestinations.length > 0) {
                     items.push({
                       id: 'chm-share',
@@ -3388,6 +3421,12 @@ export function ChannelView({ channelName, highlightPostId }: ChannelViewProps) 
               </div>
 
               <div className="msg-composer-right">
+                {drafting && <span role="status">Drafting…</span>}
+                {staffSender && (
+                  <button type="button" className="btn btn-sm"
+                    disabled={sending || overLimit || (!draft.trim() && !attachment)}
+                    onClick={() => void handleSend(0, true)}>Send as Pakka</button>
+                )}
                 {mode === 'chat' && <ScheduleMessage disabled={overLimit || (!draft.trim() && !attachment)} onSchedule={handleSend} />}
                 {(mode === 'verse' || charCount > 750) && (
                   <span className={`msg-char-count ${overLimit ? 'is-over' : ''}`}>

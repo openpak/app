@@ -1967,7 +1967,7 @@ export class DemoOpenPakClient extends OpenPakClient {
   }
 
   override async staffTickets<T = any>(cmd: {
-    action: 'list' | 'view' | 'reply' | 'note' | 'close' | 'reopen' | 'draft' | 't3' | 't3_status';
+    action: 'list' | 'view' | 'reply' | 'personal_reply' | 'note' | 'close' | 'reopen' | 'draft' | 't3' | 't3_status';
     status?: string;
     id?: number;
     message?: string;
@@ -1982,11 +1982,12 @@ export class DemoOpenPakClient extends OpenPakClient {
     const detail = cmd.id ? this.staffTicketMap[cmd.id] : undefined;
     if (!detail) throw new Error('Ticket not found');
     if (cmd.action === 'view') return { ...detail, ticket: { ...detail.ticket }, messages: [...detail.messages] } as T;
-    if (cmd.action === 'reply' || cmd.action === 'note') {
+    if (cmd.action === 'reply' || cmd.action === 'personal_reply' || cmd.action === 'note') {
       detail.messages.push({
         id: detail.messages.length + 1,
         from: 'staff',
         internal: cmd.action === 'note',
+        sender: cmd.action === 'personal_reply' ? '@demo' : 'Pakka',
         body: String(cmd.message || ''),
         created_at: new Date().toISOString(),
       });

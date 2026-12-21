@@ -42,7 +42,8 @@ import type {
   StaffTicketDetail,
   StaffTicketSummary,
 } from '../api/types';
-import { PakkaBadge, UserAvatar } from '../components/BrandIcons';
+import { canSpeakAsPakka, ticketDraftStatus, ticketNotes, ticketReplies } from '../state/staffDrafts';
+import { isPakkaAuthor, PakkaBadge, UserAvatar } from '../components/BrandIcons';
 import { useContextMenu, type ContextMenuItem } from '../components/ContextMenu';
 import { FormattedText } from '../components/RichMessage';
 import { TicketAttachmentPreview } from '../components/TicketAttachmentPreview';
@@ -112,7 +113,10 @@ export function StaffView({ tool }: { tool: StaffTool }) {
 // ── 1. Staff Chat ─────────────────────────────────────────────────────────────
 
 function StaffChatTool() {
-  const { client, members, clearChannelUnread, refreshCommunity } = useApp();
+  const { client, roles, members, clearChannelUnread, refreshCommunity } = useApp();
+  const menu = useContextMenu();
+  const [target, setTarget] = useState<number | null>(null);
+  const [drafting, setDrafting] = useState(false);
   const [posts, setPosts] = useState<CommunityPost[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -174,7 +178,7 @@ function StaffChatTool() {
     return list;
   }, [pinnedOnly, posts, search]);
 
-  const handleSend = async (e: React.FormEvent) => {
+  const handleSend = async (e: React.FormEvent, asPakka = false) => {
     e.preventDefault();
     const body = draft.trim();
     if (!body || sending) return;
@@ -184,11 +188,14 @@ function StaffChatTool() {
       const snap = await client.community({
         action: 'send',
         channel: 'staff',
+        ...(asPakka ? { as_pakka: true } : {}),
+        post: target ?? 0,
         body,
         nonce: makeNonce(),
       });
       setPosts(snap.posts ?? []);
       setDraft('');
+      setTarget(null);
     } catch (err: any) {
       setError(err?.message || 'Could not send message to #staff.');
     } finally {
@@ -276,15 +283,30 @@ function StaffChatTool() {
           </div>
         ) : (
           visiblePosts.map((post) => {
+            const official = isPakkaAuthor(post.author, post.handle, post.official);
             const m = memberMap.get(post.author);
             const label = post.handle || m?.handle || post.author;
             const avatar = post.avatar_url || m?.avatar_url;
             return (
-              <article key={post.id} className={`staff-post-card ${post.pinned ? 'is-pinned' : ''}`}>
+              <article key={post.id} onContextMenu={(event) => {
+                if (!canSpeakAsPakka(roles)) return;
+                menu.open(event, [{
+                  id: 'staff-draft', label: 'Draft reply with Pakka', disabled: drafting || sending || Boolean(draft),
+                  onSelect: async () => {
+                    setDrafting(true);
+                    try {
+                      const { result } = await client.draftChannelReply('staff', post.id);
+                      setDraft(result);
+                      setTarget(post.id);
+                    } catch { setError('Could not draft a reply. Please try again.'); }
+                    finally { setDrafting(false); }
+                  },
+                }]);
+              }} className={`staff-post-card ${post.pinned ? 'is-pinned' : ''}`}>
                 <div className="staff-post-head">
-                  <UserAvatar label={label} url={avatar} size={24} isPakka={Boolean(post.official)} />
-                  <strong>{post.official ? 'Pakka' : `@${label.replace(/^@/, '')}`}</strong>
-                  {post.official && <PakkaBadge />}
+                  <UserAvatar label={label} url={avatar} size={24} isPakka={official} />
+                  <strong>{official ? 'Pakka' : `@${label.replace(/^@/, '')}`}</strong>
+                  {official && <PakkaBadge />}
                   {post.pinned && (
                     <span className="badge badge-teal">
                       <Pin size={10} /> Pinned
@@ -325,6 +347,7 @@ function StaffChatTool() {
         <div className="sv-row" style={{ alignItems: 'flex-end' }}>
           <textarea
             ref={chatDraftRef}
+            readOnly={drafting || sending}
             className="textarea"
             rows={2}
             placeholder="Message #chat…"
@@ -337,6 +360,10 @@ function StaffChatTool() {
               }
             }}
           />
+          {drafting && <span role="status">Drafting…</span>}
+          {target && <button type="button" className="btn btn-sm" onClick={() => setTarget(null)}>Reply #{target} ×</button>}
+          {canSpeakAsPakka(roles) && <button type="button" className="btn btn-sm" disabled={!draft.trim() || sending}
+            onClick={(event) => void handleSend(event, true)}>Send as Pakka</button>}
           <button type="submit" className="btn btn-primary" disabled={!draft.trim() || sending}>
             <Send size={14} /> Send
           </button>
@@ -352,7 +379,7 @@ type TicketFilterTab = 'active' | 'open' | 'waiting' | 'closed';
 
 function StaffTicketsTool({ canManageTickets }: { canManageTickets: boolean }) {
   const contextMenu = useContextMenu();
-  const { client, syncStaffTicketsCount } = useApp();
+  const { client, account, roles, syncStaffTicketsCount } = useApp();
   const [statusTab, setStatusTab] = useState<TicketFilterTab>('active');
   const [searchQuery, setSearchQuery] = useState('');
   const [buckets, setBuckets] = useState<{
@@ -361,13 +388,22 @@ function StaffTicketsTool({ canManageTickets }: { canManageTickets: boolean }) {
     closed: StaffTicketSummary[];
   }>({ open: [], waiting: [], closed: [] });
   const [selectedId, setSelectedId] = useState<number | null>(null);
-  const [detail, setDetail] = useState<StaffTicketDetail | null>(null);
+  const [loaded, setDetail] = useState<StaffTicketDetail | null>(null);
+  const detail = loaded?.ticket.id === selectedId ? loaded : null;
+  const activeTicket = useRef(selectedId);
+  activeTicket.current = selectedId;
+  const version = useRef(0);
   const [loadingList, setLoadingList] = useState(false);
   const [loadingDetail, setLoadingDetail] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   const [composerMode, setComposerMode] = useState<'reply' | 'note'>('reply');
-  const [message, setMessage] = useState('');
+  const key = selectedId && account ? `${account.account_id}:${selectedId}` : '';
+  const reply = ticketReplies.useDraft(key);
+  const note = ticketNotes.useDraft(key);
+  const [message, setMessage, clearMessage] = composerMode === 'note' ? note : reply;
+  const [draftStatus, setDraftStatus] = ticketDraftStatus.useDraft(key);
+  const drafting = draftStatus === 'pending';
   const [busyAction, setBusyAction] = useState<string | null>(null);
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
   const ticketReplyRef = useRef<HTMLTextAreaElement | null>(null);
@@ -417,16 +453,19 @@ function StaffTicketsTool({ canManageTickets }: { canManageTickets: boolean }) {
 
   const loadDetail = useCallback(
     async (id: number) => {
+      if (activeTicket.current !== id) return;
+      const request = ++version.current;
       setLoadingDetail(true);
       setError(null);
       try {
         const res = await client.viewStaffTicket(id);
+        if (version.current !== request || activeTicket.current !== id) return;
         setDetail(res);
         setT3State(res.ticket.t3?.opened ? res.ticket.t3 : null);
       } catch (err: any) {
-        setError(err?.message || 'Could not load ticket details.');
+        if (version.current === request) setError(err?.message || 'Could not load ticket details.');
       } finally {
-        setLoadingDetail(false);
+        if (version.current === request) setLoadingDetail(false);
       }
     },
     [client],
@@ -437,6 +476,7 @@ function StaffTicketsTool({ canManageTickets }: { canManageTickets: boolean }) {
   }, [loadAllQueues]);
 
   useEffect(() => {
+    setComposerMode('reply');
     setT3Result(null);
     setT3Note('');
     setT3State(null);
@@ -493,45 +533,41 @@ function StaffTicketsTool({ canManageTickets }: { canManageTickets: boolean }) {
     );
   }
 
-  const handleSend = async (e: React.FormEvent) => {
+  const handleSend = async (e: React.FormEvent, personal = false) => {
     e.preventDefault();
-    if (!detail || !message.trim() || busyAction) return;
+    if (!detail || !message.trim() || busyAction || drafting) return;
     setBusyAction(composerMode);
     setError(null);
     try {
       await client.staffTickets({
-        action: composerMode,
+        action: composerMode === 'note' ? 'note' : personal ? 'personal_reply' : 'reply',
         id: detail.ticket.id,
         message: message.trim(),
       });
-      setMessage('');
+      clearMessage();
+      setDraftStatus('');
       await Promise.all([loadDetail(detail.ticket.id), loadAllQueues()]);
     } catch (err: any) {
-      setError(err?.message || 'Could not send ticket update.');
+      if (activeTicket.current === detail.ticket.id) setError(err?.message || 'Could not send ticket update.');
     } finally {
       setBusyAction(null);
     }
   };
 
   const handleDraftWithPakka = async () => {
-    if (!detail || busyAction) return;
-    setBusyAction('draft');
+    if (!detail || busyAction || !key || ticketReplies.get(key) || ticketDraftStatus.get(key) === 'pending') return;
+    setDraftStatus('pending');
     setError(null);
     try {
       const res = await client.staffTickets<{ result?: string; draft?: string }>({
-        action: 'draft',
-        id: detail.ticket.id,
+        action: 'draft', id: detail.ticket.id,
       });
-      const text =
-        typeof res === 'string' ? res : (res?.result ?? res?.draft ?? '');
-      if (text) {
-        setComposerMode('reply');
-        setMessage(text);
-      }
-    } catch (err: any) {
-      setError(err?.message || 'Could not generate Pakka draft.');
-    } finally {
-      setBusyAction(null);
+      const text = typeof res === 'string' ? res : (res?.result ?? res?.draft ?? '');
+      if (!text.trim()) throw new Error('Empty draft');
+      if (!ticketReplies.get(key)) reply[1](text);
+      setDraftStatus('');
+    } catch {
+      setDraftStatus('Could not generate the draft. Try again.');
     }
   };
 
@@ -691,7 +727,7 @@ function StaffTicketsTool({ canManageTickets }: { canManageTickets: boolean }) {
                         const label = m.internal
                           ? 'Internal note'
                           : m.from === 'staff'
-                            ? 'Pakka'
+                            ? (m.sender || 'Pakka')
                             : creatorHandle
                               ? `@${creatorHandle}`
                               : 'Player';
@@ -824,7 +860,7 @@ function StaffTicketsTool({ canManageTickets }: { canManageTickets: boolean }) {
             <div className="staff-thread-scroll">
               {(detail.messages ?? []).map((msg) => {
                 const isInternal = Boolean(msg.internal);
-                const isPakka = msg.from === 'staff' && !isInternal;
+                const isPakka = msg.from === 'staff' && !isInternal && (!msg.sender || msg.sender === 'Pakka');
                 const msgKey = `staff-msg:${msg.id}`;
                 const isCopied = copiedKey === msgKey;
                 const buildTranscript = () =>
@@ -833,7 +869,7 @@ function StaffTicketsTool({ canManageTickets }: { canManageTickets: boolean }) {
                       const label = m.internal
                         ? 'Internal note'
                         : m.from === 'staff'
-                          ? 'Pakka'
+                          ? (m.sender || 'Pakka')
                           : creatorHandle
                             ? `@${creatorHandle}`
                             : 'Player';
@@ -883,7 +919,7 @@ function StaffTicketsTool({ canManageTickets }: { canManageTickets: boolean }) {
                           <strong>Pakka</strong>
                           <PakkaBadge />
                         </>
-                      ) : isInternal ? (
+                      ) : msg.sender && !isInternal ? <strong>{msg.sender}</strong> : isInternal ? (
                         <>
                           <span className="badge badge-warn">
                             <Lock size={10} /> Internal note
@@ -939,7 +975,7 @@ function StaffTicketsTool({ canManageTickets }: { canManageTickets: boolean }) {
                       className={`ticket-mode-btn ${composerMode === 'reply' ? 'is-active' : ''}`}
                       onClick={() => setComposerMode('reply')}
                     >
-                      <Send size={12} /> Reply as Pakka
+                      <Send size={12} /> Reply
                     </button>
                     <button
                       type="button"
@@ -954,26 +990,28 @@ function StaffTicketsTool({ canManageTickets }: { canManageTickets: boolean }) {
 
                   <span className="sv-spacer" />
 
-                  <button
+                  {draftStatus && !drafting && <span role="alert">{draftStatus}</span>}
+                  {composerMode === 'reply' && <button
                     type="button"
                     className="btn btn-sm"
-                    disabled={busyAction !== null}
+                    disabled={busyAction !== null || drafting || Boolean(message)}
                     onClick={() => void handleDraftWithPakka()}
                     title="Generate a draft into the reply box for review before sending"
                   >
                     <Sparkles size={13} />
-                    {busyAction === 'draft' ? 'Drafting…' : 'Draft with Pakka'}
-                  </button>
+                    {drafting ? 'Drafting…' : 'Draft with Pakka'}
+                  </button>}
                 </div>
 
                 <textarea
                   ref={ticketReplyRef}
+                  readOnly={drafting && composerMode === 'reply'}
                   className="textarea"
                   rows={3}
                   placeholder={
                     composerMode === 'note'
                       ? 'Write a private staff-only internal note…'
-                      : 'Write a public reply attributed to Pakka…'
+                      : 'Write a reply…'
                   }
                   value={message}
                   onChange={(e) => setMessage(e.target.value)}
@@ -981,13 +1019,17 @@ function StaffTicketsTool({ canManageTickets }: { canManageTickets: boolean }) {
 
                 <div className="sv-row">
                   <span className="sv-faint" style={{ fontSize: 11.5 }}>
-                    {composerMode === 'note' ? 'Visible only to staff.' : 'Delivered to the player as Pakka.'}
+                    {composerMode === 'note' ? 'Visible only to staff.' : 'Visible to the player.'}
                   </span>
                   <span className="sv-spacer" />
+                  {composerMode === 'reply' && canSpeakAsPakka(roles) && (
+                    <button type="button" className="btn btn-sm" disabled={!message.trim() || busyAction !== null || drafting}
+                      onClick={(event) => void handleSend(event, true)}>Send</button>
+                  )}
                   <button
                     type="submit"
                     className={`btn btn-sm ${composerMode === 'reply' ? 'btn-primary' : ''}`}
-                    disabled={!message.trim() || busyAction !== null}
+                    disabled={!message.trim() || busyAction !== null || drafting}
                   >
                     {composerMode === 'note' ? <Lock size={13} /> : <Send size={13} />}
                     {composerMode === 'note' ? 'Add note' : 'Send as Pakka'}

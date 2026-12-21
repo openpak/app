@@ -5,6 +5,7 @@ import type { PendingAttachment } from '../utils/messageAttachments';
 
 type Destination = { kind: 'dm'; peer: string } | { kind: 'group'; groupId: string } | { kind: 'channel'; name: string };
 type Delivery = {
+  asPakka: boolean;
   key: string;
   body: string;
   file?: PendingAttachment;
@@ -53,7 +54,7 @@ async function deliver(row: Delivery) {
   };
   try {
     if (target.kind === 'channel') {
-      await client.community({ action: 'send', channel: target.name, post: reply ?? 0, ...payload });
+      await client.community({ action: 'send', channel: target.name, post: reply ?? 0, ...(row.asPakka ? { as_pakka: true } : {}), ...payload });
     } else {
       const message = { ...payload, ...(reply ? { reply_to: reply } : {}) };
       if (target.kind === 'dm') await client.sendDm(target.peer, message);
@@ -79,11 +80,11 @@ export function useOutbox(client: OpenPakClient, key: string, target: Destinatio
     if (delivered && delivered === key) callback.current();
   }), [key]);
 
-  function submit(body: string, file?: PendingAttachment | null, reply?: number, at = 0) {
+  function submit(body: string, file?: PendingAttachment | null, reply?: number, at = 0, asPakka = false) {
     if (!target || !key || !token || token !== client.token) return false;
     const batch = file ? [file, ...(file.additional ?? [])] : [undefined];
     const pending = batch.map((part, index): Delivery => ({
-      client, token: client.token, key, target, reply, file: part, at,
+      client, token: client.token, key, target, reply, file: part, at, asPakka,
       body: index === 0 && body ? body : part ? 'Attachment: ' + part.name : '',
       nonce: Array.from(crypto.getRandomValues(new Uint8Array(16)), (b) => b.toString(16).padStart(2, '0')).join(''),
       status: at > Date.now() ? 'scheduled' : 'queued',
@@ -102,6 +103,7 @@ export function useOutbox(client: OpenPakClient, key: string, target: Destinatio
     <div className="msg-outbox" aria-live="polite">
       {items.map((row) => (
         <div key={row.nonce} className={'msg-delivery is-' + row.status}>
+          {row.asPakka && <strong>As Pakka</strong>}
           <span className="msg-delivery-body">{row.body.replace(/\|\|[\s\S]*?\|\|/g, '[spoiler]')}</span>
           {row.status === 'scheduled' && <span>Scheduled for {new Date(row.at).toLocaleString()}</span>}
           {(row.status === 'queued' || row.status === 'sending') && <span>Sending…</span>}

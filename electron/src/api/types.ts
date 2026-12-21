@@ -600,6 +600,7 @@ export interface TicketAttachment {
 }
 
 export interface StaffTicketMessage {
+  sender?: string;
   id: number;
   from: 'player' | 'staff' | string;
   internal?: boolean;
@@ -647,6 +648,7 @@ export interface PlayerTicket {
   status: string;
   updated_at: string;
   thread?: Array<{
+    sender?: string;
     id: number;
     from: string;
     body: string;

@@ -17,6 +17,7 @@ import {
 import { OpenPakClient, type LoginResult } from '../api/client';
 import { LiveSocket, type LiveEvent } from '../api/live';
 import { isDemoMode } from '../api/demoMode';
+import { clearStaffDrafts } from './staffDrafts';
 import { clearChannelDrafts } from '../views/ChannelView';
 import { clearDmSessionCaches } from './dmSession';
 import { createPanelApi } from '../api/adapter';
@@ -475,6 +476,7 @@ export function AppProvider({
     dismissMentionAlert();
     client.setToken(null);
     clearDmSessionCaches(accountRef.current?.account_id);
+    clearStaffDrafts();
     clearChannelDrafts(accountRef.current?.account_id);
     accountRef.current = null;
     prefsRef.current = { ...prefsRef.current, subscribedGames: [], subscribedPlatforms: [] };

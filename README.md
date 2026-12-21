@@ -417,7 +417,7 @@ The first channel list that creates a new membership enables a private Pakka wel
 
 Stable release ZIPs include a launcher for Linux and Windows on x64 and ARM64, and a universal macOS launcher. Extract the complete package. Use the top-level launcher to check GitHub Releases automatically on startup and hourly, or use Preferences → App updates. Automatic downloads can be disabled. Staged updates activate at next launch or confirmed restart. The previous version is retried if the new client fails to acknowledge startup. Pilot downloads require a one-time switch to a release package. Android retains its signed APK update prompt. Desktop ZIPs use GitHub's same-origin SHA-256 metadata, without independent publisher signing or notarization.
 
-Public-facing ticket replies show Pakka. Internal notes remain staff-only. Staff see the verified handle and avatar on linked ticket details. Unlinked tickets retain the generic Player label.
+In Community channels and ticket replies, admins, developers and moderators with access can choose **Send** for a personal reply or **Send as Pakka**. Use **Draft reply with Pakka** on a channel message for an editable suggestion in its original language. **Draft with Pakka** keeps working while you browse. Return to the ticket to review and send the reply. Unsent ticket drafts are private to the current session and clear on logout. Internal notes remain staff-only. Staff see the verified handle and avatar on linked ticket details. Unlinked tickets retain the generic Player label.
 
 ### Network friend requests
 
