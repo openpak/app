@@ -361,7 +361,7 @@ function HighlightMatches({ text, query }: { text: string; query: string }) {
 }
 
 const TOKEN_RE =
-  /```[\s\S]+?```|`[^`\n]+`|\[[^\]\n]+\]\(https?:\/\/[^\s)]+\)|https?:\/\/[^\s<>]+|\*\*\*[^\n]+?\*\*\*|\*\*[^\n]+?\*\*|__[^\n]+?__|~~[^\n]+?~~|\*[^*\n]+\*|(?<!\w)_[^_\n]+_(?!\w)|(?<=^|[\s(])@[a-zA-Z0-9_.-]{2,32}|^> |^#{1,3} |^[-*] /gim;
+  /```[\s\S]+?```|`[^`\n]+`|\[[^\]\n]+\]\(https?:\/\/[^\s)]+\)|https?:\/\/[^\s<>]+|\*\*\*[^\n]+?\*\*\*|\*\*[^\n]+?\*\*|__[^\n]+?__|~~[^\n]+?~~|\*[^*\n]+\*|_[^_\n]+_(?!\w)|@[a-zA-Z0-9_.-]{2,32}|^> |^#{1,3} |^[-*] /gim;
 
 function formatInline(source: string, query: string, depth: number, keyPrefix: string): ReactNode[] {
   if (!source) return [];
@@ -375,6 +375,14 @@ function formatInline(source: string, query: string, depth: number, keyPrefix: s
 
   while ((match = regex.exec(source)) !== null) {
     if (match.index < cursor) continue;
+    const raw = match[0];
+    if (
+      (raw.startsWith('_') && !raw.startsWith('__') && match.index > 0 && /\w/.test(source[match.index - 1])) ||
+      (raw.startsWith('@') && match.index > 0 && !/[\s(]/.test(source[match.index - 1]))
+    ) {
+      regex.lastIndex = match.index + 1;
+      continue;
+    }
     if (match.index > cursor) {
       nodes.push(
         <HighlightMatches
@@ -385,7 +393,6 @@ function formatInline(source: string, query: string, depth: number, keyPrefix: s
       );
     }
 
-    const raw = match[0];
     cursor = match.index + raw.length;
 
     if (raw.startsWith('```') && raw.length >= 7) {

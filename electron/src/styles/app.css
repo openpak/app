@@ -1734,6 +1734,7 @@ body {
   position: relative;
   height: 76px;
   flex-shrink: 0;
+  background: linear-gradient(135deg, #1b4d5c 0%, #2c2f59 100%);
 }
 
 .profile-card-banner-actions {
@@ -1754,6 +1755,7 @@ body {
   display: inline-flex;
   align-items: center;
   justify-content: center;
+  -webkit-backdrop-filter: blur(6px);
   backdrop-filter: blur(6px);
   transition: background 120ms ease;
 }

@@ -1,4 +1,5 @@
 import { OpenPakClient, OpenPakError, type LoginResult } from './client';
+import { cloneValue } from '../utils/compat';
 import type {
   Account,
   AvatarChoice,
@@ -2481,7 +2482,7 @@ export class DemoOpenPakClient extends OpenPakClient {
   }
 
   override async getRewards(): Promise<RewardsSnapshot> {
-    return structuredClone(this.demoRewards);
+    return cloneValue(this.demoRewards);
   }
 
   override async claimReward(mission: string): Promise<{ points: number }> {

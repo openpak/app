@@ -86,6 +86,12 @@ Set `COMMUNITY_STAGING_URL` to additionally check the HTTPS sign-in screen.
 Run `npm run test:voice` for local two-way video and track replacement.
 Production builds enforce a 500 KiB gzip budget for initial JavaScript, including
 static dependencies. Non-English dictionaries load on demand.
+Vite targets `['es2020', 'safari15']` (`cssTarget: 'safari15'`) and runs a
+build-time `safari15-compat-guard` AST check (`vite.config.mts`, paired with
+`src/test/ios15_compat.test.tsx`) so iOS 15.8.8 (WebKit / Safari 15.6) builds
+never ship unsupported regex lookbehinds, regex `/v` flags, class static blocks,
+or `AbortSignal.timeout()` / `AbortSignal.any()` calls. Use `src/utils/compat.ts`
+(`createTimeoutSignal`, `cloneValue`, `mixHexColors`) instead of Safari 16+ APIs.
 
 ## Development & running
 

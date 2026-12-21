@@ -4,6 +4,7 @@ import type { OpenPakClient } from '../api/client';
 import { AndroidAppDistribution, platformBridge } from './bridge';
 import { remoteRoute } from './notificationRoutes';
 import type { AppRoute } from '../api/types';
+import { createTimeoutSignal } from '../utils/compat';
 
 const storageKey = 'openpak.community.push';
 type Registration = { owner: string; token: string };
@@ -29,9 +30,14 @@ function publish(status: Status) {
 
 async function forget(client: OpenPakClient, token: string) {
   if (!client.token) return;
-  await client.request('DELETE', '/api/v1/me/push?token=' + encodeURIComponent(token), {
-    signal: AbortSignal.timeout(2500), signOutOn401: false,
-  }).catch(() => {});
+  const { signal, cleanup } = createTimeoutSignal(2500);
+  try {
+    await client.request('DELETE', '/api/v1/me/push?token=' + encodeURIComponent(token), {
+      signal, signOutOn401: false,
+    }).catch(() => {});
+  } finally {
+    cleanup();
+  }
 }
 
 export async function disablePush(client: OpenPakClient) {
@@ -89,9 +95,10 @@ export function bindPush(client: OpenPakClient, owner: string, navigate: (route:
         if (!token || !current() || !wanted) return;
         const request = ++generation;
         const old = registration;
+        const { signal, cleanup } = createTimeoutSignal(15000);
         try {
           await client.request('POST', '/api/v1/me/push', {
-            body: { token, platform: 'fcm' }, signal: AbortSignal.timeout(15000),
+            body: { token, platform: 'fcm' }, signal,
           });
           if (!current() || request !== generation) return;
           registration = { owner, token };
@@ -101,6 +108,8 @@ export function bindPush(client: OpenPakClient, owner: string, navigate: (route:
           if (old && old.token !== token) void forget(client, old.token);
         } catch {
           if (current() && request === generation) publish('error');
+        } finally {
+          cleanup();
         }
       }),
       PushNotifications.addListener('registrationError', () => {

@@ -1,4 +1,5 @@
 import type { ShopThemeTokens } from '../api/types';
+import { mixHexColors } from '../utils/compat';
 
 const MANAGED_VARS = [
   '--bg-base',
@@ -81,7 +82,12 @@ export function applyShopTheme(theme: ShopThemeTokens | null, mode: 'dark' | 'li
   set('--bg-panel', safeColor('paper-2') || safeColor('paper'));
   set('--bg-surface', raised || safeColor('paper-2'));
   set('--bg-raised', raised);
-  set('--bg-hover', raised ? `color-mix(in srgb, ${raised} 84%, ${ink || '#fff'} 16%)` : undefined);
+  set(
+    '--bg-hover',
+    raised
+      ? mixHexColors(raised, ink || '#ffffff', 0.84) || `color-mix(in srgb, ${raised} 84%, ${ink || '#fff'} 16%)`
+      : undefined,
+  );
   set('--bg-active', safeColor('accent-weak') || raised);
   set('--bg-input', safeColor('sunk'));
 

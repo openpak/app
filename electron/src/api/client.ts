@@ -1,3 +1,4 @@
+import { createTimeoutSignal } from '../utils/compat';
 import type {
   Account,
   AvatarChoice,
@@ -636,12 +637,17 @@ export class OpenPakClient {
   }
 
   async getNetworkStatus(): Promise<NetworkStatusData> {
-    const res = await fetch('https://status.openpak.org/api/status', {
-      headers: { Accept: 'application/json' },
-      signal: AbortSignal.timeout(12000),
-    });
-    if (!res.ok) throw new OpenPakError(res.status, 'status_unavailable', 'Network status unavailable');
-    return res.json();
+    const { signal, cleanup } = createTimeoutSignal(12000);
+    try {
+      const res = await fetch('https://status.openpak.org/api/status', {
+        headers: { Accept: 'application/json' },
+        signal,
+      });
+      if (!res.ok) throw new OpenPakError(res.status, 'status_unavailable', 'Network status unavailable');
+      return res.json();
+    } finally {
+      cleanup();
+    }
   }
 
   // ── Direct Messages & Private Groups ──────────────────────────────────────

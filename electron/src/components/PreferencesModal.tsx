@@ -1,4 +1,5 @@
 import { microphoneSettings } from '../state/voiceMedia';
+import { cloneValue } from '../utils/compat';
 import { DiagnosticsSetting } from './Diagnostics';
 import { useDialogFocus } from '../hooks/useDialogFocus';
 import { MobilePushSetting } from './MobileIntegration';
@@ -2028,7 +2029,7 @@ export function PreferencesModal() {
                                   onClick={async () => {
                                     setSavingSetting(true);
                                     try {
-                                      const base = structuredClone((dev.setting ?? {}) as Record<string, any>);
+                                      const base = cloneValue((dev.setting ?? {}) as Record<string, any>);
                                       const [bh, bm] = settingDraft.bedtimeTime.split(':').map((n) => Number(n) || 0);
                                       base.playTimerRegulations = {
                                         ...(base.playTimerRegulations ?? {}),
