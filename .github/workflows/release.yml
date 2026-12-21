@@ -143,6 +143,7 @@ jobs:
           PLAY_MANIFEST="$(find android/app/build/intermediates/merged_manifest/playRelease -name AndroidManifest.xml | head -n 1)"
           test -s "$PLAY_MANIFEST"
           grep -q 'package="org.openpak.openpak"' "$PLAY_MANIFEST"
+          grep -q 'android:minSdkVersion="24"' "$PLAY_MANIFEST"
           grep -q 'android:targetSdkVersion="36"' "$PLAY_MANIFEST"
           if grep -q 'android.permission.REQUEST_INSTALL_PACKAGES' "$PLAY_MANIFEST"; then
             echo "::error::Play merged manifest unexpectedly includes REQUEST_INSTALL_PACKAGES"

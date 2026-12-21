@@ -3,6 +3,8 @@
 Checklist and reference for publishing **OpenPak Community** (`org.openpak.openpak`)
 to the Google Play Store without affecting direct GitHub Releases APK upgrades.
 
+The Play flavor requires Android 7.0 (API 24) for automatic protection. Its version code is one higher than the direct APK for the same version name. The direct APK retains Android 6.0 (API 23) support.
+
 ## 1. Local build & verification commands
 
 Requires **Node 22**, **JDK 21**, and Android SDK **API 36** (`platforms;android-36`,
@@ -30,6 +32,7 @@ npm run android:direct
 # 1. Confirm package ID is org.openpak.openpak, targetSdkVersion is 36, and REQUEST_INSTALL_PACKAGES is ABSENT
 PLAY_MANIFEST="$(find electron/android/app/build/intermediates/merged_manifest/playRelease -name AndroidManifest.xml | head -n 1)"
 grep -q 'package="org.openpak.openpak"' "$PLAY_MANIFEST"
+grep -q 'android:minSdkVersion="24"' "$PLAY_MANIFEST"
 grep -q 'android:targetSdkVersion="36"' "$PLAY_MANIFEST"
 ! grep -q 'android.permission.REQUEST_INSTALL_PACKAGES' "$PLAY_MANIFEST"
 

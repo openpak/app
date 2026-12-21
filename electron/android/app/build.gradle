@@ -73,6 +73,10 @@ android {
             }
         }
         play {
+            // Play automatic protection requires Android 7.0. Keep direct installs on API 23.
+            minSdkVersion 24
+            // Reserve the next code for Play after the original 14900 upload.
+            versionCode appVerCode + 1
             dimension "distribution"
             buildConfigField "boolean", "IS_PLAY_BUILD", "true"
             if (hasPlayUploadKey || hasReleaseKey) {
