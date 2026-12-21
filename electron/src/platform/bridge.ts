@@ -7,6 +7,11 @@ import { LocalNotifications } from '@capacitor/local-notifications';
 import { Preferences } from '@capacitor/preferences';
 import { Share } from '@capacitor/share';
 import { StatusBar, Style } from '@capacitor/status-bar';
+import type {
+  ConsoleConnectRequest,
+  ConsoleConnectResult,
+  DiscoveredConsole,
+} from '../../electron/opst';
 import {
   extractWebEntryScript,
   isAllowedDownloadUrl,
@@ -63,8 +68,15 @@ interface AppDistributionNativePlugin {
   addListener(event: 'sharedText', cb: (event: { text: string }) => void): Promise<{ remove(): Promise<void> }>;
 }
 
+interface ConsoleStreamNativePlugin {
+  discover(opts?: { timeoutMs?: number }): Promise<{ consoles: DiscoveredConsole[] }>;
+  connect(opts: ConsoleConnectRequest): Promise<ConsoleConnectResult>;
+  disconnect(): Promise<void>;
+}
+
 const AndroidAppUpdater = registerPlugin<AppUpdaterNativePlugin>('AppUpdater');
 export const AndroidAppDistribution = registerPlugin<AppDistributionNativePlugin>('AppDistribution');
+const NativeConsoleStream = registerPlugin<ConsoleStreamNativePlugin>('ConsoleStream');
 const PLAY_STORE_URL = 'https://play.google.com/store/apps/details?id=org.openpak.openpak';
 
 export interface TraySyncPayload {
@@ -93,6 +105,9 @@ export interface OpenPakDesktopBridge {
   onNotificationClick(cb: (target: unknown) => void): () => void;
   syncTray(state: TraySyncPayload): Promise<void>;
   getScreenSources(): Promise<ScreenSourceInfo[]>;
+  discoverConsoles?(timeoutMs?: number): Promise<DiscoveredConsole[]>;
+  connectConsoleStream?(req: ConsoleConnectRequest): Promise<ConsoleConnectResult>;
+  disconnectConsoleStream?(): Promise<void>;
   setPttKey(key: string): Promise<boolean>;
   getUpdateState(): Promise<UpdateState>;
   checkForUpdates(): Promise<UpdateState>;
@@ -1043,6 +1058,44 @@ export const platformBridge = {
   onTrayAction(cb: (action: string) => void): () => void {
     if (isElectronApp()) return window.openpakDesktop!.onTrayAction(cb);
     return () => {};
+  },
+
+  canStreamConsole(): boolean {
+    return Boolean(
+      (isElectronApp() && typeof window.openpakDesktop?.connectConsoleStream === 'function')
+      || isCapacitorNative(),
+    );
+  },
+
+  async discoverConsoles(timeoutMs = 1500): Promise<DiscoveredConsole[]> {
+    if (isElectronApp() && window.openpakDesktop?.discoverConsoles) {
+      return window.openpakDesktop.discoverConsoles(timeoutMs);
+    }
+    if (isCapacitorNative()) {
+      const res = await NativeConsoleStream.discover({ timeoutMs });
+      return Array.isArray(res?.consoles) ? res.consoles : [];
+    }
+    return [];
+  },
+
+  async connectConsoleStream(req: ConsoleConnectRequest): Promise<ConsoleConnectResult> {
+    if (isElectronApp() && window.openpakDesktop?.connectConsoleStream) {
+      return window.openpakDesktop.connectConsoleStream(req);
+    }
+    if (isCapacitorNative()) {
+      return NativeConsoleStream.connect(req);
+    }
+    throw new Error('Console streaming is available in the desktop, Android, and iOS apps.');
+  },
+
+  async disconnectConsoleStream(): Promise<void> {
+    if (isElectronApp() && window.openpakDesktop?.disconnectConsoleStream) {
+      await window.openpakDesktop.disconnectConsoleStream();
+      return;
+    }
+    if (isCapacitorNative()) {
+      await NativeConsoleStream.disconnect();
+    }
   },
 
   onPttState(cb: (pressed: boolean) => void): () => void {

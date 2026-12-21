@@ -37,6 +37,7 @@ import { useVoice } from '../state/VoiceContext';
 import type { CallHistoryEntry, LayoutPreferences, VoiceRoom } from '../api/types';
 import { platformBridge, type ScreenSourceInfo } from '../platform/bridge';
 import { UserAvatar } from '../components/BrandIcons';
+import { ConsoleStreamModal } from '../components/ConsoleStreamModal';
 import './staff_voice.css';
 
 interface VideoFeedItem {
@@ -138,6 +139,7 @@ export function VoiceView() {
 
   // Screen share source picker modal state (Electron)
   const [screenModalOpen, setScreenModalOpen] = useState(false);
+  const [consoleModalOpen, setConsoleModalOpen] = useState(false);
   const [screenSources, setScreenSources] = useState<ScreenSourceInfo[]>([]);
   const [selectedSourceId, setSelectedSourceId] = useState<string>('');
   const [loadingSources, setLoadingSources] = useState(false);
@@ -494,9 +496,12 @@ export function VoiceView() {
   const videoFeeds = useMemo<VideoFeedItem[]>(() => {
     const list: VideoFeedItem[] = [];
     if (voice.localScreenStream) {
+      const consoleLabel = voice.consoleStreamInfo
+        ? `${voice.consoleStreamInfo.deviceName} · 720p${voice.consoleStreamInfo.fps}`
+        : 'Screen';
       list.push({
         id: 'local-screen',
-        label: `${account?.handle ? `@${account.handle}` : 'You'} · Screen`,
+        label: `${account?.handle ? `@${account.handle}` : 'You'} · ${consoleLabel}`,
         stream: voice.localScreenStream,
         isLocal: true,
         kind: 'screen',
@@ -623,14 +628,34 @@ export function VoiceView() {
 
       <button
         type="button"
-        className={`voice-ctrl-btn ${voice.screenOn ? 'is-active' : ''}`}
+        className={`voice-ctrl-btn ${voice.screenOn && !voice.consoleStreamInfo ? 'is-active' : ''}`}
         disabled={voice.status !== 'connected' || (!platformBridge.isElectron() && !navigator.mediaDevices?.getDisplayMedia)}
         title={!platformBridge.isElectron() && !navigator.mediaDevices?.getDisplayMedia ? 'Screen sharing is unavailable on this device' : undefined}
         onClick={() => void handleScreenToggle()}
       >
-        {voice.screenOn ? <MonitorOff size={16} /> : <Monitor size={16} />}
-        <span>{voice.screenOn ? 'Stop share' : 'Share screen'}</span>
+        {voice.screenOn && !voice.consoleStreamInfo ? <MonitorOff size={16} /> : <Monitor size={16} />}
+        <span>{voice.screenOn && !voice.consoleStreamInfo ? 'Stop share' : 'Share screen'}</span>
       </button>
+
+      {platformBridge.canStreamConsole() && (
+        <button
+          type="button"
+          className={`voice-ctrl-btn ${voice.consoleStreamInfo ? 'is-active' : ''}`}
+          disabled={voice.status !== 'connected'}
+          title="Stream your Nintendo Switch or Harbor from the same Wi-Fi network"
+          onClick={() => {
+            if (voice.consoleStreamInfo) {
+              voice.stopConsoleStream();
+            } else {
+              setStageError(null);
+              setConsoleModalOpen(true);
+            }
+          }}
+        >
+          <Gamepad2 size={16} />
+          <span>{voice.consoleStreamInfo ? 'Stop console' : 'Stream console'}</span>
+        </button>
+      )}
 
       {!compact && (
         <span className={`voice-ptt-pill ${prefs.pttKey && voice.pttActive ? 'is-live' : ''}`}>
@@ -1020,6 +1045,16 @@ export function VoiceView() {
               </div>
             </div>
           </div>
+        )}
+
+        {/* Console Live Stream Modal (Switch / Harbor over LAN) */}
+        {consoleModalOpen && (
+          <ConsoleStreamModal
+            onClose={() => setConsoleModalOpen(false)}
+            onPublish={voice.startConsoleStream}
+            initialVolume={voice.consoleAudioVolume}
+            onVolumeChange={voice.setConsoleAudioVolume}
+          />
         )}
 
         {/* Expanded Video Viewer Overlay */}

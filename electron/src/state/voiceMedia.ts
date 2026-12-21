@@ -24,6 +24,10 @@ export type VideoSlot = 'camera' | 'screen';
 export type VideoSources = Record<VideoSlot, MediaStream | null>;
 const slots: VideoSlot[] = ['camera', 'screen'];
 
+export const CONSOLE_MAX_VIEWERS = 4;
+export const CONSOLE_MAX_BITRATE_BPS = 2_000_000;
+export const CONSOLE_MAX_FRAMERATE = 30;
+
 // Only the newcomer offers. Reserve both slots during that handshake so either
 // side can start, stop and switch capture without competing offers.
 export async function prepareVideo(pc: RTCPeerConnection, sources: VideoSources, offering: boolean) {
@@ -40,7 +44,40 @@ export async function prepareVideo(pc: RTCPeerConnection, sources: VideoSources,
   }));
 }
 
-export async function publishTrack(pc: RTCPeerConnection, slot: VideoSlot, track: MediaStreamTrack | null) {
+export interface VideoBitrateCap {
+  maxBitrate?: number;
+  maxFramerate?: number;
+}
+
+export async function publishTrack(
+  pc: RTCPeerConnection,
+  slot: VideoSlot,
+  track: MediaStreamTrack | null,
+  cap?: VideoBitrateCap,
+) {
   const transceiver = pc.getTransceivers().filter((t) => t.receiver.track.kind === 'video')[slots.indexOf(slot)];
-  if (transceiver) await transceiver.sender.replaceTrack(track);
+  if (!transceiver) return;
+  await transceiver.sender.replaceTrack(track);
+  if (track && cap && typeof transceiver.sender.getParameters === 'function' && typeof transceiver.sender.setParameters === 'function') {
+    try {
+      const params = transceiver.sender.getParameters();
+      const encodings = params.encodings?.length ? params.encodings : [{}];
+      encodings[0] = {
+        ...encodings[0],
+        ...(cap.maxBitrate ? { maxBitrate: cap.maxBitrate } : {}),
+        ...(cap.maxFramerate ? { maxFramerate: cap.maxFramerate } : {}),
+      };
+      await transceiver.sender.setParameters({ ...params, encodings });
+    } catch {
+      // Some WebRTC implementations reject parameter updates before ICE connects; ignore.
+    }
+  }
+}
+
+export async function replaceAudioSenderTrack(pc: RTCPeerConnection, track: MediaStreamTrack | null) {
+  if (typeof pc.getSenders !== 'function') return;
+  const sender = pc.getSenders().find((s) => s.track?.kind === 'audio');
+  if (sender && sender.track !== track) {
+    await sender.replaceTrack(track);
+  }
 }

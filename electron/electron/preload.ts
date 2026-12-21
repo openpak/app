@@ -1,6 +1,8 @@
 import { contextBridge, ipcRenderer, type IpcRendererEvent } from 'electron';
 import type { TraySyncPayload } from './tray';
 import type { UpdateState } from './updater';
+import type { ConsoleConnectRequest, ConsoleConnectResult } from './consoleStream';
+import type { DiscoveredConsole } from './opst';
 
 interface ScreenSourceInfo {
   id: string;
@@ -23,6 +25,9 @@ interface OpenPakDesktopBridge {
   onNotificationClick(cb: (target: unknown) => void): () => void;
   syncTray(state: TraySyncPayload): Promise<void>;
   getScreenSources(): Promise<ScreenSourceInfo[]>;
+  discoverConsoles(timeoutMs?: number): Promise<DiscoveredConsole[]>;
+  connectConsoleStream(req: ConsoleConnectRequest): Promise<ConsoleConnectResult>;
+  disconnectConsoleStream(): Promise<void>;
   setPttKey(key: string): Promise<boolean>;
   getUpdateState(): Promise<UpdateState>;
   checkForUpdates(): Promise<UpdateState>;
@@ -102,6 +107,18 @@ const desktopBridge: OpenPakDesktopBridge = {
 
   getScreenSources(): Promise<ScreenSourceInfo[]> {
     return ipcRenderer.invoke('openpak:media:screen-sources');
+  },
+
+  discoverConsoles(timeoutMs?: number): Promise<DiscoveredConsole[]> {
+    return ipcRenderer.invoke('openpak:console-stream:discover', timeoutMs);
+  },
+
+  connectConsoleStream(req: ConsoleConnectRequest): Promise<ConsoleConnectResult> {
+    return ipcRenderer.invoke('openpak:console-stream:connect', req);
+  },
+
+  disconnectConsoleStream(): Promise<void> {
+    return ipcRenderer.invoke('openpak:console-stream:disconnect');
   },
 
   setPttKey(key: string): Promise<boolean> {

@@ -40,6 +40,23 @@ Calls retry a dropped connection up to three times. Reconnection leaves video
 off. Both peers need the updated media layout to switch camera and screen tracks
 independently. Processing changes apply on the next call.
 
+### Console live streaming (Switch & Harbor LAN → P2P WebRTC)
+
+Desktop (Electron), Android (Capacitor), and iOS (Capacitor) builds include a
+local-network **OPST v1** bridge (`electron/opst.ts`, `electron/consoleStream.ts`,
+`android/.../ConsoleStreamPlugin.java`, `ios/.../ConsoleStreamPlugin.swift`)
+that discovers Switch (`openpak-streamd`) and Harbor broadcasters over UDP
+`24720`, authenticates over TCP `24721` using 6-digit PIN HMAC-SHA256
+challenge-response, and forwards 720p30 H.264 Annex-B video + 48 kHz stereo
+S16LE PCM audio over an authenticated loopback WebSocket (`ws://127.0.0.1`).
+
+In the renderer (`src/platform/consoleStream.ts`, `public/console-pcm-worklet.js`,
+`src/state/VoiceContext.tsx`), WebCodecs `VideoDecoder` + `AudioWorklet` produce
+a `MediaStream` that publishes into the active voice room's `screen` video slot
+(capped at **2 Mbps / 30 fps** and **4 concurrent viewers**) while mixing game
+audio with the microphone via Web Audio `GainNode`s so muting the mic keeps game
+audio live. Verify the bridge end-to-end with `npm run build:electron && node src/test/console_bridge_e2e.mjs`.
+
 Background alerts compare per-source unread counts after the account finishes
 loading. Desktop, web and mobile local alerts use the account’s Notification
 details preference. The default names the source and omits message text. Type-only

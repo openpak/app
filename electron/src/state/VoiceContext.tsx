@@ -7,7 +7,17 @@ import {
   useState,
   type ReactNode,
 } from 'react';
-import { microphoneSettings, prepareVideo, publishTrack, type VideoSlot, type VideoSources } from './voiceMedia';
+import {
+  CONSOLE_MAX_BITRATE_BPS,
+  CONSOLE_MAX_FRAMERATE,
+  CONSOLE_MAX_VIEWERS,
+  microphoneSettings,
+  prepareVideo,
+  publishTrack,
+  replaceAudioSenderTrack,
+  type VideoSlot,
+  type VideoSources,
+} from './voiceMedia';
 import { useApp } from './AppContext';
 import type { VoicePeer, VoiceRoom } from '../api/types';
 import { platformBridge } from '../platform/bridge';
@@ -16,6 +26,17 @@ export interface PeerStats {
   rttMs?: number;
   jitterMs?: number;
   lossPct?: number;
+}
+
+export interface ActiveConsoleStream {
+  source: 'switch' | 'harbor';
+  deviceName: string;
+  titleName?: string;
+  host: string;
+  port: number;
+  width: number;
+  height: number;
+  fps: number;
 }
 
 export interface VoiceContextValue {
@@ -29,6 +50,8 @@ export interface VoiceContextValue {
   speaking: boolean;
   cameraOn: boolean;
   screenOn: boolean;
+  consoleStreamInfo: ActiveConsoleStream | null;
+  consoleAudioVolume: number;
   localCameraStream: MediaStream | null;
   localScreenStream: MediaStream | null;
   remoteVideoStreams: Record<string, MediaStream>;
@@ -47,6 +70,9 @@ export interface VoiceContextValue {
   stopCamera: () => void;
   startScreenShare: (sourceId?: string) => Promise<void>;
   stopScreenShare: () => void;
+  startConsoleStream: (stream: MediaStream, info: ActiveConsoleStream, onStop?: () => void) => Promise<void>;
+  stopConsoleStream: () => void;
+  setConsoleAudioVolume: (volume: number) => void;
 }
 
 const VoiceContext = createContext<VoiceContextValue | null>(null);
@@ -64,6 +90,8 @@ export function VoiceProvider({ children }: { children: ReactNode }) {
   const [speaking, setSpeaking] = useState(false);
   const [cameraOn, setCameraOn] = useState(false);
   const [screenOn, setScreenOn] = useState(false);
+  const [consoleStreamInfo, setConsoleStreamInfo] = useState<ActiveConsoleStream | null>(null);
+  const [consoleAudioVolume, setConsoleAudioVolumeState] = useState(0.75);
   const [localCameraStream, setLocalCameraStream] = useState<MediaStream | null>(null);
   const [localScreenStream, setLocalScreenStream] = useState<MediaStream | null>(null);
   const [remoteVideoStreams, setRemoteVideoStreams] = useState<Record<string, MediaStream>>({});
@@ -79,6 +107,15 @@ export function VoiceProvider({ children }: { children: ReactNode }) {
   const wsRef = useRef<WebSocket | null>(null);
   const joinEpochRef = useRef(0);
   const localAudioRef = useRef<MediaStream | null>(null);
+  const mixedAudioRef = useRef<{
+    ctx: AudioContext;
+    micGain: GainNode | null;
+    gameGain: GainNode;
+    stream: MediaStream;
+  } | null>(null);
+  const consoleStopCbRef = useRef<(() => void) | null>(null);
+  const consoleStreamInfoRef = useRef<ActiveConsoleStream | null>(null);
+  const consoleVolumeRef = useRef(0.75);
   const pcsRef = useRef<Map<string, RTCPeerConnection>>(new Map());
   const audioElsRef = useRef<Map<string, HTMLAudioElement>>(new Map());
   const iceServersRef = useRef<RTCIceServer[]>([]);
@@ -98,8 +135,18 @@ export function VoiceProvider({ children }: { children: ReactNode }) {
 
     const pttEnabled = Boolean(pttKeyRef.current);
     const shouldTransmit = !mutedRef.current && !deafenedRef.current && (!pttEnabled || pttActiveRef.current);
-    for (const track of stream?.getAudioTracks() ?? []) {
-      track.enabled = shouldTransmit;
+    if (mixedAudioRef.current) {
+      // Keep mic track enabled while mixed so game audio stays live when muted.
+      for (const track of stream?.getAudioTracks() ?? []) {
+        track.enabled = true;
+      }
+      if (mixedAudioRef.current.micGain) {
+        mixedAudioRef.current.micGain.gain.value = shouldTransmit ? 1 : 0;
+      }
+    } else {
+      for (const track of stream?.getAudioTracks() ?? []) {
+        track.enabled = shouldTransmit;
+      }
     }
     if (wsRef.current?.readyState === WebSocket.OPEN) {
       wsRef.current.send(
@@ -111,6 +158,19 @@ export function VoiceProvider({ children }: { children: ReactNode }) {
       );
     }
   }, [speaking]);
+
+  const teardownConsoleAudioMixer = useCallback(() => {
+    const mixer = mixedAudioRef.current;
+    if (!mixer) return;
+    mixedAudioRef.current = null;
+    const rawMicTrack = localAudioRef.current?.getAudioTracks()[0] ?? null;
+    for (const pc of pcsRef.current.values()) {
+      void replaceAudioSenderTrack(pc, rawMicTrack).catch(() => {});
+    }
+    mixer.stream.getTracks().forEach((t) => t.stop());
+    void mixer.ctx.close().catch(() => {});
+    applyMicTrackState();
+  }, [applyMicTrackState]);
 
   const stopCapture = useCallback((slot: VideoSlot) => {
     captureEpoch.current[slot]++;
@@ -127,12 +187,34 @@ export function VoiceProvider({ children }: { children: ReactNode }) {
       setLocalCameraStream(null);
       setCameraOn(false);
     } else {
+      if (consoleStopCbRef.current) {
+        const cb = consoleStopCbRef.current;
+        consoleStopCbRef.current = null;
+        try {
+          cb();
+        } catch {
+          // ignore cleanup error
+        }
+      }
+      consoleStreamInfoRef.current = null;
+      setConsoleStreamInfo(null);
+      teardownConsoleAudioMixer();
       setLocalScreenStream(null);
       setScreenOn(false);
     }
-  }, []);
+  }, [teardownConsoleAudioMixer]);
   const stopCamera = useCallback(() => stopCapture('camera'), [stopCapture]);
   const stopScreenShare = useCallback(() => stopCapture('screen'), [stopCapture]);
+  const stopConsoleStream = useCallback(() => stopCapture('screen'), [stopCapture]);
+
+  const setConsoleAudioVolume = useCallback((volume: number) => {
+    const clamped = Math.max(0, Math.min(1, volume));
+    consoleVolumeRef.current = clamped;
+    setConsoleAudioVolumeState(clamped);
+    if (mixedAudioRef.current) {
+      mixedAudioRef.current.gameGain.gain.value = clamped;
+    }
+  }, []);
 
   const disconnectPeers = useCallback(() => {
     for (const pc of pcsRef.current.values()) {
@@ -346,13 +428,14 @@ export function VoiceProvider({ children }: { children: ReactNode }) {
       const pc = new RTCPeerConnection({ iceServers: iceServersRef.current });
       pcsRef.current.set(peerId, pc);
 
-      if (localAudioRef.current) {
-        for (const track of localAudioRef.current.getAudioTracks()) {
-          pc.addTrack(track, localAudioRef.current);
+      const outboundAudio = mixedAudioRef.current?.stream ?? localAudioRef.current;
+      if (outboundAudio) {
+        for (const track of outboundAudio.getAudioTracks()) {
+          pc.addTrack(track, outboundAudio);
         }
       }
 
-      if (offering && !localAudioRef.current) pc.addTransceiver('audio', { direction: 'recvonly' });
+      if (offering && !outboundAudio) pc.addTransceiver('audio', { direction: 'recvonly' });
       const current = () => pcsRef.current.get(peerId) === pc;
       pc.onicecandidate = (ev) => {
         if (!current()) return;
@@ -536,7 +619,18 @@ export function VoiceProvider({ children }: { children: ReactNode }) {
               if (p.id === msg.self) continue;
               if (wsRef.current !== ws) return;
               const pc = createPeerConnection(p.id, true);
-              await prepareVideo(pc, videoSources.current, true);
+              const cappedSources: VideoSources =
+                consoleStreamInfoRef.current && pcsRef.current.size > CONSOLE_MAX_VIEWERS
+                  ? { ...videoSources.current, screen: null }
+                  : videoSources.current;
+              await prepareVideo(pc, cappedSources, true);
+              if (consoleStreamInfoRef.current && cappedSources.screen) {
+                const track = cappedSources.screen.getVideoTracks()[0] ?? null;
+                await publishTrack(pc, 'screen', track, {
+                  maxBitrate: CONSOLE_MAX_BITRATE_BPS,
+                  maxFramerate: CONSOLE_MAX_FRAMERATE,
+                });
+              }
               const offer = await pc.createOffer();
               await pc.setLocalDescription(offer);
               ws.send(JSON.stringify({ type: 'signal', to: p.id, data: { sdp: pc.localDescription } }));
@@ -565,7 +659,18 @@ export function VoiceProvider({ children }: { children: ReactNode }) {
             if (msg.data.sdp) {
               await pc.setRemoteDescription(new RTCSessionDescription(msg.data.sdp));
               if (msg.data.sdp.type === 'offer') {
-                await prepareVideo(pc, videoSources.current, false);
+                const cappedSources: VideoSources =
+                  consoleStreamInfoRef.current && pcsRef.current.size > CONSOLE_MAX_VIEWERS
+                    ? { ...videoSources.current, screen: null }
+                    : videoSources.current;
+                await prepareVideo(pc, cappedSources, false);
+                if (consoleStreamInfoRef.current && cappedSources.screen) {
+                  const track = cappedSources.screen.getVideoTracks()[0] ?? null;
+                  await publishTrack(pc, 'screen', track, {
+                    maxBitrate: CONSOLE_MAX_BITRATE_BPS,
+                    maxFramerate: CONSOLE_MAX_FRAMERATE,
+                  });
+                }
                 const answer = await pc.createAnswer();
                 await pc.setLocalDescription(answer);
                 ws.send(JSON.stringify({ type: 'signal', to: msg.from, data: { sdp: pc.localDescription } }));
@@ -637,7 +742,12 @@ export function VoiceProvider({ children }: { children: ReactNode }) {
     setPeerLocalMuted((prev) => ({ ...prev, [peerId]: !prev[peerId] }));
   }, []);
 
-  const publishCapture = useCallback(async (slot: VideoSlot, epoch: number, stream: MediaStream) => {
+  const publishCapture = useCallback(async (
+    slot: VideoSlot,
+    epoch: number,
+    stream: MediaStream,
+    opts?: { maxBitrate?: number; maxFramerate?: number; maxPeers?: number },
+  ) => {
     const track = stream.getVideoTracks()[0];
     if (captureEpoch.current[slot] !== epoch || !track) {
       stream.getTracks().forEach((t) => t.stop());
@@ -646,7 +756,20 @@ export function VoiceProvider({ children }: { children: ReactNode }) {
     videoSources.current[slot] = stream;
     track.onended = () => stopCapture(slot);
     try {
-      await Promise.all([...pcsRef.current.values()].map((pc) => publishTrack(pc, slot, track)));
+      const peerList = [...pcsRef.current.values()];
+      const targets = opts?.maxPeers ? peerList.slice(0, opts.maxPeers) : peerList;
+      await Promise.all(
+        targets.map((pc) =>
+          publishTrack(
+            pc,
+            slot,
+            track,
+            opts?.maxBitrate || opts?.maxFramerate
+              ? { maxBitrate: opts.maxBitrate, maxFramerate: opts.maxFramerate }
+              : undefined,
+          ),
+        ),
+      );
     } catch (error) {
       if (captureEpoch.current[slot] === epoch) stopCapture(slot);
       throw error;
@@ -708,6 +831,55 @@ export function VoiceProvider({ children }: { children: ReactNode }) {
     [stopScreenShare, publishCapture, status],
   );
 
+  const startConsoleStream = useCallback(
+    async (stream: MediaStream, info: ActiveConsoleStream, onStop?: () => void) => {
+      if (status !== 'connected') return;
+      stopCapture('screen');
+      const epoch = captureEpoch.current.screen;
+      consoleStopCbRef.current = onStop ?? null;
+      consoleStreamInfoRef.current = info;
+
+      // Mix console game audio with microphone so muting mic keeps game audio live.
+      const gameAudioTracks = stream.getAudioTracks();
+      if (gameAudioTracks.length > 0 && typeof AudioContext !== 'undefined') {
+        try {
+          const ctx = new AudioContext({ sampleRate: 48000 });
+          const dest = ctx.createMediaStreamDestination();
+          const gameGain = ctx.createGain();
+          gameGain.gain.value = consoleVolumeRef.current;
+          const gameSrc = ctx.createMediaStreamSource(new MediaStream([gameAudioTracks[0]]));
+          gameSrc.connect(gameGain).connect(dest);
+
+          let micGain: GainNode | null = null;
+          if (localAudioRef.current && localAudioRef.current.getAudioTracks().length > 0) {
+            micGain = ctx.createGain();
+            const micSrc = ctx.createMediaStreamSource(localAudioRef.current);
+            micSrc.connect(micGain).connect(dest);
+          }
+
+          mixedAudioRef.current = { ctx, micGain, gameGain, stream: dest.stream };
+          applyMicTrackState();
+          const mixedTrack = dest.stream.getAudioTracks()[0] ?? null;
+          if (mixedTrack) {
+            await Promise.all([...pcsRef.current.values()].map((pc) => replaceAudioSenderTrack(pc, mixedTrack)));
+          }
+        } catch {
+          // Proceed video-only if audio mixing fails on this device.
+        }
+      }
+
+      await publishCapture('screen', epoch, stream, {
+        maxBitrate: CONSOLE_MAX_BITRATE_BPS,
+        maxFramerate: CONSOLE_MAX_FRAMERATE,
+        maxPeers: CONSOLE_MAX_VIEWERS,
+      });
+      if (captureEpoch.current.screen === epoch) {
+        setConsoleStreamInfo(info);
+      }
+    },
+    [applyMicTrackState, publishCapture, status, stopCapture],
+  );
+
   return (
     <VoiceContext.Provider
       value={{
@@ -721,6 +893,8 @@ export function VoiceProvider({ children }: { children: ReactNode }) {
         speaking,
         cameraOn,
         screenOn,
+        consoleStreamInfo,
+        consoleAudioVolume,
         localCameraStream,
         localScreenStream,
         remoteVideoStreams,
@@ -739,6 +913,9 @@ export function VoiceProvider({ children }: { children: ReactNode }) {
         stopCamera,
         startScreenShare,
         stopScreenShare,
+        startConsoleStream,
+        stopConsoleStream,
+        setConsoleAudioVolume,
       }}
     >
       {children}

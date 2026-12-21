@@ -14,6 +14,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { PttManager } from './ptt';
+import { ConsoleStreamBridge } from './consoleStream';
 import { clearToken, getPref, getToken, setPref, setToken } from './store';
 import { TrayManager, type TraySyncPayload } from './tray';
 import { DesktopUpdater } from './updater';
@@ -39,6 +40,7 @@ let mainWindow: BrowserWindow | null = null;
 let trayManager: TrayManager | null = null;
 let pttManager: PttManager | null = null;
 let updater: DesktopUpdater | null = null;
+let consoleStreamBridge: ConsoleStreamBridge | null = null;
 let isQuitting = false;
 let trayNoticeShownThisSession = false;
 
@@ -197,7 +199,7 @@ function buildCspHeader(): string {
     "style-src 'self' 'unsafe-inline'",
     "img-src 'self' data: blob: https://openpak.org https://verse.openpak.org",
     "media-src 'self' blob: https://openpak.org https://verse.openpak.org",
-    "connect-src 'self' https://openpak.org wss://openpak.org https://status.openpak.org https://verse.openpak.org https://splat.openpak.org https://api.github.com",
+    "connect-src 'self' https://openpak.org wss://openpak.org https://status.openpak.org https://verse.openpak.org https://splat.openpak.org https://api.github.com ws://127.0.0.1:*",
     "font-src 'self' data:",
     "object-src 'none'",
     "base-uri 'self'",
@@ -501,6 +503,30 @@ function registerIpcHandlers(): void {
     }));
   });
 
+  ipcMain.handle('openpak:console-stream:discover', async (event, timeoutMs: unknown) => {
+    assertAuthorizedSender(event);
+    if (!consoleStreamBridge) return [];
+    const ms = typeof timeoutMs === 'number' && Number.isFinite(timeoutMs) ? timeoutMs : 1500;
+    return consoleStreamBridge.discover(ms);
+  });
+
+  ipcMain.handle('openpak:console-stream:connect', async (event, rawReq: unknown) => {
+    assertAuthorizedSender(event);
+    if (!consoleStreamBridge) throw new Error('Console stream bridge unavailable.');
+    if (!rawReq || typeof rawReq !== 'object') throw new Error('Invalid stream request.');
+    const req = rawReq as { host?: unknown; port?: unknown; pin?: unknown };
+    return consoleStreamBridge.connect({
+      host: typeof req.host === 'string' ? req.host : '',
+      port: typeof req.port === 'number' ? req.port : undefined,
+      pin: typeof req.pin === 'string' ? req.pin : '',
+    });
+  });
+
+  ipcMain.handle('openpak:console-stream:disconnect', (event) => {
+    assertAuthorizedSender(event);
+    consoleStreamBridge?.disconnect();
+  });
+
   ipcMain.handle('openpak:ptt:set-key', (event, key: unknown) => {
     assertAuthorizedSender(event);
     if (!pttManager || typeof key !== 'string') return false;
@@ -608,6 +634,7 @@ if (!gotSingleInstanceLock) {
   });
 
   app.on('will-quit', () => {
+    consoleStreamBridge?.dispose();
     pttManager?.dispose();
     updater?.dispose();
     trayManager?.dispose();
@@ -647,6 +674,8 @@ if (!gotSingleInstanceLock) {
       sendToRenderer('openpak:updater:state', state);
     });
     updater.start();
+
+    consoleStreamBridge = new ConsoleStreamBridge();
 
     registerIpcHandlers();
     createMainWindow();
