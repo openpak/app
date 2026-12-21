@@ -107,6 +107,26 @@ describe('TicketAttachmentPreview in Staff and Player Ticket views', () => {
     expect(within(modal).queryByText('internal-cgnat-trace.log')).not.toBeInTheDocument();
   });
 
+  it('reopens a closed request using the same ticket ID', async () => {
+    const demo = new DemoOpenPakClient();
+    const list = await demo.getPlayerTickets();
+    const ticket = list.tickets.find((t) => t.id === 1039)!;
+    ticket.status = 'closed';
+    const reply = vi.spyOn(demo, 'replyPlayerTicket');
+    render(
+      <AppProvider clientOverride={demo}>
+        <SupportTicketsView mode="support" />
+      </AppProvider>,
+    );
+    fireEvent.click(await screen.findByText(/Harbor Linux controller rumble question/i));
+    fireEvent.change(await screen.findByPlaceholderText(/Reply to OpenPak support/), {
+      target: { value: 'I tried the guide and still need help.' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Reply and reopen' }));
+    await waitFor(() => expect(reply).toHaveBeenCalledWith(1039, 'I tried the guide and still need help.', undefined));
+    expect(await screen.findByRole('button', { name: 'Send reply' })).toBeInTheDocument();
+  });
+
   it('uses authenticated blob preview/download on player tickets instead of openExternal', async () => {
     const demo = new DemoOpenPakClient();
     const fetchSpy = vi.spyOn(demo, 'fetchAuthorizedBlob');

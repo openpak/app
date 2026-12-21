@@ -457,71 +457,68 @@ export function SupportTicketsView({ mode = 'support' }: { mode?: 'support' | 'b
                 })}
               </div>
 
-              {selectedTicket.status === 'closed' ? (
-                <div className="ticket-composer">
+              <form className="ticket-composer" onSubmit={(e) => void handleSendReply(e)}>
+                {selectedTicket.status === 'closed' && (
                   <span className="sv-muted" style={{ fontSize: 12.5 }}>
-                    This ticket is closed. Open a new ticket if you need further help.
+                    Still need help? Reply here to reopen this ticket for the support team.
                   </span>
-                </div>
-              ) : (
-                <form className="ticket-composer" onSubmit={(e) => void handleSendReply(e)}>
-                  <textarea
-                    ref={replyTextareaRef}
-                    className="textarea"
-                    rows={3}
-                    placeholder="Reply to OpenPak support…"
-                    value={replyBody}
-                    onChange={(e) => setReplyBody(e.target.value)}
-                  />
-                  <div className="sv-row">
-                    {attachmentsAllowed && (
-                      <>
-                        <input
-                          ref={replyFileInputRef}
-                          type="file"
-                          onChange={(e) => validateFile(e.target.files?.[0], setReplyFile)}
-                          style={{ display: 'none' }}
-                        />
-                        <button
-                          type="button"
-                          className="btn btn-sm"
-                          onClick={() => replyFileInputRef.current?.click()}
-                        >
-                          <Paperclip size={13} /> Attach
-                        </button>
-                        {replyFile && (
-                          <span className="support-file-pill">
-                            <Paperclip size={12} />
-                            <span>
-                              {replyFile.name} ({formatSize(replyFile.size)})
-                            </span>
-                            <button
-                              type="button"
-                              className="icon-btn"
-                              style={{ width: 18, height: 18 }}
-                              onClick={() => {
-                                setReplyFile(null);
-                                if (replyFileInputRef.current) replyFileInputRef.current.value = '';
-                              }}
-                              aria-label="Remove attachment"
-                            >
-                              <X size={12} />
-                            </button>
+                )}
+                <textarea
+                  ref={replyTextareaRef}
+                  className="textarea"
+                  rows={3}
+                  placeholder="Reply to OpenPak support…"
+                  value={replyBody}
+                  onChange={(e) => setReplyBody(e.target.value)}
+                />
+                <div className="sv-row">
+                  {attachmentsAllowed && (
+                    <>
+                      <input
+                        ref={replyFileInputRef}
+                        type="file"
+                        onChange={(e) => validateFile(e.target.files?.[0], setReplyFile)}
+                        style={{ display: 'none' }}
+                      />
+                      <button
+                        type="button"
+                        className="btn btn-sm"
+                        onClick={() => replyFileInputRef.current?.click()}
+                      >
+                        <Paperclip size={13} /> Attach
+                      </button>
+                      {replyFile && (
+                        <span className="support-file-pill">
+                          <Paperclip size={12} />
+                          <span>
+                            {replyFile.name} ({formatSize(replyFile.size)})
                           </span>
-                        )}
-                      </>
-                    )}
-                    <span className="sv-spacer" />
-                    <button
-                      type="submit"
-                      className="btn btn-primary btn-sm"
-                      disabled={!replyBody.trim() || sendingReply}
-                    >
-                      <Send size={13} /> {sendingReply ? 'Sending…' : 'Send reply'}
-                    </button>
-                  </div>
-                </form>
-              )}
+                          <button
+                            type="button"
+                            className="icon-btn"
+                            style={{ width: 18, height: 18 }}
+                            onClick={() => {
+                              setReplyFile(null);
+                              if (replyFileInputRef.current) replyFileInputRef.current.value = '';
+                            }}
+                            aria-label="Remove attachment"
+                          >
+                            <X size={12} />
+                          </button>
+                        </span>
+                      )}
+                    </>
+                  )}
+                  <span className="sv-spacer" />
+                  <button
+                    type="submit"
+                    className="btn btn-primary btn-sm"
+                    disabled={!replyBody.trim() || sendingReply}
+                  >
+                    <Send size={13} /> {sendingReply ? 'Sending…' : selectedTicket.status === 'closed' ? 'Reply and reopen' : 'Send reply'}
+                  </button>
+                </div>
+              </form>
             </>
           )}
         </section>

@@ -1916,6 +1916,7 @@ export class DemoOpenPakClient extends OpenPakClient {
   override async replyPlayerTicket(id: number, message: string) {
     const found = this.playerTickets.find((t) => t.id === id);
     if (found) {
+      found.status = 'open';
       found.thread ||= [];
       found.thread.push({ id: found.thread.length + 1, from: 'player', body: message, created_at: new Date().toISOString() });
       found.updated_at = new Date().toISOString();

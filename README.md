@@ -199,6 +199,8 @@ On desktop, the sidebar avatar opens the presence dropdown and the gear opens se
 
 Public channels with a server-provided OpenVerse destination use the native post and reply composer. Earlier messages opens the existing read-only chat archive. Rules and Updates are read-only. The legacy Welcome channel is hidden from navigation. Desktop groups #help, #ayuda and #ajuda under Troubleshooting. Staff, voice and direct messages remain separate. The game directory shows available seats, verified friend handles and, during single-account tests, anonymous private occupancy when enabled by the operator.
 
+Support tickets share the same history and status as the website. Pakka can answer a straightforward question with a video guide or a short explanation and close the request. Select **Reply and reopen** to continue with the support team in the same thread.
+
 Staff tickets render Markdown without loading inline remote images. The reply composer distinguishes player replies from staff notes. Alerts lists failing checks and reports. Logs refreshes a role-filtered activity feed every minute. Desktop game and platform shortcuts are opt-in per account and device.
 
 Use the bell to mute the current channel, its category or Community app alerts for this account. The three settings are independent. These controls affect unread badges and Community reminders. Voice microphone controls and device push permissions stay separate. Voice rooms lists occupied public rooms, your current supported game and private code entry. Choosing + and confirming starts a public room. Existing code rooms are private by default.
