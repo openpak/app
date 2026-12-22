@@ -1,3 +1,4 @@
+import { openStaff } from '../state/staffHandoff';
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import {
   Activity,
@@ -52,6 +53,7 @@ function AccountPage() {
   const {
     account,
     openPreferences,
+    isStaff,
     t,
     setRoute,
     gameAudience,
@@ -163,6 +165,9 @@ function AccountPage() {
               detail={incomingRequests.length + ' incoming'}
               onClick={() => setRoute({ kind: 'friends', tab: 'pending' })}
             />
+            {isStaff && (
+              <LinkRow icon={<ShieldCheck />} title="OpenPak Staff" detail="Sign in separately with two-step verification" onClick={() => void openStaff()} />
+            )}
             <LinkRow
               icon={<Bell />}
               title={t('mobile.appearanceNotifications')}

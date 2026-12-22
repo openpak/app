@@ -5,7 +5,8 @@ import { DemoOpenPakClient } from '../api/mock';
 import type { RewardsSnapshot } from '../api/types';
 
 describe('Staff profile inspection, moderation controls, Rewards card alignment, and plain usernames', () => {
-  it('allows admin to inspect non-friend profile, apply moderation actions, and toggle roles', async () => {
+  it('legacy rollback: allows admin to inspect non-friend profile, apply moderation actions, and toggle roles', async () => {
+    vi.stubEnv('VITE_LEGACY_STAFF', 'true');
     const demo = new DemoOpenPakClient();
     const cardSpy = vi.spyOn(demo, 'getPlayerCard');
     const modSpy = vi.spyOn(demo, 'moderatePlayer');

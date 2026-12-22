@@ -76,7 +76,7 @@ describe('OpenVerse upload header encoding', () => {
 });
 
 describe('OpenPak Community App', () => {
-  it('renders unified shell, exact main nav, 7 channel categories, and no Ask Pakka button', async () => {
+  it('renders unified shell, exact main nav, 6 channel categories, and no Ask Pakka button', async () => {
     const demo = new DemoOpenPakClient();
     render(<App clientOverride={demo} />);
 
@@ -107,7 +107,7 @@ describe('OpenPak Community App', () => {
       'Voice channels',
       'Troubleshooting',
       'Development',
-      'Staff',
+      'OpenPak Staff',
     ]) {
       expect(screen.getAllByText(cat).length).toBeGreaterThan(0);
     }
@@ -173,7 +173,8 @@ describe('OpenPak Community App', () => {
     });
   });
 
-  it('supports Voice room joining, persistent voice dock, and Staff ticket desk', async () => {
+  it('legacy rollback: supports Voice room joining, persistent voice dock, and Staff ticket desk', async () => {
+    vi.stubEnv('VITE_LEGACY_STAFF', 'true');
     const demo = new DemoOpenPakClient();
     render(<App clientOverride={demo} />);
 

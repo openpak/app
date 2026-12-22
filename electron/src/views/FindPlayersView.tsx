@@ -1,3 +1,4 @@
+import { embeddedStaff } from '../state/staffHandoff';
 import { normalizeGame, publicSeats } from '../utils/gameActivity';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
@@ -267,7 +268,7 @@ export function FindPlayersView({ title = '', initialNetwork = '' }: { title?: s
   const { client, account, isStaff, friends, catalogue, setRoute, setProfilePopover } = useApp();
 
   const [snapshot, setSnapshot] = useState<FindPlayersSnapshot | null>(null);
-  const canInspect = Boolean(snapshot?.staff_view || isStaff);
+  const canInspect = embeddedStaff() && Boolean(snapshot?.staff_view || isStaff);
   const [failed, setFailed] = useState(false);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
@@ -847,7 +848,7 @@ export function FindPlayersView({ title = '', initialNetwork = '' }: { title?: s
               <div className="gm-section-head">
                 <div className="gm-game-title-row">
                   <h3>Currently played games</h3>
-                  {snapshot?.staff_view && <span className="badge">Staff view</span>}
+                  {canInspect && snapshot?.staff_view && <span className="badge">Staff view</span>}
                 </div>
                 <small>
                   {matchedGames.length} {matchedGames.length === 1 ? 'game' : 'games'} · {totalRooms}{' '}

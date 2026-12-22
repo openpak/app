@@ -4,6 +4,14 @@ Native-feeling Electron desktop client and shared React + TypeScript + Vite web 
 
 The Flutter mobile app (`../lib`) and the operational Sharkord SDK v2 plugin (`plugin/` + `src/Plugin.tsx`) remain intact in this repository.
 
+## Staff access
+
+Companion Account and the Community sidebar link eligible accounts to
+[OpenPak Staff](https://staff.openpak.org/) for separate two-factor sign-in.
+The default build excludes StaffView. Set `VITE_LEGACY_STAFF=true` at build
+time to restore the older embedded staff features described below.
+Player support tickets stay in the shared client.
+
 ## Connection status and mobile checks
 
 The shared header shows device connectivity and the live update connection.

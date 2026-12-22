@@ -172,7 +172,8 @@ it('opens the changed chat from a background browser alert and stays quiet on st
   expect(shown).toHaveLength(1);
 });
 
-it('finishes a private draft away from its ticket and clears only the sent reply', async () => {
+it('legacy rollback: finishes a private draft away from its ticket and clears only the sent reply', async () => {
+    vi.stubEnv('VITE_LEGACY_STAFF', 'true');
   const demo = new DemoOpenPakClient();
   const gate = deferred<void>();
   const original = demo.staffTickets.bind(demo);
@@ -208,7 +209,8 @@ it('finishes a private draft away from its ticket and clears only the sent reply
   await waitFor(() => expect(screen.getByPlaceholderText('Write a reply…')).toHaveValue(''));
 });
 
-it('drafts a channel reply against the chosen message and sends only on explicit approval', async () => {
+it('legacy rollback: drafts a channel reply against the chosen message and sends only on explicit approval', async () => {
+    vi.stubEnv('VITE_LEGACY_STAFF', 'true');
   const demo = new DemoOpenPakClient();
   clearChannelDrafts();
   const draft = vi.spyOn(demo, 'draftChannelReply').mockResolvedValue({result: '¡Claro!'});

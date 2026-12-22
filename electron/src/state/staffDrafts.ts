@@ -1,3 +1,4 @@
+import { embeddedStaff } from '../state/staffHandoff';
 import { createDraftStore } from '../hooks/useSessionDraft';
 
 // Keep private ticket text in memory. Clearing the session also invalidates
@@ -12,5 +13,5 @@ export function clearStaffDrafts() {
 }
 
 export function canSpeakAsPakka(roles: string[]) {
-  return roles.some((role) => ['admin', 'developer', 'moderator'].includes(role));
+  return embeddedStaff() && roles.some((role) => ['admin', 'developer', 'moderator'].includes(role));
 }

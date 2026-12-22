@@ -9,7 +9,8 @@ beforeEach(() => {
 });
 
 describe('Sidebar collapsing, non-duplicate pickers, and removal flows', () => {
-  it('collapses and expands all non-MAIN sidebar sections', async () => {
+  it('legacy rollback: collapses and expands all non-MAIN sidebar sections', async () => {
+    vi.stubEnv('VITE_LEGACY_STAFF', 'true');
     const demo = new DemoOpenPakClient();
     render(<App clientOverride={demo} />);
 
@@ -211,7 +212,8 @@ describe('Sidebar collapsing, non-duplicate pickers, and removal flows', () => {
     });
   });
 
-  it('highlights unread channels across sections with numeric badges (capped at 99+) and clears on open', async () => {
+  it('legacy rollback: highlights unread channels across sections with numeric badges (capped at 99+) and clears on open', async () => {
+    vi.stubEnv('VITE_LEGACY_STAFF', 'true');
     const demo = new DemoOpenPakClient();
     const origCommunity = demo.community.bind(demo);
     let wiiuUnread = true;

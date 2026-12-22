@@ -1,3 +1,4 @@
+import { embeddedStaff } from './state/staffHandoff';
 import { ScreenRecovery } from './components/Diagnostics';
 import { lazy, Suspense, useState, type ComponentType } from 'react';
 import '@ionic/react/css/core.css';
@@ -47,7 +48,11 @@ const DirectMessagesView = lazyView(async () => ({ default: (await import('./vie
 const OpenVerseView = lazyView(async () => ({ default: (await import('./views/OpenVerseView')).OpenVerseView }));
 const VoiceView = lazyView(async () => ({ default: (await import('./views/VoiceView')).VoiceView }));
 const MentionsView = lazyView(async () => ({ default: (await import('./views/MentionsView')).MentionsView }));
-const StaffView = lazyView(async () => ({ default: (await import('./views/StaffView')).StaffView }));
+const StaffView = lazyView<{ tool: Extract<import('./api/types').AppRoute, { kind: 'staff' }>['tool'] }>(async () =>
+  import.meta.env.VITE_LEGACY_STAFF === 'true'
+    ? { default: (await import('./views/StaffView')).StaffView }
+    : { default: () => null },
+);
 const SavesView = lazyView(async () => ({ default: (await import('./views/SavesView')).SavesView }));
 const RewardsView = lazyView<RewardsViewProps>(async () => ({ default: (await import('./views/RewardsView')).RewardsView }));
 const NetworkStatusView = lazyView(async () => ({ default: (await import('./views/NetworkStatusView')).NetworkStatusView }));
@@ -110,7 +115,7 @@ function ActiveView() {
     case 'game':
       return <OpenVerseView key={route.gameId} gameId={route.gameId} />;
     case 'staff':
-      return <StaffView tool={route.tool} />;
+      return embeddedStaff() ? <StaffView tool={route.tool} /> : null;
     default:
       return <ChannelView channelName="updates" />;
   }

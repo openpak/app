@@ -43,7 +43,8 @@ describe('Copy message actions across tickets', () => {
     expect(copySpy).toHaveBeenCalledTimes(3);
   });
 
-  it('copies individual messages, internal notes, and full threads in Staff Tickets', async () => {
+  it('legacy rollback: copies individual messages, internal notes, and full threads in Staff Tickets', async () => {
+    vi.stubEnv('VITE_LEGACY_STAFF', 'true');
     const copySpy = vi.spyOn(platformBridge, 'copyText').mockResolvedValue(true);
     const demo = new DemoOpenPakClient();
     render(<App clientOverride={demo} />);

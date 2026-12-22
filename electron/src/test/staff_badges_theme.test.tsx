@@ -37,7 +37,8 @@ function makeStatusWithDownServices(downCount: number): NetworkStatusData {
 }
 
 describe('Staff alerts, activity logs, channel badges, theme dropdowns, and Pakka identity', () => {
-  it('lights up Alerts with exact down count, Tickets/Moderation counts, Friends highlight, and collapsed Staff total', async () => {
+  it('legacy rollback: lights up Alerts with exact down count, Tickets/Moderation counts, Friends highlight, and collapsed Staff total', async () => {
+    vi.stubEnv('VITE_LEGACY_STAFF', 'true');
     const demo = new DemoOpenPakClient();
     vi.spyOn(demo, 'getNetworkStatus').mockResolvedValue(makeStatusWithDownServices(3));
     vi.spyOn(demo, 'getStaffLogs').mockResolvedValue({ events: [], unavailable: [] });
@@ -98,7 +99,8 @@ describe('Staff alerts, activity logs, channel badges, theme dropdowns, and Pakk
     expect(within(staffRegion).getByText('9')).toHaveClass('app-nav-badge', 'is-alert', 'app-nav-section-badge');
   });
 
-  it('tracks unseen Activity logs count, clears on open, and highlights new entries delta', async () => {
+  it('legacy rollback: tracks unseen Activity logs count, clears on open, and highlights new entries delta', async () => {
+    vi.stubEnv('VITE_LEGACY_STAFF', 'true');
     const demo = new DemoOpenPakClient();
     const baseTime = Date.parse('2026-12-18T20:00:00Z');
     let logEvents: StaffLogEvent[] = [
@@ -303,7 +305,8 @@ describe('Staff alerts, activity logs, channel badges, theme dropdowns, and Pakk
     expect(pakkaRow.closest('.app-members-section')?.querySelector('.app-members-group-title')?.textContent?.trim()).toBe('Bot — 1');
   });
 
-  it('filters rewards activity logs, searches detail fields, and opens clickable detail dialog', async () => {
+  it('legacy rollback: filters rewards activity logs, searches detail fields, and opens clickable detail dialog', async () => {
+    vi.stubEnv('VITE_LEGACY_STAFF', 'true');
     const demo = new DemoOpenPakClient();
     vi.spyOn(demo, 'getNetworkStatus').mockResolvedValue(makeStatusWithDownServices(0));
     vi.spyOn(demo, 'listStaffTickets').mockResolvedValue({ tickets: [] });

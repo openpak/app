@@ -115,7 +115,8 @@ describe('OpenVerse inline threaded replies', () => {
 });
 
 describe('Staff Tickets Create T3 Code thread workflow', () => {
-  it('creates a linked T3 Code thread with an optional note and opens t3code link', async () => {
+  it('legacy rollback: creates a linked T3 Code thread with an optional note and opens t3code link', async () => {
+    vi.stubEnv('VITE_LEGACY_STAFF', 'true');
     const demo = new DemoOpenPakClient();
     const openT3Spy = vi.spyOn(platformBridge, 'openT3Thread').mockResolvedValue();
     render(<App clientOverride={demo} />);

@@ -1,3 +1,4 @@
+import { embeddedStaff } from '../state/staffHandoff';
 import { canSpeakAsPakka } from '../state/staffDrafts';
 import {
   useCallback,
@@ -477,7 +478,7 @@ export function SuggestionsForumView({
         votes: Number(p.likes ?? 0),
         voted: Boolean(p.liked),
         replyCount: replyList.length,
-        canDelete: Boolean(account && (p.author === account.account_id || channelMeta?.manage)),
+        canDelete: Boolean(account && (p.author === account.account_id || (embeddedStaff() && channelMeta?.manage))),
       };
     });
 

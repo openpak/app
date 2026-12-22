@@ -1,3 +1,4 @@
+import { embeddedStaff, openStaff } from '../state/staffHandoff';
 import { useEffect, useMemo, useState, type MouseEvent as ReactMouseEvent, type ReactNode } from 'react';
 import {
   IonBadge,
@@ -410,7 +411,7 @@ export function MobileYouScreen({ onClose }: { onClose: () => void }) {
         <YouRow icon={<LifeBuoy size={18} />} label={t('sidebar.supportTickets')} onClick={go(() => setRoute({ kind: 'support' }))} />
         <YouRow icon={<Activity size={18} />} label={t('nav.status')} onClick={go(() => setRoute({ kind: 'status' }))} />
         {isStaff && (
-          <YouRow icon={<Shield size={18} />} label={t('staff.tickets')} onClick={go(() => setRoute({ kind: 'staff', tool: 'tickets' }))} />
+          <YouRow icon={<Shield size={18} />} label={embeddedStaff() ? t('staff.tickets') : 'OpenPak Staff'} onClick={go(() => embeddedStaff() ? setRoute({ kind: 'staff', tool: 'tickets' }) : void openStaff())} />
         )}
       </IonList>
 

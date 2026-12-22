@@ -13,7 +13,7 @@ header uses the website’s matching light or dark wordmark.
 
 ## Electron & Web Community application
 
-The standalone desktop and shared web Community application lives in [electron/](electron/README.md) (React, TypeScript, Vite, and Electron with Chromium). It connects directly to OpenPak's HTTP and WebSocket APIs with OpenPak sign-in and 2FA, unified frameless desktop chrome, system tray, native notifications, real-time messaging and private groups, native OpenVerse communities, Find players room matching, Calendar, Game reports, Network status, Voice & video calls, Parental Controls, and Staff tools. The Flutter mobile app (`lib/`) and the hosted Sharkord pilot remain intact.
+The standalone desktop and shared web Community application lives in [electron/](electron/README.md) (React, TypeScript, Vite, and Electron with Chromium). It connects directly to OpenPak's HTTP and WebSocket APIs with OpenPak sign-in and 2FA, unified frameless desktop chrome, system tray, native notifications, real-time messaging and private groups, native OpenVerse communities, Find players room matching, Calendar, Game reports, Network status, Voice & video calls, Parental Controls, and a link to OpenPak Staff. The Flutter mobile app (`lib/`) and the hosted Sharkord pilot remain intact.
 
 ## Companion navigation
 
@@ -27,8 +27,19 @@ Build the shared client with `VITE_COMPANION_DEFAULT=false` to start in Communit
 for accounts without a saved choice. `VITE_COMPANION_ENABLED=false` disables the
 Companion layout, including saved selections. `VITE_COMPANION_DISCORD=false` removes its
 external Discord shortcuts independently. Existing Community routes remain
-available. Neither staff routing nor public room permissions
-change with these build switches.
+available. These switches preserve public room permissions.
+
+### Staff access
+
+Staff members open https://staff.openpak.org/ from Companion → Account
+or Community navigation. Staff requires its own sign-in and two-factor
+verification. Links carry only a fixed section name. The shared client
+omits the embedded desk and stops polling staff queues by default.
+Players still use Support Tickets in the app.
+
+For rollback, set `VITE_LEGACY_STAFF=true` when building the shared client.
+This restores the embedded controls described below. Existing installations
+retain their original behavior. Server permission checks still apply.
 
 In parental controls, Android and iOS require a configured device lock. Desktop
 and web use the account password. Recheck identity before viewing or changing
@@ -162,7 +173,7 @@ while the page is open. An unavailable pilot does not disable friend chat.
 The [desktop preview](desktop/README.md) uses native Flutter widgets and the same API as mobile. It has no embedded browser.
 
 During policy tests, Community shows private notices and a separate appeal
-action. Assigned channel staff can open the report queue, review appeals
+action. In legacy builds, assigned channel staff can open the report queue, review appeals
 and remove posts. These controls do not change game or account access.
 
 In pilot builds, Community → Did online play work? searches live and beta
@@ -180,7 +191,7 @@ for Windows, macOS and Linux packages. The existing release job retains
 exclusive use of the Android release keystore. Test artifacts are separate
 from signed releases. The web client is served by the account website.
 
-Channel tools include follows, history search, pagination and staff controls
+Channel tools include follows, history search, pagination and, in legacy builds, staff controls
 for slow mode, categories, per-role or member permissions and audit history.
 
 The desktop Calendar shows official cups and rotations on configured servers. Updates carries announcements. Shared Flutter controls use teal headers and underlined tabs across Community, with search below the tabs on narrow screens.
@@ -228,7 +239,7 @@ Public channels with a server-provided OpenVerse destination use the native post
 
 Support tickets share the same history and status as the website. Pakka can answer a straightforward question with a video guide or a short explanation and close the request. Select **Reply and reopen** to continue with the support team in the same thread.
 
-Staff tickets render Markdown without loading inline remote images. The reply composer distinguishes player replies from staff notes. Alerts lists failing checks and reports. Logs refreshes a role-filtered activity feed every minute. Desktop game and platform shortcuts are opt-in per account and device.
+In legacy builds, staff tickets render Markdown without loading inline remote images. The reply composer distinguishes player replies from staff notes. Alerts lists failing checks and reports. Logs refreshes a role-filtered activity feed every minute. Desktop game and platform shortcuts are opt-in per account and device.
 
 Use the bell to mute the current channel, its category or Community app alerts for this account. The three settings are independent. These controls affect unread badges and Community reminders. Voice microphone controls and device push permissions stay separate. Voice rooms lists occupied public rooms, your current supported game and private code entry. Choosing + and confirming starts a public room. Existing code rooms are private by default.
 
@@ -444,7 +455,7 @@ The first channel list that creates a new membership enables a private Pakka wel
 
 Stable release ZIPs include a launcher for Linux and Windows on x64 and ARM64, and a universal macOS launcher. Extract the complete package. Use the top-level launcher to check GitHub Releases automatically on startup and hourly, or use Preferences → App updates. Automatic downloads can be disabled. Staged updates activate at next launch or confirmed restart. The previous version is retried if the new client fails to acknowledge startup. Pilot downloads require a one-time switch to a release package. Android retains its signed APK update prompt. Desktop ZIPs use GitHub's same-origin SHA-256 metadata, without independent publisher signing or notarization.
 
-In Community channels and ticket replies, admins, developers and moderators with access can choose **Send** for a personal reply or **Send as Pakka**. Use **Draft reply with Pakka** on a channel message for an editable suggestion in its original language. **Draft with Pakka** keeps working while you browse. Return to the ticket to review and send the reply. Unsent ticket drafts are private to the current session and clear on logout. Internal notes remain staff-only. Staff see the verified handle and avatar on linked ticket details. Unlinked tickets retain the generic Player label.
+In legacy builds, in Community channels and ticket replies, admins, developers and moderators with access can choose **Send** for a personal reply or **Send as Pakka**. Use **Draft reply with Pakka** on a channel message for an editable suggestion in its original language. **Draft with Pakka** keeps working while you browse. Return to the ticket to review and send the reply. Unsent ticket drafts are private to the current session and clear on logout. Internal notes remain staff-only. Staff see the verified handle and avatar on linked ticket details. Unlinked tickets retain the generic Player label.
 
 ### Network friend requests
 

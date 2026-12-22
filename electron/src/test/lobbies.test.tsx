@@ -52,7 +52,8 @@ async function openRoom(staffView: boolean, staffRole = false) {
 }
 
 describe('Lobbies room inspection', () => {
-  it('shows the full staff snapshot and opens a non-friend profile', async () => {
+  it('legacy rollback: shows the full staff snapshot and opens a non-friend profile', async () => {
+    vi.stubEnv('VITE_LEGACY_STAFF', 'true');
     const profile = await openRoom(true);
     for (const text of ['Staff view', 'GID #1942', 'Closed', 'Code: RACE42', 'Password: pitstop',
       'Mode 0', 'Policy 2', 'Final lap practice', 'pid:77', 'Player 4']) {
@@ -65,7 +66,8 @@ describe('Lobbies room inspection', () => {
     expect(profile).toHaveBeenCalledWith('racer-b', { staffView: false });
   });
 
-  it('keeps inspection available to staff without the snapshot badge', async () => {
+  it('legacy rollback: keeps inspection available to staff without the snapshot badge', async () => {
+    vi.stubEnv('VITE_LEGACY_STAFF', 'true');
     await openRoom(false, true);
     expect(screen.getByText('GID #1942')).toBeInTheDocument();
     expect(screen.queryByText('Staff view')).not.toBeInTheDocument();
@@ -77,7 +79,8 @@ describe('Lobbies room inspection', () => {
     expect(screen.queryAllByText(/Staff view|GID|1942|RACE42|pitstop|Closed|Mode 0|Policy 2|Final lap practice|@swift|@drift|pid:77|Player 4|Host/)).toHaveLength(0);
   });
 
-  it('shows active players on 0-room games, menu sessions, and supports handle search for staff', async () => {
+  it('legacy rollback: shows active players on 0-room games, menu sessions, and supports handle search for staff', async () => {
+    vi.stubEnv('VITE_LEGACY_STAFF', 'true');
     const demo = new DemoOpenPakClient();
     const community = await demo.community({ action: 'list' });
     vi.spyOn(demo, 'community').mockResolvedValue({

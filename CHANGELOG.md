@@ -13,6 +13,8 @@ of truth; this file is the readable summary.
 
 ## Unreleased
 
+- Open staff tools in the separate OpenPak Staff site with two-step verification. Player support tickets remain in the app.
+
 - Link Discord from Account preferences, choose optional roles on the website and refresh your status on return.
 
 - Open Companion by default when there is no saved layout choice. Switch back to Community at any time. Companion comes with event and activity shortcuts, game

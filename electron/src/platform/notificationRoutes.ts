@@ -1,3 +1,4 @@
+import { embeddedStaff } from '../state/staffHandoff';
 import type { AppRoute, CommunityChannel, DmConversation, PrivateGroup, LayoutPreferences, MentionItem } from '../api/types';
 
 export interface NotificationTarget {
@@ -72,6 +73,7 @@ export function inboxSnapshot(dms: DmConversation[], groups: PrivateGroup[], cha
     });
   }
   for (const c of channels) {
+    if (!embeddedStaff() && c.category === 'staff') continue;
     snapshot.set('channel:' + c.name, {
       unread: c.unread_count || Number(!!c.unread),
       muted: appMuted || c.muted || c.channel_muted || c.category_muted,

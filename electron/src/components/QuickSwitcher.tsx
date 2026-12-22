@@ -1,3 +1,4 @@
+import { embeddedStaff } from '../state/staffHandoff';
 import { useDialogFocus } from '../hooks/useDialogFocus';
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import {
@@ -115,7 +116,7 @@ export function QuickSwitcher() {
       { id: 'p-voice', title: 'Voice channels', subtitle: 'Voice & video rooms', keywords: 'voice calls audio rooms', icon: <Headphones size={15} />, route: { kind: 'voice' } },
     ];
 
-    if (isStaff) {
+    if (embeddedStaff() && isStaff) {
       pages.push(
         { id: 'p-staff-chat', title: '#chat', subtitle: 'Staff chat', keywords: 'staff chat lounge', icon: <Shield size={15} />, route: { kind: 'staff', tool: 'staff-chat' } },
         { id: 'p-staff-tickets', title: 'Staff · Tickets', subtitle: 'Support ticket queue', keywords: 'staff tickets queue', icon: <Shield size={15} />, route: { kind: 'staff', tool: 'tickets' } },

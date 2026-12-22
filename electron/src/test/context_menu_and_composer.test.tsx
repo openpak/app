@@ -132,7 +132,8 @@ describe('Context menu, auto-expanding composer, and moderation queue', () => {
     expect(ta.style.overflowY).toBe('hidden');
   });
 
-  it('renders pending posts, report counts, appeal context, and syncs channel counts in Moderation Queue', async () => {
+  it('legacy rollback: renders pending posts, report counts, appeal context, and syncs channel counts in Moderation Queue', async () => {
+    vi.stubEnv('VITE_LEGACY_STAFF', 'true');
     const demo = new DemoOpenPakClient();
     const origCommunity = demo.community.bind(demo);
     let queueCleared = false;

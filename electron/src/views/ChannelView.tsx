@@ -1,3 +1,4 @@
+import { embeddedStaff } from '../state/staffHandoff';
 import { swipeReply, useMessageNavigation } from '../hooks/useMessageNavigation';
 import { ScheduleMessage, useOutbox } from '../components/MessageOutbox';
 import { MessageAttachment } from '../components/MessageAttachment';
@@ -805,7 +806,7 @@ export function ChannelView({ channelName, highlightPostId }: ChannelViewProps) 
     }
   };
   const canReactChat = mode === 'chat' && !earlierMessages && activeChannel?.react === true;
-  const canManageChat = mode === 'chat' && activeChannel?.manage === true;
+  const canManageChat = embeddedStaff() && mode === 'chat' && activeChannel?.manage === true;
   const canWriteVerse = mode === 'verse' && verseFeed?.writable === true;
 
   // Writable destinations for Cross-channel Share modal

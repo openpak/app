@@ -1,3 +1,4 @@
+import { embeddedStaff, openStaff } from '../state/staffHandoff';
 import { useGameActivity } from '../hooks/useGameActivity';
 import type { FindPlayersSnapshot } from '../api/types';
 import { App as CapApp } from '@capacitor/app';
@@ -529,6 +530,10 @@ export function AppProvider({
   const panelApi = useMemo(() => createPanelApi(client, () => catalogueRef.current), [client]);
 
   const setRoute = useCallback((next: AppRoute) => {
+    if (!embeddedStaff() && (next.kind === 'staff' || (next.kind === 'channel' && next.channel === 'staff'))) {
+      void openStaff(next.kind === 'staff' ? next.tool : 'staff-chat');
+      return;
+    }
     setRouteState(next);
     setMobileDrawerOpen(false);
   }, []);
@@ -1485,7 +1490,7 @@ export function AppProvider({
 
   // Live staff badges: Alerts (down services), Activity logs (unseen entries), Tickets (open count)
   useEffect(() => {
-    if (!accountId || !isStaff) {
+    if (!embeddedStaff() || !accountId || !isStaff) {
       setServiceAlertCount(0);
       setStaffLogsUnreadCount(0);
       setStaffOpenTicketsCount(0);

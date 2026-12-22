@@ -1,3 +1,4 @@
+import { embeddedStaff, openStaff } from '../state/staffHandoff';
 import { preloadOnIntent } from '../utils/prefetch';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
@@ -438,7 +439,7 @@ export function Sidebar() {
         },
       },
     );
-    if (isStaff && ch.manage) {
+    if (embeddedStaff() && isStaff && ch.manage) {
       items.push(
         { kind: 'separator' },
         {
@@ -1254,7 +1255,13 @@ export function Sidebar() {
         )}
 
         {/* 7. Staff (visible only when isStaff) */}
-        {isStaff && (
+        {isStaff && !embeddedStaff() && (
+          <button type="button" className="app-nav-item" title="OpenPak Staff" aria-label="OpenPak Staff" onClick={() => void openStaff()}>
+            <span className="app-nav-item-icon"><Shield size={15} /></span>
+            <span className="app-nav-item-label">OpenPak Staff</span>
+          </button>
+        )}
+        {isStaff && embeddedStaff() && (
           <section className="app-nav-section" aria-label="Staff">
             <div className="app-nav-section-head" onContextMenu={(e) => openSectionMenu(e, 'staff')}>
               <button

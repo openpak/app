@@ -1,3 +1,4 @@
+import { embeddedStaff } from '../state/staffHandoff';
 import { useEffect, useMemo, useState, type FormEvent } from 'react';
 import {
   AlertTriangle,
@@ -107,7 +108,7 @@ export function ProfilePopover() {
   } = useApp();
   const voice = useVoice();
 
-  const viewerIsStaff = roles.includes('admin') || roles.includes('moderator');
+  const viewerIsStaff = embeddedStaff() && (roles.includes('admin') || roles.includes('moderator'));
 
   const [card, setCard] = useState<PlayerCardData | null>(null);
   const [loading, setLoading] = useState(false);
@@ -214,7 +215,7 @@ export function ProfilePopover() {
   const accountId = isOfficial ? PAKKA_OFFICIAL_ID : profilePopover.accountId;
   const handle = card?.handle || profilePopover.fallbackHandle || accountId;
   const avatarUrl = card?.avatar_url ?? profilePopover.fallbackAvatarUrl;
-  const staff = isOfficial ? undefined : card?.staff;
+  const staff = viewerIsStaff && !isOfficial ? card?.staff : undefined;
   const hasStaffView = Boolean(staff);
   const displayName = isOfficial ? 'Pakka' : staff?.display_name?.trim() || handle;
   const atHandle = isOfficial ? PAKKA_OFFICIAL_HANDLE : handle.replace(/^@+/, '');
