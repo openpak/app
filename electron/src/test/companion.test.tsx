@@ -215,7 +215,9 @@ it('matches cross-network Xbox Live achievements to their Switch title page by m
         status: 'live',
         title_id: '0100D71004694000',
         features: [],
-        playability: [],
+        kind: 'title',
+        art_url: '',
+        verse_url: '',
       },
     ],
   });

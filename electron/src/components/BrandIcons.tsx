@@ -102,10 +102,12 @@ export function GameArt({
   src,
   size = 22,
   radius = 5,
+  fit = 'cover',
 }: {
   src?: string | null;
   size?: number;
   radius?: number;
+  fit?: 'cover' | 'contain';
 }) {
   const [broken, setBroken] = useState(false);
   const full =
@@ -140,7 +142,7 @@ export function GameArt({
           alt=""
           loading="lazy"
           referrerPolicy="no-referrer"
-          style={{ width: '100%', height: '100%', objectFit: 'cover' }}
+          style={{ width: '100%', height: '100%', objectFit: fit }}
           onError={() => setBroken(true)}
         />
       ) : (

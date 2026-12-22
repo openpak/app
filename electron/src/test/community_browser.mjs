@@ -34,6 +34,8 @@ try {
     page.on('pageerror', (err) => { console.error(err.message); errors.push(err.message); });
     await page.route('**/*', (route) => {
       const url = new URL(route.request().url());
+      if (url.origin === 'https://openpak.org' && url.pathname === '/titles/icon/0100152000022000')
+        return route.fulfill({ path: 'public/stickers/pakka-race.png' });
       if (url.origin !== 'https://fixture.invalid') return route.abort();
       if (url.pathname === '/') return route.fulfill({ contentType: 'text/html',
         body: '<!doctype html><meta charset="utf-8"><link rel="stylesheet" href="/app.css"><div id="root"></div><script type="module" src="/app.js"></script>' });
@@ -142,7 +144,16 @@ try {
         assert.equal(await page.locator(".cp-native ion-tab-bar").count(), 0);
       }
       if(label==="Saves") await page.locator(".sv-hero-kpis").waitFor();
-      if(label==='Titles') await page.getByRole('searchbox',{name:'Search titles'}).waitFor();
+      if (label === 'Titles') {
+        await page.getByRole('searchbox', { name: 'Search titles' }).waitFor();
+        const art = page.locator('.cp-grid .cp-link > span:first-child');
+        await art.first().waitFor();
+        const cover = page.locator('.cp-grid .cp-link img').first();
+        await cover.waitFor();
+        assert.equal(await cover.evaluate(img => getComputedStyle(img).objectFit), 'contain');
+        const sizes = await art.evaluateAll(nodes => nodes.map(n => [n.offsetWidth, n.offsetHeight]));
+        assert.ok(sizes.every(([w,h]) => w === 64 && h === w), 'Stretched game art at ' + width);
+      }
       if(label==='Account') {
         await page.getByText('Parental controls',{exact:true}).waitFor();
         const privateDetails=page.getByRole('button',{name:'Private details'});

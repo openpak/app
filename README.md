@@ -35,6 +35,7 @@ Rollback by reverting the affected change in a newer main commit.
 
 Android and iOS always use Companion. The five tabs are Home, Friends, Titles,
 Saves and Account. Home opens live Lobbies alongside Invitations and Events.
+Titles and Recently played fit the entire catalogue image in a fixed square beside the game name.
 Each title opens its own Lobbies and Achievements. Account → Achievements
 lists recorded progress from authenticated GET /api/v1/me/achievements.
 On mobile, the same view shows PS3 trophy summaries from GET /api/v1/me/trophies.

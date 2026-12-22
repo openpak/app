@@ -44,7 +44,7 @@ function LinkRow({
   return (
     <button className="cp-link" onClick={onClick}>
       {icon}
-      <span>
+      <span className="cp-link-copy">
         <b>{title}</b>
         <small>{detail}</small>
       </span>
@@ -346,7 +346,7 @@ function HomePage() {
             return (
               <LinkRow
                 key={a.network + a.title_id + a.title}
-                icon={<GameArt src={g?.art_url} size={46} />}
+                icon={<GameArt src={g?.art_url} size={52} fit="contain" />}
                 title={a.title}
                 detail={new Date(a.last_played!).toLocaleDateString()}
                 onClick={() =>
@@ -524,7 +524,7 @@ function TitlesPage({ gameId }: { gameId?: number }) {
         {list.slice(0, limit).map((g) => (
           <LinkRow
             key={g.id}
-            icon={<GameArt src={g.art_url} size={52} radius={10} />}
+            icon={<GameArt src={g.art_url} size={64} radius={10} fit="contain" />}
             title={g.name}
             detail={g.console + ' · ' + formatTitleStatus(g.status)}
             onClick={() => setRoute({ kind: 'companion', page: 'titles', gameId: g.id })}

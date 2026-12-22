@@ -168,7 +168,8 @@
   padding: 16px;
   cursor: pointer;
 }
-.cp-link > span {
+.cp-link-copy {
+  overflow-wrap: anywhere;
   flex: 1;
   min-width: 0;
 }
@@ -615,6 +616,9 @@
   }
   .cp-native .cp-link {
     gap: 10px;
+  }
+  .cp-native .cp-grid:not(.cp-shortcuts) .cp-link {
+    padding: 12px;
   }
   .cp-account .cp-profile {
     padding: 14px;
