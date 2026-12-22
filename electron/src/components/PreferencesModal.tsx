@@ -1,3 +1,4 @@
+import { PrivateValue } from './PrivateDetails';
 import { mobileCompanion } from '../state/mobileCompanion';
 import { microphoneSettings } from '../state/voiceMedia';
 import { cloneValue } from '../utils/compat';
@@ -1073,7 +1074,7 @@ export function PreferencesModal() {
                     <div>
                       <div style={{ fontWeight: 600, fontSize: 13 }}>Email address</div>
                       <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>
-                        {activeAccount?.email || 'No email set'}{' '}
+                        {activeAccount?.email ? <PrivateValue label="email address" value={activeAccount.email} /> : 'No email set'}{' '}
                         {activeAccount?.email_verified ? (
                           <span className="badge badge-teal">Verified</span>
                         ) : (
@@ -1142,7 +1143,7 @@ export function PreferencesModal() {
                           <div>
                             <div style={{ fontSize: 13, fontWeight: 500 }}>{lp.label || lp.namespace}</div>
                             <div style={{ fontSize: 11.5, color: 'var(--text-muted)' }}>
-                              {lp.username || lp.friend_code || lp.namespace}
+                              {lp.username || lp.friend_code ? <PrivateValue label={lp.label || lp.namespace} value={lp.username || lp.friend_code!} /> : lp.namespace}
                             </div>
                           </div>
                           <button

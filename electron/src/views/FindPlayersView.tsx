@@ -750,7 +750,8 @@ export function FindPlayersView({ title = '', initialNetwork = '' }: { title?: s
   };
 
   return (
-    <section className="gm-view" aria-label="Find players">
+    <section className="gm-view cp-lobbies" aria-label="Find players">
+      {mobileCompanion() && <h1>Lobbies</h1>}
       <div className="gm-toolbar">
         <IonSearchField
           value={query}

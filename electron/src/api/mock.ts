@@ -2572,6 +2572,13 @@ export class DemoOpenPakClient extends OpenPakClient {
     };
   }
 
+  override async getAchievements() {
+    return { games: [{ name: "Mario Kart 8 Deluxe", network: "switch", title_ids: ["0100152000022000"], items: [
+      {name: "First finish", progress: 100, unlocked_at: "2026-03-15T12:00:00Z"},
+      {name: "Weekend racer", progress: 60},
+    ] }] };
+  }
+
   override async getTrophies(): Promise<CompanionCard> {
     return {
       linked: true,

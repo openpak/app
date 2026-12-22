@@ -1,4 +1,4 @@
-import { mobileCompanion, companionDestination, visibleMention } from '../state/mobileCompanion';
+import { mobileCompanion, companionLayout, companionDestination, visibleMention } from '../state/mobileCompanion';
 import { embeddedStaff, openStaff } from '../state/staffHandoff';
 import { useGameActivity } from '../hooks/useGameActivity';
 import type { FindPlayersSnapshot } from '../api/types';
@@ -574,14 +574,14 @@ export function AppProvider({
     [lang],
   );
 
-  // Apply theme class, active shop theme tokens, & document lang on root
+  const playerTheme = !!account && route.kind !== 'staff' && companionLayout(route, prefs);
   useEffect(() => {
     const root = document.documentElement;
     root.classList.toggle('dark', prefs.theme === 'dark');
     root.classList.toggle('light', prefs.theme === 'light');
     root.lang = lang;
-    applyShopTheme(previewTheme ?? equippedTheme, prefs.theme);
-  }, [equippedTheme, lang, prefs.theme, previewTheme]);
+    applyShopTheme(playerTheme ? previewTheme ?? equippedTheme : null, prefs.theme);
+  }, [equippedTheme, lang, prefs.theme, previewTheme, playerTheme]);
 
   const updatePrefs = useCallback((patch: Partial<LayoutPreferences>) => {
     if (mobileCompanion()) patch = { ...patch, companion: true };
@@ -801,7 +801,9 @@ export function AppProvider({
 
   const refreshTheme = useCallback(async () => {
     try {
+      const epoch = sessionEpochRef.current;
       const t = await client.getEquippedTheme();
+      if (epoch !== sessionEpochRef.current) return;
       setEquippedTheme(t);
       try {
         if (t) localStorage.setItem('openpak.equippedTheme', JSON.stringify(t));

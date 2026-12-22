@@ -12,31 +12,10 @@ import {
   UserCircle,
   MessagesSquare,
 } from 'lucide-react';
-import type { AppRoute, LayoutPreferences } from '../api/types';
+import type { AppRoute } from '../api/types';
 import { useApp } from '../state/AppContext';
 import { OpenPakMark, UserAvatar } from './BrandIcons';
 import '../styles/companion.css';
-
-export function companionLayout(route: AppRoute, prefs: LayoutPreferences) {
-  return (
-    mobileCompanion() ||
-    route.kind === 'companion' ||
-    (prefs.companion === true &&
-      [
-        'friends',
-        'saves',
-        'support',
-        'guides',
-        'rewards',
-        'mentions',
-        'status',
-        'events',
-        'calendar',
-        'reports',
-        'find-players',
-      ].includes(route.kind))
-  );
-}
 
 export function CompanionShell({ children }: { children: ReactNode }) {
   const {
@@ -76,14 +55,18 @@ export function CompanionShell({ children }: { children: ReactNode }) {
   }, [route, refreshInvitations, refreshFriends]);
   const active =
     route.kind === 'companion'
-      ? route.page
+      ? route.page === 'achievements'
+        ? route.gameId
+          ? 'titles'
+          : 'account'
+        : route.page
       : !mobile && route.kind === 'friends' && route.tab === 'invitations'
         ? 'invitations'
         : route.kind;
   const more =
     mobile &&
     (!['companion', 'friends', 'saves'].includes(route.kind) ||
-      (route.kind === 'companion' && !!route.gameId) ||
+      (route.kind === 'companion' && (!!route.gameId || route.page === 'achievements')) ||
       (route.kind === 'friends' && route.tab === 'invitations'));
   return (
     <section className={mobile ? 'cp-shell cp-native' : 'cp-shell'} aria-label="OpenPak Companion">

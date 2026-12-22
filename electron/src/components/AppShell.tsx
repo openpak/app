@@ -1,5 +1,5 @@
-import { mobileCompanion, companionBack } from '../state/mobileCompanion';
-import { CompanionShell, companionLayout } from './CompanionShell';
+import { mobileCompanion, companionBack, companionLayout } from '../state/mobileCompanion';
+import { CompanionShell } from './CompanionShell';
 import { preloadOnIntent } from '../utils/prefetch';
 import { MobileIntegration } from './MobileIntegration';
 import { MobileCallControls } from './MobileCallControls';

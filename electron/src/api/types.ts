@@ -25,7 +25,7 @@ export interface Account {
   motto?: string;
   bio?: string;
   friend_code?: string;
-  friend_codes?: Array<{ namespace: string; code: string }>;
+  friend_codes?: Array<{ namespace?: string; kind?: string; console?: string; label?: string; code: string }>;
   linked_platforms?: LinkedPlatform[];
 }
 
@@ -944,14 +944,14 @@ export interface ConsolePasswordStatus {
 }
 
 export type AppRoute =
-  | { kind: 'companion'; page: 'home' | 'titles' | 'account'; gameId?: number }
+  | { kind: 'companion'; page: 'home' | 'titles' | 'account' | 'achievements'; gameId?: number }
   | { kind: 'friends'; tab?: 'invitations' | 'pending' | 'online' | 'blocked' | 'all' }
   | { kind: 'updates' }
   | { kind: 'dms'; peer?: string; groupId?: string }
   | { kind: 'calendar' }
   | { kind: 'events'; id?: string }
   | { kind: 'reports' }
-  | { kind: 'find-players'; title?: string; network?: string }
+  | { kind: 'find-players'; title?: string; network?: string; gameId?: number }
   | { kind: 'rules' }
   | { kind: 'status' }
   | { kind: 'saves' }
@@ -998,4 +998,17 @@ export interface CommunityChannelPrefs {
   platforms: string[];
   saved: boolean;
   updated_at?: string;
+}
+
+export interface AchievementGame {
+  name: string;
+  network: string;
+  title_ids: string[];
+  items: Array<{
+    name?: string;
+    description?: string;
+    grade?: string;
+    progress: number;
+    unlocked_at?: string;
+  }>;
 }

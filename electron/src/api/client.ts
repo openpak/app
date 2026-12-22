@@ -1008,6 +1008,10 @@ export class OpenPakClient {
     return this.request('GET', '/api/v1/me/activity');
   }
 
+  async getAchievements(): Promise<{ games: import("./types").AchievementGame[] }> {
+    return this.request("GET", "/api/v1/me/achievements");
+  }
+
   async getTrophies(): Promise<CompanionCard> {
     return this.request('GET', '/api/v1/me/trophies');
   }

@@ -1,3 +1,5 @@
+import { PrivateDetails } from '../components/PrivateDetails';
+import { GameAchievements, consoleNetwork } from './GameAchievements';
 import { mobileCompanion } from '../state/mobileCompanion';
 import { openStaff } from '../state/staffHandoff';
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
@@ -9,6 +11,7 @@ import {
   ChevronRight,
   Eye,
   Gift,
+  Gamepad2,
   Inbox,
   LifeBuoy,
   PlayCircle,
@@ -67,7 +70,7 @@ function AccountPage() {
   if (!account) return null;
   const name = account.display_name || account.handle;
   return (
-    <div className="cp-page">
+    <div className="cp-page cp-account">
       <div className="cp-row">
         <h1>{preview ? 'Profile preview' : 'Account'}</h1>
         <button className="btn" aria-pressed={preview} onClick={() => setPreview(!preview)}>
@@ -77,13 +80,17 @@ function AccountPage() {
       </div>
       <div className="cp-columns">
         <section className="cp-card cp-profile">
-          <UserAvatar label={name} url={account.avatar_url} size={76} />
-          <h2>{name}</h2>
-          <p>@{account.handle}</p>
+          <div className="cp-identity">
+            <UserAvatar label={name} url={account.avatar_url} size={56} />
+            <div>
+              <h2>{name}</h2>
+              <p>@{account.handle}</p>
+              {equippedTitle && <div className="cp-title">{equippedTitle}</div>}
+              {equippedBadge?.name && <span>{equippedBadge.name}</span>}
+            </div>
+          </div>
           {account.motto && <strong>{account.motto}</strong>}
-          {account.bio && <p>{account.bio}</p>}
-          {equippedTitle && <div className="cp-title">{equippedTitle}</div>}
-          {equippedBadge?.name && <span>{equippedBadge.name}</span>}
+          {account.bio && <p className={preview ? '' : 'cp-bio'}>{account.bio}</p>}
           {!preview && (
             <>
               <div className="cp-actions">
@@ -94,99 +101,107 @@ function AccountPage() {
                   My items
                 </button>
               </div>
-              {account.friend_codes?.map((f) => (
-                <small key={f.namespace + f.code}>
-                  {f.namespace} · {f.code}
-                </small>
-              ))}
-              {!account.friend_codes?.length && account.friend_code && (
-                <small>Friend code · {account.friend_code}</small>
-              )}
+              <PrivateDetails account={account} />
             </>
           )}
         </section>
         {preview ? (
           <p>
-            Preview for another player. This shows your profile design only. Activity, private codes and account
-            details are hidden.
+            Preview for another player. This shows your profile design only. Activity, private codes and
+            account details are hidden.
           </p>
         ) : (
           <div className="cp-links">
-            <LinkRow
-              icon={<ShieldCheck />}
-              title="Account & security"
-              detail={
-                account.two_factor_enabled
-                  ? 'Two-step sign-in enabled · Manage sessions'
-                  : 'Password, two-step sign-in and sessions'
-              }
-              onClick={() => openPreferences('security')}
-            />
-            <LinkRow
-              icon={<Settings />}
-              title="Linked accounts & consoles"
-              detail="Email, connected devices and Discord"
-              onClick={() => openPreferences('account')}
-            />
-            <LinkRow
-              icon={<Eye />}
-              title="Privacy & presence"
-              detail={
-                'Current game · ' + { friends: 'Friends', community: 'Everyone', nobody: 'Nobody' }[gameAudience]
-              }
-              onClick={() => openPreferences('privacy')}
-            />
-            <LinkRow
-              icon={<Lock />}
-              title="Parental controls"
-              detail="Nintendo Switch · Alpha"
-              onClick={() => openPreferences('parental')}
-            />
-            <LinkRow
-              icon={<Gift />}
-              title={t('nav.rewards')}
-              detail="Missions, points and shop"
-              onClick={() => setRoute({ kind: 'rewards', tab: 'missions' })}
-            />
-            <LinkRow
-              icon={<Trophy />}
-              title="Trophies"
-              detail="View your achievements"
-              onClick={() => setRoute({ kind: 'rewards', tab: 'trophies' })}
-            />
-            <LinkRow
-              icon={<Activity />}
-              title="Play activity"
-              detail="Games and play time"
-              onClick={() => setRoute({ kind: 'rewards', tab: 'activity' })}
-            />
-            <LinkRow
-              icon={<Users />}
-              title="Friend requests"
-              detail={incomingRequests.length + ' incoming'}
-              onClick={() => setRoute({ kind: 'friends', tab: 'pending' })}
-            />
-            {isStaff && (
-              <LinkRow icon={<ShieldCheck />} title="OpenPak Staff" detail="Sign in separately with two-step verification" onClick={() => void openStaff()} />
-            )}
-            <LinkRow
-              icon={<Bell />}
-              title={t('mobile.appearanceNotifications')}
-              detail="Themes, alerts and notification details"
-              onClick={() => openPreferences('appearance')}
-            />
-            <LinkRow
-              icon={<PlayCircle />}
-              title="Video guides"
-              detail="Setup, error codes and troubleshooting"
-              onClick={() => setRoute({ kind: 'guides' })}
-            />
-            <LinkRow
-              icon={<LifeBuoy />}
-              title="Help & support"
-              detail="Private support tickets"
-              onClick={() => setRoute({ kind: 'support' })}
-            />
+            <section className="cp-group">
+              <h2>Account & privacy</h2>
+              <LinkRow
+                icon={<ShieldCheck />}
+                title="Account & security"
+                detail={
+                  account.two_factor_enabled
+                    ? 'Two-step sign-in enabled · Manage sessions'
+                    : 'Password, two-step sign-in and sessions'
+                }
+                onClick={() => openPreferences('security')}
+              />
+              <LinkRow
+                icon={<Lock />}
+                title="Parental controls"
+                detail="Schedules, limits and PIN"
+                onClick={() => openPreferences('parental')}
+              />
+              <LinkRow
+                icon={<Settings />}
+                title="Linked accounts & consoles"
+                detail="Email, connected devices and Discord"
+                onClick={() => openPreferences('account')}
+              />
+              <LinkRow
+                icon={<Eye />}
+                title="Privacy & presence"
+                detail={
+                  'Current game · ' +
+                  { friends: 'Friends', community: 'Everyone', nobody: 'Nobody' }[gameAudience]
+                }
+                onClick={() => openPreferences('privacy')}
+              />
+            </section>
+            <section className="cp-group">
+              <h2>Games & rewards</h2>
+              <LinkRow
+                icon={<Trophy />}
+                title="Achievements"
+                detail="Unlocks and progress by game"
+                onClick={() => setRoute({ kind: 'companion', page: 'achievements' })}
+              />
+              <LinkRow
+                icon={<Gift />}
+                title={t('nav.rewards')}
+                detail="Missions, points and shop"
+                onClick={() => setRoute({ kind: 'rewards', tab: 'missions' })}
+              />
+              <LinkRow
+                icon={<Activity />}
+                title="Play activity"
+                detail="Games and play time"
+                onClick={() => setRoute({ kind: 'rewards', tab: 'activity' })}
+              />
+              <LinkRow
+                icon={<Users />}
+                title="Friend requests"
+                detail={incomingRequests.length + ' incoming'}
+                onClick={() => setRoute({ kind: 'friends', tab: 'pending' })}
+              />
+            </section>
+            <section className="cp-group">
+              <h2>Settings & support</h2>
+              {isStaff && (
+                <LinkRow
+                  icon={<ShieldCheck />}
+                  title="OpenPak Staff"
+                  detail="Sign in separately with two-step verification"
+                  onClick={() => void openStaff()}
+                />
+              )}
+              <LinkRow
+                icon={<Bell />}
+                title={t('mobile.appearanceNotifications')}
+                detail="Themes, alerts and notification details"
+                onClick={() => openPreferences('appearance')}
+              />
+              <LinkRow
+                icon={<PlayCircle />}
+                title="Video guides"
+                detail="Setup, error codes and troubleshooting"
+                onClick={() => setRoute({ kind: 'guides' })}
+              />
+              <LinkRow
+                icon={<LifeBuoy />}
+                title="Help & support"
+                detail="Private support tickets"
+                onClick={() => setRoute({ kind: 'support' })}
+              />
+            </section>
             <button className="btn" onClick={() => void signOut()}>
               Sign out
             </button>
@@ -202,7 +217,6 @@ function HomePage() {
     account,
     client,
     catalogue,
-    friends,
     invitations,
     setRoute,
     snapshot,
@@ -242,10 +256,12 @@ function HomePage() {
     return () => window.clearInterval(id);
   }, [refreshCommunity]);
   const next = (snapshot?.events ?? [])
-    .filter((e) => e.id && e.title && Date.parse(e.start) < Date.parse(e.end) && Date.parse(e.end) > Date.now())
+    .filter(
+      (e) => e.id && e.title && Date.parse(e.start) < Date.parse(e.end) && Date.parse(e.end) > Date.now(),
+    )
     .sort((a, b) => Date.parse(a.start) - Date.parse(b.start))[0];
   const featured = catalogue.find((g) => g.name === next?.game);
-  const online = friends.filter((f) => f.online && f.status !== 'invisible' && f.status !== 'offline').length;
+
   return (
     <div className="cp-page">
       <div className="cp-row">
@@ -285,10 +301,10 @@ function HomePage() {
       </section>
       <div className="cp-grid cp-shortcuts">
         <LinkRow
-          icon={<Users />}
-          title={t('nav.friends')}
-          detail={t('mobile.friendsOnline', { count: online })}
-          onClick={() => setRoute({ kind: 'friends' })}
+          icon={<Gamepad2 />}
+          title="Lobbies"
+          detail="Find players"
+          onClick={() => setRoute({ kind: 'find-players' })}
         />
         <LinkRow
           icon={<Inbox />}
@@ -335,7 +351,9 @@ function HomePage() {
                 detail={new Date(a.last_played!).toLocaleDateString()}
                 onClick={() =>
                   setRoute(
-                    g ? { kind: 'companion', page: 'titles', gameId: g.id } : { kind: 'rewards', tab: 'activity' },
+                    g
+                      ? { kind: 'companion', page: 'titles', gameId: g.id }
+                      : { kind: 'rewards', tab: 'activity' },
                   )
                 }
               />
@@ -346,9 +364,6 @@ function HomePage() {
       <div className="cp-actions">
         <button className="btn" onClick={() => setRoute({ kind: 'updates' })}>
           {t('nav.updates')}
-        </button>
-        <button className="btn" onClick={() => setRoute({ kind: 'find-players' })}>
-          Find players
         </button>
         <button className="btn" onClick={() => setRoute({ kind: 'support' })}>
           {t('sidebar.supportTickets')}
@@ -411,6 +426,29 @@ function TitlesPage({ gameId }: { gameId?: number }) {
             <p>
               {selected.console} · {formatTitleStatus(selected.status)}
             </p>
+            <div className="cp-actions">
+              <button
+                className="btn btn-primary"
+                onClick={() =>
+                  setRoute({
+                    kind: 'find-players',
+                    title: selected.name,
+                    network: consoleNetwork(selected.console),
+                    gameId: selected.id,
+                  })
+                }
+              >
+                <Gamepad2 size={17} />
+                Lobbies
+              </button>
+              <button
+                className="btn"
+                onClick={() => setRoute({ kind: 'companion', page: 'achievements', gameId: selected.id })}
+              >
+                <Trophy size={17} />
+                Achievements
+              </button>
+            </div>
             <GameFeatureList features={selected.features ?? []} />
             {selected.votable && (
               <button className="btn btn-primary" disabled={busy} onClick={() => void vote(selected)}>
@@ -422,9 +460,11 @@ function TitlesPage({ gameId }: { gameId?: number }) {
               <button className="btn" onClick={discord}>
                 Discuss on Discord <ArrowUpRight size={16} />
               </button>
-              {!mobileCompanion() && <button className="btn" onClick={() => setRoute({ kind: 'game', gameId: selected.id })}>
-                OpenVerse
-              </button>}
+              {!mobileCompanion() && (
+                <button className="btn" onClick={() => setRoute({ kind: 'game', gameId: selected.id })}>
+                  OpenVerse
+                </button>
+              )}
             </div>
           </section>
         ) : (
@@ -497,7 +537,9 @@ function TitlesPage({ gameId }: { gameId?: number }) {
 export function CompanionView() {
   const { route, account } = useApp();
   if (route.kind !== 'companion') return null;
-  if (route.page === 'account') return <AccountPage />;
+  if (route.page === 'account') return <AccountPage key={account?.account_id} />;
+  if (route.page === 'achievements')
+    return <GameAchievements key={account?.account_id} gameId={route.gameId} />;
   if (route.page === 'titles') return <TitlesPage gameId={route.gameId} />;
   return <HomePage key={account?.account_id} />;
 }

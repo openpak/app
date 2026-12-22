@@ -108,6 +108,72 @@ it('opens legacy links inside Companion across all supported help languages', ()
     expect(companionDestination({ kind: 'channel', channel })).toEqual({ kind: 'guides' });
   }
   expect(companionDestination({ kind: 'channel', channel: 'bugs' })).toEqual({ kind: 'support' });
-  expect(companionDestination({ kind: 'channel', channel: 'global' })).toEqual({ kind: 'companion', page: 'home' });
-  expect(companionDestination({ kind: 'game', gameId: 7 })).toEqual({ kind: 'companion', page: 'titles', gameId: 7 });
+  expect(companionDestination({ kind: 'channel', channel: 'global' })).toEqual({
+    kind: 'companion',
+    page: 'home',
+  });
+  expect(companionDestination({ kind: 'game', gameId: 7 })).toEqual({
+    kind: 'companion',
+    page: 'titles',
+    gameId: 7,
+  });
+});
+
+it('conceals live account fields, removes duplicate handles and hides again on backgrounding', async () => {
+  vi.stubEnv('VITE_COMPANION_ONLY', 'true');
+  const demo = new DemoOpenPakClient();
+  const me = await demo.getMe();
+  vi.spyOn(demo, 'getMe').mockResolvedValue({
+    ...me,
+    friend_codes: [
+      { kind: 'handle', label: 'Handle', code: me.handle },
+      { kind: 'email', label: 'Email', code: me.email! },
+      { kind: 'switch', label: 'Switch', code: 'SW-0000-0000-0000' },
+    ],
+  });
+  render(<App clientOverride={demo} />);
+  const tabs = within(await screen.findByRole('navigation', { name: 'Companion navigation' }));
+  fireEvent.click(tabs.getByText('Account'));
+  const details = await screen.findByRole('button', { name: 'Private details' });
+  fireEvent.click(details);
+  expect(screen.queryByText(me.email!)).toBeNull();
+  expect(screen.queryByText('SW-0000-0000-0000')).toBeNull();
+  expect(screen.queryByText('Handle')).toBeNull();
+  fireEvent.click(screen.getByRole('button', { name: 'Show Email' }));
+  expect(screen.getByText(me.email!)).toBeVisible();
+  fireEvent(window, new Event('blur'));
+  expect(screen.queryByText(me.email!)).toBeNull();
+  expect(details).toHaveAttribute('aria-expanded', 'false');
+});
+
+it('applies the equipped theme in Companion and clears it in the legacy layout', async () => {
+  vi.stubEnv('VITE_COMPANION_DEFAULT', 'true');
+  const demo = new DemoOpenPakClient();
+  vi.spyOn(demo, 'getEquippedTheme').mockResolvedValue({
+    id: 'rose',
+    name: 'Rose',
+    dark: { accent: '#ee7788' },
+    light: { accent: '#ee7788' },
+  });
+  render(<App clientOverride={demo} />);
+  const back = await screen.findByRole('button', { name: 'Return to Community' });
+  await waitFor(() => expect(document.documentElement.dataset.shopTheme).toBe('rose'));
+  fireEvent.click(back);
+  await waitFor(() => expect(document.documentElement.dataset.shopTheme).toBeUndefined());
+});
+
+it('opens achievements and live lobbies from a title and returns to the game', async () => {
+  vi.stubEnv('VITE_COMPANION_ONLY', 'true');
+  render(<App clientOverride={new DemoOpenPakClient()} />);
+  const tabs = within(await screen.findByRole('navigation', { name: 'Companion navigation' }));
+  fireEvent.click(tabs.getByText('Titles'));
+  fireEvent.click(await screen.findByText('Mario Kart 8 Deluxe'));
+  fireEvent.click(await screen.findByRole('button', { name: 'Achievements' }));
+  expect(await screen.findByText('First finish')).toBeVisible();
+  expect(screen.getByText('60% complete')).toBeVisible();
+  fireEvent.click(screen.getByRole('button', { name: 'Back' }));
+  fireEvent.click(await screen.findByRole('button', { name: 'Lobbies' }));
+  expect(await screen.findByRole('heading', { name: 'Lobbies' })).toBeVisible();
+  fireEvent.click(screen.getByRole('button', { name: 'Back' }));
+  expect(await screen.findByRole('heading', { name: 'Mario Kart 8 Deluxe' })).toBeVisible();
 });

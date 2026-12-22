@@ -1,4 +1,4 @@
-import type { AppRoute, MentionItem } from '../api/types';
+import type { AppRoute, LayoutPreferences, MentionItem } from '../api/types';
 import { isHelpChannel } from '../utils/channels';
 import { platformBridge } from '../platform/bridge';
 
@@ -26,6 +26,12 @@ export function companionDestination(route: AppRoute): AppRoute {
 }
 
 export function companionBack(route: AppRoute): AppRoute {
+  if (route.kind === 'companion' && route.page === 'achievements')
+    return route.gameId
+      ? { kind: 'companion', page: 'titles', gameId: route.gameId }
+      : { kind: 'companion', page: 'account' };
+  if (route.kind === 'find-players' && route.gameId)
+    return { kind: 'companion', page: 'titles', gameId: route.gameId };
   if (route.kind === 'companion' && route.page === 'titles' && route.gameId)
     return { kind: 'companion', page: 'titles' };
   if (route.kind === 'dms' && (route.peer || route.groupId)) return { kind: 'dms' };
@@ -40,5 +46,26 @@ export function visibleMention(m: MentionItem) {
     m.source === 'group' ||
     m.source === 'announcement' ||
     m.channel === 'updates'
+  );
+}
+
+export function companionLayout(route: AppRoute, prefs: LayoutPreferences) {
+  return (
+    mobileCompanion() ||
+    route.kind === 'companion' ||
+    (prefs.companion === true &&
+      [
+        'friends',
+        'saves',
+        'support',
+        'guides',
+        'rewards',
+        'mentions',
+        'status',
+        'events',
+        'calendar',
+        'reports',
+        'find-players',
+      ].includes(route.kind))
   );
 }

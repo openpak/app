@@ -143,7 +143,24 @@ try {
       }
       if(label==="Saves") await page.locator(".sv-hero-kpis").waitFor();
       if(label==='Titles') await page.getByRole('searchbox',{name:'Search titles'}).waitFor();
-      if(label==='Account') await page.getByText('Parental controls',{exact:true}).waitFor();
+      if(label==='Account') {
+        await page.getByText('Parental controls',{exact:true}).waitFor();
+        const privateDetails=page.getByRole('button',{name:'Private details'});
+        assert.equal(await page.getByText('SW-4821-1904-3312').count(),0);
+        await privateDetails.click();
+        await page.getByRole('button',{name:'Show Switch friend code'}).click();
+        await page.getByText('SW-4821-1904-3312').waitFor();
+        await privateDetails.click();
+        await page.getByText('Achievements',{exact:true}).click();
+        await page.getByText('First finish').waitFor();
+        await page.locator('.cp-native .cp-bar [aria-label="Back"]').click();
+        await privateDetails.waitFor();
+      }
+      if(label==='Home'){
+        await page.getByText('Lobbies',{exact:true}).click();
+        await page.getByRole('region',{name:'Find players'}).waitFor();
+        await page.locator('.cp-native .cp-bar [aria-label="Back"]').click();
+      }
       if(label==='Home') await page.getByText('Recently played').waitFor();
       const clipped=await page.locator('.cp-nav,.cp-bar,.cp-page,.cp-shortcuts').evaluateAll(elements=>elements.filter(el=>el.scrollWidth>el.clientWidth+1).map(el=>el.className));
       assert.deepEqual(clipped,[], 'Companion overflow at '+width+' on '+label+': '+clipped);

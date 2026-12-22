@@ -34,7 +34,14 @@ Rollback by reverting the affected change in a newer main commit.
 ## Companion navigation
 
 Android and iOS always use Companion. The five tabs are Home, Friends, Titles,
-Saves and Account. Invitations appear on Home and under Friends. Messages,
+Saves and Account. Home opens live Lobbies alongside Invitations and Events.
+Each title opens its own Lobbies and Achievements. Account → Achievements
+lists recorded progress from authenticated GET /api/v1/me/achievements.
+Account → Private details hides email and friend codes until revealed and
+conceals them after 30 seconds or on loss of focus. Equipped Rewards themes
+apply to Companion and the player website only.
+
+Invitations appear on Home and under Friends. Messages,
 Rewards and Mentions stay in the header. Mobile builds set
 `VITE_COMPANION_ONLY=true` and also check the native platform at runtime.
 A saved Community preference cannot reopen the sidebar. Public channel links
