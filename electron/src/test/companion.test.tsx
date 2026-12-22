@@ -202,3 +202,37 @@ it('merges synced PS3 summaries without repeating a detailed game', async () => 
   expect(await screen.findByText('WipEout HD')).toBeInTheDocument();
   expect(screen.getAllByText(/Demon’s Souls/)).toHaveLength(1);
 });
+
+it('matches cross-network Xbox Live achievements to their Switch title page by mapped title ID', async () => {
+  vi.stubEnv('VITE_COMPANION_ONLY', 'true');
+  const demo = new DemoOpenPakClient();
+  vi.spyOn(demo, 'getCatalogue').mockResolvedValue({
+    items: [
+      {
+        id: 8,
+        name: 'Minecraft',
+        console: 'Switch',
+        status: 'live',
+        title_id: '0100D71004694000',
+        features: [],
+        playability: [],
+      },
+    ],
+  });
+  vi.spyOn(demo, 'getAchievements').mockResolvedValue({
+    games: [
+      {
+        network: 'xbox',
+        name: 'Minecraft',
+        title_ids: ['0100D71004694000', '2047319603'],
+        items: [{ name: 'Taking Inventory', progress: 100, unlocked_at: '2026-12-22T15:00:00Z' }],
+      },
+    ],
+  });
+  render(<App clientOverride={demo} />);
+  const tabs = within(await screen.findByRole('navigation', { name: 'Companion navigation' }));
+  fireEvent.click(tabs.getByText('Titles'));
+  fireEvent.click(await screen.findByText('Minecraft'));
+  fireEvent.click(await screen.findByRole('button', { name: 'Achievements' }));
+  expect(await screen.findByText('Taking Inventory')).toBeVisible();
+});

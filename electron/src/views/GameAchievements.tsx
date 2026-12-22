@@ -25,12 +25,12 @@ export function consoleNetwork(consoleName: string) {
 
 export function matchesGame(game: AchievementGame, title: CatalogueGame) {
   const network = consoleNetwork(game.network);
-  if (!network || network !== consoleNetwork(title.console)) return false;
   const ids = [title.title_id, ...(title.title_ids ?? [])].filter(Boolean).map((id) => id!.toUpperCase());
   if (ids.length && game.title_ids.length) {
     if (game.title_ids.some((id) => ids.includes(id.toUpperCase()))) return true;
     if (network !== 'ps3') return false;
   }
+  if (!network || network !== consoleNetwork(title.console)) return false;
   return !!game.name && normalizeGame(game.name) === normalizeGame(title.name);
 }
 
