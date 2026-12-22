@@ -1,0 +1,60 @@
+name: Shared client checks
+
+on:
+  workflow_call:
+    inputs:
+      expected_version:
+        description: Optional tag or semver version that electron/package.json must match
+        type: string
+        default: ''
+  pull_request:
+    paths:
+      - 'electron/**'
+      - '.github/workflows/shared-checks.yml'
+      - '.github/workflows/release.yml'
+  push:
+    branches: [community-pilot-468, main]
+    paths:
+      - 'electron/**'
+      - '.github/workflows/shared-checks.yml'
+      - '.github/workflows/release.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: electron
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: electron/package-lock.json
+      - name: Verify Electron package version matches release tag
+        if: ${{ inputs.expected_version != '' }}
+        env:
+          EXPECTED_VER: ${{ inputs.expected_version }}
+        run: |
+          TAG_VER="${EXPECTED_VER#v}"
+          PKG_VER="$(node -p "require('./package.json').version")"
+          if [ "$PKG_VER" != "$TAG_VER" ]; then
+            echo "::error::electron/package.json version ($PKG_VER) does not match tag ($TAG_VER)"
+            exit 1
+          fi
+      - run: npm ci
+      - run: npm run check
+      - run: npm test
+      - run: npm run build:web
+      - name: Check responsive layouts, reconnects and call media
+        env:
+          CHROMIUM_PATH: /usr/bin/google-chrome
+        run: |
+          npm run test:browser
+          npm run test:voice

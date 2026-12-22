@@ -6,9 +6,9 @@ header uses the website’s matching light or dark wordmark.
 
 | | |
 | --- | --- |
-| Console | Desktop (Linux, Windows, macOS), Web, Android, iOS |
-| Kind | React + TypeScript frontend packaged with Electron (desktop) and Capacitor (Android/iOS) |
-| Download | [Releases](https://github.com/openpak/app/releases) (signed Android APKs, unsigned iOS `.ipa`, Electron desktop packages, and shared web bundle, `vX.Y.Z` tags) |
+| Package targets | Android, iOS |
+| Kind | React + TypeScript frontend packaged with Capacitor (Android/iOS) |
+| Download | [Releases](https://github.com/openpak/app/releases) (signed Android APKs, unsigned iOS `.ipa`, `vX.Y.Z` tags) |
 | Licence | AGPL-3.0-only, see [LICENSE](LICENSE) |
 
 ## Electron & Web Community application
@@ -116,7 +116,7 @@ The app checks for a newer release once when it starts and offers to install it
 you must allow "install unknown apps" for OpenPak). To try it from a current
 build: `flutter run --dart-define=UPDATE_CURRENT_VERSION=0.1.0`.
 
-Unsigned arm64 iOS `.ipa` builds (`openpak-community-<version>-ios-unsigned.ipa`) are attached to [Releases](https://github.com/openpak/app/releases) alongside Android APKs, desktop packages, and the web bundle; see [notes](docs/notes.md).
+Unsigned arm64 iOS `.ipa` builds (`openpak-community-<version>-ios-unsigned.ipa`) are attached to [Releases](https://github.com/openpak/app/releases) alongside Android APKs; see [notes](docs/notes.md).
 
 ## Build
 
@@ -183,13 +183,13 @@ The website aggregates the same reports across devices.
 
 ## Community builds
 
-The Community builds workflow runs on the pilot branch, main, pull requests,
-version tags and manual dispatch. The Android test job runs analysis and
-Flutter tests and checks all three APK ABIs. The reusable iOS job uploads
-an unsigned ARM64 device bundle. See [desktop builds](desktop/README.md)
-for Windows, macOS and Linux packages. The existing release job retains
-exclusive use of the Android release keystore. Test artifacts are separate
-from signed releases. The web client is served by the account website.
+Community builds produces Android and iPhone test artifacts. Use the Android
+test APK on a separate device from the public installation. Sign
+the unsigned arm64 IPA before installation. The shared client workflow runs
+browser and voice checks without publishing a web bundle. Only version tags
+publish the four Android APKs, unsigned iOS IPA and checksum list. Desktop
+source is retained for reference and existing desktop downloads stay on
+earlier releases.
 
 Channel tools include follows, history search, pagination and, in legacy builds, staff controls
 for slow mode, categories, per-role or member permissions and audit history.

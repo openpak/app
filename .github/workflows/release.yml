@@ -1,7 +1,3 @@
-# Tag a release (vX.Y.Z) → build the Electron desktop packages (Linux, Windows,
-# macOS x64/ARM64), the shared web bundle, the signed Capacitor Android APK
-# (replacing Flutter Android with the same package ID and signing key), and the
-# unsigned Capacitor iOS .ipa, then publish every verified asset + SHA256SUMS.txt.
 name: release
 on:
   push:
@@ -20,11 +16,10 @@ env:
   DRY_RUN: ${{ github.ref_type != 'tag' || inputs.dry_run }}
 
 jobs:
-  desktop:
-    uses: ./.github/workflows/electron-desktop.yml
+  checks:
+    uses: ./.github/workflows/shared-checks.yml
     permissions:
       contents: read
-    secrets: inherit
     with:
       expected_version: ${{ github.ref_type == 'tag' && !inputs.dry_run && github.ref_name || '' }}
 
@@ -186,7 +181,7 @@ jobs:
           if-no-files-found: error
 
   publish:
-    needs: [android, ios, desktop]
+    needs: [android, ios, checks]
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
@@ -200,17 +195,6 @@ jobs:
         with:
           name: openpak-community-ios
           path: ios-assets
-      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
-        with:
-          name: openpak-community-web
-          path: web-assets
-      - name: Gather verified Electron desktop packages
-        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
-        with:
-          pattern: openpak-community-electron-*
-          merge-multiple: true
-          path: desktop-assets
-
       # The release body is this version's CHANGELOG section: the in-app updaters
       # show it as the release notes.
       - name: Release notes
@@ -225,7 +209,7 @@ jobs:
             exit 1
           fi
 
-      - name: Require all desktop, mobile and web release assets
+      - name: Require Android and iOS release assets
         run: |
           VER="$(node -p "require('./electron/package.json').version")"
           mkdir -p release-upload
@@ -244,37 +228,6 @@ jobs:
           unzip -tq "$ipa"
           cp "$ipa" release-upload/
 
-          web="web-assets/openpak-community-${VER}-web.tar.gz"
-          test -s "$web"
-          tar -tzf "$web" >/dev/null
-          cp "$web" release-upload/
-
-          expected_desktop=(
-            "openpak-community-${VER}-linux-x86_64.AppImage"
-            "openpak-community-${VER}-linux-amd64.deb"
-            "openpak-community-${VER}-linux-x64.tar.gz"
-            "openpak-community-${VER}-linux-arm64.AppImage"
-            "openpak-community-${VER}-linux-arm64.deb"
-            "openpak-community-${VER}-linux-arm64.tar.gz"
-            "openpak-community-${VER}-win-x64.exe"
-            "openpak-community-${VER}-win-x64.zip"
-            "openpak-community-${VER}-win-arm64.exe"
-            "openpak-community-${VER}-win-arm64.zip"
-            "openpak-community-${VER}-mac-x64.dmg"
-            "openpak-community-${VER}-mac-x64.zip"
-            "openpak-community-${VER}-mac-arm64.dmg"
-            "openpak-community-${VER}-mac-arm64.zip"
-          )
-          for name in "${expected_desktop[@]}"; do
-            f="desktop-assets/${name}"
-            if [ ! -s "$f" ]; then
-              echo "::error::Missing expected desktop release asset: $name"
-              ls -la desktop-assets
-              exit 1
-            fi
-            cp "$f" release-upload/
-          done
-
           (cd release-upload && sha256sum * > ../SHA256SUMS.txt)
           mv SHA256SUMS.txt release-upload/SHA256SUMS.txt
           cat release-upload/SHA256SUMS.txt
@@ -285,6 +238,6 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           files=(release-upload/*)
-          test "${#files[@]}" -eq 21
+          test "${#files[@]}" -eq 6
           gh release create "$GITHUB_REF_NAME" --verify-tag --draft --title "OpenPak Community · $GITHUB_REF_NAME" --notes-file "$RUNNER_TEMP/notes.md" "${files[@]}"
           gh release edit "$GITHUB_REF_NAME" --draft=false --latest
