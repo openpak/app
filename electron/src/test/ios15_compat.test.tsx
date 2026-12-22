@@ -5,6 +5,14 @@ import { OpenPakClient } from '../api/client';
 import { applyShopTheme } from '../styles/shopTheme';
 import { cloneValue, createTimeoutSignal, mixHexColors } from '../utils/compat';
 
+async function readSrc(rel: string): Promise<string> {
+  const fsMod = 'node:' + 'fs';
+  const fs = (await import(/* @vite-ignore */ fsMod)) as {
+    readFileSync: (path: URL, encoding: string) => string;
+  };
+  return fs.readFileSync(new URL(rel, import.meta.url), 'utf8');
+}
+
 const clientSources = import.meta.glob<string>(
   ['../**/*.{ts,tsx,js,jsx,mjs}', '!../test/**'],
   { query: '?raw', import: 'default', eager: true },
@@ -112,5 +120,29 @@ describe('iOS 15.8.8 / WebKit 15.6 compatibility', () => {
       if (/\bAbortSignal\.(timeout|any)\b/.test(code)) bad.push(`${file}: AbortSignal.timeout/any`);
     }
     expect(bad).toEqual([]);
+  });
+
+  it('ships Preferences layout and iOS 15 scroll rules in eager core CSS instead of lazy views', async () => {
+    const appCss = await readSrc('../styles/app.css');
+    const mobileCss = await readSrc('../styles/mobile.css');
+    const staffVoiceCss = await readSrc('../views/staff_voice.css');
+    const preferencesModalSource = await readSrc('../components/PreferencesModal.tsx');
+
+    // Regression for iOS 15.8.8 Preferences modal unable to scroll when opened
+    // before lazy views (Voice/Staff/Support) loaded staff_voice.css.
+    expect(appCss).toMatch(/\.prefs-layout\s*\{[^}]*display:\s*flex[^}]*flex:\s*1[^}]*min-height:\s*0/s);
+    expect(appCss).toMatch(/\.prefs-pane-stack\s*\{[^}]*display:\s*flex[^}]*flex-direction:\s*column/s);
+    expect(appCss).toMatch(/\.modal-body\s*\{[^}]*overflow-y:\s*auto[^}]*-webkit-overflow-scrolling:\s*touch/s);
+    expect(appCss).toMatch(/\.modal-head\s*\{[^}]*flex-shrink:\s*0/s);
+    expect(staffVoiceCss).not.toMatch(/\.prefs-layout\b/);
+    expect(staffVoiceCss).not.toMatch(/\.prefs-nav\b/);
+
+    // Mobile full-screen dialogs size against the fixed backdrop (100%) instead of 100dvh.
+    expect(mobileCss).toMatch(/\.modal-dialog\.is-wide\s*\{[^}]*height:\s*100%\s*!important/s);
+    expect(mobileCss).not.toMatch(/\.modal-dialog\.is-wide\s*\{[^}]*100dvh/s);
+
+    // PreferencesModal keeps .modal-body as a block scroll container wrapping .prefs-pane-stack.
+    expect(preferencesModalSource).toContain('<div className="prefs-pane-stack">');
+    expect(preferencesModalSource).not.toMatch(/className="modal-body"\s+style=\{\{\s*display:\s*'flex'/);
   });
 });

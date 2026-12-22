@@ -190,6 +190,7 @@ export function PreferencesModal() {
     t,
   } = useApp();
   const dialogRef = useDialogFocus(preferencesOpen);
+  const bodyRef = useRef<HTMLDivElement>(null);
   const voice = useVoice();
 
   const [tab, setTab] = useState<PrefTabId>('account');
@@ -341,6 +342,11 @@ export function PreferencesModal() {
     setCountry(account?.country || '');
     setStatusMsg(null);
   }, [account, preferencesOpen, reloadAccount, stopMicCheck]);
+
+  useEffect(() => {
+    if (!preferencesOpen) return;
+    if (bodyRef.current) bodyRef.current.scrollTop = 0;
+  }, [preferencesOpen, tab]);
 
   useEffect(() => () => stopMicCheck(), [stopMicCheck]);
 
@@ -778,7 +784,8 @@ export function PreferencesModal() {
           </nav>
 
           {/* Right pane */}
-          <div className="modal-body" style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+          <div ref={bodyRef} className="modal-body">
+            <div className="prefs-pane-stack">
             {statusMsg && (
               <div
                 role="status"
@@ -2589,6 +2596,7 @@ export function PreferencesModal() {
                 </div>
               </div>
             )}
+            </div>
           </div>
         </div>
       </div>

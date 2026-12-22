@@ -1470,58 +1470,6 @@
   gap: 6px;
 }
 
-/* Preferences Modal Responsive Layout */
-
-.prefs-layout {
-  display: flex;
-  flex: 1;
-  min-height: 0;
-  overflow: hidden;
-}
-
-.prefs-nav {
-  width: 218px;
-  flex-shrink: 0;
-  border-right: 1px solid var(--border-subtle);
-  background: var(--bg-sidebar);
-  padding: 10px;
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  overflow-y: auto;
-}
-
-.prefs-nav-list {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-}
-
-@media (max-width: 720px) {
-  .prefs-layout {
-    flex-direction: column;
-  }
-  .prefs-nav {
-    width: 100%;
-    border-right: 0;
-    border-bottom: 1px solid var(--border-subtle);
-    padding: 8px 10px;
-    overflow-y: visible;
-  }
-  .prefs-nav-list {
-    flex-direction: row;
-    overflow-x: auto;
-    gap: 4px;
-    padding-bottom: 2px;
-    -webkit-overflow-scrolling: touch;
-  }
-  .prefs-nav-list .app-nav-item {
-    flex: 0 0 auto;
-    width: auto;
-    white-space: nowrap;
-  }
-}
-
 /* Responsive Adjustments */
 
 @media (max-width: 860px) {

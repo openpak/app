@@ -53,6 +53,39 @@ try {
     assert.ok(original.equals(restored), 'Header changed after reconnection at ' + width);
     const bounds = await status.boundingBox();
     assert.ok(bounds && bounds.x >= 0 && bounds.x + bounds.width <= width);
+    if (width === 390) {
+      // Open Preferences via You -> Settings on phone layout and verify the
+      // settings body overflows and scrolls cleanly.
+      await page.locator('.app-mobile-tabbar ion-tab-button[tab="you"]').click();
+      await page.locator('.m-you-settings').click();
+      const prefsDialog = page.getByRole('dialog', { name: 'Preferences' });
+      await prefsDialog.waitFor();
+      const scrollCheck = await prefsDialog.locator('.modal-body').evaluate((el) => {
+        const before = el.scrollTop;
+        const overflow = el.scrollHeight - el.clientHeight;
+        el.scrollTop = 200;
+        const after = el.scrollTop;
+        const style = window.getComputedStyle(el);
+        const layoutStyle = window.getComputedStyle(el.closest('.prefs-layout'));
+        return {
+          before,
+          after,
+          overflow,
+          clientHeight: el.clientHeight,
+          scrollHeight: el.scrollHeight,
+          overflowY: style.overflowY,
+          layoutDisplay: layoutStyle.display,
+          layoutDirection: layoutStyle.flexDirection,
+        };
+      });
+      assert.equal(scrollCheck.layoutDisplay, 'flex', 'Preferences layout must be flex on cold start');
+      assert.equal(scrollCheck.layoutDirection, 'column', 'Preferences layout must stack on phone width');
+      assert.equal(scrollCheck.overflowY, 'auto', 'Preferences body must allow vertical scrolling');
+      assert.ok(scrollCheck.overflow > 100, 'Preferences body should overflow on phone viewport: ' + JSON.stringify(scrollCheck));
+      assert.ok(scrollCheck.after > scrollCheck.before, 'Preferences body failed to scroll: ' + JSON.stringify(scrollCheck));
+      await page.keyboard.press('Escape');
+      await prefsDialog.waitFor({ state: 'hidden' });
+    }
     if (width === 1440) {
       const nav = page.getByRole('complementary', { name: 'Primary navigation' });
       await nav.getByText('Friends', { exact: true }).click();

@@ -80,8 +80,9 @@ exports are local. Diagnostics are opt-in, in-memory error counts with manual co
 ## Browser checks
 
 After `npm ci`, set `CHROMIUM_PATH` if Chromium is outside `/usr/bin/chromium`.
-Run `npm run test:browser` for responsive layouts, offline recovery, header image
-comparison, lobby navigation and an 8 MiB heap growth limit over 15 dialog cycles.
+Run `npm run test:browser` for responsive layouts, phone Preferences modal
+scrolling, offline recovery, header image comparison, lobby navigation and an
+8 MiB heap growth limit over 15 dialog cycles.
 Set `COMMUNITY_STAGING_URL` to additionally check the HTTPS sign-in screen.
 Run `npm run test:voice` for local two-way video and track replacement.
 Production builds enforce a 500 KiB gzip budget for initial JavaScript, including
@@ -92,6 +93,10 @@ build-time `safari15-compat-guard` AST check (`vite.config.mts`, paired with
 never ship unsupported regex lookbehinds, regex `/v` flags, class static blocks,
 or `AbortSignal.timeout()` / `AbortSignal.any()` calls. Use `src/utils/compat.ts`
 (`createTimeoutSignal`, `cloneValue`, `mixHexColors`) instead of Safari 16+ APIs.
+Keep shared modal layout rules (`.prefs-layout`, `.prefs-nav`, `.modal-body`
+touch scrolling) in `src/styles/app.css` rather than lazy-loaded view
+stylesheets, and size full-screen mobile modals with `100%` of the fixed
+backdrop rather than `100dvh` for WebKit 15 WKWebView compatibility.
 
 ## Development & running
 
