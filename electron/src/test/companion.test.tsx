@@ -1,3 +1,5 @@
+import { companionDestination } from '../state/mobileCompanion';
+import { HELP_CHANNEL_SLUGS } from '../utils/channels';
 import { ParentalSchedule } from '../components/ParentalSchedule';
 import { beforeEach, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
@@ -99,4 +101,13 @@ it('keeps mobile on Companion even with the legacy preference and preserves acco
   fireEvent.click(screen.getByText('Help & support'));
   expect(screen.queryByRole('complementary', { name: 'Primary navigation' })).toBeNull();
   expect(screen.getByRole('navigation', { name: 'Companion navigation' })).toBeVisible();
+});
+
+it('opens legacy links inside Companion across all supported help languages', () => {
+  for (const channel of HELP_CHANNEL_SLUGS) {
+    expect(companionDestination({ kind: 'channel', channel })).toEqual({ kind: 'guides' });
+  }
+  expect(companionDestination({ kind: 'channel', channel: 'bugs' })).toEqual({ kind: 'support' });
+  expect(companionDestination({ kind: 'channel', channel: 'global' })).toEqual({ kind: 'companion', page: 'home' });
+  expect(companionDestination({ kind: 'game', gameId: 7 })).toEqual({ kind: 'companion', page: 'titles', gameId: 7 });
 });

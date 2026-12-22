@@ -1,4 +1,5 @@
 import type { AppRoute, MentionItem } from '../api/types';
+import { isHelpChannel } from '../utils/channels';
 import { platformBridge } from '../platform/bridge';
 
 // The explicit switch also exercises the native layout in browser fixtures.
@@ -8,6 +9,7 @@ export const mobileCompanion = () =>
 export function companionDestination(route: AppRoute): AppRoute {
   if (route.kind === 'game') return { kind: 'companion', page: 'titles', gameId: route.gameId };
   if (route.kind === 'channel') {
+    if (isHelpChannel(route.channel)) return { kind: 'guides' };
     switch (route.channel) {
       case 'updates':
         return { kind: 'updates' };
@@ -16,10 +18,6 @@ export function companionDestination(route: AppRoute): AppRoute {
       case 'bugs':
       case 'support':
         return { kind: 'support' };
-      case 'help':
-      case 'ayuda':
-      case 'ajuda':
-        return { kind: 'guides' };
       default:
         return { kind: 'companion', page: 'home' };
     }

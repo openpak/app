@@ -22,7 +22,8 @@ Saves and Account. Invitations appear on Home and under Friends. Messages,
 Rewards and Mentions stay in the header. Mobile builds set
 `VITE_COMPANION_ONLY=true` and also check the native platform at runtime.
 A saved Community preference cannot reopen the sidebar. Public channel links
-route to updates, rules, support, guides or Home. Game links open title details.
+route to updates, rules, support, guides or Home. All localized help links open
+guides. Game links open title details.
 
 On desktop and web, accounts without a saved layout open Companion by default.
 The Community button restores the regular sidebar. The choice,
