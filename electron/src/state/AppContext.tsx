@@ -1,3 +1,4 @@
+import { mobileCompanion, companionDestination, visibleMention } from '../state/mobileCompanion';
 import { embeddedStaff, openStaff } from '../state/staffHandoff';
 import { useGameActivity } from '../hooks/useGameActivity';
 import type { FindPlayersSnapshot } from '../api/types';
@@ -340,7 +341,7 @@ export function AppProvider({
   const conversationSeq = useRef(0);
   const [booting, setBooting] = useState(true);
   const [liveConnected, setLiveConnected] = useState(false);
-  const [route, setRouteState] = useState<AppRoute>({ kind: 'updates' });
+  const [route, setRouteState] = useState<AppRoute>(() => mobileCompanion() ? { kind: 'companion', page: 'home' } : { kind: 'updates' });
   const [prefs, setPrefs] = useState<LayoutPreferences>(() => (isDemo ? DEMO_DEFAULT_PREFS : DEFAULT_PREFS));
 
   const [snapshot, setSnapshot] = useState<CommunitySnapshot | null>(null);
@@ -490,7 +491,7 @@ export function AppProvider({
     setConversationsStale(false);
     setIncomingRing(null);
     setTypingPeers({});
-    setRouteState({ kind: 'updates' });
+    setRouteState(mobileCompanion() ? { kind: 'companion', page: 'home' } : { kind: 'updates' });
     setChannels([]);
     setGameUnreads({});
     setSnapshot(null);
@@ -534,7 +535,7 @@ export function AppProvider({
       void openStaff(next.kind === 'staff' ? next.tool : 'staff-chat');
       return;
     }
-    setRouteState(next);
+    setRouteState(mobileCompanion() ? companionDestination(next) : next);
     setMobileDrawerOpen(false);
   }, []);
 
@@ -583,6 +584,7 @@ export function AppProvider({
   }, [equippedTheme, lang, prefs.theme, previewTheme]);
 
   const updatePrefs = useCallback((patch: Partial<LayoutPreferences>) => {
+    if (mobileCompanion()) patch = { ...patch, companion: true };
     const immediate = { ...prefsRef.current, ...patch };
     prefsRef.current = immediate;
     setPrefs((prev) => {
@@ -600,7 +602,8 @@ export function AppProvider({
     const base = isDemo ? DEMO_DEFAULT_PREFS : DEFAULT_PREFS;
     const saved = await platformBridge.getPrefs<Partial<LayoutPreferences>>(`layout.${uid}`);
     const next = { ...base, companion: import.meta.env.VITE_COMPANION_DEFAULT !== 'false', ...saved };
-    if (import.meta.env.VITE_COMPANION_ENABLED === 'false') next.companion = false;
+    if (mobileCompanion()) next.companion = true;
+    else if (import.meta.env.VITE_COMPANION_ENABLED === 'false') next.companion = false;
     prefsRef.current = next;
     setPrefs(next);
     return next;
@@ -707,7 +710,7 @@ export function AppProvider({
       const epoch = sessionEpochRef.current;
       const res = await client.getMentions({ private: true });
       if (epoch !== sessionEpochRef.current) return;
-      const list = res.mentions ?? [];
+      const list = (res.mentions ?? []).filter(visibleMention);
       setMentions(list);
       const known = knownMentionPostsRef.current;
       if (known === null) {
@@ -1259,7 +1262,9 @@ export function AppProvider({
     prefs.gameAlerts, prefs.desktopNotifications && !booting && presenceMode !== 'dnd' && !channels.some((c) => c.app_muted),
     prefs.notificationDetail === 'type');
   const unreadTotal = dmUnreadTotal + channelUnreadTotal;
-  const currentInbox = useMemo(() => inboxSnapshot(dmConversations, groups, channels, gameUnreads),
+  const currentInbox = useMemo(() => mobileCompanion()
+    ? inboxSnapshot(dmConversations, groups, channels.filter(c => c.name === 'updates'))
+    : inboxSnapshot(dmConversations, groups, channels, gameUnreads),
     [dmConversations, groups, channels, gameUnreads]);
 
   useEffect(() => {

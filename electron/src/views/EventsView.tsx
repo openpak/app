@@ -1,3 +1,4 @@
+import { mobileCompanion } from '../state/mobileCompanion';
 import { useCallback, useEffect, useMemo, useState, type CSSProperties, type ReactNode } from 'react';
 import {
   Bell,
@@ -468,7 +469,7 @@ function EventPage({ id }: { id: string }) {
             {ev.remind ? <BellOff size={15} /> : <Bell size={15} />}
             {ev.remind ? 'Reminder on' : 'Remind me'}
           </button>
-          {ev.channel && (
+          {!mobileCompanion() && ev.channel && (
             <button type="button" className="btn" onClick={() => setRoute({ kind: 'channel', channel: ev.channel as string })}>
               <Hash size={15} />
               Open channel

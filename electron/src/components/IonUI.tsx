@@ -1,3 +1,4 @@
+import { mobileCompanion } from '../state/mobileCompanion';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import {
   IonBadge,
@@ -77,7 +78,7 @@ export function SectionTabs<T extends string>({
   block?: boolean;
 }) {
   const isPhone = useIsPhone();
-  const useBottomBar = isPhone && placement === 'auto';
+  const useBottomBar = isPhone && !mobileCompanion() && placement === 'auto';
   const listRef = useRef<HTMLDivElement | null>(null);
 
   // Ionic's web-component wrappers keep role="tab" inside Shadow DOM; mirror

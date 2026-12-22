@@ -1,3 +1,4 @@
+import { mobileCompanion } from './state/mobileCompanion';
 import { embeddedStaff } from './state/staffHandoff';
 import { ScreenRecovery } from './components/Diagnostics';
 import { lazy, Suspense, useState, type ComponentType } from 'react';
@@ -128,7 +129,7 @@ function CommunityRoot() {
     return (
       <div className="app-root" style={{ alignItems: 'center', justifyContent: 'center' }}>
         <div className="empty-state" role="status">
-          <strong>OpenPak Community</strong>
+          <strong>{mobileCompanion() ? 'OpenPak Companion' : 'OpenPak Community'}</strong>
           <p>Connecting to OpenPak…</p>
         </div>
       </div>

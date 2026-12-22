@@ -65,7 +65,7 @@
 	<key>NSCameraUsageDescription</key>
 	<string>Share video during calls or scan a Wii or DS linking code.</string>
 	<key>NSPhotoLibraryUsageDescription</key>
-	<string>Pick a photo or video to share in OpenPak Community and OpenVerse.</string>
+	<string>Choose a photo or video to share in OpenPak.</string>
 	<key>NSFaceIDUsageDescription</key>
 	<string>Confirm your identity before changing parental controls.</string>
 </dict>

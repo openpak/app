@@ -13,6 +13,8 @@ of truth; this file is the readable summary.
 
 ## Unreleased
 
+- Android and iOS now open directly in Companion with five bottom tabs, invitations under Friends and on Home, and shortcuts for messages, Rewards and mentions. Public chats stay on Discord.
+
 - Package Android and iOS only. Prior desktop downloads remain available on their original releases.
 
 - Open staff tools in the separate OpenPak Staff site with two-step verification. Player support tickets remain in the app.

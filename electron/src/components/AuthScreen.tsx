@@ -1,3 +1,4 @@
+import { mobileCompanion } from '../state/mobileCompanion';
 import { useMemo, useState, type FormEvent } from 'react';
 import { ArrowLeft, KeyRound, Minus, RotateCcw, ShieldCheck, Square, X } from 'lucide-react';
 import { useApp } from '../state/AppContext';
@@ -253,7 +254,7 @@ export function AuthScreen() {
             <OpenPakMark size={26} />
             <div>
               <div style={{ fontSize: 15, fontWeight: 650, letterSpacing: '-0.01em' }}>
-                OpenPak Community
+                {mobileCompanion() ? 'OpenPak Companion' : 'OpenPak Community'}
               </div>
               <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>
                 {view === 'login' && 'Sign in to your account'}

@@ -17,13 +17,20 @@ The standalone desktop and shared web Community application lives in [electron/]
 
 ## Companion navigation
 
-Accounts without a saved layout open **Companion** by default with Home, Friends, Invitations, Titles, Saves
-and Account. The Community button restores the regular sidebar. The choice,
+Android and iOS always use Companion. The five tabs are Home, Friends, Titles,
+Saves and Account. Invitations appear on Home and under Friends. Messages,
+Rewards and Mentions stay in the header. Mobile builds set
+`VITE_COMPANION_ONLY=true` and also check the native platform at runtime.
+A saved Community preference cannot reopen the sidebar. Public channel links
+route to updates, rules, support, guides or Home. Game links open title details.
+
+On desktop and web, accounts without a saved layout open Companion by default.
+The Community button restores the regular sidebar. The choice,
 friends filter and console filter belong to the signed-in account on this device.
 The profile preview shows a limited set of fields. It omits activity, contact
 details, friend codes and session information.
 
-Build the shared client with `VITE_COMPANION_DEFAULT=false` to start in Community
+Build the desktop or web client with `VITE_COMPANION_DEFAULT=false` to start in Community
 for accounts without a saved choice. `VITE_COMPANION_ENABLED=false` disables the
 Companion layout, including saved selections. `VITE_COMPANION_DISCORD=false` removes its
 external Discord shortcuts independently. Existing Community routes remain

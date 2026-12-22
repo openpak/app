@@ -1,3 +1,4 @@
+import { mobileCompanion } from '../state/mobileCompanion';
 import { openStaff } from '../state/staffHandoff';
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import {
@@ -131,7 +132,7 @@ function AccountPage() {
               icon={<Eye />}
               title="Privacy & presence"
               detail={
-                'Current game · ' + { friends: 'Friends', community: 'Community', nobody: 'Nobody' }[gameAudience]
+                'Current game · ' + { friends: 'Friends', community: 'Everyone', nobody: 'Nobody' }[gameAudience]
               }
               onClick={() => openPreferences('privacy')}
             />
@@ -282,7 +283,7 @@ function HomePage() {
           </div>
         </div>
       </section>
-      <div className="cp-grid">
+      <div className="cp-grid cp-shortcuts">
         <LinkRow
           icon={<Users />}
           title={t('nav.friends')}
@@ -292,13 +293,13 @@ function HomePage() {
         <LinkRow
           icon={<Inbox />}
           title="Invitations"
-          detail={invitations.length + ' waiting'}
+          detail={invitations.length ? invitations.length + ' waiting' : 'None pending'}
           onClick={() => setRoute({ kind: 'friends', tab: 'invitations' })}
         />
         <LinkRow
           icon={<CalendarDays />}
           title={t('nav.events')}
-          detail="Schedule and reminders"
+          detail={mobileCompanion() ? 'Schedule' : 'Schedule and reminders'}
           onClick={() => setRoute({ kind: 'events' })}
         />
       </div>
@@ -421,9 +422,9 @@ function TitlesPage({ gameId }: { gameId?: number }) {
               <button className="btn" onClick={discord}>
                 Discuss on Discord <ArrowUpRight size={16} />
               </button>
-              <button className="btn" onClick={() => setRoute({ kind: 'game', gameId: selected.id })}>
+              {!mobileCompanion() && <button className="btn" onClick={() => setRoute({ kind: 'game', gameId: selected.id })}>
                 OpenVerse
-              </button>
+              </button>}
             </div>
           </section>
         ) : (

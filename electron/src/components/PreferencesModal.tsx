@@ -1,3 +1,4 @@
+import { mobileCompanion } from '../state/mobileCompanion';
 import { microphoneSettings } from '../state/voiceMedia';
 import { cloneValue } from '../utils/compat';
 import { DiagnosticsSetting } from './Diagnostics';
@@ -2305,7 +2306,7 @@ export function PreferencesModal() {
                   </div>
                 </div>
 
-                <div className="surface-card" style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+                {!mobileCompanion() && <div className="surface-card" style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
                   <div style={{ fontWeight: 600, fontSize: 13 }}>Layout defaults</div>
                   <label style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10, cursor: 'pointer' }}>
                     <span>Compact navigation rail</span>
@@ -2323,7 +2324,7 @@ export function PreferencesModal() {
                       onChange={(e) => updatePrefs({ membersOpen: e.target.checked })}
                     />
                   </label>
-                </div>
+                </div>}
 
                 <div className="surface-card" style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
                   <div style={{ fontWeight: 600, fontSize: 13 }}>Notifications</div>
@@ -2353,7 +2354,7 @@ export function PreferencesModal() {
                   {prefs.desktopNotifications && !platformBridge.isElectron() && !platformBridge.isMobile() &&
                     typeof Notification !== 'undefined' && <BrowserNotificationPermission />}
                   {platformBridge.isMobile() && <MobilePushSetting />}
-                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10 }}>
+                  {!mobileCompanion() && <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10 }}>
                     <div>
                       <div>App-wide mute</div>
                       <div style={{ fontSize: 11.5, color: 'var(--text-muted)' }}>
@@ -2363,7 +2364,7 @@ export function PreferencesModal() {
                     <button type="button" className={`btn btn-sm${appMuted ? ' btn-primary' : ''}`} onClick={() => void handleToggleAppMute()}>
                       {appMuted ? 'Muted' : 'Mute all'}
                     </button>
-                  </div>
+                  </div>}
                 </div>
               </>
             )}

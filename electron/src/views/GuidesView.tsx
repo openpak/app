@@ -203,7 +203,7 @@ export function GuidesView({ initialSlug }: { initialSlug?: string }) {
 
       <p className="guides-subtitle guides-intro">
         Short voiced walkthroughs with burned-in captions for installing Switch Patcher, fixing common errors, and using
-        OpenPak, in all 10 Community languages.
+        OpenPak, in 10 languages.
       </p>
 
       {filtered.length === 0 ? (

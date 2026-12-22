@@ -173,6 +173,7 @@ export function FriendsView({ initialTab = 'all' }: { initialTab?: FriendsTab } 
     const map = new Map<string, string>();
     for (const g of catalogue) {
       if (g.title_id) map.set(g.title_id.toUpperCase(), g.name);
+      for (const id of g.title_ids ?? []) map.set(id.toUpperCase(), g.name);
     }
     return map;
   }, [catalogue]);
@@ -682,10 +683,10 @@ export function FriendsView({ initialTab = 'all' }: { initialTab?: FriendsTab } 
                 </div>
                 {visibleInvitations.map((inv) => {
                   const expired = inv.expires_at ? new Date(inv.expires_at).getTime() <= Date.now() : false;
-                  const gameName = titleNameById.get((inv.title_id || '').toUpperCase()) || inv.title_id;
+                  const gameName = titleNameById.get((inv.title_id || '').toUpperCase()) || 'Game invitation';
                   const isBusy = busyIds.has(inv.invitation_id);
                   return (
-                    <div key={inv.invitation_id} className="msg-friend-row">
+                    <div key={inv.invitation_id} className="msg-friend-row invitation-row">
                       <UserAvatar
                         label={inv.from}
                         url={inv.from_avatar_url ? client.mediaUrl(inv.from_avatar_url) : null}

@@ -41,7 +41,7 @@ const CATEGORY_LABELS: Record<string, string> = {
   xbox360: 'Xbox 360',
   emulator: 'Emulators (Harbor / Quay / Marina)',
   saves: 'Cloud saves',
-  app: 'Community app',
+  app: 'OpenPak app',
   other: 'Other',
 };
 

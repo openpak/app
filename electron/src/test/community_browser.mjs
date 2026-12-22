@@ -23,7 +23,7 @@ try {
         createRoot(document.getElementById('root')).render(<App clientOverride={new DemoOpenPakClient()} />);`,
       resolveDir: process.cwd(), loader: 'tsx',
     },
-    define: { 'import.meta.env': '{"DEV":true,"MODE":"test","BASE_URL":"/"}', 'process.env.NODE_ENV': '"production"' },
+    define: { 'import.meta.env': 'window.fixtureEnv', 'process.env.NODE_ENV': '"production"' },
     format: 'esm', jsx: 'automatic', write: false, bundle: true, minify: true,
     outdir: 'fixture', loader: { '.svg': 'dataurl', '.png': 'dataurl', '.woff2': 'dataurl' },
   });
@@ -37,9 +37,11 @@ try {
       if (url.origin !== 'https://fixture.invalid') return route.abort();
       if (url.pathname === '/') return route.fulfill({ contentType: 'text/html',
         body: '<!doctype html><meta charset="utf-8"><link rel="stylesheet" href="/app.css"><div id="root"></div><script type="module" src="/app.js"></script>' });
+      if (url.pathname === '/stickers/pakka-race.png') return route.fulfill({ path: 'public/stickers/pakka-race.png' });
       const file = result.outputFiles.find((item) => url.pathname === '/app.' + item.path.split('.').pop());
       return file ? route.fulfill({ contentType: url.pathname.endsWith('.js') ? 'text/javascript' : 'text/css', body: Buffer.from(file.contents) }) : route.abort();
     });
+    await page.addInitScript(() => {window.fixtureEnv = {DEV:true,MODE:'test',BASE_URL:'/',VITE_COMPANION_ONLY:location.search==='?native'?'true':'false'}});
     await page.goto('https://fixture.invalid/', { waitUntil: 'domcontentloaded' });
     await page.getByRole('navigation', { name: 'Companion navigation' }).waitFor();
     await page.getByRole('button', { name: 'Return to Community' }).click();
@@ -126,7 +128,31 @@ try {
     }
     await page.getByRole('button', {name:'Return to Community'}).click();
     await tabs.waitFor({state:'hidden'});
-    console.log('Layout and reconnect passed', width, height);
+    if (width === 390) await page.setViewportSize({width:320,height:680});
+    await page.goto('https://fixture.invalid/?native');
+    await tabs.waitFor();
+    assert.equal(await tabs.getByRole('button').count(),5);
+    await page.getByText('Recently played').waitFor();
+    assert.equal(await page.locator('.cp-community,.app-sidebar,.app-mobile-tabbar').count(),0);
+    for(const label of ['Invitations','Titles','Saves','Account','Home']){
+      if(label==='Invitations') await page.locator('.cp-shortcuts').getByText(label,{exact:true}).click();
+      else await tabs.getByRole('button',{name:label,exact:true}).click();
+      if(label==="Invitations") {
+        await page.locator(".invitation-row").first().waitFor();
+        assert.equal(await page.locator(".cp-native ion-tab-bar").count(), 0);
+      }
+      if(label==="Saves") await page.locator(".sv-hero-kpis").waitFor();
+      if(label==='Titles') await page.getByRole('searchbox',{name:'Search titles'}).waitFor();
+      if(label==='Account') await page.getByText('Parental controls',{exact:true}).waitFor();
+      if(label==='Home') await page.getByText('Recently played').waitFor();
+      const clipped=await page.locator('.cp-nav,.cp-bar,.cp-page,.cp-shortcuts').evaluateAll(elements=>elements.filter(el=>el.scrollWidth>el.clientWidth+1).map(el=>el.className));
+      assert.deepEqual(clipped,[], 'Companion overflow at '+width+' on '+label+': '+clipped);
+    }
+    await page.getByRole('button',{name:'Messages',exact:true}).click();
+    await page.locator('.cp-native .cp-bar [aria-label="Back"]').click();
+    await page.getByText('Recently played').waitFor();
+    assert.equal(await page.locator('.app-sidebar,.app-mobile-tabbar').count(),0);
+    console.log('Layout, native Companion and reconnect passed', width, height);
     await page.close();
   }
   assert.deepEqual(errors, []);

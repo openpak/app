@@ -1,3 +1,4 @@
+import { mobileCompanion, visibleMention } from '../state/mobileCompanion';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   AtSign,
@@ -77,7 +78,7 @@ export function MentionsView() {
           unread: filter === 'unread',
           private: true,
         });
-        const fetched = Array.isArray(res?.mentions) ? res.mentions : [];
+        const fetched = Array.isArray(res?.mentions) ? res.mentions.filter(visibleMention) : [];
         setItems((prev) => {
           if (!opts.append) return fetched;
           const seen = new Set(prev.map((m) => m.post));
@@ -225,7 +226,7 @@ export function MentionsView() {
             <p>
               {filter === 'unread'
                 ? 'You have no unread @handle mentions.'
-                : 'When someone mentions your @handle in a DM, group, channel, or OpenVerse community, it appears here.'}
+                : mobileCompanion() ? 'Mentions in messages and groups appear here.' : 'When someone mentions your @handle in a DM, group, channel, or OpenVerse community, it appears here.'}
             </p>
           </div>
         ) : (

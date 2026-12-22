@@ -1,3 +1,4 @@
+import { mobileCompanion, companionBack } from '../state/mobileCompanion';
 import { CompanionShell, companionLayout } from './CompanionShell';
 import { preloadOnIntent } from '../utils/prefetch';
 import { MobileIntegration } from './MobileIntegration';
@@ -424,7 +425,11 @@ export function AppShell({ children }: { children: ReactNode }) {
       }
       if (companion) {
         if (route.kind === 'companion' && route.page === 'home') return false;
-        setRoute({ kind: 'companion', page: 'home' });
+        if (mobileCompanion() && route.kind === 'dms') {
+          const close = document.querySelector<HTMLButtonElement>('.msg-dm-shell.has-active .msg-conv-back-btn');
+          if (close) { close.click(); return true; }
+        }
+        setRoute(companionBack(route));
         return true;
       }
       if (isPhone) {
@@ -578,7 +583,7 @@ export function AppShell({ children }: { children: ReactNode }) {
     .filter(Boolean)
     .join(' ');
 
-  const showTitlebar = isElectron || !isPhone;
+  const showTitlebar = !mobileCompanion() && (isElectron || !isPhone);
   const isMacDesktop = isElectron && typeof navigator !== 'undefined' && /Mac/i.test(navigator.platform);
 
   const header = (
@@ -769,7 +774,7 @@ export function AppShell({ children }: { children: ReactNode }) {
                 {status === 'downloading'
                   ? availableVersion
                     ? t('update.downloading', { version: availableVersion, percent: typeof downloadProgress === 'number' ? downloadProgress : 0 })
-                    : `Downloading OpenPak Community ${verLabel}…`
+                    : `Downloading OpenPak ${verLabel}…`
                   : status === 'staged'
                     ? needsVoiceExit
                       ? `Update ${verLabel} ready — leave your voice call to apply`
@@ -777,10 +782,10 @@ export function AppShell({ children }: { children: ReactNode }) {
                         ? t('update.webReady')
                         : availableVersion
                           ? t('update.ready', { version: availableVersion })
-                          : `OpenPak Community ${verLabel} is ready to install`
+                          : `OpenPak ${verLabel} is ready to install`
                     : availableVersion
                       ? t('update.available', { version: availableVersion })
-                      : `OpenPak Community ${verLabel} is available`}
+                      : `OpenPak ${verLabel} is available`}
               </span>
             </div>
             <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexShrink: 0 }}>
@@ -880,8 +885,7 @@ export function AppShell({ children }: { children: ReactNode }) {
 
       {platformBridge.isMobile() && <MobileIntegration key={account?.account_id} setYouOpen={setYouOpen} />}
       <ProfilePopover />
-      <QuickSwitcher />
-      <CataloguePicker />
+      {!mobileCompanion() && <><QuickSwitcher /><CataloguePicker /></>}
       {preferencesOpen && <PreferencesModal key={account?.account_id} />}
       {mentionAlert && (() => {
         const dest = resolveMentionDestination(mentionAlert, catalogue, isStaff);

@@ -84,3 +84,19 @@ it('starts in Companion by default and remembers a return to Community', async (
   expect(await screen.findByRole('complementary', { name: 'Primary navigation' })).toBeVisible();
   expect(screen.queryByRole('navigation', { name: 'Companion navigation' })).toBeNull();
 });
+
+it('keeps mobile on Companion even with the legacy preference and preserves account tools', async () => {
+  vi.stubEnv('VITE_COMPANION_ONLY', 'true');
+  vi.stubEnv('VITE_COMPANION_ENABLED', 'false');
+  render(<App clientOverride={new DemoOpenPakClient()} />);
+  const nav = within(await screen.findByRole('navigation', { name: 'Companion navigation' }));
+  expect(nav.getAllByRole('button')).toHaveLength(5);
+  expect(screen.queryByRole('button', { name: 'Return to Community' })).toBeNull();
+  fireEvent.click(await screen.findByText('Invitations'));
+  expect(nav.getByText('Friends').closest('button')).toHaveAttribute('aria-current', 'page');
+  fireEvent.click(nav.getByText('Account'));
+  expect(await screen.findByText('Parental controls')).toBeVisible();
+  fireEvent.click(screen.getByText('Help & support'));
+  expect(screen.queryByRole('complementary', { name: 'Primary navigation' })).toBeNull();
+  expect(screen.getByRole('navigation', { name: 'Companion navigation' })).toBeVisible();
+});

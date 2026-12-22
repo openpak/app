@@ -1,3 +1,4 @@
+import { mobileCompanion } from '../state/mobileCompanion';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   AlertCircle,
@@ -466,7 +467,7 @@ export function CalendarView() {
                           Find players
                         </button>
 
-                        {selectedEvent.channel && (
+                        {!mobileCompanion() && selectedEvent.channel && (
                           <button
                             type="button"
                             className="btn btn-ghost btn-sm"

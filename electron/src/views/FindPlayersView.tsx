@@ -1,3 +1,4 @@
+import { mobileCompanion } from '../state/mobileCompanion';
 import { embeddedStaff } from '../state/staffHandoff';
 import { normalizeGame, publicSeats } from '../utils/gameActivity';
 import { useCallback, useEffect, useMemo, useState } from 'react';
@@ -594,7 +595,7 @@ export function FindPlayersView({ title = '', initialNetwork = '' }: { title?: s
           ) : (
             <div className="gm-game-top-main">{headerContent}</div>
           )}
-          {g.catalogueGame && (
+          {!mobileCompanion() && g.catalogueGame && (
             <button
               type="button"
               className="gm-game-verse-btn"

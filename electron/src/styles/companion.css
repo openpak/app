@@ -242,3 +242,207 @@
     display: none;
   }
 }
+
+/* The native shell stays in place on phones, tablets and landscape screens. */
+.cp-native {
+  min-height: 0;
+  overflow: hidden;
+  padding-inline: env(safe-area-inset-left, 0px) env(safe-area-inset-right, 0px);
+}
+.cp-native .cp-bar {
+  gap: 2px;
+  padding-inline: 8px;
+  padding-bottom: 5px;
+}
+.cp-native .cp-bar button {
+  min-width: 44px;
+  min-height: 44px;
+  padding: 6px;
+}
+.cp-native .cp-bar .cp-brand {
+  min-width: 0;
+  font-size: 15px;
+  gap: 6px;
+  white-space: nowrap;
+}
+.cp-native .cp-bar [aria-pressed='true'] {
+  background: var(--teal-soft);
+  color: var(--teal);
+}
+.cp-native .cp-nav {
+  order: 2;
+  gap: 2px;
+  border-top: 1px solid var(--border-subtle);
+  border-bottom: 0;
+  padding: 6px max(5px, calc((100% - 680px) / 2)) calc(6px + env(safe-area-inset-bottom, 0px));
+}
+.cp-native .cp-nav button {
+  min-height: 52px;
+  min-width: 0;
+  flex: 1 1 0;
+  flex-direction: column;
+  gap: 4px;
+  padding: 5px 1px;
+  font-size: clamp(10px, 2.85vw, 13px);
+  overflow-wrap: anywhere;
+}
+.cp-native .cp-nav small,
+.cp-native .cp-bar button:not(.cp-brand) b {
+  position: absolute;
+  top: 0;
+  right: 0;
+  font-size: 10px;
+}
+.cp-native .cp-nav button[aria-current] {
+  box-shadow: inset 0 2px var(--teal);
+}
+.cp-native .app-content {
+  min-height: 0;
+  min-width: 0;
+}
+.cp-native .cp-shortcuts {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+.cp-native .cp-shortcuts .cp-link {
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 9px;
+  padding: clamp(10px, 3vw, 16px);
+  border-radius: 14px;
+}
+.cp-native .cp-shortcuts .cp-link > svg:last-child {
+  display: none;
+}
+.cp-native .cp-shortcuts .cp-link b {
+  font-size: 13px;
+}
+.cp-native .cp-shortcuts .cp-link small {
+  font-size: 12px;
+}
+.cp-native .cp-page .btn {
+  min-height: 44px;
+}
+.cp-native .cp-page > * + * {
+  margin-top: 16px;
+}
+.cp-native .cp-page .cp-link:active {
+  background: var(--teal-soft);
+}
+.cp-native .cp-page {
+  overscroll-behavior-y: contain;
+}
+.native-keyboard .cp-native .cp-nav {
+  display: none;
+}
+@media (max-width: 520px) {
+  .cp-native .cp-hero {
+    position: relative;
+  }
+  .cp-native .cp-hero > :first-child {
+    position: absolute;
+    right: 14px;
+    top: 14px;
+    width: 60px;
+    height: 60px;
+  }
+  .cp-native .cp-hero > div:last-child {
+    width: 100%;
+  }
+  .cp-native .cp-hero :is(small, h2) {
+    display: block;
+    padding-right: 68px;
+  }
+  .cp-native .cp-hero h2 {
+    min-height: 50px;
+    font-size: 20px;
+  }
+  .cp-native .cp-hero .cp-actions {
+    gap: 8px;
+    margin-top: 12px;
+  }
+  .cp-native .cp-hero .btn {
+    flex: 1 1 auto;
+  }
+  .cp-native .cp-bar:has([aria-label='Back']) .cp-brand span {
+    display: none;
+  }
+}
+@media (max-width: 355px) {
+  .cp-native .cp-shortcuts .cp-link {
+    padding: 9px 6px;
+  }
+  .cp-native .cp-shortcuts .cp-link b {
+    font-size: 12px;
+  }
+}
+@media (max-height: 460px) {
+  .cp-native .cp-nav button {
+    flex-direction: row;
+    min-height: 44px;
+  }
+  .cp-native .cp-nav {
+    padding-block-start: 2px;
+  }
+}
+
+/* Section filters belong above the content, leaving one persistent tab bar. */
+.cp-native ion-segment.opk-segment:not(.is-block) ion-segment-button {
+  flex: 0 0 auto;
+  min-height: 40px;
+  min-width: max-content;
+}
+.cp-native .msg-friend-name-row {
+  flex-wrap: wrap;
+  overflow-wrap: anywhere;
+}
+.cp-native .invitation-row .badge {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.cp-native .cp-page .input {
+  min-height: 44px;
+}
+@media (max-width: 600px) {
+  .cp-native .msg-toolbar > ion-segment.opk-segment {
+    width: 100%;
+    flex-basis: 100%;
+  }
+  .cp-native .msg-friend-row {
+    flex-wrap: wrap;
+    row-gap: 6px;
+  }
+  .cp-native .msg-friend-actions {
+    flex: 1 0 100%;
+    justify-content: flex-end;
+    flex-wrap: wrap;
+  }
+  .cp-native .msg-friend-actions button {
+    min-height: 44px;
+    min-width: 44px;
+  }
+  .cp-native .cp-row > h1 {
+    flex: 1;
+    min-width: 0;
+  }
+}
+.app-root.is-phone .cp-native .msg-dm-list-title {
+  display: block;
+  margin-right: auto;
+}
+@media (max-width: 600px) {
+  .cp-native .sv-hero-kpis {
+    display: grid;
+    width: 100%;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 6px;
+  }
+  .cp-native .sv-hero-kpis:has(.is-warn) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .cp-native .sv-kpi {
+    min-width: 0;
+    padding: 8px 6px;
+    overflow-wrap: anywhere;
+  }
+}
