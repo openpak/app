@@ -37,6 +37,9 @@ Android and iOS always use Companion. The five tabs are Home, Friends, Titles,
 Saves and Account. Home opens live Lobbies alongside Invitations and Events.
 Each title opens its own Lobbies and Achievements. Account → Achievements
 lists recorded progress from authenticated GET /api/v1/me/achievements.
+On mobile, the same view shows PS3 trophy summaries from GET /api/v1/me/trophies.
+Matching PS3 games keep their detailed unlock list without adding synced totals again.
+The phone Friends filter uses a compact select and Rewards keeps four tabs.
 Account → Private details hides email and friend codes until revealed and
 conceals them after 30 seconds or on loss of focus. Equipped Rewards themes
 apply to Companion and the player website only.

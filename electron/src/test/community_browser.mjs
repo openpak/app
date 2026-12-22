@@ -153,6 +153,7 @@ try {
         await privateDetails.click();
         await page.getByText('Achievements',{exact:true}).click();
         await page.getByText('First finish').waitFor();
+        await page.getByText('PS3 trophies · 84 earned').waitFor();
         await page.locator('.cp-native .cp-bar [aria-label="Back"]').click();
         await privateDetails.waitFor();
       }
@@ -164,6 +165,16 @@ try {
       if(label==='Home') await page.getByText('Recently played').waitFor();
       const clipped=await page.locator('.cp-nav,.cp-bar,.cp-page,.cp-shortcuts').evaluateAll(elements=>elements.filter(el=>el.scrollWidth>el.clientWidth+1).map(el=>el.className));
       assert.deepEqual(clipped,[], 'Companion overflow at '+width+' on '+label+': '+clipped);
+    }
+    if (width===390) {
+      await tabs.getByRole('button',{name:/^Friends/}).click();
+      const filter=page.getByRole('combobox',{name:'Friends filter'});
+      await filter.selectOption('all');
+      await page.locator('.cp-contact').first().waitFor();
+      await page.locator('.cp-bar button:has(.lucide-gift)').click();
+      await page.locator('.rw-cat-head').first().waitFor();
+      assert.equal(await page.locator('.rw-toolbar ion-segment-button').count(),4);
+      assert.equal(await page.locator('.rw-toolbar').evaluate(el=>el.scrollWidth>el.clientWidth+1),false);
     }
     await page.getByRole('button',{name:'Messages',exact:true}).click();
     await page.locator('.cp-native .cp-bar [aria-label="Back"]').click();

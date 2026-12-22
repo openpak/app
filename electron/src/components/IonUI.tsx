@@ -67,6 +67,7 @@ export function SectionTabs<T extends string>({
   value,
   onChange,
   ariaLabel,
+  compactSelect = false,
   placement = 'auto',
   block = false,
 }: {
@@ -74,6 +75,7 @@ export function SectionTabs<T extends string>({
   value: T;
   onChange: (next: T) => void;
   ariaLabel: string;
+  compactSelect?: boolean;
   placement?: 'auto' | 'top';
   block?: boolean;
 }) {
@@ -102,6 +104,18 @@ export function SectionTabs<T extends string>({
     onChange(next);
   };
 
+  if (compactSelect && mobileCompanion() && isPhone) {
+    return (
+      <select className="cp-filter" aria-label={ariaLabel} value={value}
+        onChange={(event) => select(event.target.value as T)}>
+        {items.map(item => (
+          <option key={item.value} value={item.value}>
+            {item.label}{item.badge ? ` (${item.badge})` : ''}
+          </option>
+        ))}
+      </select>
+    );
+  }
   if (useBottomBar) {
     return (
       <div ref={listRef} style={{ display: 'contents' }}>

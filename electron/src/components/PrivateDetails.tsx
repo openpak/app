@@ -51,6 +51,11 @@ function usePrivacyReset(reset: () => void) {
 
 export function PrivateValue({ label, value }: Field) {
   const [shown, setShown] = useState(false);
+  useEffect(() => {
+    const hide = () => setShown(false);
+    window.addEventListener('openpak-reveal', hide);
+    return () => window.removeEventListener('openpak-reveal', hide);
+  }, []);
   const [feedback, setFeedback] = useState('');
   usePrivacyReset(() => setShown(false));
   useEffect(() => {
@@ -70,7 +75,10 @@ export function PrivateValue({ label, value }: Field) {
         type="button"
         className="icon-btn"
         aria-label={(shown ? 'Hide ' : 'Show ') + label}
-        onClick={() => setShown(!shown)}
+        onClick={() => {
+          if (!shown) window.dispatchEvent(new Event('openpak-reveal'));
+          setShown(!shown);
+        }}
       >
         {shown ? <EyeOff size={18} /> : <Eye size={18} />}
       </button>

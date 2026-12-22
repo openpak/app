@@ -27,6 +27,7 @@ import type {
   RewardsTile,
 } from '../api/types';
 import { useApp } from '../state/AppContext';
+import { mobileCompanion } from '../state/mobileCompanion';
 import { IonSearchField, SectionTabs } from '../components/IonUI';
 import {
   SHOP_PAGE_SIZE,
@@ -158,7 +159,7 @@ export function RewardsView({ initialTab, initialShopCategory }: RewardsViewProp
         const [rRes, aRes, tRes] = await Promise.allSettled([
           client.getRewards(),
           client.getPlayActivity(),
-          client.getTrophies(),
+          mobileCompanion() ? null : client.getTrophies(),
         ]);
         if (rRes.status === 'fulfilled') {
           setRewards(rRes.value);
@@ -166,7 +167,7 @@ export function RewardsView({ initialTab, initialShopCategory }: RewardsViewProp
         }
         if (aRes.status === 'fulfilled') setActivity(aRes.value);
         if (tRes.status === 'fulfilled') setTrophies(tRes.value);
-        if (rRes.status === 'rejected' && aRes.status === 'rejected' && tRes.status === 'rejected') {
+        if (rRes.status === 'rejected' && aRes.status === 'rejected' && (tRes.status === 'rejected' || !tRes.value)) {
           setError('Rewards and play activity are currently unavailable.');
         }
       } finally {
@@ -631,7 +632,7 @@ export function RewardsView({ initialTab, initialShopCategory }: RewardsViewProp
             { value: 'shop', label: t('rewards.shop'), icon: <ShoppingBag size={13} /> },
             { value: 'mine', label: t('rewards.myItems'), icon: <Layers size={13} />, badge: rewards?.owned ?? 0, badgeTone: 'neutral' },
             { value: 'activity', label: t('rewards.activity'), icon: <Activity size={13} /> },
-            { value: 'trophies', label: t('rewards.trophies'), icon: <Trophy size={13} /> },
+            ...(mobileCompanion() ? [] : [{ value: 'trophies' as const, label: t('rewards.trophies'), icon: <Trophy size={13} /> }]),
           ]}
         />
 
@@ -748,7 +749,7 @@ export function RewardsView({ initialTab, initialShopCategory }: RewardsViewProp
                   setShopQuery(next);
                   setShopPage(1);
                 }}
-                placeholder={shopSearchPlaceholder}
+                placeholder={mobileCompanion() ? 'Search shop' : shopSearchPlaceholder}
                 ariaLabel={shopSearchPlaceholder}
               />
 

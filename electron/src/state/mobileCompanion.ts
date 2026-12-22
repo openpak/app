@@ -7,6 +7,8 @@ export const mobileCompanion = () =>
   import.meta.env.VITE_COMPANION_ONLY === 'true' || platformBridge.isMobile();
 
 export function companionDestination(route: AppRoute): AppRoute {
+  if (route.kind === 'rewards' && route.tab === 'trophies')
+    return { kind: 'companion', page: 'achievements' };
   if (route.kind === 'game') return { kind: 'companion', page: 'titles', gameId: route.gameId };
   if (route.kind === 'channel') {
     if (isHelpChannel(route.channel)) return { kind: 'guides' };

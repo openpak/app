@@ -940,17 +940,17 @@
     min-height: 34px;
   }
   /* Rewards: compact single top summary row (points, daily progress, play time, refresh). */
-  .app-root.is-phone.m-route-rewards .gm-view > .gm-toolbar {
+  .app-root.is-phone.m-route-rewards:not(:has(.cp-native)) .gm-view > .gm-toolbar {
     justify-content: space-between;
     flex-wrap: nowrap;
     min-height: 0;
     padding: 8px 12px;
   }
-  .app-root.is-phone.m-route-rewards .rw-toolbar-stats {
+  .app-root.is-phone.m-route-rewards:not(:has(.cp-native)) .rw-toolbar-stats {
     flex: 1;
     min-width: 0;
   }
-  .app-root.is-phone.m-route-rewards .rw-toolbar-today {
+  .app-root.is-phone.m-route-rewards:not(:has(.cp-native)) .rw-toolbar-today {
     flex: 1;
     min-width: 78px;
     max-width: 140px;

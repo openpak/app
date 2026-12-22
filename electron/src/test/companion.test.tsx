@@ -141,6 +141,9 @@ it('conceals live account fields, removes duplicate handles and hides again on b
   expect(screen.queryByText('Handle')).toBeNull();
   fireEvent.click(screen.getByRole('button', { name: 'Show Email' }));
   expect(screen.getByText(me.email!)).toBeVisible();
+  fireEvent.click(screen.getByRole('button', { name: 'Show Switch friend code' }));
+  expect(screen.queryByText(me.email!)).toBeNull();
+  expect(screen.getByText('SW-0000-0000-0000')).toBeVisible();
   fireEvent(window, new Event('blur'));
   expect(screen.queryByText(me.email!)).toBeNull();
   expect(details).toHaveAttribute('aria-expanded', 'false');
@@ -176,4 +179,26 @@ it('opens achievements and live lobbies from a title and returns to the game', a
   expect(await screen.findByRole('heading', { name: 'Lobbies' })).toBeVisible();
   fireEvent.click(screen.getByRole('button', { name: 'Back' }));
   expect(await screen.findByRole('heading', { name: 'Mario Kart 8 Deluxe' })).toBeVisible();
+});
+
+it('merges synced PS3 summaries without repeating a detailed game', async () => {
+  vi.stubEnv('VITE_COMPANION_ONLY', 'true');
+  const demo = new DemoOpenPakClient();
+  vi.spyOn(demo, 'getAchievements').mockResolvedValue({
+    games: [
+      {
+        network: 'np',
+        name: 'Demon’s Souls',
+        title_ids: ['NPWR00001'],
+        items: [{ name: 'Victory', progress: 100, unlocked_at: '2026-01-02T00:00:00Z' }],
+      },
+    ],
+  });
+  render(<App clientOverride={demo} />);
+  const tabs = within(await screen.findByRole('navigation', { name: 'Companion navigation' }));
+  fireEvent.click(tabs.getByText('Account'));
+  fireEvent.click(await screen.findByText('Achievements'));
+  expect(await screen.findByText('Victory')).toBeVisible();
+  expect(await screen.findByText('WipEout HD')).toBeInTheDocument();
+  expect(screen.getAllByText(/Demon’s Souls/)).toHaveLength(1);
 });

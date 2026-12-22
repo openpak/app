@@ -16,6 +16,7 @@ import {
 import type { CloudSaveGame, SaveStorageStatus, SaveUsage, SaveVersion } from '../api/types';
 import { GameArt } from '../components/BrandIcons';
 import { fullOpenPakUrl } from '../components/GameDetailCard';
+import { mobileCompanion } from '../state/mobileCompanion';
 import { IonFilterSelect, IonSearchField, SectionTabs } from '../components/IonUI';
 import { platformBridge } from '../platform/bridge';
 import { useApp } from '../state/AppContext';
@@ -378,7 +379,7 @@ export function SavesView() {
 
   return (
     <section className="gm-view" aria-label="Cloud saves">
-      <div className="gm-toolbar">
+      <div className="gm-toolbar cp-save-tools">
         <IonSearchField
           value={query}
           onChange={setQuery}
@@ -388,11 +389,12 @@ export function SavesView() {
 
         {availableSources.length >= 2 && (
           <SectionTabs
+            compactSelect
             placement="top"
             ariaLabel="Filter by source"
             value={sourceFilter}
             onChange={setSourceFilter}
-            items={[{ value: '', label: 'All' }, ...availableSources.map((src) => ({ value: src, label: src }))]}
+            items={[{ value: '', label: mobileCompanion() ? 'All sources' : 'All' }, ...availableSources.map((src) => ({ value: src, label: src }))]}
           />
         )}
 
@@ -409,7 +411,7 @@ export function SavesView() {
 
         <div className="gm-toolbar-spacer" />
 
-        <button
+        {(!mobileCompanion() || !storage?.connected) && <button
           type="button"
           className="btn btn-sm"
           onClick={() => setStorageModalOpen(true)}
@@ -417,7 +419,7 @@ export function SavesView() {
           {storage?.connected && <span className="sv-conn-dot" aria-hidden="true" />}
           <HardDrive size={13} />
           {storage?.connected ? storageKindLabel(storage.kind) : 'Connect storage'}
-        </button>
+        </button>}
 
         <button
           type="button"
@@ -461,9 +463,13 @@ export function SavesView() {
           {(storage || usage || saves.length > 0) && (
             <div className="sv-hero">
               <div className="sv-hero-storage">
-                <div className="sv-cloud-badge" aria-hidden="true">
+                {mobileCompanion() && storage?.connected ? (
+                  <button type="button" className="icon-btn" aria-label={`Manage ${storageKindLabel(storage.kind)} storage`} onClick={() => setStorageModalOpen(true)}>
+                    <HardDrive size={19} />
+                  </button>
+                ) : <div className="sv-cloud-badge" aria-hidden="true">
                   <Cloud size={18} />
-                </div>
+                </div>}
                 <div className="sv-hero-storage-text">
                   <div className="sv-hero-title-row">
                     <strong>
@@ -557,7 +563,7 @@ export function SavesView() {
                       <span className="sv-card-plat">{platformLabel(game.platform)}</span>
                       {hasConflict ? (
                         <span className="sv-card-conflict">Conflict</span>
-                      ) : source ? (
+                      ) : source && source.toLowerCase() !== platformLabel(game.platform).toLowerCase() ? (
                         <span className="sv-card-source">{source}</span>
                       ) : null}
                     </div>

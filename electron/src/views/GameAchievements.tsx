@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Trophy } from 'lucide-react';
-import type { AchievementGame, CatalogueGame } from '../api/types';
+import type { AchievementGame, CatalogueGame, CompanionCard } from '../api/types';
 import { useApp } from '../state/AppContext';
 import { normalizeConsoleKey } from '../utils/gameEvents';
 import { normalizeGame } from '../utils/gameActivity';
@@ -27,13 +27,16 @@ export function matchesGame(game: AchievementGame, title: CatalogueGame) {
   const network = consoleNetwork(game.network);
   if (!network || network !== consoleNetwork(title.console)) return false;
   const ids = [title.title_id, ...(title.title_ids ?? [])].filter(Boolean).map((id) => id!.toUpperCase());
-  if (ids.length && game.title_ids.length && network !== 'ps3')
-    return game.title_ids.some((id) => ids.includes(id.toUpperCase()));
+  if (ids.length && game.title_ids.length) {
+    if (game.title_ids.some((id) => ids.includes(id.toUpperCase()))) return true;
+    if (network !== 'ps3') return false;
+  }
   return !!game.name && normalizeGame(game.name) === normalizeGame(title.name);
 }
 
 export function GameAchievements({ gameId }: { gameId?: number }) {
-  const { client, catalogue, setRoute } = useApp();
+  const { client, catalogue, setRoute, openPreferences } = useApp();
+  const [card, setCard] = useState<CompanionCard | null>();
   const [games, setGames] = useState<AchievementGame[]>();
   const [error, setError] = useState(false);
   const [attempt, retry] = useState(0);
@@ -43,6 +46,17 @@ export function GameAchievements({ gameId }: { gameId?: number }) {
     let current = true;
     setError(false);
     setGames(undefined);
+    setCard(undefined);
+    if (!gameId || consoleNetwork(title?.console ?? '') === 'ps3') {
+      void client
+        .getTrophies()
+        .then((data) => {
+          if (current) setCard(data);
+        })
+        .catch(() => {
+          if (current) setCard(null);
+        });
+    }
     void client
       .getAchievements()
       .then((data) => {
@@ -54,7 +68,7 @@ export function GameAchievements({ gameId }: { gameId?: number }) {
     return () => {
       current = false;
     };
-  }, [client, attempt]);
+  }, [client, attempt, gameId, title?.console]);
   const entries = (games ?? [])
     .filter((game) => !gameId || (title && matchesGame(game, title)))
     .map((game) => {
@@ -64,18 +78,30 @@ export function GameAchievements({ gameId }: { gameId?: number }) {
       return { game, label, platform };
     })
     .filter(({ label, platform }) =>
-      (label + ' ' + platform).toLowerCase().includes(query.trim().toLowerCase()),
+      (label + ' ' + platform + (platform === 'PS3' ? ' PlayStation trophies' : ''))
+        .toLowerCase()
+        .includes(query.trim().toLowerCase()),
     );
+  const ps3 = (games ?? []).filter((g) => consoleNetwork(g.network) === 'ps3');
+  const trophyRows = (card?.rows ?? []).flatMap((row) => {
+    const id = row.title.toLowerCase();
+    const matches = (name: string, ids: (string | undefined)[]) =>
+      ids.some((x) => x?.toLowerCase() === id) || normalizeGame(name) === normalizeGame(row.title);
+    const game = catalogue.find(
+      (g) => consoleNetwork(g.console) === 'ps3' && matches(g.name, [g.title_id, ...(g.title_ids ?? [])]),
+    );
+    if (gameId && game?.id !== gameId) return [];
+    if (ps3.some((g) => matches(g.name || '', g.title_ids) || (game && matchesGame(g, game)))) return [];
+    const label = game?.name || row.title;
+    if (!(label + ' PS3 PlayStation trophies').toLowerCase().includes(query.trim().toLowerCase())) return [];
+    return [{ ...row, label }];
+  });
+  const total = card?.stats.find((s) => s.key === 'trophies.total')?.value;
   return (
     <div className="cp-page cp-achievements">
-      <div className="cp-row">
-        <h1>Achievements</h1>
-        <button className="btn" onClick={() => setRoute({ kind: 'rewards', tab: 'trophies' })}>
-          PS3 trophies
-        </button>
-      </div>
+      <h1>Achievements</h1>
       {title && <h2>{title.name}</h2>}
-      {!gameId && !!games?.length && (
+      {!gameId && (!!games?.length || !!card?.rows.length) && (
         <input
           className="input"
           type="search"
@@ -84,6 +110,44 @@ export function GameAchievements({ gameId }: { gameId?: number }) {
           value={query}
           onChange={(e) => setQuery(e.target.value)}
         />
+      )}
+      {!gameId && card && !card.linked && !query && (
+        <button className="btn" onClick={() => openPreferences('account')}>
+          Link PS3 for trophies
+        </button>
+      )}
+      {card === null && (
+        <button className="btn" onClick={() => retry((n) => n + 1)}>
+          Retry PS3 trophy sync
+        </button>
+      )}
+      {card?.linked && (trophyRows.length > 0 || (!gameId && !query && !!total)) && (
+        <details className="cp-game-progress" open={!!gameId || !entries.length}>
+          <summary>PS3 trophies{!gameId && !query && total ? ' · ' + total + ' earned' : ''}</summary>
+          {!gameId && !query && (
+            <div className="cp-trophy-stats">
+              {card.stats
+                .filter((s) => /^trophies\.(points|gold|silver|platinum|bronze)$/.test(s.key))
+                .map((s) => (
+                  <span key={s.key}>
+                    {s.key.split('.')[1]} · {s.value}
+                  </span>
+                ))}
+            </div>
+          )}
+          {trophyRows.map((row) => (
+            <div className="cp-achievement" key={row.title}>
+              <Trophy size={18} />
+              <div>
+                <strong>{row.label}</strong>
+                <small>
+                  {row.value}
+                  {row.value && !row.value.endsWith('%') ? ' earned' : ''} {row.sub && ' · ' + row.sub}
+                </small>
+              </div>
+            </div>
+          ))}
+        </details>
       )}
       {error ? (
         <div className="cp-card" role="alert">
@@ -94,7 +158,7 @@ export function GameAchievements({ gameId }: { gameId?: number }) {
         </div>
       ) : !games ? (
         <p role="status">Loading achievements…</p>
-      ) : !entries.length ? (
+      ) : !entries.length && trophyRows.length ? null : !entries.length ? (
         <div className="cp-card">
           <Trophy aria-hidden="true" />
           <strong>{query ? 'No matching games' : 'No achievements recorded yet'}</strong>

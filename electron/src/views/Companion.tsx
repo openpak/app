@@ -407,25 +407,31 @@ function TitlesPage({ gameId }: { gameId?: number }) {
   }
   if (gameId)
     return (
-      <div className="cp-page">
-        <div>
-          <button
-            className="btn"
-            onClick={() => {
-              setError('');
-              setRoute({ kind: 'companion', page: 'titles' });
-            }}
-          >
-            Back to titles
-          </button>
-        </div>
+      <div className="cp-page cp-game-page">
+        {!mobileCompanion() && (
+          <div>
+            <button
+              className="btn"
+              onClick={() => {
+                setError('');
+                setRoute({ kind: 'companion', page: 'titles' });
+              }}
+            >
+              Back to titles
+            </button>
+          </div>
+        )}
         {selected ? (
           <section className="cp-card">
-            <GameArt src={selected.art_url} size={90} />
-            <h1>{selected.name}</h1>
-            <p>
-              {selected.console} · {formatTitleStatus(selected.status)}
-            </p>
+            <div className="cp-identity">
+              <GameArt src={selected.art_url} size={76} />
+              <div>
+                <h1>{selected.name}</h1>
+                <p>
+                  {selected.console} · {formatTitleStatus(selected.status)}
+                </p>
+              </div>
+            </div>
             <div className="cp-actions">
               <button
                 className="btn btn-primary"

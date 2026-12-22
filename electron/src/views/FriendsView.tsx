@@ -291,6 +291,7 @@ export function FriendsView({ initialTab = 'all' }: { initialTab?: FriendsTab } 
     <section className="msg-page" aria-label="Friends">
       <div className="msg-toolbar">
         <SectionTabs
+          compactSelect
           ariaLabel="Friends filter"
           value={tab}
           onChange={(next: FriendsTab) => {
@@ -437,7 +438,7 @@ export function FriendsView({ initialTab = 'all' }: { initialTab?: FriendsTab } 
                   return (
                     <div
                       key={f.account_id}
-                      className="msg-friend-row"
+                      className="msg-friend-row cp-contact"
                       onContextMenu={(e) => {
                         const mention = `@${(isOfficial ? PAKKA_OFFICIAL_HANDLE : rawHandle).replace(/^@+/, '')}`;
                         const items: ContextMenuItem[] = [];

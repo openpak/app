@@ -650,3 +650,207 @@
     display: none;
   }
 }
+.cp-trophy-stats {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 10px 0;
+  text-transform: capitalize;
+}
+.cp-trophy-stats span {
+  background: var(--bg-raised);
+  padding: 6px 10px;
+  border-radius: 8px;
+}
+.cp-game-page .cp-identity h1 {
+  overflow-wrap: anywhere;
+  line-height: 1.2;
+}
+.cp-filter {
+  min-width: 0;
+  flex: 1;
+  min-height: 44px;
+  border-radius: 8px;
+  background: var(--bg-input);
+  color: var(--text-primary);
+  border: 1px solid var(--border-subtle);
+  padding: 0 10px;
+}
+.cp-native .msg-toolbar:has(.cp-filter) ion-searchbar {
+  order: 4;
+  flex: 1 0 100%;
+  width: 100%;
+  max-width: none;
+}
+.cp-native .msg-toolbar:has(.cp-filter) .msg-toolbar-spacer {
+  display: none;
+}
+@media (max-width: 600px) {
+  .cp-native .cp-contact:not(:has(.msg-friend-actions .btn, .msg-activity-pill)) {
+    flex-wrap: nowrap;
+    gap: 6px;
+    padding-inline: 4px;
+  }
+  .cp-native .cp-contact .msg-friend-handle {
+    overflow-wrap: anywhere;
+  }
+  .cp-native .cp-contact:not(:has(.msg-friend-actions .btn, .msg-activity-pill)) .msg-friend-actions {
+    flex: 0 0 auto;
+    gap: 0;
+    flex-wrap: nowrap;
+  }
+  .cp-native .rw-toolbar ion-segment.opk-segment {
+    width: 100%;
+    flex: 1 0 100%;
+  }
+  .cp-native .rw-toolbar ion-segment.opk-segment:not(.is-block) ion-segment-button {
+    flex: 1 1 0;
+    min-width: 0;
+    min-height: 44px;
+    --padding-start: 1px;
+    --padding-end: 1px;
+  }
+  .cp-native .rw-toolbar .opk-seg-inner {
+    white-space: normal;
+    line-height: 1.15;
+    overflow-wrap: anywhere;
+  }
+  .cp-native .rw-toolbar .opk-seg-inner svg,
+  .cp-native .rw-toolbar .opk-badge.is-neutral {
+    display: none;
+  }
+  .cp-native .rw-cat-head {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 4px;
+  }
+  .cp-native .rw-cat-head .badge {
+    max-width: 100%;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+  .cp-native .rw-cat-title,
+  .cp-native .rw-cat-sub,
+  .cp-native .rw-cat-foot {
+    overflow-wrap: anywhere;
+  }
+  .cp-native .sv-card-meta {
+    flex-wrap: wrap;
+    gap: 4px;
+  }
+  .cp-native .sv-card-title {
+    -webkit-line-clamp: 3;
+    overflow-wrap: anywhere;
+  }
+  .cp-native .sv-card-body,
+  .cp-native .rw-cat-body {
+    padding: 10px;
+    min-width: 0;
+  }
+  .cp-native .sv-card,
+  .cp-native .rw-cat-card {
+    min-width: 0;
+  }
+  .cp-native .cp-account .cp-profile .cp-actions {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .cp-native .cp-account .cp-profile .btn {
+    padding-inline: 6px;
+    white-space: normal;
+  }
+  .cp-native .cp-game-page .cp-actions {
+    gap: 6px;
+  }
+  .cp-native .cp-game-page .cp-actions button {
+    flex: 1 1 auto;
+    padding-inline: 8px;
+  }
+}
+@media (max-width: 680px) {
+  .cp-native .gm-toolbar.rw-toolbar {
+    flex-wrap: wrap;
+    gap: 6px;
+    overflow: visible;
+  }
+  .cp-native .rw-toolbar .gm-toolbar-spacer {
+    display: none;
+  }
+  .cp-native .rw-toolbar-stats {
+    flex: 1 1 70%;
+    flex-wrap: wrap;
+    justify-content: space-between;
+  }
+  .cp-native .rw-toolbar .icon-btn {
+    min-width: 44px;
+    min-height: 44px;
+  }
+  .cp-native .rw-toolbar .opk-seg-inner {
+    flex-direction: column;
+    gap: 2px;
+    white-space: normal;
+  }
+  .cp-native .rw-toolbar ion-label {
+    margin: 0;
+  }
+  .cp-native .msg-friend-sub {
+    flex-wrap: wrap;
+    row-gap: 4px;
+  }
+  .cp-native .msg-friend-game {
+    max-width: 100%;
+    white-space: normal;
+    text-align: left;
+    overflow-wrap: anywhere;
+  }
+  .cp-native .msg-friend-sub .msg-activity-pill {
+    max-width: 100%;
+    overflow-wrap: anywhere;
+  }
+  .cp-native .cp-contact:has(.msg-activity-pill) .msg-friend-actions {
+    flex: 1 0 100%;
+    justify-content: flex-end;
+  }
+  .cp-native .cp-contact:has(.msg-activity-pill) {
+    flex-wrap: wrap;
+  }
+  .cp-native .cp-contact:has(.msg-activity-pill) .msg-friend-info {
+    flex: 1 1 70%;
+  }
+  .cp-native .cp-contact .msg-friend-actions .btn {
+    margin-right: auto;
+  }
+}
+.cp-native .cp-game-page .cp-actions {
+  width: 100%;
+  margin-top: 8px;
+}
+.cp-native .cp-game-page .cp-actions .btn {
+  justify-content: center;
+}
+.cp-native .cp-save-tools .gm-toolbar-spacer {
+  display: none;
+}
+.cp-native .sv-hero-storage .icon-btn {
+  min-width: 44px;
+  min-height: 44px;
+  background: var(--teal-soft);
+  color: var(--teal);
+}
+@media (max-width: 680px) {
+  .cp-native .cp-save-tools ion-searchbar {
+    flex: 1 0 100%;
+    width: 100%;
+    max-width: none;
+  }
+  .cp-native .cp-save-tools .cp-filter,
+  .cp-native .cp-save-tools ion-select.opk-select {
+    flex: 1;
+    min-width: 0;
+    min-height: 44px;
+  }
+  .cp-native .cp-save-tools .icon-btn {
+    min-width: 44px;
+    min-height: 44px;
+  }
+}
