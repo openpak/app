@@ -164,9 +164,9 @@ export const ru: TranslationTable = {
   'prefs.installUpdate': 'Установить обновление',
   'prefs.reloadUpdate': 'Обновить страницу',
   'prefs.upToDate': 'Актуальная версия',
-  'update.available': 'Доступен OpenPak Community v{version}',
+  'update.available': 'Доступен OpenPak v{version}',
   'update.downloading': 'Загрузка v{version} ({percent}%)…',
-  'update.ready': 'OpenPak Community v{version} готов к установке',
+  'update.ready': 'OpenPak v{version} готов к установке',
   'update.webReady': 'Доступна новая веб-версия OpenPak Community',
   'update.dismiss': 'Скрыть',
 

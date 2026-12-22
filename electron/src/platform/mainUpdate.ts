@@ -9,5 +9,5 @@ export async function mainUpdate(installed: string) {
     throw new Error('Invalid update metadata.');
   }
   if (build <= Number(installed)) return null;
-  return { url: feed + '/apk', fileName: 'openpak-main.apk', version: 'build ' + build, sha256 };
+  return { url: feed + '/apk', fileName: 'openpak-main.apk', version: String(build), sha256 };
 }

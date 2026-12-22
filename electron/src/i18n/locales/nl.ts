@@ -164,9 +164,9 @@ export const nl: TranslationTable = {
   'prefs.installUpdate': 'Update installeren',
   'prefs.reloadUpdate': 'Herladen om bij te werken',
   'prefs.upToDate': 'Bijgewerkt',
-  'update.available': 'OpenPak Community v{version} is beschikbaar',
+  'update.available': 'OpenPak v{version} is beschikbaar',
   'update.downloading': 'v{version} downloaden ({percent}%)…',
-  'update.ready': 'OpenPak Community v{version} is klaar om te installeren',
+  'update.ready': 'OpenPak v{version} is klaar om te installeren',
   'update.webReady': 'Er is een nieuwere versie van OpenPak Community beschikbaar',
   'update.dismiss': 'Sluiten',
 

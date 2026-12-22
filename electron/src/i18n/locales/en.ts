@@ -173,9 +173,9 @@ export const en = {
   'prefs.installUpdate': 'Install update',
   'prefs.reloadUpdate': 'Reload to update',
   'prefs.upToDate': 'Up to date',
-  'update.available': 'OpenPak Community v{version} is available',
+  'update.available': 'OpenPak v{version} is available',
   'update.downloading': 'Downloading v{version} ({percent}%)…',
-  'update.ready': 'OpenPak Community v{version} is ready to install',
+  'update.ready': 'OpenPak v{version} is ready to install',
   'update.webReady': 'A newer version of OpenPak Community is live',
   'update.dismiss': 'Dismiss',
 

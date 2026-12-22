@@ -205,15 +205,14 @@ games by name, console or device. Choose the exact setup and record the
 online result. Voting again replaces your previous answer for that setup.
 The website aggregates the same reports across devices.
 
-## Community builds
+## Mobile artifacts
 
-Community builds produces Android and iPhone test artifacts. Use the Android
-test APK on a separate device from the public installation. Sign
-the unsigned arm64 IPA before installation. The shared client workflow runs
-browser and voice checks without publishing a web bundle. Only version tags
-publish the four Android APKs, unsigned iOS IPA and checksum list. Desktop
-source is retained for reference and existing desktop downloads stay on
-earlier releases.
+The Companion mobile workflow delivers the signed APK from main to direct
+Android installations. The current [Companion APK](https://staff.openpak.org/api/v1/mobile/app/apk)
+uses the same application ID and release certificate as the signed distribution.
+Install the Play AAB through Play Console only. Sign the unsigned arm64 IPA
+before installation. Version tags publish the mobile packages and checksum
+list on GitHub Releases. Desktop downloads remain on earlier releases.
 
 Channel tools include follows, history search, pagination and, in legacy builds, staff controls
 for slow mode, categories, per-role or member permissions and audit history.

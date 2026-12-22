@@ -164,9 +164,9 @@ export const ko: TranslationTable = {
   'prefs.installUpdate': '업데이트 설치',
   'prefs.reloadUpdate': '새로고침하여 업데이트',
   'prefs.upToDate': '최신 버전입니다',
-  'update.available': 'OpenPak Community v{version} 업데이트가 있습니다',
+  'update.available': 'OpenPak v{version} 업데이트가 있습니다',
   'update.downloading': 'v{version} 다운로드 중 ({percent}%)…',
-  'update.ready': 'OpenPak Community v{version} 설치 준비 완료',
+  'update.ready': 'OpenPak v{version} 설치 준비 완료',
   'update.webReady': '새 버전의 OpenPak Community가 출시되었습니다',
   'update.dismiss': '닫기',
 

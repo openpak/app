@@ -164,9 +164,9 @@ export const fr: TranslationTable = {
   'prefs.installUpdate': 'Installer la mise à jour',
   'prefs.reloadUpdate': 'Recharger pour mettre à jour',
   'prefs.upToDate': 'À jour',
-  'update.available': 'OpenPak Community v{version} est disponible',
+  'update.available': 'OpenPak v{version} est disponible',
   'update.downloading': 'Téléchargement de v{version} ({percent}%)…',
-  'update.ready': 'OpenPak Community v{version} est prêt à être installé',
+  'update.ready': 'OpenPak v{version} est prêt à être installé',
   'update.webReady': 'Une nouvelle version d’OpenPak Community est en ligne',
   'update.dismiss': 'Ignorer',
 

@@ -164,9 +164,9 @@ export const ja: TranslationTable = {
   'prefs.installUpdate': 'アップデートをインストール',
   'prefs.reloadUpdate': '再読み込みして更新',
   'prefs.upToDate': '最新バージョンです',
-  'update.available': 'OpenPak Community v{version} が利用可能です',
+  'update.available': 'OpenPak v{version} が利用可能です',
   'update.downloading': 'v{version} をダウンロード中 ({percent}%)…',
-  'update.ready': 'OpenPak Community v{version} をインストールできます',
+  'update.ready': 'OpenPak v{version} をインストールできます',
   'update.webReady': 'OpenPak Community の新しいバージョンが公開されています',
   'update.dismiss': '閉じる',
 
