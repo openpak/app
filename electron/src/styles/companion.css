@@ -617,7 +617,8 @@
   .cp-native .cp-link {
     gap: 10px;
   }
-  .cp-native .cp-grid:not(.cp-shortcuts) .cp-link {
+  .cp-native .cp-grid:not(.cp-shortcuts) .cp-link,
+  .cp-native .sv-rows .cp-link {
     padding: 12px;
   }
   .cp-account .cp-profile {
@@ -738,20 +739,10 @@
   .cp-native .rw-cat-foot {
     overflow-wrap: anywhere;
   }
-  .cp-native .sv-card-meta {
-    flex-wrap: wrap;
-    gap: 4px;
-  }
-  .cp-native .sv-card-title {
-    -webkit-line-clamp: 3;
-    overflow-wrap: anywhere;
-  }
-  .cp-native .sv-card-body,
   .cp-native .rw-cat-body {
     padding: 10px;
     min-width: 0;
   }
-  .cp-native .sv-card,
   .cp-native .rw-cat-card {
     min-width: 0;
   }
@@ -857,4 +848,19 @@
     min-width: 44px;
     min-height: 44px;
   }
+}
+
+.sv-rows {
+  grid-template-columns: minmax(0, 1fr);
+}
+.sv-row-info {
+  display: flex;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 2px 8px;
+  margin-bottom: 2px;
+}
+.sv-row-conflict {
+  display: block;
+  color: var(--danger);
 }

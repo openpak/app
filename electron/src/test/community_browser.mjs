@@ -143,7 +143,18 @@ try {
         await page.locator(".invitation-row").first().waitFor();
         assert.equal(await page.locator(".cp-native ion-tab-bar").count(), 0);
       }
-      if(label==="Saves") await page.locator(".sv-hero-kpis").waitFor();
+      if (label === 'Saves') {
+        await page.locator('.sv-hero-kpis').waitFor();
+        const rows = page.locator('.sv-rows .cp-link');
+        await rows.nth(1).waitFor();
+        const [first, second] = await rows.evaluateAll(nodes => nodes.map(n => n.getBoundingClientRect()));
+        assert.ok(second.top >= first.bottom && first.width === second.width);
+        assert.match(await rows.first().innerText(), /Switch · Harbor/);
+        assert.match(await rows.first().innerText(), /2 backups/);
+        await rows.first().click();
+        await page.getByRole('dialog', { name: 'Mario Kart 8 Deluxe backup history' }).waitFor();
+        await page.getByLabel('Close backup history').click();
+      }
       if (label === 'Titles') {
         await page.getByRole('searchbox', { name: 'Search titles' }).waitFor();
         const art = page.locator('.cp-grid .cp-link > span:first-child');

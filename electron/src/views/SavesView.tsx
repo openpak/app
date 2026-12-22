@@ -1,3 +1,4 @@
+import { LinkRow } from '../components/LinkRow';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   AlertCircle,
@@ -538,7 +539,7 @@ export function SavesView() {
               </p>
             </div>
           ) : (
-            <div className="sv-grid">
+            <div className={mobileCompanion() ? 'cp-links sv-rows' : 'sv-grid'}>
               {visibleSaves.map((game) => {
                 const key = saveKey(game);
                 const latest = game.versions[0];
@@ -546,6 +547,29 @@ export function SavesView() {
                 const source = saveSource(game);
                 const hasConflict = game.versions.some((v) => v.conflict);
                 const shortDate = formatShortDate(latest?.saved_at || latest?.created_at);
+                const platform = platformLabel(game.platform);
+                const distinctSource = source && source.toLowerCase() !== platform.toLowerCase();
+                const backups = `${game.versions.length} backup${game.versions.length === 1 ? '' : 's'} · ${formatBytes(totalSize)}`;
+                if (mobileCompanion()) {
+                  return (
+                    <LinkRow
+                      key={key}
+                      icon={<GameArt src={game.icon} size={64} radius={10} fit="contain" />}
+                      title={game.name}
+                      detail={
+                        <>
+                          <span className="sv-row-info">
+                            <span>{distinctSource ? platform + ' · ' + source : platform}</span>
+                            {shortDate && <span>{shortDate}</span>}
+                          </span>
+                          <span>{backups}</span>
+                          {hasConflict && <strong className="sv-row-conflict">Conflict</strong>}
+                        </>
+                      }
+                      onClick={() => setSelectedKey(key)}
+                    />
+                  );
+                }
                 const bg = fullOpenPakUrl(game.icon);
 
                 return (
@@ -560,10 +584,10 @@ export function SavesView() {
                       <div className="sv-card-art-fg">
                         <GameArt src={game.icon} size={72} radius={14} />
                       </div>
-                      <span className="sv-card-plat">{platformLabel(game.platform)}</span>
+                      <span className="sv-card-plat">{platform}</span>
                       {hasConflict ? (
                         <span className="sv-card-conflict">Conflict</span>
-                      ) : source && source.toLowerCase() !== platformLabel(game.platform).toLowerCase() ? (
+                      ) : distinctSource ? (
                         <span className="sv-card-source">{source}</span>
                       ) : null}
                     </div>
@@ -571,9 +595,7 @@ export function SavesView() {
                     <div className="sv-card-body">
                       <strong className="sv-card-title">{game.name}</strong>
                       <div className="sv-card-meta">
-                        <span>
-                          {game.versions.length} backup{game.versions.length === 1 ? '' : 's'} · {formatBytes(totalSize)}
-                        </span>
+                        <span>{backups}</span>
                         {shortDate && <span>{shortDate}</span>}
                       </div>
                     </div>

@@ -1,14 +1,14 @@
+import { LinkRow } from '../components/LinkRow';
 import { PrivateDetails } from '../components/PrivateDetails';
 import { GameAchievements, consoleNetwork } from './GameAchievements';
 import { mobileCompanion } from '../state/mobileCompanion';
 import { openStaff } from '../state/staffHandoff';
-import { useEffect, useMemo, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import {
   Activity,
   ArrowUpRight,
   Bell,
   CalendarDays,
-  ChevronRight,
   Eye,
   Gift,
   Gamepad2,
@@ -29,29 +29,6 @@ import { useApp } from '../state/AppContext';
 
 const discordEnabled = import.meta.env.VITE_COMPANION_DISCORD !== 'false';
 const discord = () => void platformBridge.openExternal('https://discord.gg/dmztkueT5u');
-
-function LinkRow({
-  icon,
-  title,
-  detail,
-  onClick,
-}: {
-  icon: ReactNode;
-  title: string;
-  detail: string;
-  onClick: () => void;
-}) {
-  return (
-    <button className="cp-link" onClick={onClick}>
-      {icon}
-      <span className="cp-link-copy">
-        <b>{title}</b>
-        <small>{detail}</small>
-      </span>
-      <ChevronRight size={16} />
-    </button>
-  );
-}
 
 function AccountPage() {
   const {
