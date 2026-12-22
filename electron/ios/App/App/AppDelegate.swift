@@ -68,7 +68,7 @@ final class CompanionBridgeViewController: CAPBridgeViewController {
 public final class ParentalLockPlugin: CAPPlugin, CAPBridgedPlugin {
     public let identifier = "ParentalLockPlugin"
     public let jsName = "ParentalLock"
-    public let pluginMethods = [
+    public let pluginMethods: [CAPPluginMethod] = [
         CAPPluginMethod(name: "verify", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "protect", returnType: CAPPluginReturnPromise)
     ]
