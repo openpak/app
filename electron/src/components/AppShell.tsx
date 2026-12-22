@@ -462,13 +462,17 @@ export function AppShell({ children }: { children: ReactNode }) {
   // Navigating anywhere closes the members sheet, the channel list and the You screen.
   const routeKey = JSON.stringify(route);
   const prevRouteKey = useRef(routeKey);
+  const wasCompanion = useRef(companion);
   useEffect(() => {
+    const returningToCommunity = wasCompanion.current && !companion && route.kind === 'updates';
+    wasCompanion.current = companion;
     if (prevRouteKey.current === routeKey) return;
     prevRouteKey.current = routeKey;
     setNarrowMembersOpen(false);
-    setMobileDrawerOpen(false);
+    // Community starts at the channel list so the phone tab bar stays reachable.
+    setMobileDrawerOpen(isPhone && returningToCommunity);
     setYouOpen(false);
-  }, [routeKey, setMobileDrawerOpen]);
+  }, [routeKey, route.kind, companion, isPhone, setMobileDrawerOpen]);
 
   // Tapping the channel you are already in still closes the phone channel list.
   useEffect(() => {

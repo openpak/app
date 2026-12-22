@@ -41,6 +41,8 @@ try {
       return file ? route.fulfill({ contentType: url.pathname.endsWith('.js') ? 'text/javascript' : 'text/css', body: Buffer.from(file.contents) }) : route.abort();
     });
     await page.goto('https://fixture.invalid/', { waitUntil: 'domcontentloaded' });
+    await page.getByRole('navigation', { name: 'Companion navigation' }).waitFor();
+    await page.getByRole('button', { name: 'Return to Community' }).click();
     const status = page.locator('.connection-status');
     await status.waitFor();
     const header = page.locator('.app-header').first();

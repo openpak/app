@@ -72,3 +72,15 @@ it('keeps weekday changes independent of daily limits and other days', () => {
     },
   });
 });
+
+it('starts in Companion by default and remembers a return to Community', async () => {
+  vi.stubEnv('VITE_COMPANION_DEFAULT', undefined);
+  const demo = new DemoOpenPakClient();
+  const first = render(<App clientOverride={demo} />);
+  fireEvent.click(await screen.findByRole('button', { name: 'Return to Community' }));
+  await screen.findByRole('complementary', { name: 'Primary navigation' });
+  first.unmount();
+  render(<App clientOverride={new DemoOpenPakClient()} />);
+  expect(await screen.findByRole('complementary', { name: 'Primary navigation' })).toBeVisible();
+  expect(screen.queryByRole('navigation', { name: 'Companion navigation' })).toBeNull();
+});

@@ -15,11 +15,11 @@ of truth; this file is the readable summary.
 
 - Link Discord from Account preferences, choose optional roles on the website and refresh your status on return.
 
-- Added an optional Companion layout with event and activity shortcuts, game
+- Open Companion by default when there is no saved layout choice. Switch back to Community at any time. Companion comes with event and activity shortcuts, game
   requests, console invitations, a profile preview and quick access to account settings.
 - Added device verification for mobile parental controls, fresh PIN checks,
   weekday schedules, rating systems and the last reported console sync time.
-  Play timers and communication limits remain unenforced during alpha.
+  Check settings on the Switch after syncing. Show alarm allows continued play, while Suspend software pauses play at the limit.
 
 ## v0.49.0 — 2026-12-21
 

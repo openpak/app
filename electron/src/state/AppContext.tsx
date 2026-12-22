@@ -47,7 +47,6 @@ import { platformBridge } from '../platform/bridge';
 import { applyShopTheme } from '../styles/shopTheme';
 
 const DEFAULT_PREFS: LayoutPreferences = {
-  companion: import.meta.env.VITE_COMPANION_DEFAULT === 'true',
   theme: 'dark',
   language: 'auto',
   navCollapsed: false,
@@ -595,7 +594,7 @@ export function AppProvider({
   const loadAccountPrefs = useCallback(async (uid: string): Promise<LayoutPreferences> => {
     const base = isDemo ? DEMO_DEFAULT_PREFS : DEFAULT_PREFS;
     const saved = await platformBridge.getPrefs<Partial<LayoutPreferences>>(`layout.${uid}`);
-    const next = { ...base, ...saved };
+    const next = { ...base, companion: import.meta.env.VITE_COMPANION_DEFAULT !== 'false', ...saved };
     if (import.meta.env.VITE_COMPANION_ENABLED === 'false') next.companion = false;
     prefsRef.current = next;
     setPrefs(next);

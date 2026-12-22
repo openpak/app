@@ -15,19 +15,19 @@ header uses the website’s matching light or dark wordmark.
 
 The standalone desktop and shared web Community application lives in [electron/](electron/README.md) (React, TypeScript, Vite, and Electron with Chromium). It connects directly to OpenPak's HTTP and WebSocket APIs with OpenPak sign-in and 2FA, unified frameless desktop chrome, system tray, native notifications, real-time messaging and private groups, native OpenVerse communities, Find players room matching, Calendar, Game reports, Network status, Voice & video calls, Parental Controls, and Staff tools. The Flutter mobile app (`lib/`) and the hosted Sharkord pilot remain intact.
 
-## Companion navigation preview
+## Companion navigation
 
-Choose **Companion** in the sidebar for Home, Friends, Invitations, Titles, Saves
+Accounts without a saved layout open **Companion** by default with Home, Friends, Invitations, Titles, Saves
 and Account. The Community button restores the regular sidebar. The choice,
 friends filter and console filter belong to the signed-in account on this device.
 The profile preview shows a limited set of fields. It omits activity, contact
 details, friend codes and session information.
 
-Build the shared client with `VITE_COMPANION_DEFAULT=true` to opt in by default
+Build the shared client with `VITE_COMPANION_DEFAULT=false` to start in Community
 for accounts without a saved choice. `VITE_COMPANION_ENABLED=false` disables the
-preview, including saved selections. `VITE_COMPANION_DISCORD=false` removes its
+Companion layout, including saved selections. `VITE_COMPANION_DISCORD=false` removes its
 external Discord shortcuts independently. Existing Community routes remain
-available during the preview. Neither staff routing nor public room permissions
+available. Neither staff routing nor public room permissions
 change with these build switches.
 
 In parental controls, Android and iOS require a configured device lock. Desktop

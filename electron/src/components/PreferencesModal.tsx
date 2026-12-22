@@ -1758,7 +1758,7 @@ export function PreferencesModal() {
               <>
                 <div className="surface-card" role="note">
                   <strong>Switch parental controls · Public alpha</strong>
-                  <p>OpenPak requires age 16 or older. Play timers and communication restrictions are not enforced. Do not rely on these settings for child safety. They do not control Discord.</p>
+                  <p>OpenPak accounts require age 16 or older. Check settings on the Switch after syncing. Show alarm lets play continue. Choose Suspend software to pause play at the limit. These settings do not control Discord or Community chat.</p>
                   <button type="button" className="btn btn-sm" onClick={() => void platformBridge.openExternal('https://docs.openpak.org/players/privacy/')}>Privacy and limits</button>
                 </div>
                 {!parentalUnlocked ? (
