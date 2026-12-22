@@ -15,6 +15,22 @@ header uses the website’s matching light or dark wordmark.
 
 The standalone desktop and shared web Community application lives in [electron/](electron/README.md) (React, TypeScript, Vite, and Electron with Chromium). It connects directly to OpenPak's HTTP and WebSocket APIs with OpenPak sign-in and 2FA, unified frameless desktop chrome, system tray, native notifications, real-time messaging and private groups, native OpenVerse communities, Find players room matching, Calendar, Game reports, Network status, Voice & video calls, Parental Controls, and a link to OpenPak Staff. The Flutter mobile app (`lib/`) and the hosted Sharkord pilot remain intact.
 
+## Production mobile builds
+
+The Companion mobile workflow on main produces a signed direct APK and
+a signed Play AAB for `org.openpak.openpak`. The direct build sets
+`VITE_MAIN_UPDATES=true`. At launch, on resume after 15 minutes and hourly,
+it checks https://staff.openpak.org/api/v1/mobile/app for a higher build.
+Automatic downloads are optional. A verified download presents an install
+action and can send a local notification. Android requires confirmation.
+The Play build delegates updates to Google Play. Older GitHub test builds
+may need removal before installing a signed build. Back up drafts first.
+Legacy release-only installations need a one-time manual upgrade to opt in.
+
+Use [store preparation](STORE.md) for signing and TestFlight. The GitHub
+Actions secret MOBILE_UPLOAD_TOKEN authorizes Companion uploads only.
+Rollback by reverting the affected change in a newer main commit.
+
 ## Companion navigation
 
 Android and iOS always use Companion. The five tabs are Home, Friends, Titles,

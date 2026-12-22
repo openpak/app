@@ -1,3 +1,4 @@
+import { mainUpdate } from './mainUpdate';
 import type { NotificationTarget } from './notificationRoutes';
 import { Capacitor, registerPlugin } from '@capacitor/core';
 import { App as CapApp } from '@capacitor/app';
@@ -597,7 +598,7 @@ export const platformBridge = {
   },
 
   startAutoUpdateChecks(): void {
-    if (autoUpdateChecksStarted) return;
+    if (autoUpdateChecksStarted || import.meta.env.VITE_APPLE_STORE === 'true') return;
     autoUpdateChecksStarted = true;
     if (isElectronApp()) {
       // Main process owns the DesktopUpdater schedule; pull initial state immediately.
@@ -680,6 +681,23 @@ export const platformBridge = {
     });
 
     try {
+      if (isAndroid && import.meta.env.VITE_MAIN_UPDATES === 'true') {
+        if (androidDownloadInFlight) return await androidDownloadInFlight;
+        const { build } = await CapApp.getInfo();
+        const asset = await mainUpdate(build);
+        pendingAndroidAsset = asset;
+        if (!asset || asset.sha256 !== stagedAndroidApk?.sha256) stagedAndroidApk = null;
+        emitUpdateState({
+          ...nonDesktopUpdateState,
+          status: !asset ? 'up-to-date' : stagedAndroidApk ? 'staged' : 'available',
+          availableVersion: asset?.version,
+          currentVersion: APP_VERSION + ' · build ' + build,
+          lastChecked: new Date().toISOString(),
+        });
+        if (asset && !stagedAndroidApk && nonDesktopUpdateState.autoDownload) return await this.downloadUpdate();
+        return { ...nonDesktopUpdateState };
+      }
+
       // Web: first check if the hosted server already has a newer built bundle.
       if (!isMobile && typeof window !== 'undefined' && !import.meta.env.DEV) {
         const currentEntry = getCurrentWebEntryScript();
@@ -932,6 +950,17 @@ export const platformBridge = {
             downloadProgress: 100,
             error: undefined,
           });
+          if (import.meta.env.VITE_MAIN_UPDATES === 'true') {
+            try {
+              if ((await LocalNotifications.checkPermissions()).display === 'granted' &&
+                  (await this.getPrefs<string>('updater.notified')) !== result.sha256) {
+                await LocalNotifications.schedule({ notifications: [{
+                  id: 330, title: 'OpenPak update ready', body: 'Open Companion to install the new version.',
+                }] });
+                await this.setPrefs('updater.notified', result.sha256);
+              }
+            } catch { /* The in-app install prompt remains available. */ }
+          }
         } catch (err) {
           emitUpdateState({
             ...nonDesktopUpdateState,

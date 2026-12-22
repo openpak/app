@@ -2472,7 +2472,9 @@ export function PreferencesModal() {
             {/* 7. App Updates */}
             {tab === 'updates' && (
               <div className="surface-card" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-                {updateState?.installMode === 'play-store' ? (
+                {import.meta.env.VITE_APPLE_STORE === 'true' ? (
+                  <p>Updates are managed by the App Store or TestFlight. Enable automatic updates where you installed OpenPak.</p>
+                ) : updateState?.installMode === 'play-store' ? (
                   <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10, flexWrap: 'wrap' }}>
                     <div>
                       <div style={{ fontWeight: 600, fontSize: 13.5 }}>

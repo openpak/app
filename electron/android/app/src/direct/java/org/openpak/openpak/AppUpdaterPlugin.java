@@ -38,6 +38,7 @@ public class AppUpdaterPlugin extends Plugin {
     private final ExecutorService executor = Executors.newSingleThreadExecutor();
 
     private static boolean isAllowedUrl(String rawUrl) {
+        if ("https://staff.openpak.org/api/v1/mobile/app/apk".equals(rawUrl)) return true;
         if (rawUrl == null || rawUrl.isEmpty()) return false;
         try {
             URL u = new URL(rawUrl);
@@ -253,6 +254,17 @@ public class AppUpdaterPlugin extends Plugin {
                 if (!MessageDigest.isEqual(actual, expectedBytes)) {
                     target.delete();
                     call.reject("Staged APK failed integrity re-verification and was removed.");
+                    return;
+                }
+
+                android.content.pm.PackageManager pm = getContext().getPackageManager();
+                String pkg = getContext().getPackageName();
+                android.content.pm.PackageInfo candidate = pm.getPackageArchiveInfo(target.getPath(), android.content.pm.PackageManager.GET_SIGNATURES);
+                android.content.pm.PackageInfo installed = pm.getPackageInfo(pkg, android.content.pm.PackageManager.GET_SIGNATURES);
+                if (candidate == null || !pkg.equals(candidate.packageName) || candidate.versionCode <= installed.versionCode
+                    || candidate.signatures == null || !Arrays.equals(candidate.signatures, installed.signatures)) {
+                    target.delete();
+                    call.reject("This update does not match the installed app or is not newer.");
                     return;
                 }
 

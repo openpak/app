@@ -7,6 +7,8 @@ def appVerName = (pkgJson.version ?: '0.49.0').toString()
 def verParts = appVerName.tokenize('.').collect { it.replaceAll(/[^0-9].*$/, '').toInteger() }
 def appVerCode = 10000 + (verParts[0] ?: 0) * 10000 + (verParts[1] ?: 0) * 100 + (verParts[2] ?: 0)
 
+if (System.getenv("OPENPAK_BUILD")) appVerCode = System.getenv("OPENPAK_BUILD").toInteger()
+
 def keystorePropertiesFile = rootProject.file('key.properties')
 def keystoreProperties = new Properties()
 def hasReleaseKey = keystorePropertiesFile.exists()

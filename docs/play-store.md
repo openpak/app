@@ -1,9 +1,9 @@
 # Google Play Store Readiness & Submission Guide
 
-Checklist and reference for publishing **OpenPak Community** (`org.openpak.openpak`)
+Checklist and reference for publishing **OpenPak Companion** (`org.openpak.openpak`)
 to the Google Play Store without affecting direct GitHub Releases APK upgrades.
 
-The Play flavor requires Android 7.0 (API 24) for automatic protection. Its version code is one higher than the direct APK for the same version name. The direct APK retains Android 6.0 (API 23) support.
+The Play flavor requires Android 7.0 (API 24) for automatic protection. Its version code is one higher than the direct APK for the same commit. The direct APK retains Android 6.0 (API 23) support.
 
 ## 1. Local build & verification commands
 
@@ -41,7 +41,7 @@ jarsigner -verify electron/android/app/build/outputs/bundle/playRelease/app-play
 ```
 
 In CI (`.github/workflows/release.yml`), every `vX.Y.Z` tag builds both flavors,
-verifies the direct APK and Play AAB, publishes the 21 end-user files to GitHub
+verifies the direct APK and Play AAB, publishes the mobile packages to GitHub
 Releases, and uploads `openpak-community-<version>-android-play.aab` (plus
 `.sha256`) as the **`release-play-aab`** workflow artifact for Play Console upload.
 
@@ -84,8 +84,7 @@ code:
 - **Data types collected (all for App functionality & Account management only):**
   - **Personal info:** Email address, Display name / handle (User IDs), Country /
     Birthday (age-gate 16+ verification during registration).
-  - **Messages:** In-app chat messages, direct messages, group messages, Help
-    forum posts, and Support Ticket threads (user-initiated, not sold or used
+  - **Messages:** In-app chat messages, direct messages, group messages, Support Ticket threads (user-initiated, not sold or used
     for advertising).
   - **Photos and videos:** Optional user-uploaded avatars, message/ticket image
     attachments, and optional live camera video in voice rooms (only when the
@@ -94,18 +93,18 @@ code:
     via WebRTC; not recorded or stored).
   - **Files and docs:** Optional user-uploaded text/log attachments in support
     tickets or cloud-save management metadata.
-  - **App activity:** User-generated posts, friend lists, game/channel
-    subscriptions, and in-app Rewards points/badges.
+  - **App activity:** User-generated posts, friend lists, game alerts, and in-app Rewards points/badges.
 - **Data shared with third parties:** **None.** (GIF search is proxied through
   OpenPak so third-party GIF providers do not receive the user's IP address.)
 
 ## 4. Permission justifications (Play flavor)
 
-The `play` merged manifest declares **only** these permissions (`REQUEST_INSTALL_PACKAGES`,
-`USE_BIOMETRIC`, and `CHANGE_NETWORK_STATE` are absent):
+Check the final merged manifest. The Play variant excludes `REQUEST_INSTALL_PACKAGES`.
+Device unlock protects parental settings.
 
 | Permission | Runtime? | Justification for Play Console review |
 | --- | --- | --- |
+| `USE_BIOMETRIC` | Normal | System identity confirmation before changing parental controls. |
 | `INTERNET` | Normal | Connects to OpenPak APIs, real-time chat WebSocket, and media servers. |
 | `ACCESS_NETWORK_STATE` | Normal | Detects online/offline transitions and WebRTC voice connection state. |
 | `RECORD_AUDIO` | Runtime (on voice join / mic test) | Enables opt-in voice chat rooms, friend voice calls, and the Settings microphone test. |
@@ -123,13 +122,8 @@ The `play` merged manifest declares **only** these permissions (`REQUEST_INSTALL
 - **Terms of Use:** `https://openpak.org/terms` — linked alongside Privacy Policy
   on Sign-in / Create account and inside Preferences.
 - **In-app Reporting & Blocking (required for User-Generated Content apps):**
-  - **Public chat channels:** long-press message → **Report**; tap author → **Block**.
   - **Direct messages & groups:** long-press incoming message → **Report message**;
     tap peer header or author → **Block**.
-  - **OpenVerse game communities:** tap inline flag icon on any post/reply →
-    **Report**; tap author → **Block**.
-  - **Help forum & Suggestions:** tap inline flag icon on any topic/reply →
-    **Report**; tap author → **Block**.
 - **Moderation:** Automated screening plus staff moderation queue, warnings,
   and bans enforced server-side.
 
@@ -138,7 +132,7 @@ The `play` merged manifest declares **only** these permissions (`REQUEST_INSTALL
 - **App Access (Play Console → App content → App access):** Provide a dedicated
   non-staff adult test account (email + password, without 2FA enabled) in Play
   Console's reviewer instructions so Google Play reviewers can sign in, browse
-  channels, test messaging/reporting/blocking, and inspect Account settings.
+  titles, test messaging/reporting/blocking, and inspect Account settings.
   Note that reviewers should **not** delete the shared test account unless
   testing with a fresh account they register themselves.
 - **Store listing & screenshots (trademark / IP safety):**

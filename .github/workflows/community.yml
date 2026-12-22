@@ -1,4 +1,4 @@
-name: Community builds
+name: Companion mobile builds
 on:
   workflow_call:
   workflow_dispatch:
@@ -33,27 +33,79 @@ jobs:
           packages: platform-tools
       - run: sdkmanager "platform-tools" "platforms;android-36" "build-tools;36.0.0"
       - run: npm ci
-      - run: npm run check
       - run: npm test
-      - name: Build and verify Capacitor Android direct APK and Play AAB
+      - run: npm run check
+      - name: Set an increasing code shared by both distribution jobs
+        run: echo "OPENPAK_BUILD=$(( ($(git show -s --format=%ct HEAD) - 1700000000) * 2 ))" >> "$GITHUB_ENV"
+      - name: Configure production signing on main
+        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+        env:
+          DIRECT: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          KEY_PASS: ${{ secrets.ANDROID_KEY_PASSWORD }}
+          PLAY: ${{ secrets.ANDROID_PLAY_KEYSTORE_BASE64 }}
+          PLAY_PASS: ${{ secrets.ANDROID_PLAY_KEYSTORE_PASSWORD }}
+          PLAY_ALIAS: ${{ secrets.ANDROID_PLAY_KEY_ALIAS }}
+          PLAY_KEY_PASS: ${{ secrets.ANDROID_PLAY_KEY_PASSWORD }}
         run: |
-          npm run mobile:android:direct
+          umask 077
+          test -n "$DIRECT" && test -n "$PASSWORD" || exit 1
+          printf %s "$DIRECT" | base64 -d > android/app/direct.jks
+          printf 'storeFile=direct.jks\nstorePassword=%s\nkeyAlias=%s\nkeyPassword=%s\n' "$PASSWORD" "${ALIAS:-openpak}" "${KEY_PASS:-$PASSWORD}" > android/key.properties
+          if [ -n "$PLAY" ]; then
+            printf %s "$PLAY" | base64 -d > android/app/play.jks
+            printf 'storeFile=play.jks\nstorePassword=%s\nkeyAlias=%s\nkeyPassword=%s\n' "$PLAY_PASS" "${PLAY_ALIAS:-openpak}" "${PLAY_KEY_PASS:-$PLAY_PASS}" > android/play-key.properties
+          fi
+      - name: Build direct APK and Play bundle separately
+        run: |
+          VITE_MAIN_UPDATES=true npm run mobile:android:direct
           (cd android && ./gradlew assembleDirectRelease)
-          test -s android/app/build/outputs/apk/direct/release/app-direct-release.apk
           npm run mobile:android:play
           (cd android && ./gradlew bundlePlayRelease)
-          test -s android/app/build/outputs/bundle/playRelease/app-play-release.aab
-          PLAY_MANIFEST="$(find android/app/build/intermediates/merged_manifest/playRelease -name AndroidManifest.xml | head -n 1)"
-          test -s "$PLAY_MANIFEST"
-          grep -q 'package="org.openpak.openpak"' "$PLAY_MANIFEST"
-          grep -q 'android:targetSdkVersion="36"' "$PLAY_MANIFEST"
-          ! grep -q 'android.permission.REQUEST_INSTALL_PACKAGES' "$PLAY_MANIFEST"
+          manifest=$(find android/app/build/intermediates/merged_manifest/playRelease -name AndroidManifest.xml | head -1)
+          grep -q 'package="org.openpak.openpak"' "$manifest"
+          grep -q 'android:targetSdkVersion="36"' "$manifest"
+          if grep -q REQUEST_INSTALL_PACKAGES "$manifest"; then exit 1; fi
+      - name: Remove signing files
+        if: always()
+        run: rm -f android/app/{direct,play}.jks android/{key,play-key}.properties
+      - name: Check both production signatures and identity
+        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+        run: |
+          tools="$ANDROID_HOME/build-tools/36.0.0"
+          cp android/app/build/outputs/apk/direct/release/app-direct-release.apk OpenPak-Companion.apk
+          cp android/app/build/outputs/bundle/playRelease/app-play-release.aab OpenPak-Companion.aab
+          "$tools/apksigner" verify --print-certs OpenPak-Companion.apk > cert.txt
+          if grep -qi 'Android Debug' cert.txt; then exit 1; fi
+          "$tools/aapt" dump badging OpenPak-Companion.apk > badging.txt
+          grep "name='org.openpak.openpak' versionCode='$OPENPAK_BUILD'" badging.txt
+          grep -q REQUEST_INSTALL_PACKAGES badging.txt
+          jarsigner -verify OpenPak-Companion.aab | grep 'jar verified'
+          keytool -printcert -jarfile OpenPak-Companion.aab > play-cert.txt
+          if grep -qi 'Android Debug' play-cert.txt; then exit 1; fi
       - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
         with:
-          name: OpenPak-android-test-apk
-          path: electron/android/app/build/outputs/apk/direct/release/app-direct-release.apk
+          name: OpenPak-Companion-Android-APK
+          path: electron/OpenPak-Companion.apk
           if-no-files-found: error
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+        with:
+          name: OpenPak-Companion-Google-Play
+          path: electron/OpenPak-Companion.aab
+          if-no-files-found: error
+      - name: Deliver only the current main APK to direct installs
+        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          UPLOAD: ${{ secrets.MOBILE_UPLOAD_TOKEN }}
+        run: |
+          test "$(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq .sha)" = "$GITHUB_SHA" || exit 0
+          curl --fail --silent --show-error --retry 2 -X PUT -H "Authorization: Bearer $UPLOAD" \
+            -H "X-Build: $OPENPAK_BUILD" --data-binary @OpenPak-Companion.apk https://staff.openpak.org/api/v1/mobile/app/apk
   ios:
     uses: ./.github/workflows/ios.yml
     with:
-      apple_silicon: true
+      apple_silicon: false

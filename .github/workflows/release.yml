@@ -108,7 +108,8 @@ jobs:
 
       - name: Build Capacitor Android direct APK and Play AAB
         run: |
-          npm run mobile:android:direct
+          export OPENPAK_BUILD=$(( ($(git show -s --format=%ct HEAD) - 1700000000) * 2 ))
+          VITE_MAIN_UPDATES=true npm run mobile:android:direct
           (cd android && ./gradlew assembleDirectRelease)
           npm run mobile:android:play
           (cd android && ./gradlew bundlePlayRelease)
@@ -144,10 +145,7 @@ jobs:
             echo "::error::Play merged manifest unexpectedly includes REQUEST_INSTALL_PACKAGES"
             exit 1
           fi
-          if grep -q 'android.permission.USE_BIOMETRIC' "$PLAY_MANIFEST"; then
-            echo "::error::Play merged manifest unexpectedly includes unused USE_BIOMETRIC"
-            exit 1
-          fi
+          # Parental controls use the system device unlock prompt in both flavors.
           # Verify Play AAB signature and confirm a release/upload cert is used on real releases
           jarsigner -verify "$AAB" | grep -q "jar verified."
           if [ "$DRY_RUN" != "true" ]; then
