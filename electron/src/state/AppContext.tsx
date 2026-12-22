@@ -47,6 +47,7 @@ import { platformBridge } from '../platform/bridge';
 import { applyShopTheme } from '../styles/shopTheme';
 
 const DEFAULT_PREFS: LayoutPreferences = {
+  companion: import.meta.env.VITE_COMPANION_DEFAULT === 'true',
   theme: 'dark',
   language: 'auto',
   navCollapsed: false,
@@ -239,13 +240,14 @@ export interface AppContextValue {
   blocked: BlockedAccount[];
   invitations: GameInvitation[];
   rewardsReadyCount: number;
+  equippedTitle: string | null;
   equippedBadge: { id?: string; name?: string; img?: string } | null;
   ownedThemes: OwnedShopTheme[];
   switchingTheme: boolean;
   selectShopTheme: (themeId: string) => Promise<void>;
   refreshRewards: () => Promise<void>;
   syncRewardsSnapshot: (
-    snap: Pick<RewardsSnapshot, 'ready' | 'badge'> & Partial<Pick<RewardsSnapshot, 'mine'>>,
+    snap: Pick<RewardsSnapshot, 'ready' | 'badge'> & Partial<Pick<RewardsSnapshot, 'mine' | 'slots'>>,
   ) => void;
   equippedTheme: ShopThemeTokens | null;
   previewTheme: ShopThemeTokens | null;
@@ -352,6 +354,7 @@ export function AppProvider({
   const [blocked, setBlocked] = useState<BlockedAccount[]>([]);
   const [invitations, setInvitations] = useState<GameInvitation[]>([]);
   const [rewardsReadyCount, setRewardsReadyCount] = useState(0);
+  const [equippedTitle, setEquippedTitle] = useState<string | null>(null);
   const [equippedBadge, setEquippedBadge] = useState<{ id?: string; name?: string; img?: string } | null>(null);
   const [ownedThemes, setOwnedThemes] = useState<OwnedShopTheme[]>([]);
   const [switchingTheme, setSwitchingTheme] = useState(false);
@@ -506,6 +509,7 @@ export function AppProvider({
     setMembers([]);
     setEquippedTheme(null);
     setPreviewTheme(null);
+    setEquippedTitle(null);
     setEquippedBadge(null);
     setOwnedThemes([]);
     setServiceAlertCount(0);
@@ -591,7 +595,8 @@ export function AppProvider({
   const loadAccountPrefs = useCallback(async (uid: string): Promise<LayoutPreferences> => {
     const base = isDemo ? DEMO_DEFAULT_PREFS : DEFAULT_PREFS;
     const saved = await platformBridge.getPrefs<Partial<LayoutPreferences>>(`layout.${uid}`);
-    const next = saved ? { ...base, ...saved } : base;
+    const next = { ...base, ...saved };
+    if (import.meta.env.VITE_COMPANION_ENABLED === 'false') next.companion = false;
     prefsRef.current = next;
     setPrefs(next);
     return next;
@@ -778,7 +783,9 @@ export function AppProvider({
 
   const refreshInvitations = useCallback(async () => {
     try {
+      const epoch = sessionEpochRef.current;
       const res = await client.getInvitations();
+      if (epoch !== sessionEpochRef.current) return;
       setInvitations(res.invitations ?? []);
     } catch {
       // ignore
@@ -799,9 +806,10 @@ export function AppProvider({
   }, [client]);
 
   const syncRewardsSnapshot = useCallback(
-    (r: Pick<RewardsSnapshot, 'ready' | 'badge'> & Partial<Pick<RewardsSnapshot, 'mine'>>) => {
+    (r: Pick<RewardsSnapshot, 'ready' | 'badge'> & Partial<Pick<RewardsSnapshot, 'mine' | 'slots'>>) => {
       setRewardsReadyCount(Number(r?.ready ?? 0));
       setEquippedBadge(r?.badge ?? null);
+      if (r?.slots) setEquippedTitle(r.slots.find(slot => slot.kind === 'title' && slot.id)?.name || null);
       if (Array.isArray(r?.mine)) {
         const list: OwnedShopTheme[] = [];
         for (const grp of r.mine) {
@@ -1000,6 +1008,10 @@ export function AppProvider({
       setAccount(me);
       const loaded = await loadAccountPrefs(me.account_id);
       if (epoch !== sessionEpochRef.current) return;
+      if (loaded.companion) {
+        setRouteState(current => current.kind === 'updates' ? { kind: 'companion', page: 'home' } : current);
+        setMobileDrawerOpen(false);
+      }
       await Promise.all([
         refreshAllInternal(false, false),
         syncChannelPrefs({
@@ -1537,6 +1549,7 @@ export function AppProvider({
     blocked,
     invitations,
     rewardsReadyCount,
+    equippedTitle,
     equippedBadge,
     ownedThemes,
     switchingTheme,

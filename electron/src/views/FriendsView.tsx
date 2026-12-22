@@ -104,7 +104,7 @@ function presenceLabel(status: string): string {
   }
 }
 
-export function FriendsView() {
+export function FriendsView({ initialTab = 'all' }: { initialTab?: FriendsTab } = {}) {
   const {
     client,
     friends,
@@ -115,6 +115,8 @@ export function FriendsView() {
     catalogue,
     gameActivity,
     setRoute,
+    prefs,
+    updatePrefs,
     setProfilePopover,
     refreshFriends,
     refreshInvitations,
@@ -123,7 +125,7 @@ export function FriendsView() {
   const voice = useVoice();
   const contextMenu = useContextMenu();
 
-  const [tab, setTab] = useState<FriendsTab>('all');
+  const [tab, setTab] = useState<FriendsTab>(initialTab);
   const [showAddFriend, setShowAddFriend] = useState(false);
   const [search, setSearch] = useState('');
   const [addKind, setAddKind] = useState<FriendCodeKind>('handle');
@@ -290,7 +292,11 @@ export function FriendsView() {
         <SectionTabs
           ariaLabel="Friends filter"
           value={tab}
-          onChange={setTab}
+          onChange={(next: FriendsTab) => {
+            if (!prefs.companion) return setTab(next);
+            if (next !== 'invitations') updatePrefs({ companionFriendsTab: next });
+            setRoute({ kind: 'friends', tab: next });
+          }}
           items={[
             { value: 'all', label: t('friends.all'), icon: <Users size={13} />, badge: friends.length, badgeTone: 'neutral' },
             { value: 'online', label: t('friends.online'), icon: <UserCheck size={13} />, badge: onlineFriends.length, badgeTone: 'neutral' },

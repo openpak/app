@@ -28,7 +28,9 @@ import { useApp } from '../state/AppContext';
 import { useVoice } from '../state/VoiceContext';
 import type { AvatarChoice, ConsolePasswordStatus, DiscordLinkStatus, GameAudience, ParentalDevice, PlayDay, WebSession } from '../api/types';
 import { LANGUAGE_OPTIONS, type AppLanguage } from '../i18n';
-import { platformBridge, type UpdateState } from '../platform/bridge';
+import { ParentalSchedule } from './ParentalSchedule';
+import { protectParental, verifyParental } from '../platform/parentalLock';
+import { isMobileApp, platformBridge, type UpdateState } from '../platform/bridge';
 import { getCountryOptions } from '../utils/countries';
 import { UserAvatar } from './BrandIcons';
 
@@ -193,9 +195,10 @@ export function PreferencesModal() {
   const bodyRef = useRef<HTMLDivElement>(null);
   const voice = useVoice();
 
-  const [tab, setTab] = useState<PrefTabId>('account');
+  const [tab, setTab] = useState<PrefTabId>(() => TABS.find(item => item.id === preferencesTab)?.id ?? 'account');
   const [search, setSearch] = useState('');
   const [statusMsg, setStatusMsg] = useState<{ kind: 'ok' | 'err'; text: string } | null>(null);
+  const [birthday, setBirthday] = useState(account?.birthday || '');
   const [freshAccount, setFreshAccount] = useState(account);
   const activeAccount = freshAccount ?? account;
 
@@ -261,10 +264,9 @@ export function PreferencesModal() {
   const [confirmRemoveMoon, setConfirmRemoveMoon] = useState<string | null>(null);
   const [editingSettingMoon, setEditingSettingMoon] = useState<string | null>(null);
   const [settingDraft, setSettingDraft] = useState<{
-    limitEnabled: boolean;
-    limitMinutes: number;
-    bedtimeEnabled: boolean;
-    bedtimeTime: string;
+    schedule: Record<string, any>;
+    level: string;
+    rating: string;
     restrictionMode: 'ALARM' | 'FORCED_TERMINATION';
     ageRestricted: boolean;
     ratingAge: number;
@@ -272,10 +274,9 @@ export function PreferencesModal() {
     snsRestricted: boolean;
     vrRestricted: boolean;
   }>({
-    limitEnabled: false,
-    limitMinutes: 120,
-    bedtimeEnabled: false,
-    bedtimeTime: '21:00',
+    schedule: {},
+    level: 'NONE',
+    rating: '',
     restrictionMode: 'ALARM',
     ageRestricted: false,
     ratingAge: 12,
@@ -284,6 +285,49 @@ export function PreferencesModal() {
     vrRestricted: false,
   });
   const [savingSetting, setSavingSetting] = useState(false);
+
+  // Discard sensitive state on tab changes and on backgrounding.
+  const parentalEpoch = useRef(0);
+  const [pinPassword, setPinPassword] = useState('');
+  const [parentalHidden, setParentalHidden] = useState(false);
+  const lockParental = useCallback(() => {
+    parentalEpoch.current++;
+    setParentalUnlocked(false);
+    setParentalPassword('');
+    setPinPassword('');
+    setParentalDevices([]);
+    setPairingInfo(null);
+    setPinValues({});
+    setPinDrafts({});
+    setRenameDrafts({});
+    setActivityByDevice({});
+    setConfirmRemoveMoon(null);
+    setEditingSettingMoon(null);
+  }, []);
+  useEffect(() => {
+    if (tab !== 'parental' || !preferencesOpen) { lockParental(); return; }
+    let hiddenAt = 0;
+    let timer: number | undefined;
+    const visibility = () => {
+      setParentalHidden(document.hidden);
+      window.clearTimeout(timer);
+      if (document.hidden) {
+        hiddenAt = Date.now();
+        if (!isMobileApp()) lockParental();
+        else timer = window.setTimeout(lockParental, 60_000);
+      } else if (hiddenAt && Date.now() - hiddenAt >= 60_000) {
+        lockParental();
+      }
+    };
+    visibility();
+    document.addEventListener('visibilitychange', visibility);
+    return () => {
+      parentalEpoch.current++;
+      window.clearTimeout(timer);
+      document.removeEventListener('visibilitychange', visibility);
+      void protectParental(false).catch(() => undefined);
+    };
+  }, [tab, preferencesOpen, lockParental]);
 
   // Voice & Audio state
   const [audioInputs, setAudioInputs] = useState<MediaDeviceInfo[]>([]);
@@ -339,6 +383,7 @@ export function PreferencesModal() {
     setDisplayName(account?.display_name || '');
     setMotto(account?.motto || '');
     setBio(account?.bio || '');
+    setBirthday(account?.birthday || '');
     setCountry(account?.country || '');
     setStatusMsg(null);
   }, [account, preferencesOpen, reloadAccount, stopMicCheck]);
@@ -483,6 +528,7 @@ export function PreferencesModal() {
         motto: motto.trim(),
         bio: bio.trim(),
         country: country.trim().toUpperCase(),
+        ...(birthday && birthday !== account?.birthday ? { birthday } : {}),
       });
       await Promise.all([reloadAccount(), refreshAll()]);
       notifyOk('Profile updated.');
@@ -620,21 +666,39 @@ export function PreferencesModal() {
 
   const handleUnlockParental = async (e: FormEvent) => {
     e.preventDefault();
-    if (!parentalPassword) return;
+    if (!isMobileApp() && !parentalPassword) return;
     setStatusMsg(null);
     try {
-      await client.unlockParentalControls(parentalPassword);
+      const epoch = ++parentalEpoch.current;
+      await verifyParental(parentalPassword, password => client.unlockParentalControls(password));
+      if (epoch !== parentalEpoch.current) return;
       setParentalPassword('');
-      setParentalUnlocked(true);
       const res = await client.getParentalControls();
+      if (epoch !== parentalEpoch.current) return;
+      setParentalUnlocked(true);
       setParentalDevices(res.devices ?? []);
     } catch (err) {
       notifyErr(err, 'Could not unlock parental controls.');
     }
   };
 
+  const verifyPinAccess = async () => {
+    const epoch = parentalEpoch.current;
+    setPinPassword('');
+    setPinValues({});
+    try {
+      await verifyParental(pinPassword, password => client.unlockParentalControls(password));
+      return epoch === parentalEpoch.current;
+    } catch (error) {
+      if (epoch === parentalEpoch.current) lockParental();
+      throw error;
+    }
+  };
+
   const refreshParental = async () => {
+    const epoch = parentalEpoch.current;
     const res = await client.getParentalControls();
+    if (epoch !== parentalEpoch.current) return;
     setParentalDevices(res.devices ?? []);
   };
 
@@ -940,6 +1004,11 @@ export function PreferencesModal() {
                             </option>
                           ))}
                         </select>
+                      </label>
+                      <label style={{ display: 'grid', gap: 4 }}>
+                        Date of birth (private)
+                        <input type="date" className="input" value={birthday} required={!!account?.birthday}
+                          onChange={e => setBirthday(e.target.value)} />
                       </label>
                     </div>
 
@@ -1650,8 +1719,13 @@ export function PreferencesModal() {
             )}
 
             {/* 4. Parental Controls */}
-            {tab === 'parental' && (
+            {tab === 'parental' && !parentalHidden && (
               <>
+                <div className="surface-card" role="note">
+                  <strong>Switch parental controls · Public alpha</strong>
+                  <p>OpenPak requires age 16 or older. Play timers and communication restrictions are not enforced. Do not rely on these settings for child safety. They do not control Discord.</p>
+                  <button type="button" className="btn btn-sm" onClick={() => void platformBridge.openExternal('https://docs.openpak.org/players/privacy/')}>Privacy and limits</button>
+                </div>
                 {!parentalUnlocked ? (
                   <div className="surface-card" style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
                     <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
@@ -1659,16 +1733,16 @@ export function PreferencesModal() {
                       <strong style={{ fontSize: 13 }}>Unlock Parental Controls</strong>
                     </div>
                     <div style={{ fontSize: 12.5, color: 'var(--text-muted)' }}>
-                      Confirm your account password to manage paired Nintendo Switch devices, PINs, and play activity.
+                       {isMobileApp() ? 'Use your device screen lock to continue.' : 'Confirm your account password to manage paired Nintendo Switch devices, PINs, and play activity.'}
                     </div>
                     <form onSubmit={handleUnlockParental} style={{ display: 'flex', gap: 8 }}>
-                      <input
+                      {!isMobileApp() && <input
                         type="password"
                         className="input"
                         value={parentalPassword}
                         onChange={(e) => setParentalPassword(e.target.value)}
                         placeholder="Account password"
-                      />
+                      />}
                       <button type="submit" className="btn btn-primary btn-sm">
                         Unlock
                       </button>
@@ -1676,6 +1750,13 @@ export function PreferencesModal() {
                   </div>
                 ) : (
                   <>
+                    <button className="btn" type="button" onClick={lockParental}>Lock parental controls</button>
+                    {!isMobileApp() && parentalDevices.length > 0 && (
+                      <label>Confirm your password before viewing or changing a PIN
+                        <input type="password" autoComplete="off" className="input" value={pinPassword}
+                          onChange={e => setPinPassword(e.target.value)} />
+                      </label>
+                    )}
                     <div className="surface-card" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10 }}>
                       <div>
                         <div style={{ fontWeight: 600, fontSize: 13 }}>Pair a Switch console</div>
@@ -1700,7 +1781,9 @@ export function PreferencesModal() {
                         className="btn btn-primary btn-sm"
                         onClick={async () => {
                           try {
+                            const epoch = parentalEpoch.current;
                             const res = await client.createParentalPairing();
+                            if (epoch !== parentalEpoch.current) return;
                             setPairingInfo(res);
                           } catch (err) {
                             notifyErr(err);
@@ -1724,6 +1807,8 @@ export function PreferencesModal() {
                               <div style={{ fontSize: 11.5, color: 'var(--text-muted)' }}>
                                 {dev.serial_number ? `Serial ${dev.serial_number}` : dev.moon_id}
                                 {dev.firmware ? ` · FW ${dev.firmware}` : ''}
+                                <div>Last console sync · {dev.synced_at ? new Date(dev.synced_at).toLocaleString() : 'No sync recorded'}</div>
+                                {!!dev.players?.length && <div>Players · {dev.players.map(player => player.nickname).join(', ')}</div>}
                               </div>
                             </div>
                             {confirmRemoveMoon === dev.moon_id ? (
@@ -1797,7 +1882,10 @@ export function PreferencesModal() {
                               className="btn btn-sm"
                               onClick={async () => {
                                 try {
+                                  const epoch = parentalEpoch.current;
+                                  if (!(await verifyPinAccess())) return;
                                   const res = await client.getParentalPin(dev.moon_id);
+                                  if (epoch !== parentalEpoch.current) return;
                                   setPinValues((prev) => ({ ...prev, [dev.moon_id]: res.unlock_code }));
                                 } catch (err) {
                                   notifyErr(err);
@@ -1812,7 +1900,9 @@ export function PreferencesModal() {
                               </span>
                             )}
                             <input
-                              type="text"
+                              type="password"
+                              autoComplete="new-password"
+                              inputMode="numeric"
                               className="input"
                               style={{ width: 120 }}
                               value={pinDrafts[dev.moon_id] ?? ''}
@@ -1828,7 +1918,10 @@ export function PreferencesModal() {
                                 const pin = (pinDrafts[dev.moon_id] ?? '').trim();
                                 if (!pin) return;
                                 try {
+                                  const epoch = parentalEpoch.current;
+                                  if (!(await verifyPinAccess())) return;
                                   await client.setParentalPin(dev.moon_id, pin);
+                                  if (epoch !== parentalEpoch.current) return;
                                   setPinValues((prev) => ({ ...prev, [dev.moon_id]: pin }));
                                   setPinDrafts((prev) => ({ ...prev, [dev.moon_id]: '' }));
                                   notifyOk('PIN updated.');
@@ -1848,17 +1941,11 @@ export function PreferencesModal() {
                                   return;
                                 }
                                 const doc = (dev.setting ?? {}) as Record<string, any>;
-                                const daily = doc.playTimerRegulations?.dailyRegulations ?? {};
-                                const lim = daily.timeToPlayInOneDay ?? {};
-                                const bed = daily.bedtime ?? {};
                                 const cs = doc.customSettings ?? {};
-                                const hh = String(bed.startingTime?.hour ?? 21).padStart(2, '0');
-                                const mm = String(bed.startingTime?.minute ?? 0).padStart(2, '0');
                                 setSettingDraft({
-                                  limitEnabled: Boolean(lim.enabled),
-                                  limitMinutes: Number(lim.limitTime ?? 120),
-                                  bedtimeEnabled: Boolean(bed.enabled),
-                                  bedtimeTime: `${hh}:${mm}`,
+                                  schedule: doc.playTimerRegulations ?? {},
+                                  level: doc.functionalRestrictionLevel ?? 'CUSTOM',
+                                  rating: cs.ratingOrganization ?? '',
                                   restrictionMode:
                                     doc.playTimerRegulations?.restrictionMode === 'FORCED_TERMINATION'
                                       ? 'FORCED_TERMINATION'
@@ -1880,7 +1967,9 @@ export function PreferencesModal() {
                               style={{ marginLeft: 'auto' }}
                               onClick={async () => {
                                 try {
+                                  const epoch = parentalEpoch.current;
                                   const res = await client.getParentalActivity(dev.moon_id, 7);
+                                  if (epoch !== parentalEpoch.current) return;
                                   setActivityByDevice((prev) => ({ ...prev, [dev.moon_id]: res.days ?? [] }));
                                 } catch (err) {
                                   notifyErr(err);
@@ -1904,54 +1993,8 @@ export function PreferencesModal() {
                               }}
                             >
                               <div style={{ fontWeight: 600, fontSize: 12.5 }}>Play time &amp; restrictions</div>
-                              <label style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, fontSize: 12 }}>
-                                <span>Daily play limit</span>
-                                <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                                  <input
-                                    type="checkbox"
-                                    checked={settingDraft.limitEnabled}
-                                    onChange={(e) => setSettingDraft((s) => ({ ...s, limitEnabled: e.target.checked }))}
-                                  />
-                                  {settingDraft.limitEnabled && (
-                                    <input
-                                      type="number"
-                                      min={15}
-                                      max={360}
-                                      step={15}
-                                      className="input"
-                                      style={{ width: 84, padding: '3px 6px', fontSize: 12 }}
-                                      value={settingDraft.limitMinutes}
-                                      onChange={(e) =>
-                                        setSettingDraft((s) => ({
-                                          ...s,
-                                          limitMinutes: Math.max(15, Math.min(360, Number(e.target.value) || 60)),
-                                        }))
-                                      }
-                                    />
-                                  )}
-                                  {settingDraft.limitEnabled && <span style={{ color: 'var(--text-muted)' }}>min</span>}
-                                </div>
-                              </label>
-
-                              <label style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, fontSize: 12 }}>
-                                <span>Bedtime alarm</span>
-                                <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                                  <input
-                                    type="checkbox"
-                                    checked={settingDraft.bedtimeEnabled}
-                                    onChange={(e) => setSettingDraft((s) => ({ ...s, bedtimeEnabled: e.target.checked }))}
-                                  />
-                                  {settingDraft.bedtimeEnabled && (
-                                    <input
-                                      type="time"
-                                      className="input"
-                                      style={{ width: 110, padding: '3px 6px', fontSize: 12 }}
-                                      value={settingDraft.bedtimeTime}
-                                      onChange={(e) => setSettingDraft((s) => ({ ...s, bedtimeTime: e.target.value }))}
-                                    />
-                                  )}
-                                </div>
-                              </label>
+                              <ParentalSchedule rules={settingDraft.schedule}
+                                change={schedule => setSettingDraft(s => ({ ...s, schedule }))} />
 
                               <label style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, fontSize: 12 }}>
                                 <span>When time is up</span>
@@ -1971,6 +2014,23 @@ export function PreferencesModal() {
                                 </select>
                               </label>
 
+                              <label>Restriction level
+                                <select className="input" value={settingDraft.level} onChange={e => setSettingDraft(s => ({...s,level:e.target.value}))}>
+                                  <option value="NONE">None</option>
+                                  <option value="CHILDREN">Children</option>
+                                  <option value="YOUNG_TEENS">Young teens</option>
+                                  <option value="OLDER_TEENS">Older teens</option>
+                                  <option value="CUSTOM">Custom</option>
+                                </select>
+                              </label>
+                              {settingDraft.level === 'CUSTOM' && <>
+                              <label>Rating system
+                                <select className="input" value={settingDraft.rating} onChange={e => setSettingDraft(s => ({...s,rating:e.target.value}))}>
+                                  <option disabled value="">Console default</option>
+                                  {['CERO','GRAC_GCRB','GSRMR','ESRB','CLASS_IND','USK','PEGI','PEGI_PORTUGAL','PEGI_BBFC','RUSSIAN','ACB','OFLC','IARC_GENERIC','GMEDIA'].map(name =>
+                                    <option key={name} value={name}>{name.replaceAll('_',' ')}</option>)}
+                                </select>
+                              </label>
                               <label style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, fontSize: 12 }}>
                                 <span>Age rating restriction</span>
                                 <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
@@ -2025,6 +2085,7 @@ export function PreferencesModal() {
                                 />
                               </label>
 
+                              </>}
                               <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 6, marginTop: 2 }}>
                                 <button type="button" className="btn btn-sm" onClick={() => setEditingSettingMoon(null)}>
                                   Cancel
@@ -2037,24 +2098,14 @@ export function PreferencesModal() {
                                     setSavingSetting(true);
                                     try {
                                       const base = cloneValue((dev.setting ?? {}) as Record<string, any>);
-                                      const [bh, bm] = settingDraft.bedtimeTime.split(':').map((n) => Number(n) || 0);
                                       base.playTimerRegulations = {
-                                        ...(base.playTimerRegulations ?? {}),
+                                        ...settingDraft.schedule,
                                         restrictionMode: settingDraft.restrictionMode,
-                                        dailyRegulations: {
-                                          ...(base.playTimerRegulations?.dailyRegulations ?? {}),
-                                          timeToPlayInOneDay: {
-                                            enabled: settingDraft.limitEnabled,
-                                            limitTime: settingDraft.limitMinutes,
-                                          },
-                                          bedtime: {
-                                            enabled: settingDraft.bedtimeEnabled,
-                                            startingTime: { hour: bh, minute: bm },
-                                          },
-                                        },
                                       };
-                                      base.customSettings = {
+                                      base.functionalRestrictionLevel = settingDraft.level;
+                                      if (settingDraft.level === 'CUSTOM') base.customSettings = {
                                         ...(base.customSettings ?? {}),
+                                        ...(settingDraft.rating ? { ratingOrganization: settingDraft.rating } : {}),
                                         ageRestriction: {
                                           ...(base.customSettings?.ageRestriction ?? {}),
                                           restriction: settingDraft.ageRestricted ? 'RESTRICTED' : 'UNRESTRICTED',
@@ -2070,7 +2121,7 @@ export function PreferencesModal() {
                                       await client.updateParentalSetting(dev.moon_id, base);
                                       await refreshParental();
                                       setEditingSettingMoon(null);
-                                      notifyOk('Parental restrictions saved.');
+                                      notifyOk('Settings requested. Check the console for confirmation.');
                                     } catch (err) {
                                       notifyErr(err);
                                     } finally {

@@ -15,6 +15,33 @@ header uses the website’s matching light or dark wordmark.
 
 The standalone desktop and shared web Community application lives in [electron/](electron/README.md) (React, TypeScript, Vite, and Electron with Chromium). It connects directly to OpenPak's HTTP and WebSocket APIs with OpenPak sign-in and 2FA, unified frameless desktop chrome, system tray, native notifications, real-time messaging and private groups, native OpenVerse communities, Find players room matching, Calendar, Game reports, Network status, Voice & video calls, Parental Controls, and Staff tools. The Flutter mobile app (`lib/`) and the hosted Sharkord pilot remain intact.
 
+## Companion navigation preview
+
+Choose **Companion** in the sidebar for Home, Friends, Invitations, Titles, Saves
+and Account. The Community button restores the regular sidebar. The choice,
+friends filter and console filter belong to the signed-in account on this device.
+The profile preview shows a limited set of fields. It omits activity, contact
+details, friend codes and session information.
+
+Build the shared client with `VITE_COMPANION_DEFAULT=true` to opt in by default
+for accounts without a saved choice. `VITE_COMPANION_ENABLED=false` disables the
+preview, including saved selections. `VITE_COMPANION_DISCORD=false` removes its
+external Discord shortcuts independently. Existing Community routes remain
+available during the preview. Neither staff routing nor public room permissions
+change with these build switches.
+
+In parental controls, Android and iOS require a configured device lock. Desktop
+and web use the account password. Recheck identity before viewing or changing
+a PIN. Leaving the tab locks the panel. Web and desktop lock on backgrounding.
+Mobile hides the panel and locks it after 60 seconds in the background. Android
+protects the window during use and iOS covers the app switcher. Changes to
+weekday and daily settings are requests. The last reported sync time does not
+confirm enforcement. See [alpha privacy limits](https://docs.openpak.org/players/privacy/).
+
+Run `npm run check`, `npm run test:ui` and `npm run test:browser` in `electron/`.
+Before a release, exercise device authentication, cancellation, missing screen
+locks, background expiry and console sync on Android and iOS with test accounts.
+
 ## Sharkord pilot
 
 Open [OpenPak Community](https://community.openpak.org) in the Sharkord

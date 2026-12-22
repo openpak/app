@@ -5,6 +5,8 @@ import Capacitor
 class AppDelegate: UIResponder, UIApplicationDelegate {
 
     var window: UIWindow?
+    var protectParental = false
+    private let cover = UIView()
 
     func application(_ application: UIApplication, didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]?) -> Bool {
         // Override point for customization after application launch.
@@ -12,6 +14,11 @@ class AppDelegate: UIResponder, UIApplicationDelegate {
     }
 
     func applicationWillResignActive(_ application: UIApplication) {
+        guard protectParental, let window = window else { return }
+        cover.frame = window.bounds
+        cover.backgroundColor = .systemBackground
+        cover.autoresizingMask = [.flexibleWidth, .flexibleHeight]
+        window.addSubview(cover)
         // Sent when the application is about to move from active to inactive state. This can occur for certain types of temporary interruptions (such as an incoming phone call or SMS message) or when the user quits the application and it begins the transition to the background state.
         // Use this method to pause ongoing tasks, disable timers, and invalidate graphics rendering callbacks. Games should use this method to pause the game.
     }
@@ -26,6 +33,7 @@ class AppDelegate: UIResponder, UIApplicationDelegate {
     }
 
     func applicationDidBecomeActive(_ application: UIApplication) {
+        cover.removeFromSuperview()
         // Restart any tasks that were paused (or not yet started) while the application was inactive. If the application was previously in the background, optionally refresh the user interface.
     }
 
@@ -46,4 +54,53 @@ class AppDelegate: UIResponder, UIApplicationDelegate {
         return ApplicationDelegateProxy.shared.application(application, continue: userActivity, restorationHandler: restorationHandler)
     }
 
+}
+
+import LocalAuthentication
+
+final class CompanionBridgeViewController: CAPBridgeViewController {
+    override func capacitorDidLoad() {
+        bridge?.registerPluginInstance(ParentalLockPlugin())
+    }
+}
+
+@objc(ParentalLockPlugin)
+public final class ParentalLockPlugin: CAPPlugin, CAPBridgedPlugin {
+    public let identifier = "ParentalLockPlugin"
+    public let jsName = "ParentalLock"
+    public let pluginMethods = [
+        CAPPluginMethod(name: "verify", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "protect", returnType: CAPPluginReturnPromise)
+    ]
+    private var context: LAContext?
+
+    @objc func protect(_ call: CAPPluginCall) {
+        DispatchQueue.main.async {
+            guard let delegate = UIApplication.shared.delegate as? AppDelegate else {
+                call.reject("Device protection unavailable.")
+                return
+            }
+            delegate.protectParental = call.getBool("enabled") == true
+            if !delegate.protectParental { self.context?.invalidate() }
+            call.resolve()
+        }
+    }
+
+    @objc func verify(_ call: CAPPluginCall) {
+        DispatchQueue.main.async {
+            let context = LAContext()
+            guard self.context == nil, context.canEvaluatePolicy(.deviceOwnerAuthentication, error: nil) else {
+                call.reject("Enable a device screen lock and try again.")
+                return
+            }
+            self.context = context
+            context.evaluatePolicy(.deviceOwnerAuthentication, localizedReason: "Manage parental controls") { success, _ in
+                DispatchQueue.main.async {
+                    self.context = nil
+                    if success { call.resolve() }
+                    else { call.reject("Device verification cancelled or unavailable.") }
+                }
+            }
+        }
+    }
 }

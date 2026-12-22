@@ -681,6 +681,13 @@ export function Sidebar() {
           <kbd className="app-kbd">{isMac ? '⌘K' : 'Ctrl+K'}</kbd>
         </button>
 
+        {import.meta.env.VITE_COMPANION_ENABLED !== 'false' && <button type="button" className="app-nav-item" title="OpenPak Companion" onClick={() => {
+          updatePrefs({ companion: true });
+          setRoute({ kind: 'companion', page: 'home' });
+        }}>
+          <Gamepad2 size={16} />
+          <span className="app-nav-item-label">Companion</span>
+        </button>}
         {/* Main navigation shortcuts */}
         <section className="app-nav-section" aria-label="Main navigation">
           <div className="app-nav-section-head" onContextMenu={(e) => openSectionMenu(e, 'main')}>

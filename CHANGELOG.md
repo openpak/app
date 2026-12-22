@@ -11,6 +11,14 @@
 Generated from git history on 2026-09-15. `git log` stays the source
 of truth; this file is the readable summary.
 
+## Unreleased
+
+- Added an optional Companion layout with event and activity shortcuts, game
+  requests, console invitations, a profile preview and quick access to account settings.
+- Added device verification for mobile parental controls, fresh PIN checks,
+  weekday schedules, rating systems and the last reported console sync time.
+  Play timers and communication limits remain unenforced during alpha.
+
 ## v0.49.0 — 2026-12-21
 
 **OpenPak Community v0.49.0** brings clearer support conversations and prepares the first Google Play build.

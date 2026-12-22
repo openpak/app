@@ -944,7 +944,8 @@ export interface ConsolePasswordStatus {
 }
 
 export type AppRoute =
-  | { kind: 'friends' }
+  | { kind: 'companion'; page: 'home' | 'titles' | 'account'; gameId?: number }
+  | { kind: 'friends'; tab?: 'invitations' | 'pending' | 'online' | 'blocked' | 'all' }
   | { kind: 'updates' }
   | { kind: 'dms'; peer?: string; groupId?: string }
   | { kind: 'calendar' }
@@ -964,6 +965,9 @@ export type AppRoute =
   | { kind: 'staff'; tool: 'staff-chat' | 'tickets' | 'alerts' | 'logs' | 'moderation' | 'roles' };
 
 export interface LayoutPreferences {
+  companion?: boolean;
+  companionSystem?: string;
+  companionFriendsTab?: 'pending' | 'online' | 'blocked' | 'all';
   theme: 'dark' | 'light';
   language?: AppLanguage;
   navCollapsed: boolean;

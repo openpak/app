@@ -1,3 +1,4 @@
+import { CompanionShell, companionLayout } from './CompanionShell';
 import { preloadOnIntent } from '../utils/prefetch';
 import { MobileIntegration } from './MobileIntegration';
 import { MobileCallControls } from './MobileCallControls';
@@ -98,6 +99,7 @@ export function AppShell({ children }: { children: ReactNode }) {
     clearIncomingRing,
     isDemo,
   } = useApp();
+  const companion = companionLayout(route, prefs);
   const voice = useVoice();
   const [updateState, setUpdateState] = useState<UpdateState | null>(null);
   const [dismissedUpdateKey, setDismissedUpdateKey] = useState<string | null>(null);
@@ -116,6 +118,8 @@ export function AppShell({ children }: { children: ReactNode }) {
 
   const headerMeta = useMemo<{ icon: ReactNode; title: string; desc?: string }>(() => {
     switch (route.kind) {
+      case 'companion':
+        return { icon: <Gamepad2 size={15} />, title: 'Companion' };
       case 'friends':
         return { icon: <Users size={15} />, title: t('nav.friends') };
       case 'updates':
@@ -251,7 +255,7 @@ export function AppShell({ children }: { children: ReactNode }) {
         switch (host) {
           case 'friends':
           case 'invitations':
-            setRoute({ kind: 'friends' });
+            setRoute(host === 'invitations' ? {kind:'friends',tab:'invitations'} : { kind: 'friends' });
             break;
           case 'saves':
             setRoute({ kind: 'saves' });
@@ -264,7 +268,8 @@ export function AppShell({ children }: { children: ReactNode }) {
             setRoute({ kind: 'events', id: host === 'splatfest' ? 'splatfest' : decodeURIComponent(seg) || undefined });
             break;
           case 'profile':
-            setPreferencesOpen(true);
+            if (prefs.companion) setRoute({kind:'companion',page:'account'});
+            else setPreferencesOpen(true);
             break;
           case 'channel': {
             const chan = decodeURIComponent(seg);
@@ -301,7 +306,9 @@ export function AppShell({ children }: { children: ReactNode }) {
           }
           case 'titles': {
             const id = Number.parseInt(seg, 10);
-            if (Number.isFinite(id) && id > 0) {
+            if (prefs.companion) {
+              setRoute({kind:'companion', page:'titles', gameId: id > 0 ? id : undefined});
+            } else if (Number.isFinite(id) && id > 0) {
               setRoute({ kind: 'game', gameId: id });
             } else {
               setRoute({ kind: 'reports' });
@@ -309,6 +316,8 @@ export function AppShell({ children }: { children: ReactNode }) {
             break;
           }
           case 'home':
+            setRoute(prefs.companion ? {kind:'companion',page:'home'} : {kind:'updates'});
+            break;
           default:
             setRoute({ kind: 'updates' });
             break;
@@ -317,7 +326,7 @@ export function AppShell({ children }: { children: ReactNode }) {
         // ignore malformed deep link
       }
     });
-  }, [setMobileDrawerOpen, setPreferencesOpen, setRoute]);
+  }, [prefs.companion, setMobileDrawerOpen, setPreferencesOpen, setRoute]);
 
   // ── Phone layout (Discord-style) ──────────────────────────────────────────
   // Root screens show the bottom tab bar: Home (server rail + channel list),
@@ -337,7 +346,7 @@ export function AppShell({ children }: { children: ReactNode }) {
 
   // Phones start on the channel list, like Discord.
   useEffect(() => {
-    if (typeof window !== 'undefined' && window.innerWidth <= 680) setMobileDrawerOpen(true);
+    if (!companion && typeof window !== 'undefined' && window.innerWidth <= 680) setMobileDrawerOpen(true);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -413,6 +422,11 @@ export function AppShell({ children }: { children: ReactNode }) {
         setNarrowMembersOpen(false);
         return true;
       }
+      if (companion) {
+        if (route.kind === 'companion' && route.page === 'home') return false;
+        setRoute({ kind: 'companion', page: 'home' });
+        return true;
+      }
       if (isPhone) {
         const dmBack = document.querySelector<HTMLButtonElement>('.msg-dm-shell.has-active .msg-conv-back-btn');
         if (dmBack) {
@@ -472,7 +486,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   // Discord-style swipes: in a detail view swipe right to go back to the list and
   // swipe left for members; on the channel list swipe left to return to the chat.
   useEffect(() => {
-    if (!isPhone) return;
+    if (!isPhone || companion) return;
     let startX = 0;
     let startY = 0;
     let tracking = false;
@@ -553,6 +567,7 @@ export function AppShell({ children }: { children: ReactNode }) {
     prefs.navCollapsed ? 'is-nav-collapsed' : '',
     mobileDrawerOpen ? 'is-mobile-drawer-open' : '',
     isNarrow && narrowMembersOpen ? 'is-members-sheet-open' : '',
+    companion ? 'is-companion' : '',
     isPhone ? `is-phone m-mode-${mobileMode} m-route-${route.kind}` : '',
     isPhone && mobileMode !== 'detail' ? 'is-m-root' : '',
   ]
@@ -645,7 +660,7 @@ export function AppShell({ children }: { children: ReactNode }) {
       {showTitlebar && (
         <div className="app-titlebar">
           <div className="app-titlebar-start">
-            <button type="button" className="app-titlebar-brand" onClick={() => setRoute({ kind: 'updates' })}>
+            <button type="button" className="app-titlebar-brand" onClick={() => setRoute(prefs.companion ? {kind:'companion',page:'home'} : { kind: 'updates' })}>
               <OpenPakMark size={15} />
               <span>OpenPak</span>
             </button>
@@ -706,7 +721,7 @@ export function AppShell({ children }: { children: ReactNode }) {
           </div>
         </div>
       )}
-      {isPhone && header}
+      {isPhone && !companion && header}
       {isPhone && route.kind !== 'voice' && <MobileCallControls />}
 
       {(() => {
@@ -831,7 +846,9 @@ export function AppShell({ children }: { children: ReactNode }) {
             setNarrowMembersOpen(false);
           }}
         />
-        {isPhone ? (
+        {companion ? (
+          <CompanionShell>{children}</CompanionShell>
+        ) : isPhone ? (
           <>
             {mobileMode === 'home' && <MobileRail onShowMessages={() => selectMobileTab('messages')} />}
             <Sidebar />
@@ -854,14 +871,14 @@ export function AppShell({ children }: { children: ReactNode }) {
         )}
       </div>
 
-      {isPhone && <MobileTabBar active={mobileTab} onSelect={selectMobileTab} />}
+      {isPhone && !companion && <MobileTabBar active={mobileTab} onSelect={selectMobileTab} />}
       {sheet && <MessageActionSheet sheet={sheet} onClose={closeSheet} />}
 
       {platformBridge.isMobile() && <MobileIntegration key={account?.account_id} setYouOpen={setYouOpen} />}
       <ProfilePopover />
       <QuickSwitcher />
       <CataloguePicker />
-      <PreferencesModal />
+      {preferencesOpen && <PreferencesModal key={account?.account_id} />}
       {mentionAlert && (() => {
         const dest = resolveMentionDestination(mentionAlert, catalogue, isStaff);
         const gameIndex = buildGameMentionIndex(catalogue);

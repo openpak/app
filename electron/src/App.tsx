@@ -42,6 +42,7 @@ function lazyView<P extends object>(load: () => Promise<{ default: ComponentType
   return createView();
 }
 
+const CompanionView = lazyView(async () => ({ default: (await import('./views/Companion')).CompanionView }));
 const DirectMessagesView = lazyView(async () => ({ default: (await import('./views/DirectMessagesView')).DirectMessagesView }));
 const OpenVerseView = lazyView(async () => ({ default: (await import('./views/OpenVerseView')).OpenVerseView }));
 const VoiceView = lazyView(async () => ({ default: (await import('./views/VoiceView')).VoiceView }));
@@ -58,8 +59,10 @@ function ActiveView() {
   const { route } = useApp();
 
   switch (route.kind) {
+    case 'companion':
+      return <CompanionView />;
     case 'friends':
-      return <FriendsView />;
+      return <FriendsView key={route.tab ?? 'all'} initialTab={route.tab} />;
     case 'updates':
       return <ChannelView channelName="updates" />;
     case 'rules':

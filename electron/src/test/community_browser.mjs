@@ -23,7 +23,7 @@ try {
         createRoot(document.getElementById('root')).render(<App clientOverride={new DemoOpenPakClient()} />);`,
       resolveDir: process.cwd(), loader: 'tsx',
     },
-    define: { 'import.meta.env': '{"DEV":true,"MODE":"test"}', 'process.env.NODE_ENV': '"production"' },
+    define: { 'import.meta.env': '{"DEV":true,"MODE":"test","BASE_URL":"/"}', 'process.env.NODE_ENV': '"production"' },
     format: 'esm', jsx: 'automatic', write: false, bundle: true, minify: true,
     outdir: 'fixture', loader: { '.svg': 'dataurl', '.png': 'dataurl', '.woff2': 'dataurl' },
   });
@@ -110,6 +110,20 @@ try {
       console.log('Heap delta after 15 dialog cycles', delta);
       assert.ok(delta < 8 * 1024 * 1024);
     }
+    if (width === 390) await page.locator('.app-mobile-tabbar ion-tab-button[tab="home"]').click();
+    await page.getByRole('button', {name:'Companion', exact:true}).click();
+    const tabs = page.getByRole('navigation', { name: 'Companion navigation' });
+    await tabs.waitFor();
+    for (const label of ['Home', 'Invitations', 'Titles', 'Account']) {
+      await tabs.getByRole('button', { name: new RegExp('^' + label) }).click();
+      await tabs.locator('[aria-current="page"]').filter({ hasText:label }).waitFor();
+      if (label === 'Account') await page.getByText('Preview profile').waitFor();
+      const clipped = await page.locator('.cp-nav, .cp-bar, .cp-page').evaluateAll(elements =>
+        elements.filter(el => el.scrollWidth > el.clientWidth + 1).map(el => el.className));
+      assert.deepEqual(clipped, [], 'Overflow at ' + width + ' on ' + label + ': ' + clipped);
+    }
+    await page.getByRole('button', {name:'Return to Community'}).click();
+    await tabs.waitFor({state:'hidden'});
     console.log('Layout and reconnect passed', width, height);
     await page.close();
   }

@@ -1,0 +1,244 @@
+.cp-shell {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+  color: var(--text-primary);
+}
+.cp-bar,
+.cp-nav,
+.cp-actions,
+.cp-row,
+.cp-hero,
+.cp-link,
+.cp-shell :is(.cp-bar, .cp-nav) button {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+}
+.cp-bar,
+.cp-nav {
+  flex: none;
+  padding: 8px clamp(12px, 4vw, 64px);
+  border-bottom: 1px solid var(--border-subtle);
+  background: var(--bg-panel);
+}
+.cp-bar {
+  padding-top: calc(8px + env(safe-area-inset-top, 0px));
+}
+.cp-brand {
+  margin-right: auto;
+  font-size: 17px;
+}
+.cp-brand span,
+.cp-title,
+.cp-link > svg:first-child {
+  color: var(--teal);
+}
+.cp-shell :is(.cp-bar, .cp-nav) button {
+  background: transparent;
+  color: var(--text-secondary);
+  padding: 8px;
+  min-height: 40px;
+  border: 0;
+  border-radius: 10px;
+  cursor: pointer;
+  justify-content: center;
+  position: relative;
+}
+.cp-shell :is(.cp-bar, .cp-nav) button:hover,
+.cp-link:hover {
+  background: var(--bg-hover);
+  color: var(--text-primary);
+}
+.cp-nav {
+  justify-content: center;
+  gap: 4px;
+}
+.cp-shell .cp-nav button {
+  padding-inline: clamp(6px, 1.8vw, 26px);
+  font-weight: 600;
+}
+.cp-shell .cp-nav button[aria-current] {
+  background: var(--teal-soft);
+  color: var(--teal);
+}
+.cp-nav small,
+.cp-bar button:not(.cp-brand) b {
+  border-radius: 20px;
+  padding: 2px 6px;
+  background: var(--teal);
+  color: var(--teal-on);
+  font-size: 11px;
+}
+.cp-page {
+  width: 100%;
+  flex: 1;
+  overflow: auto;
+  padding: clamp(16px, 4vw, 44px) max(16px, calc((100% - 1080px) / 2)) 48px;
+  overflow-wrap: anywhere;
+}
+.cp-page > * + * {
+  margin-top: 22px;
+}
+.cp-page :is(h1, h2, p) {
+  margin: 0;
+  line-height: 1.35;
+}
+.cp-page h1 {
+  font-size: clamp(22px, 3vw, 30px);
+  letter-spacing: -0.03em;
+}
+.cp-page h2 {
+  font-size: 19px;
+}
+.cp-page :is(p, small) {
+  color: var(--text-secondary);
+}
+.cp-row {
+  justify-content: space-between;
+  flex-wrap: wrap;
+}
+.cp-card,
+.cp-link,
+.cp-hero {
+  border: 1px solid var(--border-subtle);
+  border-radius: 18px;
+  background: var(--bg-panel);
+  padding: clamp(16px, 3vw, 32px);
+}
+.cp-hero {
+  background: linear-gradient(120deg, var(--teal-soft), transparent), var(--bg-panel);
+  gap: clamp(16px, 4vw, 44px);
+}
+.cp-hero h2 {
+  font-size: clamp(22px, 3.8vw, 38px);
+  letter-spacing: -0.035em;
+  margin-block: 6px;
+}
+.cp-hero small {
+  font-weight: 650;
+  color: var(--teal);
+}
+.cp-actions {
+  flex-wrap: wrap;
+}
+.cp-actions .input {
+  flex: 1 1 152px;
+  min-width: 0;
+}
+.cp-actions input.input {
+  flex-grow: 3;
+}
+.cp-hero .cp-actions,
+.cp-card .cp-actions {
+  margin-top: 18px;
+}
+.cp-columns,
+.cp-grid,
+.cp-links {
+  display: grid;
+  gap: 12px;
+  align-content: start;
+}
+.cp-grid {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 246px), 1fr));
+}
+.cp-columns {
+  grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+  align-items: start;
+}
+.cp-card {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 10px;
+}
+.cp-profile,
+.cp-profile .cp-actions {
+  align-items: center;
+  text-align: center;
+  justify-content: center;
+}
+.cp-link {
+  min-width: 0;
+  gap: 14px;
+  color: var(--text-primary);
+  text-align: left;
+  padding: 16px;
+  cursor: pointer;
+}
+.cp-link > span {
+  flex: 1;
+  min-width: 0;
+}
+.cp-link small {
+  display: block;
+  margin-top: 4px;
+  font-size: 13px;
+}
+.cp-link svg {
+  flex: none;
+}
+.cp-link > svg:last-child {
+  color: var(--text-muted);
+}
+@media (max-width: 760px) {
+  .cp-columns {
+    grid-template-columns: 1fr;
+  }
+  .cp-community span {
+    display: none;
+  }
+  .cp-bar {
+    gap: 0;
+    padding-inline: 5px;
+  }
+  .cp-brand {
+    font-size: 14px;
+  }
+  .cp-shell .cp-bar button {
+    gap: 4px;
+    padding: 5px;
+    min-width: 40px;
+  }
+  .cp-shell .cp-nav button {
+    flex: 1;
+    flex-direction: column;
+    gap: 4px;
+    font-size: clamp(9px, 2.6vw, 12px);
+    padding: 6px 0;
+  }
+  .cp-bar button:not(.cp-brand) b,
+  .cp-nav small {
+    position: absolute;
+    right: 0;
+    top: 0;
+  }
+  .cp-nav {
+    order: 2;
+    padding: 5px 2px calc(5px + env(safe-area-inset-bottom, 0px));
+    border-top: 1px solid var(--border-subtle);
+    gap: 0;
+  }
+  .cp-hero {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+  .cp-hero > :first-child {
+    max-width: 84px;
+    max-height: 84px;
+  }
+  .app-root.is-phone .cp-shell .app-content:has(ion-tab-bar.opk-tabbar.is-fixed) {
+    padding-bottom: 0;
+  }
+  .cp-shell ion-tab-bar.opk-tabbar.is-fixed {
+    position: static;
+    padding-bottom: 0;
+  }
+}
+@media (max-width: 380px) {
+  .cp-brand b span {
+    display: none;
+  }
+}
