@@ -13,6 +13,8 @@ of truth; this file is the readable summary.
 
 ## Unreleased
 
+- Link Discord from Account preferences, choose optional roles on the website and refresh your status on return.
+
 - Added an optional Companion layout with event and activity shortcuts, game
   requests, console invitations, a profile preview and quick access to account settings.
 - Added device verification for mobile parental controls, fresh PIN checks,

@@ -228,6 +228,9 @@ export function PreferencesModal() {
   const [wfcCode, setWfcCode] = useState('');
   const [wfcName, setWfcName] = useState('');
   const [savingProfile, setSavingProfile] = useState(false);
+  const discordRequest = useRef(0);
+  const [unlinkPending, setUnlinkPending] = useState(false);
+  const [confirmUnlink, setConfirmUnlink] = useState(false);
   const [discordLink, setDiscordLink] = useState<DiscordLinkStatus | null>(null);
   const [consolePw, setConsolePw] = useState<ConsolePasswordStatus | null>(null);
   const [consoleCurPw, setConsoleCurPw] = useState('');
@@ -347,6 +350,36 @@ export function PreferencesModal() {
     void refreshRewards();
   }, [preferencesOpen, refreshRewards, tab]);
 
+  const refreshDiscord = useCallback(async () => {
+    const current = ++discordRequest.current;
+    try {
+      const result = await client.getDiscordLink();
+      if (current === discordRequest.current) setDiscordLink(result);
+    } catch {
+      if (current === discordRequest.current) setDiscordLink(null);
+    }
+  }, [client]);
+
+  useEffect(() => {
+    setDiscordLink(null);
+    setConfirmUnlink(false);
+    if (!preferencesOpen || tab !== 'account') return;
+    const refresh = () => {
+      if (!document.hidden) {
+        setConfirmUnlink(false);
+        void refreshDiscord();
+      }
+    };
+    refresh();
+    window.addEventListener('focus', refresh);
+    document.addEventListener('visibilitychange', refresh);
+    return () => {
+      ++discordRequest.current;
+      window.removeEventListener('focus', refresh);
+      document.removeEventListener('visibilitychange', refresh);
+    };
+  }, [preferencesOpen, tab, account?.account_id, refreshDiscord]);
+
   const handleSelectShopTheme = async (themeId: string) => {
     setStatusMsg(null);
     try {
@@ -442,14 +475,6 @@ export function PreferencesModal() {
           setAvatarPresets(base);
         },
       );
-      client
-        .getDiscordLink()
-        .then((res) => {
-          if (alive) setDiscordLink(res);
-        })
-        .catch(() => {
-          if (alive) setDiscordLink(null);
-        });
       client
         .getConsolePassword()
         .then((res) => {
@@ -1218,31 +1243,41 @@ export function PreferencesModal() {
                 )}
 
                 {/* Discord Link */}
-                {discordLink && discordLink.configured && (
-                  <div className="surface-card" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10 }}>
-                    <div>
-                      <div style={{ fontWeight: 600, fontSize: 13 }}>Discord</div>
-                      <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>
-                        {discordLink.linked ? `Linked as ${discordLink.username || 'Discord user'}` : 'Not linked'}
-                      </div>
+                {(discordLink?.configured || discordLink?.linked) && (
+                  <div className="surface-card" style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 10 }}>
+                    <div style={{ flex: '1 1 220px' }}>
+                      <strong>Discord</strong>
+                      <div role="status">{discordLink.linked ? `Linked as ${discordLink.username || 'Discord user'}` : 'Not linked'}</div>
+                      <small>Optional for online play and public help. Sign in as @{account?.handle} on the website to manage your link and choose public roles.</small>
                     </div>
-                    {discordLink.linked && (
-                      <button
-                        type="button"
-                        className="btn btn-danger btn-sm"
-                        onClick={async () => {
+                    {discordLink.configured && (
+                      <button type="button" className="btn btn-sm" onClick={() => void platformBridge.openExternal('https://openpak.org/account#devices')}>
+                        {discordLink.linked ? 'Manage Discord' : 'Link Discord'}
+                      </button>
+                    )}
+                    <button type="button" className="btn btn-sm" onClick={() => void refreshDiscord()}>Refresh Discord status</button>
+                    {discordLink.linked && (confirmUnlink ? (
+                      <>
+                        <small>Unlinking removes verification and roles added by Pakka. You can still play.</small>
+                        <button type="button" className="btn btn-sm" disabled={unlinkPending} onClick={() => setConfirmUnlink(false)}>Cancel</button>
+                        <button type="button" className="btn btn-danger btn-sm" disabled={unlinkPending} onClick={async () => {
+                          setUnlinkPending(true);
                           try {
                             await client.unlinkDiscord();
+                            ++discordRequest.current;
                             setDiscordLink({ ...discordLink, linked: false, username: '' });
                             notifyOk('Discord unlinked.');
                           } catch (err) {
                             notifyErr(err);
+                          } finally {
+                            setConfirmUnlink(false);
+                            setUnlinkPending(false);
                           }
-                        }}
-                      >
-                        Unlink
-                      </button>
-                    )}
+                        }}>Confirm unlink</button>
+                      </>
+                    ) : (
+                      <button type="button" className="btn btn-danger btn-sm" onClick={() => setConfirmUnlink(true)}>Unlink Discord</button>
+                    ))}
                   </div>
                 )}
 

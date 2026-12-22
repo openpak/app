@@ -458,3 +458,7 @@ guide check. Submission remains available when suggestions are unavailable.
 The player can add failed steps to the draft. Flutter chat can also copy the
 last three player messages into a draft with permission. The player reviews
 and sends it separately. No chat transcript is sent automatically.
+
+### Optional Discord linking
+
+Preferences → Account opens the website’s Devices section in the browser. Confirm the same OpenPak handle before authorizing Discord. No app session is passed in the URL. The client refreshes on focus, visibility or manual refresh and confirms unlinking. Online play and public help remain available without Discord.

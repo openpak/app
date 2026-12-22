@@ -139,3 +139,23 @@ describe('In-app Account Deletion, Play Store update behavior, and legal links',
     );
   });
 });
+
+it('opens Discord settings without credentials, refreshes on return and confirms unlink', async () => {
+  const demo = new DemoOpenPakClient();
+  const status = vi.spyOn(demo, 'getDiscordLink').mockResolvedValue({ configured: true, linked: false });
+  const unlink = vi.spyOn(demo, 'unlinkDiscord').mockResolvedValue(undefined);
+  const open = vi.spyOn(platformBridge, 'openExternal').mockResolvedValue(undefined);
+  render(<App clientOverride={demo} />);
+  const nav = await screen.findByRole('complementary', { name: 'Primary navigation' });
+  fireEvent.click(within(nav).getByRole('button', { name: 'Preferences' }));
+  fireEvent.click(await screen.findByText('Link Discord'));
+  expect(open).toHaveBeenCalledWith('https://openpak.org/account#devices');
+  status.mockResolvedValue({ configured: true, linked: true, username: 'test-player' });
+  fireEvent.focus(window);
+  expect(await screen.findByText('Linked as test-player')).toBeInTheDocument();
+  fireEvent.click(screen.getByText('Unlink Discord'));
+  expect(unlink).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByText('Confirm unlink'));
+  expect(await screen.findByText('Link Discord')).toBeInTheDocument();
+  expect(unlink).toHaveBeenCalledOnce();
+});
