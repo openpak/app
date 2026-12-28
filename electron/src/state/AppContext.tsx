@@ -1087,6 +1087,7 @@ export function AppProvider({
       setLiveConnected(true);
       return;
     }
+    const liveUrl = client.liveWsUrl() + (mobileCompanion() ? '?community_alerts=1' : '');
     const socket = liveRef.current ?? new LiveSocket();
     liveRef.current = socket;
     const unsubState = socket.onState(setLiveConnected);
@@ -1124,12 +1125,12 @@ export function AppProvider({
       }
       for (const fn of liveListenersRef.current) fn(ev);
     });
-    socket.start(client.liveWsUrl(), client.token);
+    socket.start(liveUrl, client.token);
     // A mobile webview can resume with a half-open connection after suspension.
     let active = true;
     const resume = platformBridge.isMobile() ? CapApp.addListener('resume', () => {
       if (active && client.token && accountRef.current?.account_id === accountId) {
-        socket.start(client.liveWsUrl(), client.token);
+        socket.start(liveUrl, client.token);
       }
     }).catch(() => null) : null;
     return () => {

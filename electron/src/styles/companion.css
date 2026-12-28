@@ -864,3 +864,20 @@
   display: block;
   color: var(--danger);
 }
+
+.cp-community-inbox {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex: none;
+  padding: 4px 12px;
+  background: var(--teal-soft);
+  border-bottom: 1px solid var(--border-subtle);
+}
+.cp-community-inbox button {
+  min-height: 44px;
+  white-space: normal;
+}
+.cp-community-inbox .icon-btn {
+  min-width: 44px;
+}

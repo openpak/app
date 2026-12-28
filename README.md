@@ -91,11 +91,16 @@ locks, background expiry and console sync on Android and iOS with test accounts.
 
 ## OpenPak Community
 
-In Companion, Friends → Messages → Open Community opens the
+In Android Companion, Messages → Open Community inbox opens the
 [Community inbox](https://community.openpak.org/channels/@me) in the
 installed Community app or a browser. The link carries no account ID,
 message contents or sign-in data. Community handles sign-in and unread
 state independently. The Sites directory opens the Community home page.
+Older Flutter builds use Friends → Messages → Open Community.
+The mobile React client requests `?community_alerts=1` on its live connection.
+A `community-dm` event shows a dismissible banner for the current session
+when visible, with notifications enabled and Do Not Disturb off. Alerts
+coalesce and are not replayed after reconnecting.
 On push-enabled builds, tapping a `community_dm` notification opens that
 same fixed inbox URL. The notification cannot supply a URL or account.
 Existing Companion chat alerts still open Friends.

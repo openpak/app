@@ -5,6 +5,7 @@ import { bindPush, disablePush, enablePush, pushStatus } from '../platform/mobil
 
 const mocks = vi.hoisted(() => ({
   configured: false,
+  external: vi.fn(),
   register: vi.fn(),
   unregister: vi.fn(),
   save: vi.fn(),
@@ -13,7 +14,7 @@ const mocks = vi.hoisted(() => ({
 }));
 
 vi.mock('../platform/bridge', () => ({
-  platformBridge: { platform: () => 'android' },
+  platformBridge: { platform: () => 'android', openExternal: mocks.external },
   AndroidAppDistribution: { getDistribution: async () => ({ pushConfigured: mocks.configured }) },
 }));
 vi.mock('@capacitor/preferences', () => ({
@@ -83,9 +84,16 @@ describe('mobile notification destinations', () => {
     expect(request).toHaveBeenCalledWith('POST', '/api/v1/me/push', expect.objectContaining({ body: { token: 'sample-1', platform: 'fcm' } }));
     await mocks.listeners.get('pushNotificationActionPerformed')!({ notification: { data: { type: 'message' } } });
     expect(navigate).toHaveBeenCalledWith({ kind: 'dms' });
+    const tap = mocks.listeners.get('pushNotificationActionPerformed')!;
+    const event = { notification: { data: { type: 'community_dm', url: 'https://invalid.example', peer: 'bad' } } };
+    await tap(event);
+    expect(mocks.external).toHaveBeenCalledWith('https://community.openpak.org/channels/@me');
+    expect(navigate).toHaveBeenCalledTimes(1);
     await token({ value: 'sample-2' });
     expect(request).toHaveBeenCalledWith('DELETE', '/api/v1/me/push?token=sample-1', expect.anything());
     await disablePush(client);
+    await tap(event);
+    expect(mocks.external).toHaveBeenCalledTimes(1);
     expect(request).toHaveBeenCalledWith('DELETE', '/api/v1/me/push?token=sample-2', expect.anything());
     expect(mocks.unregister).toHaveBeenCalledOnce();
     request.mockClear();

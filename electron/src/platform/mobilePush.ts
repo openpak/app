@@ -2,6 +2,7 @@ import { Preferences } from '@capacitor/preferences';
 import { PushNotifications } from '@capacitor/push-notifications';
 import type { OpenPakClient } from '../api/client';
 import { AndroidAppDistribution, platformBridge } from './bridge';
+import { openCommunityInbox } from './communityInbox';
 import { remoteRoute } from './notificationRoutes';
 import type { AppRoute } from '../api/types';
 import { createTimeoutSignal } from '../utils/compat';
@@ -116,8 +117,13 @@ export function bindPush(client: OpenPakClient, owner: string, navigate: (route:
         if (current() && wanted) publish('error');
       }),
       PushNotifications.addListener('pushNotificationActionPerformed', ({ notification }) => {
+        if (!current() || !wanted) return;
+        if (notification.data?.type === 'community_dm') {
+          void openCommunityInbox();
+          return;
+        }
         const route = remoteRoute(notification.data?.type);
-        if (current() && wanted && route) navigate(route);
+        if (route) navigate(route);
       }),
     ]);
     if (!current()) {

@@ -1,3 +1,4 @@
+import { CommunityInbox } from './CommunityInbox';
 import { mobileCompanion, companionBack } from '../state/mobileCompanion';
 import { useEffect, type ReactNode } from 'react';
 import {
@@ -127,6 +128,7 @@ export function CompanionShell({ children }: { children: ReactNode }) {
           </button>
         )}
       </header>
+      {mobile && account && <CommunityInbox key={account.account_id} />}
       <nav className="cp-nav" aria-label="Companion navigation">
         {tabs.map(([label, Icon, target, count]) => {
           const key =
