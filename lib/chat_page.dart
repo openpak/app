@@ -187,9 +187,7 @@ class _ConversationsPageState extends State<ConversationsPage> {
                       TextButton.icon(
                         icon: const Icon(Icons.forum_outlined),
                         label: Text(l.sitesOpen('Community')),
-                        onPressed: () => openExternalUrl(
-                          Uri.parse(communitySite.url).resolve('/channels/@me'),
-                        ),
+                        onPressed: () => openExternalUrl(communityInbox),
                       ),
                       TextField(
                         decoration: InputDecoration(

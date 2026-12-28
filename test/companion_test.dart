@@ -7,12 +7,33 @@ import 'package:http/testing.dart';
 import 'package:openpak/api.dart';
 import 'package:openpak/console_scan.dart';
 import 'package:openpak/dashboard.dart';
+import 'package:openpak/open_url.dart';
 import 'package:openpak/push.dart';
 import 'package:openpak/shell.dart';
 import 'package:openpak/theme.dart';
 import 'localized.dart';
 
 void main() {
+  test('Community notification opens only the fixed inbox', () async {
+    final original = openExternalUrl;
+    addTearDown(() => openExternalUrl = original);
+    final external = <Uri>[], internal = <Uri>[];
+    openExternalUrl = (uri) async => external.add(uri);
+    await openNotification('community_dm', internal.add);
+    await openNotification('https://other.invalid/', internal.add);
+    expect(
+      external.single.toString(),
+      'https://community.openpak.org/channels/@me',
+    );
+    expect(internal, isEmpty);
+    await openNotification('message', internal.add);
+    expect(internal.single.host, 'friends');
+    openExternalUrl = (_) async => throw StateError('unavailable');
+    await openNotification('community_dm', internal.add);
+    expect(internal.last.host, 'friends');
+    expect(internal, hasLength(2));
+  });
+
   testWidgets(
     'large German text keeps the six destinations accessible on a narrow phone',
     (tester) async {

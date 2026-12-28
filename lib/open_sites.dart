@@ -14,6 +14,8 @@ class OpenSite {
   String get mark => '/static/sites/$key.svg';
 }
 
+final communityInbox = Uri.parse(communitySite.url).resolve('/channels/@me');
+
 const communitySite = OpenSite(
   'community',
   'OpenPak Community',

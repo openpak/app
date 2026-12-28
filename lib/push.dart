@@ -4,6 +4,8 @@ import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'api.dart';
+import 'open_sites.dart';
+import 'open_url.dart';
 import 'l10n.dart';
 import 'widgets.dart';
 
@@ -35,8 +37,7 @@ class Push {
         ),
       );
       void route(RemoteMessage message) {
-        final uri = notificationRoute(message.data['type']);
-        if (uri != null) open(uri);
+        unawaited(openNotification(message.data['type'], open));
       }
 
       _opened ??= FirebaseMessaging.onMessageOpenedApp.listen(route);
@@ -106,6 +107,20 @@ class Push {
       await FirebaseMessaging.instance.unregister();
     } catch (_) {}
   }
+}
+
+// Only a tap on a push can take this path. Never follow a supplied URL.
+Future<void> openNotification(Object? type, void Function(Uri) open) async {
+  if (type == 'community_dm') {
+    try {
+      await openExternalUrl(communityInbox);
+    } catch (_) {
+      open(Uri.parse('openpak://friends'));
+    }
+    return;
+  }
+  final uri = notificationRoute(type);
+  if (uri != null) open(uri);
 }
 
 Uri? notificationRoute(Object? type) => switch (type) {
