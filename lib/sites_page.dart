@@ -138,7 +138,7 @@ class SitesPage extends StatelessWidget {
                           FilledButton(
                             onPressed: () => openSite(s),
                             child: Text(
-                              l.sitesOpen(s == communitySite ? 'Fluxer' : s.name),
+                              l.sitesOpen(s == communitySite ? 'Community' : s.name),
                             ),
                           ),
                           if (s.key == 'opencrossing')

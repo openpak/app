@@ -589,7 +589,7 @@ void main() {
       openExternalUrl = (url) async {
         launched = url;
       };
-      await tester.tap(find.text('Open Fluxer'));
+      await tester.tap(find.text('Open Community'));
       expect(launched.toString(), 'https://community.openpak.org');
       await tester.scrollUntilVisible(find.text('Open OpenSplat'), 150);
       expect(find.text('Open OpenSplat'), findsOneWidget);

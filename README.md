@@ -13,7 +13,7 @@ header uses the website’s matching light or dark wordmark.
 
 ## Electron & Web Community application
 
-The standalone desktop and shared web Community application lives in [electron/](electron/README.md) (React, TypeScript, Vite, and Electron with Chromium). It connects directly to OpenPak's HTTP and WebSocket APIs with OpenPak sign-in and 2FA, unified frameless desktop chrome, system tray, native notifications, real-time messaging and private groups, native OpenVerse communities, Find players room matching, Calendar, Game reports, Network status, Voice & video calls, Parental Controls, and a link to OpenPak Staff. The Flutter mobile app (`lib/`) and the hosted Sharkord pilot remain intact.
+The standalone desktop and shared web Community application lives in [electron/](electron/README.md) (React, TypeScript, Vite, and Electron with Chromium). It connects directly to OpenPak's HTTP and WebSocket APIs with OpenPak sign-in and 2FA, unified frameless desktop chrome, system tray, native notifications, real-time messaging and private groups, native OpenVerse communities, Find players room matching, Calendar, Game reports, Network status, Voice & video calls, Parental Controls, and a link to OpenPak Staff. The Flutter mobile app (`lib/`) and the separate OpenPak Community client have independent release processes.
 
 ## Production mobile builds
 
@@ -89,12 +89,13 @@ Run `npm run check`, `npm run test:ui` and `npm run test:browser` in `electron/`
 Before a release, exercise device authentication, cancellation, missing screen
 locks, background expiry and console sync on Android and iOS with test accounts.
 
-## Sharkord pilot
+## OpenPak Community
 
-Open [OpenPak Community](https://community.openpak.org) in the Sharkord
-desktop client or a browser. Use OpenPak sign-in. Calendar, OpenPak Lobbies
-and OpenVerse appear as plugin pages. See the [plugin guide](electron/README.md).
-Older companion builds may still label the external Community link Fluxer.
+In Companion, Friends → Messages → Open Community opens the
+[Community inbox](https://community.openpak.org/channels/@me) in the
+installed Community app or a browser. The link carries no account ID,
+message contents or sign-in data. Community handles sign-in and unread
+state independently. The Sites directory opens the Community home page.
 
 ## Live game activity
 

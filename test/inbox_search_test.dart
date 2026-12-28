@@ -5,6 +5,7 @@ import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:openpak/api.dart';
 import 'package:openpak/chat_page.dart';
+import 'package:openpak/open_url.dart';
 import 'package:openpak/theme.dart';
 import 'localized.dart';
 
@@ -95,6 +96,14 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
+      final previous = openExternalUrl;
+      addTearDown(() => openExternalUrl = previous);
+      Uri? launched;
+      openExternalUrl = (url) async {
+        launched = url;
+      };
+      await tester.tap(find.text('Open Community'));
+      expect(launched.toString(), 'https://community.openpak.org/channels/@me');
       await tester.tap(find.byTooltip('Search all messages'));
       await tester.pumpAndSettle();
       await tester.enterText(find.byType(TextField), 'rAcE');

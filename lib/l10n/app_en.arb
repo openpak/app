@@ -3135,7 +3135,7 @@
   "@sitesOpencrossingGames": {
     "description": "Games the opencrossing site covers"
   },
-  "sitesCommunityLine": "Chat on Fluxer with your OpenPak account.",
+  "sitesCommunityLine": "Chat on OpenPak Community with your OpenPak account.",
   "@sitesCommunityLine": {
     "description": "OpenPak Community directory entry"
   },

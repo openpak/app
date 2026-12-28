@@ -7,6 +7,8 @@ import 'dart:math';
 import 'package:flutter/material.dart';
 
 import 'api.dart';
+import 'open_sites.dart';
+import 'open_url.dart';
 import 'message_body.dart';
 import 'emoji_picker.dart';
 import 'private_file.dart';
@@ -182,6 +184,13 @@ class _ConversationsPageState extends State<ConversationsPage> {
                   header: (groups, unread) => Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
+                      TextButton.icon(
+                        icon: const Icon(Icons.forum_outlined),
+                        label: Text(l.sitesOpen('Community')),
+                        onPressed: () => openExternalUrl(
+                          Uri.parse(communitySite.url).resolve('/channels/@me'),
+                        ),
+                      ),
                       TextField(
                         decoration: InputDecoration(
                           prefixIcon: const Icon(Icons.search),
