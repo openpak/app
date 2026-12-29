@@ -75,6 +75,7 @@ android {
             }
         }
         play {
+            applicationId "org.openpak.companion"
             // Play automatic protection requires Android 7.0. Keep direct installs on API 23.
             minSdkVersion 24
             // Reserve the next code for Play after the original 14900 upload.

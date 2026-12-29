@@ -1,7 +1,9 @@
 # Google Play Store Readiness & Submission Guide
 
-Checklist and reference for publishing **OpenPak Companion** (`org.openpak.openpak`)
+Checklist and reference for publishing **OpenPak Companion** (`org.openpak.companion`)
 to the Google Play Store without affecting direct GitHub Releases APK upgrades.
+
+Google Play uses a separate package from the direct Android APK and original internal test (org.openpak.openpak). Install it separately and sign in again. The direct APK keeps its existing update path. Provide the multi-client OpenPak Mobile configuration as COMPANION_GOOGLE_SERVICES_BASE64 for Android notifications.
 
 The Play flavor requires Android 7.0 (API 24) for automatic protection. Its version code is one higher than the direct APK for the same commit. The direct APK retains Android 6.0 (API 23) support.
 
@@ -29,9 +31,9 @@ npm run android:direct
 ### Verify Play merged manifest & bundle
 
 ```sh
-# 1. Confirm package ID is org.openpak.openpak, targetSdkVersion is 36, and REQUEST_INSTALL_PACKAGES is ABSENT
+# 1. Confirm package ID is org.openpak.companion, targetSdkVersion is 36, and REQUEST_INSTALL_PACKAGES is ABSENT
 PLAY_MANIFEST="$(find electron/android/app/build/intermediates/merged_manifest/playRelease -name AndroidManifest.xml | head -n 1)"
-grep -q 'package="org.openpak.openpak"' "$PLAY_MANIFEST"
+grep -q 'package="org.openpak.companion"' "$PLAY_MANIFEST"
 grep -q 'android:minSdkVersion="24"' "$PLAY_MANIFEST"
 grep -q 'android:targetSdkVersion="36"' "$PLAY_MANIFEST"
 ! grep -q 'android.permission.REQUEST_INSTALL_PACKAGES' "$PLAY_MANIFEST"

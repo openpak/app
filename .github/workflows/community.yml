@@ -57,6 +57,13 @@ jobs:
             printf %s "$PLAY" | base64 -d > android/app/play.jks
             printf 'storeFile=play.jks\nstorePassword=%s\nkeyAlias=%s\nkeyPassword=%s\n' "$PLAY_PASS" "${PLAY_ALIAS:-openpak}" "${PLAY_KEY_PASS:-$PLAY_PASS}" > android/play-key.properties
           fi
+      - name: Configure Companion notifications
+        env:
+          FIREBASE_CONFIG: ${{ secrets.COMPANION_GOOGLE_SERVICES_BASE64 }}
+        run: |
+          if [ -n "$FIREBASE_CONFIG" ]; then
+            printf %s "$FIREBASE_CONFIG" | base64 -d > android/app/google-services.json
+          fi
       - name: Build direct APK and Play bundle separately
         run: |
           VITE_MAIN_UPDATES=true npm run mobile:android:direct
@@ -64,7 +71,7 @@ jobs:
           npm run mobile:android:play
           (cd android && ./gradlew bundlePlayRelease)
           manifest=$(find android/app/build/intermediates/merged_manifest/playRelease -name AndroidManifest.xml | head -1)
-          grep -q 'package="org.openpak.openpak"' "$manifest"
+          grep -q 'package="org.openpak.companion"' "$manifest"
           grep -q 'android:targetSdkVersion="36"' "$manifest"
           if grep -q REQUEST_INSTALL_PACKAGES "$manifest"; then exit 1; fi
       - name: Remove signing files
