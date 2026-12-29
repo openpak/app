@@ -76,7 +76,11 @@ Remote push payloads are independent of these local settings.
 
 Android remote notifications require an untracked `android/app/google-services.json`
 matching the application and a configured delivery service. Opt-in registers an
-FCM token with `POST /api/v1/me/push`. Disable and logout attempt removal with
+FCM token with `POST /api/v1/me/push` after Android grants permission.
+Companion checks permission before restoring saved notifications and handling
+cold-start taps. A denial clears the saved registration. A failed permission
+check keeps it for retry and ignores incoming callbacks until approval.
+Disable and logout attempt removal with
 `DELETE /api/v1/me/push`. iOS uses local notifications only. Android accepts
 `ACTION_SEND` plain text up to 4096 characters into a selected chat draft.
 

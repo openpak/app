@@ -58,12 +58,14 @@ export async function disablePush(client: OpenPakClient) {
 
 export async function enablePush() {
   const started = ++generation;
-  wanted = true;
+  // A native callback can arrive while Android still has the prompt open.
+  wanted = false;
   publish('pending');
   try {
     const permission = await PushNotifications.requestPermissions();
     if (started !== generation) return;
     if (permission.receive !== 'granted') throw new Error('Permission denied');
+    wanted = true;
     timeout = window.setTimeout(() => publish('error'), 20000);
     await PushNotifications.register();
   } catch {
@@ -85,8 +87,18 @@ export function bindPush(client: OpenPakClient, owner: string, navigate: (route:
     if (!current()) return;
     const saved: Registration | null = value ? JSON.parse(value) : null;
     registration = saved?.owner === owner && saved.token ? saved : null;
-    wanted = !!registration;
-    if (saved && !wanted) {
+    wanted = false;
+    let permissionUnavailable = false;
+    if (registration) {
+      // Check before attaching listeners. Capacitor can replay a cold-start tap
+      // immediately when the action listener is installed.
+      const restoring = generation;
+      const permission = await PushNotifications.checkPermissions().catch(() => null);
+      if (!current() || restoring !== generation) return;
+      if (!permission) permissionUnavailable = true;
+      else if (permission.receive === 'granted') wanted = true;
+      else await disablePush(client);
+    } else if (saved) {
       await Preferences.remove({ key: storageKey });
       await PushNotifications.unregister();
     }
@@ -131,13 +143,8 @@ export function bindPush(client: OpenPakClient, owner: string, navigate: (route:
       return;
     }
     handles.push(...results);
-    publish(wanted ? 'on' : 'off');
-    if (wanted) {
-      const perm = await PushNotifications.checkPermissions();
-      if (!current() || !wanted) return;
-      if (perm.receive === 'granted') await PushNotifications.register();
-      else await disablePush(client);
-    }
+    publish(permissionUnavailable ? 'error' : wanted ? 'on' : 'off');
+    if (wanted) await PushNotifications.register();
   }
   void bind().catch(() => { if (current() && wanted) publish('error'); });
   return () => {

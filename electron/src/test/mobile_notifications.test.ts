@@ -5,6 +5,9 @@ import { bindPush, disablePush, enablePush, pushStatus } from '../platform/mobil
 
 const mocks = vi.hoisted(() => ({
   configured: false,
+  requestPermission: vi.fn(async () => ({ receive: 'granted' })),
+  read: vi.fn(async (): Promise<{ value: string | null }> => ({ value: null })),
+  check: vi.fn(async () => ({ receive: 'granted' })),
   external: vi.fn(),
   register: vi.fn(),
   unregister: vi.fn(),
@@ -18,13 +21,14 @@ vi.mock('../platform/bridge', () => ({
   AndroidAppDistribution: { getDistribution: async () => ({ pushConfigured: mocks.configured }) },
 }));
 vi.mock('@capacitor/preferences', () => ({
-  Preferences: { get: async () => ({ value: null }), set: mocks.save, remove: mocks.remove },
+  Preferences: { get: mocks.read, set: mocks.save, remove: mocks.remove },
 }));
 vi.mock('@capacitor/push-notifications', () => ({
   PushNotifications: {
     register: mocks.register,
     unregister: mocks.unregister,
-    requestPermissions: async () => ({ receive: 'granted' }),
+    requestPermissions: mocks.requestPermission,
+    checkPermissions: mocks.check,
     addListener: async (name: string, handler: (data: unknown) => Promise<void>) => {
       mocks.listeners.set(name, handler);
       return { remove: () => mocks.listeners.delete(name) };
@@ -100,6 +104,102 @@ describe('mobile notification destinations', () => {
     await token({ value: 'sample-3' });
     expect(request).not.toHaveBeenCalled();
     stop();
+  });
+  it('ignores callbacks during a permission prompt and after denial until a successful retry', async () => {
+    mocks.configured = true;
+    const client = new OpenPakClient();
+    client.setToken('current');
+    const request = vi.spyOn(client, 'request').mockResolvedValue({});
+    const stop = bindPush(client, 'owner', vi.fn());
+    try {
+      await vi.waitFor(() => expect(pushStatus()).toBe('off'));
+      let deny!: () => void;
+      mocks.requestPermission.mockImplementationOnce(() => new Promise(resolve => {
+        deny = () => resolve({ receive: 'denied' });
+      }));
+      mocks.external.mockClear();
+      const pending = enablePush();
+      const token = mocks.listeners.get('registration')!;
+      const tap = mocks.listeners.get('pushNotificationActionPerformed')!;
+      const event = { notification: { data: { type: 'community_dm' } } };
+      await token({ value: 'early' });
+      await tap(event);
+      deny();
+      await pending;
+      await tap(event);
+      await token({ value: 'late' });
+      expect(request).not.toHaveBeenCalled();
+      expect(mocks.external).not.toHaveBeenCalled();
+      expect(pushStatus()).toBe('error');
+      await enablePush();
+      await token({ value: 'approved' });
+      expect(pushStatus()).toBe('on');
+      expect(request).toHaveBeenCalledOnce();
+    } finally { stop(); }
+  });
+
+  it('checks restored permissions before exposing a saved registration to callbacks', async () => {
+    mocks.configured = true;
+    const client = new OpenPakClient();
+    client.setToken('current');
+    const request = vi.spyOn(client, 'request').mockResolvedValue({});
+    mocks.read.mockResolvedValueOnce({ value: JSON.stringify({ owner: 'owner', token: 'saved' }) });
+    let deny!: () => void;
+    mocks.check.mockImplementationOnce(() => new Promise(resolve => {
+      deny = () => resolve({ receive: 'denied' });
+    }));
+    const stop = bindPush(client, 'owner', vi.fn());
+    try {
+      await vi.waitFor(() => expect(deny).toBeDefined());
+      const status = pushStatus();
+      await mocks.listeners.get('registration')?.({ value: 'early' });
+      deny();
+      await vi.waitFor(() => expect(pushStatus()).toBe('off'));
+      expect(status).not.toBe('on');
+      expect(request).toHaveBeenCalledOnce();
+      expect(request).toHaveBeenCalledWith('DELETE', '/api/v1/me/push?token=saved', expect.anything());
+    } finally { stop(); }
+  });
+
+  it('restores approved Community taps and drops them when the account changes', async () => {
+    mocks.configured = true;
+    const client = new OpenPakClient();
+    client.setToken('current');
+    mocks.read.mockResolvedValueOnce({ value: JSON.stringify({ owner: 'owner', token: 'saved' }) });
+    mocks.external.mockClear();
+    mocks.register.mockClear();
+    const stop = bindPush(client, 'owner', vi.fn());
+    try {
+      await vi.waitFor(() => expect(pushStatus()).toBe('on'));
+      expect(mocks.register).toHaveBeenCalledOnce();
+      const tap = mocks.listeners.get('pushNotificationActionPerformed')!;
+      const event = { notification: { data: { type: 'community_dm' } } };
+      await tap(event);
+      expect(mocks.external).toHaveBeenCalledWith('https://community.openpak.org/channels/@me');
+      client.setToken('other');
+      await tap(event);
+      expect(mocks.external).toHaveBeenCalledOnce();
+    } finally { stop(); }
+  });
+
+  it('keeps saved preferences but rejects callbacks if permission lookup fails', async () => {
+    mocks.configured = true;
+    const client = new OpenPakClient();
+    client.setToken('current');
+    const request = vi.spyOn(client, 'request').mockResolvedValue({});
+    mocks.read.mockResolvedValueOnce({ value: JSON.stringify({ owner: 'owner', token: 'saved' }) });
+    mocks.check.mockRejectedValueOnce(new Error('Android unavailable'));
+    mocks.remove.mockClear();
+    const stop = bindPush(client, 'owner', vi.fn());
+    try {
+      await vi.waitFor(() => expect(pushStatus()).toBe('error'));
+      await mocks.listeners.get('registration')!({ value: 'late' });
+      expect(request).not.toHaveBeenCalled();
+      expect(mocks.remove).not.toHaveBeenCalled();
+      await enablePush();
+      await mocks.listeners.get('registration')!({ value: 'saved' });
+      expect(pushStatus()).toBe('on');
+    } finally { stop(); }
   });
 });
 
