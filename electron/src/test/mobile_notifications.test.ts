@@ -105,6 +105,101 @@ describe('mobile notification destinations', () => {
     expect(request).not.toHaveBeenCalled();
     stop();
   });
+  it('waits for a late registration and removes it before sign-out finishes', async () => {
+    mocks.configured = true;
+    const client = new OpenPakClient();
+    client.setToken('current');
+    let complete!: () => void;
+    const request = vi.spyOn(client, 'request').mockResolvedValue({})
+      .mockImplementationOnce(() => new Promise<void>(resolve => { complete = resolve; }));
+    const stop = bindPush(client, 'owner', vi.fn());
+    try {
+      await vi.waitFor(() => expect(pushStatus()).toBe('off'));
+      await enablePush();
+      mocks.save.mockClear();
+      const pending = mocks.listeners.get('registration')!({ value: 'late/phone' });
+      await vi.waitFor(() => expect(complete).toBeDefined());
+      const signOut = disablePush(client).then(() => client.setToken(null));
+      expect(pushStatus()).toBe('off');
+      await new Promise(resolve => setTimeout(resolve, 0));
+      complete();
+      await Promise.all([pending, signOut]);
+      expect(request).toHaveBeenLastCalledWith('DELETE', '/api/v1/me/push?token=late%2Fphone', expect.anything());
+      expect(mocks.save).not.toHaveBeenCalled();
+      expect(pushStatus()).toBe('off');
+    } finally { stop(); }
+  });
+
+  it('keeps only the latest registration when Android rotates during an upload', async () => {
+    mocks.configured = true;
+    const client = new OpenPakClient();
+    client.setToken('current');
+    let complete!: () => void;
+    const request = vi.spyOn(client, 'request').mockResolvedValue({})
+      .mockImplementationOnce(() => new Promise<void>(resolve => { complete = resolve; }));
+    const stop = bindPush(client, 'owner', vi.fn());
+    try {
+      await vi.waitFor(() => expect(pushStatus()).toBe('off'));
+      await enablePush();
+      const register = mocks.listeners.get('registration')!;
+      const first = register({ value: 'one' });
+      await vi.waitFor(() => expect(complete).toBeDefined());
+      const second = register({ value: 'two' });
+      complete();
+      await Promise.all([first, second]);
+      expect(pushStatus()).toBe('on');
+      expect(request).toHaveBeenCalledWith('DELETE', '/api/v1/me/push?token=one', expect.anything());
+      expect(mocks.save).toHaveBeenLastCalledWith({
+        key: 'openpak.community.push', value: JSON.stringify({ owner: 'owner', token: 'two' }),
+      });
+      await disablePush(client);
+      expect(request).toHaveBeenLastCalledWith('DELETE', '/api/v1/me/push?token=two', expect.anything());
+    } finally { stop(); }
+  });
+
+  it('never sends queued writes or cleanup using the next player’s session', async () => {
+    mocks.configured = true;
+    const client = new OpenPakClient();
+    client.setToken('current');
+    let complete!: () => void;
+    const request = vi.spyOn(client, 'request').mockResolvedValue({})
+      .mockImplementationOnce(() => new Promise<void>(resolve => { complete = resolve; }));
+    const stop = bindPush(client, 'owner', vi.fn());
+    try {
+      await vi.waitFor(() => expect(pushStatus()).toBe('off'));
+      await enablePush();
+      const register = mocks.listeners.get('registration')!;
+      const first = register({ value: 'one' });
+      await vi.waitFor(() => expect(complete).toBeDefined());
+      const second = register({ value: 'two' });
+      client.setToken('next');
+      complete();
+      await Promise.all([first, second]);
+      expect(request).toHaveBeenCalledOnce();
+    } finally { stop(); }
+  });
+
+  it('cleans up an unconfirmed token after a lost response and allows retry', async () => {
+    mocks.configured = true;
+    const client = new OpenPakClient();
+    client.setToken('current');
+    const request = vi.spyOn(client, 'request').mockResolvedValue({})
+      .mockRejectedValueOnce(new Error('response lost'));
+    const stop = bindPush(client, 'owner', vi.fn());
+    try {
+      await vi.waitFor(() => expect(pushStatus()).toBe('off'));
+      await enablePush();
+      const register = mocks.listeners.get('registration')!;
+      await register({ value: 'unknown' });
+      expect(pushStatus()).toBe('error');
+      expect(request).toHaveBeenLastCalledWith('DELETE', '/api/v1/me/push?token=unknown', expect.anything());
+      await enablePush();
+      await register({ value: 'retry' });
+      expect(pushStatus()).toBe('on');
+      await disablePush(client);
+    } finally { stop(); }
+  });
+
   it('ignores callbacks during a permission prompt and after denial until a successful retry', async () => {
     mocks.configured = true;
     const client = new OpenPakClient();

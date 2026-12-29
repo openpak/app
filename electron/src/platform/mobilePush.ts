@@ -17,6 +17,15 @@ let wanted = false;
 let timeout: number | undefined;
 const listeners = new Set<() => void>();
 
+// Android may rotate the token before the last POST or preference write
+// finishes. Sign-out must drain those writes before ending the session.
+let writes = Promise.resolve();
+function enqueueWrite(run: () => Promise<void>) {
+  const operation = writes.then(run);
+  writes = operation.catch(() => {});
+  return operation;
+}
+
 export function subscribePush(listener: () => void) {
   listeners.add(listener);
   return () => { listeners.delete(listener); };
@@ -46,14 +55,16 @@ export async function disablePush(client: OpenPakClient) {
   wanted = false;
   const previous = registration;
   registration = null;
-  if (state === 'unavailable' && !previous) return;
-  if (state === 'off' && !previous) return;
+  if ((state === 'unavailable' || state === 'off') && !previous) return writes;
+  const session = client.token;
   publish('off');
-  await Promise.allSettled([
-    previous && forget(client, previous.token),
-    Preferences.remove({ key: storageKey }),
-    PushNotifications.unregister(),
-  ]);
+  await enqueueWrite(async () => {
+    await Promise.allSettled([
+      previous && client.token === session && forget(client, previous.token),
+      Preferences.remove({ key: storageKey }),
+      PushNotifications.unregister(),
+    ]);
+  });
 }
 
 export async function enablePush() {
@@ -63,6 +74,7 @@ export async function enablePush() {
   publish('pending');
   try {
     const permission = await PushNotifications.requestPermissions();
+    await writes;
     if (started !== generation) return;
     if (permission.receive !== 'granted') throw new Error('Permission denied');
     wanted = true;
@@ -83,6 +95,8 @@ export function bindPush(client: OpenPakClient, owner: string, navigate: (route:
   const handles: Array<{ remove(): Promise<void> }> = [];
   async function bind() {
     if (!(await AndroidAppDistribution.getDistribution()).pushConfigured || !current()) return;
+    await writes;
+    if (!current()) return;
     const { value } = await Preferences.get({ key: storageKey });
     if (!current()) return;
     const saved: Registration | null = value ? JSON.parse(value) : null;
@@ -106,24 +120,36 @@ export function bindPush(client: OpenPakClient, owner: string, navigate: (route:
     const results = await Promise.all([
       PushNotifications.addListener('registration', async ({ value: token }) => {
         if (!token || !current() || !wanted) return;
-        const request = ++generation;
-        const old = registration;
-        const { signal, cleanup } = createTimeoutSignal(15000);
-        try {
-          await client.request('POST', '/api/v1/me/push', {
-            body: { token, platform: 'fcm' }, signal,
-          });
-          if (!current() || request !== generation) return;
-          registration = { owner, token };
-          await Preferences.set({ key: storageKey, value: JSON.stringify(registration) });
-          if (!current() || request !== generation) return;
-          publish('on');
-          if (old && old.token !== token) void forget(client, old.token);
-        } catch {
-          if (current() && request === generation) publish('error');
-        } finally {
-          cleanup();
-        }
+        const request = generation;
+        return enqueueWrite(async () => {
+          if (!current() || !wanted || request !== generation) return;
+          const old = registration;
+          const { signal, cleanup } = createTimeoutSignal(15000);
+          try {
+            await client.request('POST', '/api/v1/me/push', {
+              body: { token, platform: 'fcm' }, signal,
+            });
+            if (!current() || request !== generation) {
+              // Never issue a late DELETE with another account's credentials.
+              if (client.token === session && old?.token !== token) await forget(client, token);
+              return;
+            }
+            registration = { owner, token };
+            if (old && old.token !== token) await forget(client, old.token);
+            if (!current() || request !== generation) return;
+            await Preferences.set({ key: storageKey, value: JSON.stringify(registration) });
+            if (current() && request === generation) publish('on');
+          } catch {
+            // The server may have committed the POST before the response
+            // was lost. Keep a previously confirmed registration intact.
+            if (client.token === session && old?.token !== token && registration?.token !== token) {
+              await forget(client, token);
+            }
+            if (current() && request === generation) publish('error');
+          } finally {
+            cleanup();
+          }
+        });
       }),
       PushNotifications.addListener('registrationError', () => {
         if (current() && wanted) publish('error');

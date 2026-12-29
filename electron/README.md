@@ -80,8 +80,13 @@ FCM token with `POST /api/v1/me/push` after Android grants permission.
 Companion checks permission before restoring saved notifications and handling
 cold-start taps. A denial clears the saved registration. A failed permission
 check keeps it for retry and ignores incoming callbacks until approval.
-Disable and logout attempt removal with
-`DELETE /api/v1/me/push`. iOS uses local notifications only. Android accepts
+Android serializes token uploads, rotation cleanup and local preference writes.
+Turning alerts off immediately stops tap handling. Explicit sign-out waits for
+in-flight registration and attempts removal with `DELETE /api/v1/me/push`
+before ending the session. A lost upload response triggers best-effort cleanup
+of a new token. A session change cancels queued uploads and prevents cleanup
+under the next player's credentials. Network failure can prevent remote removal.
+iOS uses local notifications only. Android accepts
 `ACTION_SEND` plain text up to 4096 characters into a selected chat draft.
 
 Friend alerts use observed presence transitions. Recent players are friends
