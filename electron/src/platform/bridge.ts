@@ -65,6 +65,7 @@ interface AppUpdaterNativePlugin {
 }
 
 interface AppDistributionNativePlugin {
+  openCommunityInbox(): Promise<void>;
   getDistribution(): Promise<{ distribution: 'direct' | 'play'; isPlayBuild?: boolean; pushConfigured?: boolean }>;
   addListener(event: 'sharedText', cb: (event: { text: string }) => void): Promise<{ remove(): Promise<void> }>;
 }

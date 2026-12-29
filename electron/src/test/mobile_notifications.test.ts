@@ -9,6 +9,7 @@ const mocks = vi.hoisted(() => ({
   read: vi.fn(async (): Promise<{ value: string | null }> => ({ value: null })),
   check: vi.fn(async () => ({ receive: 'granted' })),
   external: vi.fn(),
+  inbox: vi.fn(async () => {}),
   register: vi.fn(),
   unregister: vi.fn(),
   save: vi.fn(),
@@ -18,7 +19,7 @@ const mocks = vi.hoisted(() => ({
 
 vi.mock('../platform/bridge', () => ({
   platformBridge: { platform: () => 'android', openExternal: mocks.external },
-  AndroidAppDistribution: { getDistribution: async () => ({ pushConfigured: mocks.configured }) },
+  AndroidAppDistribution: { openCommunityInbox: mocks.inbox, getDistribution: async () => ({ pushConfigured: mocks.configured }) },
 }));
 vi.mock('@capacitor/preferences', () => ({
   Preferences: { get: mocks.read, set: mocks.save, remove: mocks.remove },
@@ -91,13 +92,15 @@ describe('mobile notification destinations', () => {
     const tap = mocks.listeners.get('pushNotificationActionPerformed')!;
     const event = { notification: { data: { type: 'community_dm', url: 'https://invalid.example', peer: 'bad' } } };
     await tap(event);
-    expect(mocks.external).toHaveBeenCalledWith('https://community.openpak.org/channels/@me');
+    expect(mocks.inbox).toHaveBeenCalledWith();
+    expect(mocks.external).not.toHaveBeenCalled();
     expect(navigate).toHaveBeenCalledTimes(1);
     await token({ value: 'sample-2' });
     expect(request).toHaveBeenCalledWith('DELETE', '/api/v1/me/push?token=sample-1', expect.anything());
     await disablePush(client);
     await tap(event);
-    expect(mocks.external).toHaveBeenCalledTimes(1);
+    expect(mocks.inbox).toHaveBeenCalledTimes(1);
+    expect(mocks.external).not.toHaveBeenCalled();
     expect(request).toHaveBeenCalledWith('DELETE', '/api/v1/me/push?token=sample-2', expect.anything());
     expect(mocks.unregister).toHaveBeenCalledOnce();
     request.mockClear();
@@ -213,6 +216,7 @@ describe('mobile notification destinations', () => {
         deny = () => resolve({ receive: 'denied' });
       }));
       mocks.external.mockClear();
+      mocks.inbox.mockClear();
       const pending = enablePush();
       const token = mocks.listeners.get('registration')!;
       const tap = mocks.listeners.get('pushNotificationActionPerformed')!;
@@ -225,6 +229,7 @@ describe('mobile notification destinations', () => {
       await token({ value: 'late' });
       expect(request).not.toHaveBeenCalled();
       expect(mocks.external).not.toHaveBeenCalled();
+      expect(mocks.inbox).not.toHaveBeenCalled();
       expect(pushStatus()).toBe('error');
       await enablePush();
       await token({ value: 'approved' });
@@ -262,6 +267,8 @@ describe('mobile notification destinations', () => {
     client.setToken('current');
     mocks.read.mockResolvedValueOnce({ value: JSON.stringify({ owner: 'owner', token: 'saved' }) });
     mocks.external.mockClear();
+    mocks.inbox.mockClear();
+    mocks.inbox.mockRejectedValueOnce(new Error('Community unavailable'));
     mocks.register.mockClear();
     const stop = bindPush(client, 'owner', vi.fn());
     try {
@@ -270,10 +277,11 @@ describe('mobile notification destinations', () => {
       const tap = mocks.listeners.get('pushNotificationActionPerformed')!;
       const event = { notification: { data: { type: 'community_dm' } } };
       await tap(event);
-      expect(mocks.external).toHaveBeenCalledWith('https://community.openpak.org/channels/@me');
+      await vi.waitFor(() => expect(mocks.external).toHaveBeenCalledWith('https://community.openpak.org/channels/@me'));
       client.setToken('other');
       await tap(event);
       expect(mocks.external).toHaveBeenCalledOnce();
+      expect(mocks.inbox).toHaveBeenCalledOnce();
     } finally { stop(); }
   });
 

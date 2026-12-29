@@ -74,6 +74,13 @@ Clicks are checked against the signed-in account before navigation. Multiple
 chat updates open Messages, while mixed alerts open the first listed destination.
 Remote push payloads are independent of these local settings.
 
+Android Companion opens the Community inbox with a package-scoped
+`ACTION_VIEW` for `org.openpak.community` on both direct and Play builds.
+The native method accepts no arguments. A missing or disabled package
+falls back to the fixed HTTPS inbox at `https://community.openpak.org/channels/@me`.
+No push payload, identity, login token or conversation reference is passed.
+Community handles profile selection and sign-in independently.
+
 Android remote notifications require an untracked `android/app/google-services.json`
 matching the application and a configured delivery service. Opt-in registers an
 FCM token with `POST /api/v1/me/push` after Android grants permission.

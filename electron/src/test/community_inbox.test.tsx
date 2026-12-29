@@ -13,7 +13,7 @@ const app = vi.hoisted(() => ({
 }));
 const external = vi.hoisted(() => vi.fn());
 vi.mock('../state/AppContext', () => ({ useApp: () => app }));
-vi.mock('../platform/bridge', () => ({ platformBridge: { openExternal: external } }));
+vi.mock('../platform/bridge', () => ({ platformBridge: { platform: () => 'web', openExternal: external } }));
 
 it('only shows a generic hint while signed in and opens the fixed inbox after a tap', () => {
   let receive!: (event: LiveEvent) => void;

@@ -1,6 +1,8 @@
 package org.openpak.openpak;
 
+import android.content.ActivityNotFoundException;
 import android.content.Intent;
+import android.net.Uri;
 import com.getcapacitor.JSObject;
 import com.getcapacitor.Plugin;
 import com.getcapacitor.PluginCall;
@@ -18,6 +20,20 @@ public class AppDistributionPlugin extends Plugin {
         payload.put("text", text.toString());
         notifyListeners("sharedText", payload, true);
         intent.removeExtra(Intent.EXTRA_TEXT);
+    }
+
+    // A public inbox destination only. Never forward a notification or session.
+    @PluginMethod
+    public void openCommunityInbox(PluginCall call) {
+        Intent inbox = new Intent(Intent.ACTION_VIEW,
+            Uri.parse("https://community.openpak.org/channels/@me"));
+        inbox.setPackage("org.openpak.community");
+        try {
+            getActivity().startActivity(inbox);
+            call.resolve();
+        } catch (ActivityNotFoundException | SecurityException unavailable) {
+            call.unavailable("Community inbox unavailable");
+        }
     }
 
     @PluginMethod
