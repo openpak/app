@@ -84,9 +84,16 @@ Community handles profile selection and sign-in independently.
 Android remote notifications require an untracked `android/app/google-services.json`
 matching the application and a configured delivery service. Opt-in registers an
 FCM token with `POST /api/v1/me/push` after Android grants permission.
-Companion checks permission before restoring saved notifications and handling
-cold-start taps. A denial clears the saved registration. A failed permission
-check keeps it for retry and ignores incoming callbacks until approval.
+Companion checks both the runtime grant and the system-wide setting for
+this app via NotificationManagerCompat. The latter covers Android versions
+before 13, where the push plugin always reports permission granted.
+Checks run on opt-in, restoration, return to the foreground and notification
+taps. Concurrent foreground and tap checks share a result for the same
+session. Token rotation waits for a pending check before registering.
+A denial clears the saved registration. A failed permission check keeps it
+for retry and ignores incoming callbacks until approval. Run
+`npx vitest run src/test/mobile_notifications.test.ts` to exercise revocation,
+late results during account changes and retries using simulated callbacks.
 Android serializes token uploads, rotation cleanup and local preference writes.
 Turning alerts off immediately stops tap handling. Explicit sign-out waits for
 in-flight registration and attempts removal with `DELETE /api/v1/me/push`

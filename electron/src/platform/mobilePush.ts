@@ -67,16 +67,24 @@ export async function disablePush(client: OpenPakClient) {
   });
 }
 
+async function notificationPermission(prompt = false) {
+  const grant = prompt ? await PushNotifications.requestPermissions() : await PushNotifications.checkPermissions();
+  if (grant.receive !== 'granted') return false;
+  const settings = await AndroidAppDistribution.notificationSettings();
+  if (typeof settings?.enabled !== 'boolean') throw new Error('Notification settings unavailable');
+  return settings.enabled;
+}
+
 export async function enablePush() {
   const started = ++generation;
   // A native callback can arrive while Android still has the prompt open.
   wanted = false;
   publish('pending');
   try {
-    const permission = await PushNotifications.requestPermissions();
+    const permission = await notificationPermission(true);
     await writes;
     if (started !== generation) return;
-    if (permission.receive !== 'granted') throw new Error('Permission denied');
+    if (!permission) throw new Error('Permission denied');
     wanted = true;
     timeout = window.setTimeout(() => publish('error'), 20000);
     await PushNotifications.register();
@@ -93,6 +101,34 @@ export function bindPush(client: OpenPakClient, owner: string, navigate: (route:
   let active = true;
   const current = () => active && !!session && session === client.token;
   const handles: Array<{ remove(): Promise<void> }> = [];
+  // Resume and a queued notification tap can arrive in either order. Share
+  // only checks for the same permission generation and authenticated session.
+  let checking: { generation: number; result: Promise<boolean> } | undefined;
+  function recheck() {
+    const started = generation;
+    if (checking?.generation === started) return checking.result;
+    const result = notificationPermission().catch(() => null).then(async permission => {
+      if (!current() || !wanted || generation !== started) return false;
+      if (permission === true) return true;
+      if (permission === false) {
+        await disablePush(client);
+      } else {
+        generation++;
+        wanted = false;
+        publish('error');
+      }
+      return false;
+    }).finally(() => {
+      if (checking?.generation === started) checking = undefined;
+    });
+    checking = { generation: started, result };
+    return result;
+  }
+
+  function visible() {
+    if (!document.hidden && current() && wanted) void recheck();
+  }
+
   async function bind() {
     if (!(await AndroidAppDistribution.getDistribution()).pushConfigured || !current()) return;
     await writes;
@@ -107,20 +143,24 @@ export function bindPush(client: OpenPakClient, owner: string, navigate: (route:
       // Check before attaching listeners. Capacitor can replay a cold-start tap
       // immediately when the action listener is installed.
       const restoring = generation;
-      const permission = await PushNotifications.checkPermissions().catch(() => null);
+      const permission = await notificationPermission().catch(() => null);
       if (!current() || restoring !== generation) return;
-      if (!permission) permissionUnavailable = true;
-      else if (permission.receive === 'granted') wanted = true;
+      if (permission === null) permissionUnavailable = true;
+      else if (permission) wanted = true;
       else await disablePush(client);
     } else if (saved) {
       await Preferences.remove({ key: storageKey });
       await PushNotifications.unregister();
     }
     if (!current()) return;
+    const binding = generation;
     const results = await Promise.all([
       PushNotifications.addListener('registration', async ({ value: token }) => {
         if (!token || !current() || !wanted) return;
         const request = generation;
+        // Never start an upload while return-from-settings approval is pending.
+        // Wait outside the write queue because a denial queues unregistration.
+        if (checking?.generation === request && !(await checking.result)) return;
         return enqueueWrite(async () => {
           if (!current() || !wanted || request !== generation) return;
           const old = registration;
@@ -154,7 +194,9 @@ export function bindPush(client: OpenPakClient, owner: string, navigate: (route:
       PushNotifications.addListener('registrationError', () => {
         if (current() && wanted) publish('error');
       }),
-      PushNotifications.addListener('pushNotificationActionPerformed', ({ notification }) => {
+      PushNotifications.addListener('pushNotificationActionPerformed', async ({ notification }) => {
+        const started = generation;
+        if (!current() || !wanted || !(await recheck()) || started !== generation) return;
         if (!current() || !wanted) return;
         if (notification.data?.type === 'community_dm') {
           void openCommunityInbox();
@@ -169,12 +211,16 @@ export function bindPush(client: OpenPakClient, owner: string, navigate: (route:
       return;
     }
     handles.push(...results);
+    document.addEventListener('visibilitychange', visible);
+    // A cold-start tap can finish a denial before listener setup completes.
+    if (binding !== generation) return;
     publish(permissionUnavailable ? 'error' : wanted ? 'on' : 'off');
     if (wanted) await PushNotifications.register();
   }
   void bind().catch(() => { if (current() && wanted) publish('error'); });
   return () => {
     active = false;
+    document.removeEventListener('visibilitychange', visible);
     handles.forEach((handle) => void handle.remove());
     registration = null;
     wanted = false;

@@ -3,6 +3,7 @@ package org.openpak.openpak;
 import android.content.ActivityNotFoundException;
 import android.content.Intent;
 import android.net.Uri;
+import androidx.core.app.NotificationManagerCompat;
 import com.getcapacitor.JSObject;
 import com.getcapacitor.Plugin;
 import com.getcapacitor.PluginCall;
@@ -20,6 +21,15 @@ public class AppDistributionPlugin extends Plugin {
         payload.put("text", text.toString());
         notifyListeners("sharedText", payload, true);
         intent.removeExtra(Intent.EXTRA_TEXT);
+    }
+
+    // Before Android 13 the runtime permission alone cannot tell whether
+    // the player disabled notifications in the system app settings.
+    @PluginMethod
+    public void notificationSettings(PluginCall call) {
+        JSObject result = new JSObject();
+        result.put("enabled", NotificationManagerCompat.from(getContext()).areNotificationsEnabled());
+        call.resolve(result);
     }
 
     // A public inbox destination only. Never forward a notification or session.
