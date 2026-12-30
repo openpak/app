@@ -238,3 +238,20 @@ it('matches cross-network Xbox Live achievements to their Switch title page by m
   fireEvent.click(await screen.findByRole('button', { name: 'Achievements' }));
   expect(await screen.findByText('Taking Inventory')).toBeVisible();
 });
+
+it('keeps demo shared messages local and separate from the live inbox', async () => {
+  const request = vi.spyOn(globalThis, 'fetch').mockRejectedValue(new Error('Unexpected network request'));
+  try {
+    const demo = new DemoOpenPakClient();
+    const { message } = await demo.sendCommunityDM('friend', 'Local reply', 'demo');
+    expect((await demo.communityThreads()).conversations).toEqual([
+      { peer: 'friend', last: message.id, unread: false },
+    ]);
+    expect((await demo.communityHistory('friend')).messages).toEqual([message]);
+    expect((await demo.communityHistory('friend', message.id)).messages).toEqual([]);
+    await demo.readCommunityDM('friend', message.id);
+    expect(request).not.toHaveBeenCalled();
+  } finally {
+    request.mockRestore();
+  }
+});

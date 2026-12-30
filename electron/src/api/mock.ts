@@ -9,6 +9,7 @@ import type {
   CloudSaveGame,
   CommunityChannel,
   CommunityChannelPrefs,
+  CommunityDM,
   CommunityMember,
   CommunityPost,
   CommunitySnapshot,
@@ -1634,6 +1635,40 @@ export class DemoOpenPakClient extends OpenPakClient {
         },
       ],
     };
+  }
+
+  private sharedHistory = new Map<string, CommunityDM[]>();
+
+  override async communityThreads() {
+    const conversations = Array.from(this.sharedHistory, ([peer, rows]) => ({
+      peer,
+      last: rows[0].id,
+      unread: false,
+    }));
+    return { conversations };
+  }
+
+  override async communityHistory(peer: string, before?: string) {
+    const rows = this.sharedHistory.get(peer) ?? [];
+    const start = before ? rows.findIndex((m) => m.id === before) + 1 : 0;
+    return { messages: rows.slice(start, start + 30) };
+  }
+
+  override async sendCommunityDM(peer: string, body: string, _nonce: string) {
+    const message = {
+      id: String(++this.nextDmId),
+      body,
+      timestamp: new Date().toISOString(),
+      mine: true,
+      attachment: false,
+    };
+    this.sharedHistory.set(peer, [message, ...(this.sharedHistory.get(peer) ?? [])]);
+    return { message };
+  }
+
+  override async readCommunityDM(_peer: string, _through: string) {
+    // All shared demo messages originate on this device.
+    return {};
   }
 
   override async getDmConversations(): Promise<{ conversations: DmConversation[] }> {

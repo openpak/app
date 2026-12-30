@@ -14,7 +14,8 @@ export default function SharedMessages({ peer }: { peer?: string }) {
   const session = client.token;
   const [threads, setThreads] = useState<CommunityThread[]>([]);
   const [messages, setMessages] = useState<CommunityDM[]>([]);
-  const firstLoad = useRef(true);
+  const newestFetched = useRef('');
+  const historyWindow = useRef(0);
   const [ready, setReady] = useState(false);
   const [error, setError] = useState(false);
   const [reload, refresh] = useState(0);
@@ -47,12 +48,19 @@ export default function SharedMessages({ peer }: { peer?: string }) {
           const { messages: page } = await client.communityHistory(peer);
           if (!valid()) return;
           page.sort((a, b) => compare(a.id, b.id));
+          // A whole page may have arrived while the app was in the background.
+          // Only join pages when the previous server history still overlaps.
+          const full = page.length === 30;
+          const overlaps = full && page.some((m) => m.id === newestFetched.current);
+          newestFetched.current = page.at(-1)?.id ?? '';
+          if (!overlaps) {
+            historyWindow.current++;
+            setOlder(full);
+          }
           setMessages((previous) => {
-            const prefix = page.length === 30 ? previous.filter((m) => compare(m.id, page[0].id) < 0) : [];
+            const prefix = overlaps ? previous.filter((m) => compare(m.id, page[0].id) < 0) : [];
             return [...prefix, ...page];
           });
-          if (firstLoad.current) setOlder(page.length === 30);
-          firstLoad.current = false;
         } else {
           const result = await client.communityThreads();
           if (!valid()) return;
@@ -64,7 +72,8 @@ export default function SharedMessages({ peer }: { peer?: string }) {
         if (valid()) {
           setMessages([]);
           setThreads([]);
-          firstLoad.current = true;
+          newestFetched.current = '';
+          historyWindow.current++;
           setReady(false);
           setError(true);
         }
@@ -114,18 +123,19 @@ export default function SharedMessages({ peer }: { peer?: string }) {
 
   async function previousPage() {
     if (!peer || !messages.length || paging || session !== client.token) return;
+    const windowId = historyWindow.current;
     setPaging(true);
     try {
       const first = messages[0].id;
       const { messages: page } = await client.communityHistory(peer, first);
-      if (session !== client.token) return;
+      if (session !== client.token || windowId !== historyWindow.current) return;
       pin.current = false;
       setMessages((rows) =>
         rows[0]?.id === first ? [...page.sort((a, b) => compare(a.id, b.id)), ...rows] : rows,
       );
       setOlder(page.length === 30);
     } catch {
-      setError(true);
+      if (session === client.token && windowId === historyWindow.current) setError(true);
     } finally {
       setPaging(false);
     }

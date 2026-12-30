@@ -96,6 +96,9 @@ Mobile Companion's shared Messages screen uses the authenticated
 and sends in the same Community threads as Switch Chat. Deploy the website
 and matching Community service before distributing this build. Older
 conversations and groups remain available through **Groups and older chats**.
+When a full history page no longer overlaps the previous fetch, the inbox
+starts a new window at the latest 30 messages. **Earlier messages** reads
+from the oldest visible ID. Late pages from the previous window are ignored.
 A failed send never falls back to the older service. The text composer
 supports up to 2,000 UTF-16 code units. Attachments appear as a label.
 

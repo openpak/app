@@ -79,3 +79,45 @@ it('drops late history after a session change without acknowledging it', async (
   expect(screen.queryByText(message.body)).toBeNull();
   expect(app.client.readCommunityDM).not.toHaveBeenCalled();
 });
+
+it('keeps earlier messages reachable after missing a whole page while away', async () => {
+  const page = Array.from({ length: 30 }, (_, index) => ({
+    ...message,
+    id: String(BigInt(id) + BigInt(index + 2)),
+    body: 'New ' + index,
+  }));
+  const missed = { ...message, id: String(BigInt(id) + 1n), body: 'While away' };
+  app.client.communityHistory
+    .mockResolvedValueOnce({ messages: [message] })
+    .mockResolvedValueOnce({ messages: [...page].reverse() })
+    .mockResolvedValueOnce({ messages: [missed, message] });
+  render(<SharedMessages peer="friend" />);
+  await screen.findByText(message.body);
+  fireEvent.click(screen.getByLabelText('Refresh messages'));
+  await screen.findByText('New 29');
+  fireEvent.click(screen.getByText('Earlier messages'));
+  await screen.findByText(missed.body);
+  expect(app.client.communityHistory).toHaveBeenLastCalledWith('friend', page[0].id);
+  expect(screen.getAllByText(message.body)).toHaveLength(1);
+  expect(screen.queryByText('Earlier messages')).toBeNull();
+});
+
+it('ignores a stale earlier page when a refresh replaces the history window', async () => {
+  const page = (offset: number) => Array.from({ length: 30 }, (_, index) => ({
+    ...message,
+    id: String(BigInt(id) + BigInt(index + offset)),
+    body: 'Row ' + (index + offset),
+  }));
+  let finish!: (data: unknown) => void;
+  app.client.communityHistory
+    .mockResolvedValueOnce({ messages: page(1) })
+    .mockReturnValueOnce(new Promise((resolve) => { finish = resolve; }))
+    .mockResolvedValueOnce({ messages: page(40) });
+  render(<SharedMessages peer="friend" />);
+  fireEvent.click(await screen.findByText('Earlier messages'));
+  fireEvent.click(screen.getByLabelText('Refresh messages'));
+  await screen.findByText('Row 69');
+  await act(async () => finish({ messages: [message] }));
+  expect(screen.queryByText(message.body)).toBeNull();
+  expect(screen.getByText('Earlier messages')).toBeTruthy();
+});
