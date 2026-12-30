@@ -5,6 +5,8 @@ on:
   pull_request:
   push:
     branches: [community-pilot-468, main]
+    # Shared client checks run the browser fixture. A fixture-only edit ships no APK.
+    paths-ignore: ['electron/src/test/community_browser.mjs']
 
 permissions:
   contents: read
