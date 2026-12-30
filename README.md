@@ -533,11 +533,14 @@ Preferences → Account opens the website’s Devices section in the browser. Co
 ## Companion F-Droid candidate
 
 From a disposable source export, run `bash electron/build-fdroid.sh` with
-Node.js 22, JDK 21 and Android SDK 36. The script rewrites build inputs
+Node.js 22.23.5, JDK 21 and Android SDK 36. The catalogue recipe checks
+the Node archive against its SHA-256 digest. If the F-Droid scanner has
+removed the Gradle wrapper, provide Gradle 8.11.1 on PATH. The script rewrites build inputs
 inside the export. It shares the store package and updater restrictions,
 excludes the Firebase plugin, verifies the runtime dependencies and outputs
 an unsigned APK. Install a UnifiedPush distributor such as ntfy and opt in
 to notifications in Companion. Delivery requires a configured OpenPak Web
-Push sender. The candidate recipe in fdroid/ still needs a release reference
-and catalogue review. A differently signed installation of the same package
+Push sender. The candidate recipe in `fdroid/org.openpak.companion.yml`
+uses source tag `fdroid-companion-197310480`. This tag does not publish a
+direct-install update. The candidate still needs catalogue review. A differently signed installation of the same package
 cannot be updated in place.
