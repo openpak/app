@@ -41,7 +41,9 @@ async function forget(client: OpenPakClient, token: string) {
   if (!client.token) return;
   const { signal, cleanup } = createTimeoutSignal(2500);
   try {
-    await client.request('DELETE', '/api/v1/me/push?token=' + encodeURIComponent(token), {
+    const encrypted = token.startsWith('wp1:');
+    await client.request('DELETE', encrypted ? '/api/v1/me/push' : '/api/v1/me/push?token=' + encodeURIComponent(token), {
+      ...(encrypted ? {body: {token}} : {}),
       signal, signOutOn401: false,
     }).catch(() => {});
   } finally {
@@ -166,7 +168,7 @@ export function bindPush(client: OpenPakClient, owner: string, navigate: (route:
           const { signal, cleanup } = createTimeoutSignal(15000);
           try {
             await client.request('POST', '/api/v1/me/push', {
-              body: { token, platform: 'fcm' }, signal,
+              body: { token, platform: token.startsWith('wp1:') ? 'webpush' : 'fcm' }, signal,
             });
             if (!current() || request !== generation) {
               // Never issue a late DELETE with another account's credentials.

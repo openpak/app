@@ -529,3 +529,15 @@ and sends it separately. No chat transcript is sent automatically.
 ### Optional Discord linking
 
 Preferences → Account opens the website’s Devices section in the browser. Confirm the same OpenPak handle before authorizing Discord. No app session is passed in the URL. The client refreshes on focus, visibility or manual refresh and confirms unlinking. Online play and public help remain available without Discord.
+
+## Companion F-Droid candidate
+
+From a disposable source export, run `bash electron/build-fdroid.sh` with
+Node.js 22, JDK 21 and Android SDK 36. The script rewrites build inputs
+inside the export. It shares the store package and updater restrictions,
+excludes the Firebase plugin, verifies the runtime dependencies and outputs
+an unsigned APK. Install a UnifiedPush distributor such as ntfy and opt in
+to notifications in Companion. Delivery requires a configured OpenPak Web
+Push sender. The candidate recipe in fdroid/ still needs a release reference
+and catalogue review. A differently signed installation of the same package
+cannot be updated in place.

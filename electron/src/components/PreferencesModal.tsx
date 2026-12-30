@@ -2477,7 +2477,9 @@ export function PreferencesModal() {
             {/* 7. App Updates */}
             {tab === 'updates' && (
               <div className="surface-card" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-                {import.meta.env.VITE_APPLE_STORE === 'true' ? (
+                {import.meta.env.VITE_FDROID === 'true' ? (
+                  <p>Manage updates in F-Droid. Install a UnifiedPush distributor such as ntfy for notifications.</p>
+                ) : import.meta.env.VITE_APPLE_STORE === 'true' ? (
                   <p>Updates are managed by the App Store or TestFlight. Enable automatic updates where you installed OpenPak.</p>
                 ) : updateState?.installMode === 'play-store' ? (
                   <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10, flexWrap: 'wrap' }}>

@@ -80,7 +80,9 @@ interface ConsoleStreamNativePlugin {
 const AndroidAppUpdater = registerPlugin<AppUpdaterNativePlugin>('AppUpdater');
 export const AndroidAppDistribution = registerPlugin<AppDistributionNativePlugin>('AppDistribution');
 const NativeConsoleStream = registerPlugin<ConsoleStreamNativePlugin>('ConsoleStream');
-const PLAY_STORE_URL = 'https://play.google.com/store/apps/details?id=org.openpak.companion';
+const PLAY_STORE_URL = import.meta.env.VITE_FDROID === 'true'
+  ? 'https://f-droid.org/packages/org.openpak.companion/'
+  : 'https://play.google.com/store/apps/details?id=org.openpak.companion';
 
 export interface TraySyncPayload {
   unreadCount: number;
