@@ -99,6 +99,9 @@ conversations and groups remain available through **Groups and older chats**.
 When a full history page no longer overlaps the previous fetch, the inbox
 starts a new window at the latest 30 messages. **Earlier messages** reads
 from the oldest visible ID. Late pages from the previous window are ignored.
+Live DM events during a request trigger one follow-up refresh. While reading
+older messages, choose **New messages** or scroll to the bottom to mark
+new replies as read. Background refreshes do not mark messages as read.
 A failed send never falls back to the older service. The text composer
 supports up to 2,000 UTF-16 code units. Attachments appear as a label.
 

@@ -12,7 +12,7 @@ const app = vi.hoisted(() => ({
   },
   friends: [{ account_id: 'friend', display_name: 'Sam' }],
   setRoute: vi.fn(),
-  subscribeLive: vi.fn(() => () => {}),
+  subscribeLive: vi.fn((_fn: (event: { kind: string }) => void) => () => {}),
   refreshDmsAndGroups: vi.fn(),
 }));
 vi.mock('../state/AppContext', () => ({ useApp: () => app }));
@@ -74,6 +74,7 @@ it('drops late history after a session change without acknowledging it', async (
     }),
   );
   render(<SharedMessages peer="friend" />);
+  incoming();
   app.client.token = 'other';
   await act(async () => finish({ messages: [message] }));
   expect(screen.queryByText(message.body)).toBeNull();
@@ -120,4 +121,64 @@ it('ignores a stale earlier page when a refresh replaces the history window', as
   await act(async () => finish({ messages: [message] }));
   expect(screen.queryByText(message.body)).toBeNull();
   expect(screen.getByText('Earlier messages')).toBeTruthy();
+});
+
+function incoming() {
+  app.subscribeLive.mock.calls.at(-1)![0]({ kind: 'community-dm' });
+}
+
+it('coalesces live events received while the inbox is loading', async () => {
+  let finish!: (data: unknown) => void;
+  app.client.communityThreads
+    .mockReturnValueOnce(new Promise((resolve) => { finish = resolve; }))
+    .mockResolvedValue({ conversations: [{ peer: 'friend', last: id, unread: true }] });
+  render(<SharedMessages />);
+  incoming();
+  incoming();
+  expect(app.client.communityThreads).toHaveBeenCalledTimes(1);
+  await act(async () => finish({ conversations: [] }));
+  expect(app.client.communityThreads).toHaveBeenCalledTimes(2);
+  expect(screen.getByText('Unread')).toBeTruthy();
+});
+
+it('keeps new replies unread while reading history until jumping to the bottom', async () => {
+  const reply = { ...message, id: String(BigInt(id) + 1n), body: 'Next reply' };
+  app.client.communityHistory
+    .mockResolvedValueOnce({ messages: [message] })
+    .mockResolvedValue({ messages: [message, reply] });
+  render(<SharedMessages peer="friend" />);
+  await screen.findByText(message.body);
+  const log = screen.getByRole('log');
+  Object.defineProperties(log, { scrollHeight: { value: 800 }, clientHeight: { value: 200 } });
+  fireEvent.scroll(log);
+  await act(async () => incoming());
+  await act(async () => incoming());
+  expect(log.scrollTop).toBe(0);
+  expect(app.client.readCommunityDM).toHaveBeenCalledTimes(1);
+  fireEvent.click(screen.getByText('New messages'));
+  expect(log.scrollTop).toBe(800);
+  expect(app.client.readCommunityDM).toHaveBeenLastCalledWith('friend', reply.id);
+  expect(screen.queryByText('New messages')).toBeNull();
+});
+
+it('waits for visibility before refreshing or reading a background reply', async () => {
+  const hidden = vi.spyOn(document, 'hidden', 'get').mockReturnValue(false);
+  try {
+    let finish!: (data: unknown) => void;
+    app.client.communityHistory
+      .mockReturnValueOnce(new Promise((resolve) => { finish = resolve; }))
+      .mockResolvedValue({ messages: [message] });
+    render(<SharedMessages peer="friend" />);
+    incoming();
+    hidden.mockReturnValue(true);
+    await act(async () => finish({ messages: [message] }));
+    expect(app.client.communityHistory).toHaveBeenCalledTimes(1);
+    expect(app.client.readCommunityDM).not.toHaveBeenCalled();
+    hidden.mockReturnValue(false);
+    fireEvent(document, new Event('visibilitychange'));
+    await waitFor(() => expect(app.client.readCommunityDM).toHaveBeenCalledWith('friend', id));
+    expect(app.client.communityHistory).toHaveBeenCalledTimes(2);
+  } finally {
+    hidden.mockRestore();
+  }
 });

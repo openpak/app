@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { ArrowLeft, RefreshCw, Send } from 'lucide-react';
+import { ArrowDown, ArrowLeft, RefreshCw, Send } from 'lucide-react';
 import type { CommunityDM, CommunityThread, Friend } from '../api/types';
 import { UserAvatar } from '../components/BrandIcons';
 import { useApp } from '../state/AppContext';
@@ -27,6 +27,7 @@ export default function SharedMessages({ peer }: { peer?: string }) {
   const pending = useRef<{ body: string; nonce: string } | undefined>(undefined);
   const log = useRef<HTMLDivElement>(null);
   const pin = useRef(true);
+  const [unseen, setUnseen] = useState('');
   const acknowledged = useRef('');
   const friend = friends.find((f) => f.account_id === peer);
   const byPeer = new Map(threads.map((t) => [t.peer, t]));
@@ -39,9 +40,15 @@ export default function SharedMessages({ peer }: { peer?: string }) {
   useEffect(() => {
     let active = true;
     let busy = false;
+    let queued = false;
     const valid = () => active && session && session === client.token;
     async function load() {
-      if (!valid() || busy || document.hidden) return;
+      if (!valid() || document.hidden) return;
+      if (busy) {
+        queued = true;
+        return;
+      }
+      queued = false;
       busy = true;
       try {
         if (peer) {
@@ -52,6 +59,11 @@ export default function SharedMessages({ peer }: { peer?: string }) {
           // Only join pages when the previous server history still overlaps.
           const full = page.length === 30;
           const overlaps = full && page.some((m) => m.id === newestFetched.current);
+          const previousLast = newestFetched.current;
+          if (!pin.current && previousLast) {
+            const reply = page.find((m) => !m.mine && compare(m.id, previousLast) > 0);
+            if (reply) setUnseen(reply.id);
+          }
           newestFetched.current = page.at(-1)?.id ?? '';
           if (!overlaps) {
             historyWindow.current++;
@@ -70,6 +82,7 @@ export default function SharedMessages({ peer }: { peer?: string }) {
         setError(false);
       } catch {
         if (valid()) {
+          setUnseen('');
           setMessages([]);
           setThreads([]);
           newestFetched.current = '';
@@ -79,10 +92,11 @@ export default function SharedMessages({ peer }: { peer?: string }) {
         }
       } finally {
         busy = false;
+        if (queued) void load();
       }
     }
     void load();
-    const timer = window.setInterval(load, peer ? 8000 : 30000);
+    const timer = window.setInterval(() => { if (!busy) void load(); }, peer ? 8000 : 30000);
     const stop = subscribeLive((event) => {
       if (event.kind === 'community-dm') void load();
     });
@@ -103,7 +117,7 @@ export default function SharedMessages({ peer }: { peer?: string }) {
       document.hidden ||
       !pin.current ||
       session !== client.token ||
-      acknowledged.current === last
+      compare(acknowledged.current, last) >= 0
     )
       return;
     acknowledged.current = last;
@@ -113,11 +127,14 @@ export default function SharedMessages({ peer }: { peer?: string }) {
         if (session === client.token) void refreshDmsAndGroups();
       })
       .catch(() => {
-        acknowledged.current = '';
+        if (acknowledged.current === last) acknowledged.current = '';
       });
   }
   useLayoutEffect(() => {
-    if (log.current && pin.current) log.current.scrollTop = log.current.scrollHeight;
+    if (log.current && pin.current) {
+      log.current.scrollTop = log.current.scrollHeight;
+      setUnseen('');
+    }
     markRead();
   }, [messages]);
 
@@ -129,7 +146,7 @@ export default function SharedMessages({ peer }: { peer?: string }) {
       const first = messages[0].id;
       const { messages: page } = await client.communityHistory(peer, first);
       if (session !== client.token || windowId !== historyWindow.current) return;
-      pin.current = false;
+      if (page.length) pin.current = false;
       setMessages((rows) =>
         rows[0]?.id === first ? [...page.sort((a, b) => compare(a.id, b.id)), ...rows] : rows,
       );
@@ -210,6 +227,7 @@ export default function SharedMessages({ peer }: { peer?: string }) {
             onScroll={(e) => {
               const el = e.currentTarget;
               pin.current = el.scrollHeight - el.scrollTop - el.clientHeight < 24;
+              if (pin.current) setUnseen('');
               markRead();
             }}
           >
@@ -232,6 +250,20 @@ export default function SharedMessages({ peer }: { peer?: string }) {
               </article>
             ))}
           </div>
+          {unseen && messages.some((m) => m.id === unseen) && (
+            <button
+              className="btn btn-sm shared-jump"
+              onClick={() => {
+                if (!log.current) return;
+                pin.current = true;
+                log.current.scrollTop = log.current.scrollHeight;
+                setUnseen('');
+                markRead();
+              }}
+            >
+              New messages <ArrowDown size={16} aria-hidden="true" />
+            </button>
+          )}
           {failed && <p role="alert">Couldn’t confirm delivery. Your draft is still here.</p>}
           <form
             onSubmit={(e) => {
