@@ -947,7 +947,7 @@ export type AppRoute =
   | { kind: 'companion'; page: 'home' | 'titles' | 'account' | 'achievements'; gameId?: number }
   | { kind: 'friends'; tab?: 'invitations' | 'pending' | 'online' | 'blocked' | 'all' }
   | { kind: 'updates' }
-  | { kind: 'dms'; peer?: string; groupId?: string }
+  | { kind: 'dms'; peer?: string; groupId?: string; legacy?: boolean }
   | { kind: 'calendar' }
   | { kind: 'events'; id?: string }
   | { kind: 'reports' }
@@ -1011,4 +1011,13 @@ export interface AchievementGame {
     progress: number;
     unlocked_at?: string;
   }>;
+}
+
+export interface CommunityThread { peer: string; last: string; unread: boolean }
+export interface CommunityDM {
+  id: string;
+  body: string;
+  mine: boolean;
+  timestamp: string;
+  attachment: boolean;
 }

@@ -7,16 +7,16 @@ export interface NotificationTarget {
 }
 
 // Native intent payloads are untrusted. A tap can navigate, never send or join.
-export function localRoute(extra: unknown, accountId: string): AppRoute | null {
+export function localRoute(extra: unknown, accountId: string, sharedInbox = false): AppRoute | null {
   if (!extra || typeof extra !== 'object') return null;
   const target = extra as Partial<NotificationTarget>;
   if (!accountId || target.accountId !== accountId) return null;
   const route = target.route;
   switch (route?.kind) {
     case 'dms':
-      if (typeof route.peer === 'string' && route.peer) return { kind: 'dms', peer: route.peer };
+      if (typeof route.peer === 'string' && route.peer) return { kind: 'dms', peer: route.peer, ...(sharedInbox ? { legacy: true } : {}) };
       if (typeof route.groupId === 'string' && route.groupId) return { kind: 'dms', groupId: route.groupId };
-      return { kind: 'dms' };
+      return sharedInbox ? { kind: 'dms', legacy: true } : { kind: 'dms' };
     case 'channel':
       return typeof route.channel === 'string' && route.channel ? { kind: 'channel', channel: route.channel } : null;
     case 'game':
@@ -32,7 +32,7 @@ export function localRoute(extra: unknown, accountId: string): AppRoute | null {
 
 export function remoteRoute(type: unknown): AppRoute | null {
   switch (type) {
-    case 'message': return { kind: 'dms' };
+    case 'message': return { kind: 'dms', legacy: true };
     case 'call': return { kind: 'voice' };
     case 'friend_request':
     case 'friend_accepted':

@@ -9,13 +9,14 @@ const app = vi.hoisted(() => ({
   prefs: { desktopNotifications: true },
   presenceMode: 'online',
   route: { kind: 'companion' },
+  setRoute: vi.fn(),
   subscribeLive: vi.fn(),
 }));
 const external = vi.hoisted(() => vi.fn());
 vi.mock('../state/AppContext', () => ({ useApp: () => app }));
 vi.mock('../platform/bridge', () => ({ platformBridge: { platform: () => 'web', openExternal: external } }));
 
-it('only shows a generic hint while signed in and opens the fixed inbox after a tap', () => {
+it('only shows a generic hint while signed in and opens Companion messages after a tap', () => {
   let receive!: (event: LiveEvent) => void;
   const stop = vi.fn();
   app.subscribeLive.mockImplementation((fn) => { receive = fn; return stop; });
@@ -26,11 +27,11 @@ it('only shows a generic hint while signed in and opens the fixed inbox after a 
   act(() => receive(parseLiveFrame('community-dm')!));
   expect(external).not.toHaveBeenCalled();
   fireEvent.click(screen.getByText(/New Community message/));
-  expect(external).toHaveBeenCalledWith('https://community.openpak.org/channels/@me');
+  expect(app.setRoute).toHaveBeenCalledWith({kind:'dms'});
   expect(screen.queryByRole('status')).toBeNull();
   act(() => receive({ kind: 'community-dm' }));
   fireEvent.click(screen.getByLabelText('Dismiss Community alert'));
-  expect(external).toHaveBeenCalledTimes(1);
+  expect(external).not.toHaveBeenCalled();
   app.client.token = 'other';
   act(() => receive({ kind: 'community-dm' }));
   expect(screen.queryByRole('status')).toBeNull();
@@ -39,5 +40,6 @@ it('only shows a generic hint while signed in and opens the fixed inbox after a 
   expect(stop).toHaveBeenCalledOnce();
   app.route.kind = 'dms';
   rerender(<CommunityInbox />);
-  expect(screen.getByText('Open Community inbox')).toBeTruthy();
+  fireEvent.click(screen.getByText('Open full Community app'));
+  expect(external).toHaveBeenCalledWith('https://community.openpak.org/channels/@me');
 });

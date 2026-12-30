@@ -4,7 +4,7 @@ import { openCommunityInbox } from '../platform/communityInbox';
 import { useApp } from '../state/AppContext';
 
 export function CommunityInbox() {
-  const { account, client, prefs, presenceMode, route, subscribeLive } = useApp();
+  const { account, client, prefs, presenceMode, route, setRoute, subscribeLive } = useApp();
   const enabled = prefs.desktopNotifications && presenceMode !== 'dnd';
   const session = client.token;
   const [notice, setNotice] = useState(false);
@@ -24,10 +24,11 @@ export function CommunityInbox() {
     <div className="cp-community-inbox" role="status">
       <button className="btn btn-sm" onClick={() => {
         setNotice(false);
-        void openCommunityInbox();
+        if (notice) setRoute({ kind: 'dms' });
+        else void openCommunityInbox();
       }}>
         <MessagesSquare size={18} />
-        {notice ? 'New Community message · Open inbox' : 'Open Community inbox'}
+        {notice ? 'New Community message · Open inbox' : 'Open full Community app'}
       </button>
       {notice && (
         <button className="icon-btn" aria-label="Dismiss Community alert" onClick={() => setNotice(false)}>

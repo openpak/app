@@ -7,6 +7,8 @@ import type {
   CatalogueGame,
   CloudSaveGame,
   CommunityChannelPrefs,
+  CommunityDM,
+  CommunityThread,
   CommunitySnapshot,
   CompanionCard,
   ConsolePasswordStatus,
@@ -657,6 +659,25 @@ export class OpenPakClient {
   }
 
   // ── Direct Messages & Private Groups ──────────────────────────────────────
+
+  communityThreads() {
+    return this.request<{ conversations: CommunityThread[] }>('GET', '/api/v1/me/community/dms');
+  }
+
+  communityHistory(peer: string, before?: string) {
+    const query = before ? '?before=' + encodeURIComponent(before) : '';
+    return this.request<{ messages: CommunityDM[] }>('GET', '/api/v1/me/community/dms/' + encodeURIComponent(peer) + query);
+  }
+
+  sendCommunityDM(peer: string, body: string, nonce: string) {
+    return this.request<{ message: CommunityDM }>('POST', '/api/v1/me/community/dms/' + encodeURIComponent(peer), {
+      body: { body, nonce },
+    });
+  }
+
+  readCommunityDM(peer: string, through: string) {
+    return this.request('POST', '/api/v1/me/community/dms/' + encodeURIComponent(peer) + '/read', { body: { through } });
+  }
 
   async getDmConversations(): Promise<{ conversations: DmConversation[] }> {
     return this.request('GET', '/api/v1/me/chat');

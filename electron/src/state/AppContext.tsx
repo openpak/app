@@ -373,6 +373,7 @@ export function AppProvider({
     }
   });
   const [previewTheme, setPreviewTheme] = useState<ShopThemeTokens | null>(null);
+  const [sharedUnread, setSharedUnread] = useState(0);
   const [dmConversations, setDmConversations] = useState<DmConversation[]>([]);
   const [groups, setGroups] = useState<PrivateGroup[]>([]);
   const [mentions, setMentions] = useState<MentionItem[]>([]);
@@ -504,6 +505,7 @@ export function AppProvider({
     setBlocked([]);
     setInvitations([]);
     setRewardsReadyCount(0);
+    setSharedUnread(0);
     setDmConversations([]);
     setGroups([]);
     setMentions([]);
@@ -684,11 +686,13 @@ export function AppProvider({
   const refreshDmsAndGroups = useCallback(async () => {
     const epoch = sessionEpochRef.current;
     const seq = ++conversationSeq.current;
-    const [dms, groups] = await Promise.allSettled([
+    const [dms, groups, shared] = await Promise.allSettled([
       client.getDmConversations(),
       client.listGroups(),
+      mobileCompanion() ? client.communityThreads() : null,
     ]);
     if (epoch !== sessionEpochRef.current || seq !== conversationSeq.current) return;
+    setSharedUnread(shared.status === 'fulfilled' && shared.value ? shared.value.conversations.filter(t => t.unread).length : 0);
     if (dms.status === 'fulfilled') setDmConversations(dms.value.conversations ?? []);
     if (groups.status === 'fulfilled') setGroups(groups.value.groups ?? []);
     setConversationsStale(dms.status === 'rejected' || groups.status === 'rejected');
@@ -1103,6 +1107,7 @@ export function AppProvider({
         case 'channel-prefs':
           void syncChannelPrefs();
           break;
+        case 'community-dm':
         case 'dm':
         case 'groups':
           void refreshDmsAndGroups();
@@ -1240,8 +1245,8 @@ export function AppProvider({
   const dmUnreadTotal = useMemo(() => {
     const dmCount = dmConversations.reduce((sum, c) => sum + (c.unread || 0), 0);
     const groupCount = groups.reduce((sum, g) => sum + (g.muted ? 0 : g.unread || 0) + (g.joined ? 0 : 1), 0);
-    return dmCount + groupCount;
-  }, [dmConversations, groups]);
+    return dmCount + groupCount + sharedUnread;
+  }, [dmConversations, groups, sharedUnread]);
 
   const channelUnreadTotal = useMemo(() => {
     const chanCount = channels.reduce((sum, c) => {
@@ -1287,7 +1292,7 @@ export function AppProvider({
   }, [accountId, inboxOwner, currentInbox, prefs.desktopNotifications, prefs.notificationDetail, presenceMode, friends, members, catalogue]);
 
   useEffect(() => platformBridge.onNotificationClick((target) => {
-    const destination = localRoute(target, accountRef.current?.account_id ?? '');
+    const destination = localRoute(target, accountRef.current?.account_id ?? '', mobileCompanion());
     if (!destination) return;
     setPreferencesOpen(false);
     setQuickSwitcherOpen(false);

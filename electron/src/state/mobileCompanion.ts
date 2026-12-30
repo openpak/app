@@ -36,7 +36,7 @@ export function companionBack(route: AppRoute): AppRoute {
     return { kind: 'companion', page: 'titles', gameId: route.gameId };
   if (route.kind === 'companion' && route.page === 'titles' && route.gameId)
     return { kind: 'companion', page: 'titles' };
-  if (route.kind === 'dms' && (route.peer || route.groupId)) return { kind: 'dms' };
+  if (route.kind === 'dms' && (route.peer || route.groupId || route.legacy)) return { kind: 'dms' };
   if (route.kind === 'friends' && route.tab === 'invitations') return { kind: 'friends' };
   return { kind: 'companion', page: 'home' };
 }

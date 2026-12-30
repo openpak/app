@@ -49,7 +49,7 @@ export function MobileIntegration({ setYouOpen }: { setYouOpen: Dispatch<SetStat
     const unbindPush = bindPush(client, owner, navigate);
     const listeners = [
       LocalNotifications.addListener('localNotificationActionPerformed', ({ notification }) => {
-        const route = localRoute(notification.extra, owner);
+        const route = localRoute(notification.extra, owner, true);
         if (active && route) navigate(route);
       }),
       Keyboard.addListener('keyboardDidShow', () => {

@@ -20,7 +20,7 @@ const mocks = vi.hoisted(() => ({
 
 vi.mock('../platform/bridge', () => ({
   platformBridge: { platform: () => 'android', openExternal: mocks.external },
-  AndroidAppDistribution: { notificationSettings: mocks.settings, openCommunityInbox: mocks.inbox, getDistribution: async () => ({ pushConfigured: mocks.configured }) },
+  AndroidAppDistribution: { notificationSettings: mocks.settings, openCommunityInbox: vi.fn(), getDistribution: async () => ({ pushConfigured: mocks.configured }) },
 }));
 vi.mock('@capacitor/preferences', () => ({
   Preferences: { get: mocks.read, set: mocks.save, remove: mocks.remove },
@@ -64,7 +64,8 @@ describe('mobile notification destinations', () => {
     expect(localRoute({ ...target, route: { kind: 'staff' } }, 'owner')).toBeNull();
     expect(localRoute({ ...target, route: { kind: 'dms', groupId: 'room' } }, 'owner')).toEqual({ kind: 'dms', groupId: 'room' });
     expect(remoteRoute('call')).toEqual({ kind: 'voice' });
-    expect(remoteRoute('message')).toEqual({ kind: 'dms' });
+    expect(localRoute({ ...target, route: { kind: 'dms', peer: 'sam' } }, 'owner', true)).toEqual({ kind: 'dms', peer: 'sam', legacy: true });
+    expect(remoteRoute('message')).toEqual({ kind: 'dms', legacy: true });
     expect(remoteRoute('invitation')).toEqual({ kind: 'friends' });
     expect(remoteRoute('join')).toBeNull();
   });
@@ -89,18 +90,18 @@ describe('mobile notification destinations', () => {
     expect(pushStatus()).toBe('on');
     expect(request).toHaveBeenCalledWith('POST', '/api/v1/me/push', expect.objectContaining({ body: { token: 'sample-1', platform: 'fcm' } }));
     await mocks.listeners.get('pushNotificationActionPerformed')!({ notification: { data: { type: 'message' } } });
-    expect(navigate).toHaveBeenCalledWith({ kind: 'dms' });
+    expect(navigate).toHaveBeenCalledWith({ kind: 'dms', legacy: true });
     const tap = mocks.listeners.get('pushNotificationActionPerformed')!;
     const event = { notification: { data: { type: 'community_dm', url: 'https://invalid.example', peer: 'bad' } } };
     await tap(event);
-    expect(mocks.inbox).toHaveBeenCalledWith();
+    expect(navigate).toHaveBeenLastCalledWith({kind:'dms'});
     expect(mocks.external).not.toHaveBeenCalled();
-    expect(navigate).toHaveBeenCalledTimes(1);
+    expect(navigate).toHaveBeenCalledTimes(2);
     await token({ value: 'sample-2' });
     expect(request).toHaveBeenCalledWith('DELETE', '/api/v1/me/push?token=sample-1', expect.anything());
     await disablePush(client);
     await tap(event);
-    expect(mocks.inbox).toHaveBeenCalledTimes(1);
+    expect(navigate).toHaveBeenCalledTimes(2);
     expect(mocks.external).not.toHaveBeenCalled();
     expect(request).toHaveBeenCalledWith('DELETE', '/api/v1/me/push?token=sample-2', expect.anything());
     expect(mocks.unregister).toHaveBeenCalledOnce();
@@ -116,7 +117,7 @@ describe('mobile notification destinations', () => {
     let complete!: () => void;
     const request = vi.spyOn(client, 'request').mockResolvedValue({})
       .mockImplementationOnce(() => new Promise<void>(resolve => { complete = resolve; }));
-    const stop = bindPush(client, 'owner', vi.fn());
+    const stop = bindPush(client, 'owner', mocks.inbox);
     try {
       await vi.waitFor(() => expect(pushStatus()).toBe('off'));
       await enablePush();
@@ -141,7 +142,7 @@ describe('mobile notification destinations', () => {
     let complete!: () => void;
     const request = vi.spyOn(client, 'request').mockResolvedValue({})
       .mockImplementationOnce(() => new Promise<void>(resolve => { complete = resolve; }));
-    const stop = bindPush(client, 'owner', vi.fn());
+    const stop = bindPush(client, 'owner', mocks.inbox);
     try {
       await vi.waitFor(() => expect(pushStatus()).toBe('off'));
       await enablePush();
@@ -168,7 +169,7 @@ describe('mobile notification destinations', () => {
     let complete!: () => void;
     const request = vi.spyOn(client, 'request').mockResolvedValue({})
       .mockImplementationOnce(() => new Promise<void>(resolve => { complete = resolve; }));
-    const stop = bindPush(client, 'owner', vi.fn());
+    const stop = bindPush(client, 'owner', mocks.inbox);
     try {
       await vi.waitFor(() => expect(pushStatus()).toBe('off'));
       await enablePush();
@@ -189,7 +190,7 @@ describe('mobile notification destinations', () => {
     client.setToken('current');
     const request = vi.spyOn(client, 'request').mockResolvedValue({})
       .mockRejectedValueOnce(new Error('response lost'));
-    const stop = bindPush(client, 'owner', vi.fn());
+    const stop = bindPush(client, 'owner', mocks.inbox);
     try {
       await vi.waitFor(() => expect(pushStatus()).toBe('off'));
       await enablePush();
@@ -209,7 +210,7 @@ describe('mobile notification destinations', () => {
     const client = new OpenPakClient();
     client.setToken('current');
     const request = vi.spyOn(client, 'request').mockResolvedValue({});
-    const stop = bindPush(client, 'owner', vi.fn());
+    const stop = bindPush(client, 'owner', mocks.inbox);
     try {
       await vi.waitFor(() => expect(pushStatus()).toBe('off'));
       let deny!: () => void;
@@ -249,7 +250,7 @@ describe('mobile notification destinations', () => {
     mocks.check.mockImplementationOnce(() => new Promise(resolve => {
       deny = () => resolve({ receive: 'denied' });
     }));
-    const stop = bindPush(client, 'owner', vi.fn());
+    const stop = bindPush(client, 'owner', mocks.inbox);
     try {
       await vi.waitFor(() => expect(deny).toBeDefined());
       const status = pushStatus();
@@ -269,19 +270,18 @@ describe('mobile notification destinations', () => {
     mocks.read.mockResolvedValueOnce({ value: JSON.stringify({ owner: 'owner', token: 'saved' }) });
     mocks.external.mockClear();
     mocks.inbox.mockClear();
-    mocks.inbox.mockRejectedValueOnce(new Error('Community unavailable'));
     mocks.register.mockClear();
-    const stop = bindPush(client, 'owner', vi.fn());
+    const stop = bindPush(client, 'owner', mocks.inbox);
     try {
       await vi.waitFor(() => expect(pushStatus()).toBe('on'));
       expect(mocks.register).toHaveBeenCalledOnce();
       const tap = mocks.listeners.get('pushNotificationActionPerformed')!;
       const event = { notification: { data: { type: 'community_dm' } } };
       await tap(event);
-      await vi.waitFor(() => expect(mocks.external).toHaveBeenCalledWith('https://community.openpak.org/channels/@me'));
+      expect(mocks.inbox).toHaveBeenCalledWith({kind:'dms'});
       client.setToken('other');
       await tap(event);
-      expect(mocks.external).toHaveBeenCalledOnce();
+      expect(mocks.external).not.toHaveBeenCalled();
       expect(mocks.inbox).toHaveBeenCalledOnce();
     } finally { stop(); }
   });
@@ -294,7 +294,7 @@ describe('mobile notification destinations', () => {
     mocks.settings.mockResolvedValueOnce({ enabled: false });
     mocks.register.mockClear();
     const request = vi.spyOn(client, 'request').mockResolvedValue({});
-    const stop = bindPush(client, 'owner', vi.fn());
+    const stop = bindPush(client, 'owner', mocks.inbox);
     try {
       await vi.waitFor(() => expect(pushStatus()).toBe('off'));
       await vi.waitFor(() => expect(request).toHaveBeenCalledOnce());
@@ -320,7 +320,7 @@ describe('mobile notification destinations', () => {
     mocks.read.mockResolvedValueOnce({ value: JSON.stringify({ owner: 'owner', token: 'saved' }) });
     mocks.inbox.mockClear();
     mocks.unregister.mockClear();
-    const stop = bindPush(client, 'owner', vi.fn());
+    const stop = bindPush(client, 'owner', mocks.inbox);
     try {
       await vi.waitFor(() => expect(pushStatus()).toBe('on'));
       mocks.check.mockClear();
@@ -352,7 +352,7 @@ describe('mobile notification destinations', () => {
     client.setToken('current');
     mocks.read.mockResolvedValueOnce({ value: JSON.stringify({ owner: 'owner', token: 'saved' }) });
     mocks.inbox.mockClear();
-    const stop = bindPush(client, 'owner', vi.fn());
+    const stop = bindPush(client, 'owner', mocks.inbox);
     try {
       await vi.waitFor(() => expect(pushStatus()).toBe('on'));
       let approve!: () => void;
@@ -377,7 +377,7 @@ describe('mobile notification destinations', () => {
     mocks.read.mockResolvedValueOnce({ value: JSON.stringify({ owner: 'owner', token: 'saved' }) });
     mocks.remove.mockClear();
     mocks.inbox.mockClear();
-    const stop = bindPush(client, 'owner', vi.fn());
+    const stop = bindPush(client, 'owner', mocks.inbox);
     try {
       await vi.waitFor(() => expect(pushStatus()).toBe('on'));
       mocks.check.mockRejectedValueOnce(new Error('Android unavailable'));
@@ -404,7 +404,7 @@ describe('mobile notification destinations', () => {
     mocks.read.mockResolvedValueOnce({ value: JSON.stringify({ owner: 'owner', token: 'saved' }) });
     mocks.check.mockRejectedValueOnce(new Error('Android unavailable'));
     mocks.remove.mockClear();
-    const stop = bindPush(client, 'owner', vi.fn());
+    const stop = bindPush(client, 'owner', mocks.inbox);
     try {
       await vi.waitFor(() => expect(pushStatus()).toBe('error'));
       await mocks.listeners.get('registration')!({ value: 'late' });

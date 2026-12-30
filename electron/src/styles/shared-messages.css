@@ -1,0 +1,76 @@
+.shared-dms {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+  flex: 1;
+  min-width: 0;
+  color: var(--text-primary);
+}
+.shared-dms header,
+.shared-contact,
+.shared-dms form {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  padding: 12px 16px;
+}
+.shared-dms header,
+.shared-contact {
+  border-bottom: 1px solid var(--border-subtle);
+}
+.shared-dms strong {
+  flex: 1;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+.shared-dms p {
+  text-align: center;
+  color: var(--text-secondary);
+  padding: 12px;
+}
+.shared-contacts,
+.shared-log {
+  overflow: auto;
+  flex: 1;
+  padding: 12px;
+}
+.shared-contact {
+  width: 100%;
+  color: inherit;
+  background: none;
+}
+.shared-contact span {
+  color: var(--teal);
+}
+.shared-log article {
+  width: fit-content;
+  max-width: 85%;
+  padding: 10px 14px;
+  margin: 10px 0;
+  border-radius: 14px;
+  background: var(--bg-panel);
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+.shared-log article.mine {
+  margin-left: auto;
+  background: var(--teal-soft);
+}
+.shared-log time {
+  display: block;
+  font-size: 12px;
+  margin-top: 5px;
+  color: var(--text-secondary);
+}
+.shared-dms textarea {
+  flex: 1;
+  min-width: 0;
+  resize: none;
+  color: inherit;
+  background: var(--bg-panel);
+  border: 1px solid var(--border-subtle);
+  border-radius: 12px;
+  padding: 10px;
+  font: inherit;
+}

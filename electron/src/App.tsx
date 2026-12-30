@@ -45,6 +45,7 @@ function lazyView<P extends object>(load: () => Promise<{ default: ComponentType
 }
 
 const CompanionView = lazyView(async () => ({ default: (await import('./views/Companion')).CompanionView }));
+const SharedMessages = lazyView(() => import('./views/SharedMessages'));
 const DirectMessagesView = lazyView(async () => ({ default: (await import('./views/DirectMessagesView')).DirectMessagesView }));
 const OpenVerseView = lazyView(async () => ({ default: (await import('./views/OpenVerseView')).OpenVerseView }));
 const VoiceView = lazyView(async () => ({ default: (await import('./views/VoiceView')).VoiceView }));
@@ -62,7 +63,7 @@ const EventsView = lazyView(async () => ({ default: (await import('./views/Event
 const CalendarView = lazyView(async () => ({ default: (await import('./views/CalendarView')).CalendarView }));
 
 function ActiveView() {
-  const { route } = useApp();
+  const { route, account } = useApp();
 
   switch (route.kind) {
     case 'companion':
@@ -74,6 +75,8 @@ function ActiveView() {
     case 'rules':
       return <ChannelView channelName="rules" />;
     case 'dms':
+      if (mobileCompanion() && !route.groupId && !route.legacy)
+        return <SharedMessages key={JSON.stringify([account?.account_id, route.peer])} peer={route.peer} />;
       return <DirectMessagesView initialPeer={route.peer} initialGroupId={route.groupId} />;
     case 'calendar':
       return <CalendarView />;
