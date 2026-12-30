@@ -2490,7 +2490,7 @@ export function PreferencesModal() {
                       className="btn btn-primary btn-sm"
                       onClick={() =>
                         void platformBridge.openExternal(
-                          updateState.releaseUrl || 'https://play.google.com/store/apps/details?id=org.openpak.openpak',
+                          updateState.releaseUrl || 'https://play.google.com/store/apps/details?id=org.openpak.companion',
                         )
                       }
                     >

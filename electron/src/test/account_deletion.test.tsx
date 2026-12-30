@@ -115,7 +115,7 @@ describe('In-app Account Deletion, Play Store update behavior, and legal links',
       status: 'up-to-date',
       autoDownload: false,
       installMode: 'play-store',
-      releaseUrl: 'https://play.google.com/store/apps/details?id=org.openpak.openpak',
+      releaseUrl: 'https://play.google.com/store/apps/details?id=org.openpak.companion',
     });
     const openExternalSpy = vi.spyOn(platformBridge, 'openExternal').mockResolvedValue(undefined);
 
@@ -135,7 +135,7 @@ describe('In-app Account Deletion, Play Store update behavior, and legal links',
 
     fireEvent.click(within(dialog).getByRole('button', { name: 'Open in Google Play' }));
     expect(openExternalSpy).toHaveBeenCalledWith(
-      'https://play.google.com/store/apps/details?id=org.openpak.openpak',
+      'https://play.google.com/store/apps/details?id=org.openpak.companion',
     );
   });
 });
