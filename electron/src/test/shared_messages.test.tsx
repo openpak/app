@@ -1,3 +1,4 @@
+import { OpenPakClient } from '../api/client';
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, expect, it, vi } from 'vitest';
 import SharedMessages from '../views/SharedMessages';
@@ -5,6 +6,7 @@ import SharedMessages from '../views/SharedMessages';
 const app = vi.hoisted(() => ({
   client: {
     token: 'current',
+    communityOutbox: new Map(),
     communityThreads: vi.fn(),
     communityHistory: vi.fn(),
     readCommunityDM: vi.fn(async () => {}),
@@ -20,6 +22,7 @@ vi.mock('../components/BrandIcons', () => ({ UserAvatar: () => null }));
 afterEach(() => {
   cleanup();
   vi.clearAllMocks();
+  app.client.communityOutbox.clear();
   app.client.token = 'current';
 });
 
@@ -181,4 +184,83 @@ it('waits for visibility before refreshing or reading a background reply', async
   } finally {
     hidden.mockRestore();
   }
+});
+
+it('reconnects to a pending send and retries the same draft once after navigation', async () => {
+  let fail!: (error: Error) => void;
+  app.client.communityHistory.mockResolvedValue({ messages: [message] });
+  app.client.sendCommunityDM.mockReturnValueOnce(new Promise((_, reject) => { fail = reject; }));
+  const first = render(<SharedMessages peer="friend" />);
+  await screen.findByText('From Switch');
+  fireEvent.change(screen.getByLabelText('Message'), { target: { value: 'Try me' } });
+  fireEvent.click(screen.getByLabelText('Send'));
+  const nonce = app.client.sendCommunityDM.mock.calls[0][2];
+  first.unmount();
+  const other = render(<SharedMessages peer="other" />);
+  await screen.findByText('From Switch');
+  expect(screen.queryByDisplayValue('Try me')).toBeNull();
+  other.unmount();
+  const second = render(<SharedMessages peer="friend" />);
+  await screen.findByText('Sending…');
+  expect((screen.getByLabelText('Send') as HTMLButtonElement).disabled).toBe(true);
+  await act(async () => fail(new Error('offline')));
+  await screen.findByLabelText('Retry send');
+  second.unmount();
+  render(<SharedMessages peer="friend" />);
+  await screen.findByText('From Switch');
+  expect(screen.getByDisplayValue('Try me')).toBeTruthy();
+  app.client.sendCommunityDM.mockResolvedValueOnce({ message: { ...message, mine: true, body: 'Try me' } });
+  fireEvent.click(screen.getByLabelText('Retry send'));
+  await waitFor(() => expect(app.client.communityOutbox.size).toBe(0));
+  expect(app.client.sendCommunityDM).toHaveBeenCalledTimes(2);
+  expect(app.client.sendCommunityDM).toHaveBeenLastCalledWith('friend', 'Try me', nonce);
+});
+
+it('does not resurrect a discarded failure or reuse its nonce', async () => {
+  app.client.communityHistory.mockResolvedValue({ messages: [message] });
+  app.client.sendCommunityDM.mockRejectedValue(new Error('offline'));
+  const first = render(<SharedMessages peer="friend" />);
+  await screen.findByText('From Switch');
+  fireEvent.change(screen.getByLabelText('Message'), { target: { value: 'Again' } });
+  fireEvent.click(screen.getByLabelText('Send'));
+  fireEvent.click(await screen.findByText('Discard draft'));
+  first.unmount();
+  render(<SharedMessages peer="friend" />);
+  await screen.findByText('From Switch');
+  expect(screen.queryByDisplayValue('Again')).toBeNull();
+  fireEvent.change(screen.getByLabelText('Message'), { target: { value: 'Again' } });
+  fireEvent.click(screen.getByLabelText('Send'));
+  await screen.findByLabelText('Retry send');
+  expect(app.client.sendCommunityDM.mock.calls[0][2]).not.toBe(app.client.sendCommunityDM.mock.calls[1][2]);
+});
+
+it('clears the outbox on logout and token replacement only', () => {
+  const client = new OpenPakClient();
+  client.setToken('current');
+  for (const token of ['next', null]) {
+    client.communityOutbox.set('friend', {
+      nonce: 'one', body: 'Private', failed: false, delivery: Promise.resolve({ message }),
+    });
+    client.setToken(client.token);
+    expect(client.communityOutbox.size).toBe(1);
+    client.setToken(token);
+    expect(client.communityOutbox.size).toBe(0);
+  }
+});
+
+it('a late success after logout cannot remove a new session’s pending message', async () => {
+  let finish!: (value: unknown) => void;
+  app.client.communityHistory.mockResolvedValue({ messages: [message] });
+  app.client.sendCommunityDM.mockReturnValueOnce(new Promise((resolve) => { finish = resolve; }));
+  const first = render(<SharedMessages peer="friend" />);
+  await screen.findByText('From Switch');
+  fireEvent.change(screen.getByLabelText('Message'), { target: { value: 'Old' } });
+  fireEvent.click(screen.getByLabelText('Send'));
+  first.unmount();
+  app.client.token = 'new';
+  app.client.communityOutbox.clear();
+  const next = { body: 'New', failed: true, nonce: 'new' };
+  app.client.communityOutbox.set('friend', next);
+  await act(async () => finish({ message }));
+  expect(app.client.communityOutbox.get('friend')).toBe(next);
 });

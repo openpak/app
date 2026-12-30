@@ -63,7 +63,7 @@ const EventsView = lazyView(async () => ({ default: (await import('./views/Event
 const CalendarView = lazyView(async () => ({ default: (await import('./views/CalendarView')).CalendarView }));
 
 function ActiveView() {
-  const { route, account } = useApp();
+  const { route, account, client } = useApp();
 
   switch (route.kind) {
     case 'companion':
@@ -76,7 +76,7 @@ function ActiveView() {
       return <ChannelView channelName="rules" />;
     case 'dms':
       if (mobileCompanion() && !route.groupId && !route.legacy)
-        return <SharedMessages key={JSON.stringify([account?.account_id, route.peer])} peer={route.peer} />;
+        return <SharedMessages key={JSON.stringify([account?.account_id, route.peer, client.communitySession])} peer={route.peer} />;
       return <DirectMessagesView initialPeer={route.peer} initialGroupId={route.groupId} />;
     case 'calendar':
       return <CalendarView />;

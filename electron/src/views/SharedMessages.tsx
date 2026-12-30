@@ -19,12 +19,13 @@ export default function SharedMessages({ peer }: { peer?: string }) {
   const [ready, setReady] = useState(false);
   const [error, setError] = useState(false);
   const [reload, refresh] = useState(0);
-  const [draft, setDraft] = useState('');
-  const [sending, setSending] = useState(false);
-  const [failed, setFailed] = useState(false);
+  const outbox = client.communityOutbox;
+  const [attempt, setAttempt] = useState(() => peer ? outbox.get(peer) : undefined);
+  const [draft, setDraft] = useState(attempt?.body ?? '');
+  const sending = !!attempt && !attempt.failed;
+  const failed = attempt?.failed;
   const [older, setOlder] = useState(false);
   const [paging, setPaging] = useState(false);
-  const pending = useRef<{ body: string; nonce: string } | undefined>(undefined);
   const log = useRef<HTMLDivElement>(null);
   const pin = useRef(true);
   const [unseen, setUnseen] = useState('');
@@ -158,31 +159,46 @@ export default function SharedMessages({ peer }: { peer?: string }) {
     }
   }
 
-  async function send() {
+  // Reattach to the original request when returning to a conversation.
+  useEffect(() => {
+    if (!attempt || attempt.failed) return;
+    let active = true;
+    void attempt.delivery.then(
+      ({ message }) => {
+        if (!active || session !== client.token) return;
+        pin.current = true;
+        setMessages((rows) =>
+          [...rows.filter((m) => m.id !== message.id), message].sort((a, b) => compare(a.id, b.id)),
+        );
+        setDraft('');
+        setAttempt(undefined);
+        refresh((n) => n + 1);
+      },
+      () => {
+        if (active && session === client.token) setAttempt({ ...attempt, failed: true });
+      },
+    );
+    return () => { active = false; };
+  }, [attempt, client, session]);
+
+  function send() {
     const body = draft.trim();
-    if (!peer || !body || sending || !ready || session !== client.token) return;
-    if (pending.current?.body !== body)
-      pending.current = {
-        body,
-        nonce: Array.from(crypto.getRandomValues(new Uint8Array(16)), (n) =>
-          n.toString(16).padStart(2, '0'),
-        ).join(''),
-      };
-    setSending(true);
-    setFailed(false);
-    try {
-      const { message } = await client.sendCommunityDM(peer, body, pending.current.nonce);
-      if (session !== client.token) return;
-      pending.current = undefined;
-      pin.current = true;
-      setMessages((rows) => [...rows.filter((m) => m.id !== message.id), message]);
-      setDraft('');
-      refresh((n) => n + 1);
-    } catch {
-      setFailed(true);
-    } finally {
-      setSending(false);
-    }
+    if (!peer || !body || !ready || !session || session !== client.token) return;
+    const previous = outbox.get(peer);
+    if (previous && !previous.failed) return;
+    const nonce = previous?.body === body ? previous.nonce :
+      Array.from(crypto.getRandomValues(new Uint8Array(16)), (n) =>
+        n.toString(16).padStart(2, '0'),
+      ).join('');
+    const delivery = client.sendCommunityDM(peer, body, nonce);
+    const next = { body, nonce, delivery, failed: false };
+    outbox.set(peer, next);
+    setAttempt(next);
+    // Settle even if the player switches chats before the response arrives.
+    void delivery.then(
+      () => { if (outbox.get(peer) === next) outbox.delete(peer); },
+      () => { if (outbox.get(peer) === next) outbox.set(peer, { ...next, failed: true }); },
+    );
   }
 
   return (
@@ -264,7 +280,17 @@ export default function SharedMessages({ peer }: { peer?: string }) {
               New messages <ArrowDown size={16} aria-hidden="true" />
             </button>
           )}
-          {failed && <p role="alert">Couldn’t confirm delivery. Your draft is still here.</p>}
+          {sending && <p role="status">Sending…</p>}
+          {failed && (
+            <div className="shared-retry" role="alert">
+              Couldn’t confirm delivery. Check the conversation before retrying.
+              <button type="button" className="btn btn-sm" onClick={() => {
+                if (peer && session === client.token) outbox.delete(peer);
+                setAttempt(undefined);
+                setDraft('');
+              }}>Discard draft</button>
+            </div>
+          )}
           <form
             onSubmit={(e) => {
               e.preventDefault();
@@ -280,8 +306,8 @@ export default function SharedMessages({ peer }: { peer?: string }) {
               disabled={sending || !ready}
               onChange={(e) => setDraft(e.target.value)}
             />
-            <button className="btn" aria-label="Send" disabled={sending || !ready || !draft.trim()}>
-              <Send size={20} />
+            <button className="btn" aria-label={failed && attempt.body === draft.trim() ? 'Retry send' : 'Send'} disabled={sending || !ready || !draft.trim()}>
+              {failed && attempt.body === draft.trim() ? "Retry" : <Send size={20} />}
             </button>
           </form>
         </>

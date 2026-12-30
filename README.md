@@ -102,6 +102,11 @@ from the oldest visible ID. Late pages from the previous window are ignored.
 Live DM events during a request trigger one follow-up refresh. While reading
 older messages, choose **New messages** or scroll to the bottom to mark
 new replies as read. Background refreshes do not mark messages as read.
+In-flight and failed sends stay in memory per friend until delivery, discard
+or session change. Returning to the conversation observes the outstanding
+request without resending. Retrying unchanged text reuses the nonce for
+server deduplication while the server still remembers it. Check history
+first. Editing the message starts a new send. Unsent edits are not saved.
 A failed send never falls back to the older service. The text composer
 supports up to 2,000 UTF-16 code units. Attachments appear as a label.
 

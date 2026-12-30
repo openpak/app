@@ -79,9 +79,30 @@ export const DEFAULT_BASE_URL =
     ? window.location.origin
     : 'https://openpak.org');
 
+export interface CommunitySend {
+  body: string;
+  nonce: string;
+  delivery: Promise<{ message: CommunityDM }>;
+  failed: boolean;
+}
+
 export class OpenPakClient {
   baseUrl: string;
-  token: string | null = null;
+  private sessionToken: string | null = null;
+  communitySession = 0;
+  readonly communityOutbox = new Map<string, CommunitySend>();
+
+  get token() {
+    return this.sessionToken;
+  }
+
+  set token(value: string | null) {
+    if (value !== this.sessionToken) {
+      this.communityOutbox.clear();
+      this.communitySession++;
+    }
+    this.sessionToken = value;
+  }
   onUnauthorized?: () => void;
 
   constructor(opts: OpenPakClientOptions = {}) {
