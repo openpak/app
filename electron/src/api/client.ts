@@ -1,3 +1,4 @@
+import { mobileCompanion } from '../platform/companion';
 import { createTimeoutSignal } from '../utils/compat';
 import type {
   Account,
@@ -162,6 +163,9 @@ export class OpenPakClient {
       signal?: AbortSignal;
     } = {},
   ): Promise<T> {
+    if (mobileCompanion() && /^\/api\/v1\/me\/rewards(?:[/?]|$)/.test(path)) {
+      throw new Error('Rewards are unavailable in Companion.');
+    }
     const auth = opts.auth ?? true;
     const signOutOn401 = opts.signOutOn401 ?? true;
     const headers: Record<string, string> = {

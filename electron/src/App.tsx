@@ -56,7 +56,11 @@ const StaffView = lazyView<{ tool: Extract<import('./api/types').AppRoute, { kin
     : { default: () => null },
 );
 const SavesView = lazyView(async () => ({ default: (await import('./views/SavesView')).SavesView }));
-const RewardsView = lazyView<RewardsViewProps>(async () => ({ default: (await import('./views/RewardsView')).RewardsView }));
+const RewardsView = lazyView<RewardsViewProps>(async () =>
+  import.meta.env.VITE_COMPANION_ONLY === 'true'
+    ? { default: () => null }
+    : { default: (await import('./views/RewardsView')).RewardsView },
+);
 const NetworkStatusView = lazyView(async () => ({ default: (await import('./views/NetworkStatusView')).NetworkStatusView }));
 const SupportTicketsView = lazyView(async () => ({ default: (await import('./views/SupportTicketsView')).SupportTicketsView }));
 const EventsView = lazyView(async () => ({ default: (await import('./views/EventsView')).EventsView }));

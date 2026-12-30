@@ -1,3 +1,4 @@
+import { mobileCompanion } from '../platform/companion';
 import { Fragment, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import {
   Activity,
@@ -295,7 +296,7 @@ function describeLinkCard(parsed: URL, app: AppContextValue | null): LinkCardMet
   }
 
   if (host === 'openpak.org') {
-    if (cleanPath === '/account/rewards' || cleanPath === '/rewards') {
+    if (!mobileCompanion() && (cleanPath === '/account/rewards' || cleanPath === '/rewards')) {
       return {
         provider: 'OpenPak',
         title: 'OpenPak Rewards',

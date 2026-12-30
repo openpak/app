@@ -576,7 +576,7 @@ export function AppProvider({
     [lang],
   );
 
-  const playerTheme = !!account && route.kind !== 'staff' && companionLayout(route, prefs);
+  const playerTheme = !mobileCompanion() && !!account && route.kind !== 'staff' && companionLayout(route, prefs);
   useEffect(() => {
     const root = document.documentElement;
     root.classList.toggle('dark', prefs.theme === 'dark');
@@ -804,6 +804,7 @@ export function AppProvider({
   }, [client]);
 
   const refreshTheme = useCallback(async () => {
+    if (mobileCompanion()) return;
     try {
       const epoch = sessionEpochRef.current;
       const t = await client.getEquippedTheme();
@@ -912,6 +913,7 @@ export function AppProvider({
   }, [client]);
 
   const refreshRewards = useCallback(async () => {
+    if (mobileCompanion()) return;
     try {
       const r = await client.getRewards();
       syncRewardsSnapshot(r);

@@ -7,6 +7,8 @@ Google Play uses a separate package from the direct Android APK and original int
 
 The Play flavor requires Android 7.0 (API 24) for automatic protection. Its version code is one higher than the direct APK for the same commit. The direct APK retains Android 6.0 (API 23) support.
 
+Mobile builds exclude Rewards. Check the Play bundle for an absent RewardsView chunk and test that old shop links return to Home. Review the financial features declaration and listing against the submitted build.
+
 ## 1. Local build & verification commands
 
 Requires **Node 22**, **JDK 21**, and Android SDK **API 36** (`platforms;android-36`,
@@ -95,7 +97,7 @@ code:
     via WebRTC; not recorded or stored).
   - **Files and docs:** Optional user-uploaded text/log attachments in support
     tickets or cloud-save management metadata.
-  - **App activity:** User-generated posts, friend lists, game alerts, and in-app Rewards points/badges.
+  - **App activity:** User-generated posts, friend lists and game alerts.
 - **Data shared with third parties:** **None.** (GIF search is proxied through
   OpenPak so third-party GIF providers do not receive the user's IP address.)
 

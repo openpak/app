@@ -1,3 +1,4 @@
+import { mobileCompanion } from '../platform/companion';
 import { embeddedStaff } from '../state/staffHandoff';
 import { useDialogFocus } from '../hooks/useDialogFocus';
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
@@ -160,7 +161,7 @@ export function QuickSwitcher() {
       });
     }
 
-    return items;
+    return mobileCompanion() ? items.filter((item) => item.route.kind !== 'rewards') : items;
   }, [catalogue, channels, friends, groups, isStaff, prefs.subscribedGames]);
 
   const results = useMemo(() => {

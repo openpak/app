@@ -1,14 +1,12 @@
 import type { AppRoute, LayoutPreferences, MentionItem } from '../api/types';
 import { isHelpChannel } from '../utils/channels';
-import { platformBridge } from '../platform/bridge';
-
-// The explicit switch also exercises the native layout in browser fixtures.
-export const mobileCompanion = () =>
-  import.meta.env.VITE_COMPANION_ONLY === 'true' || platformBridge.isMobile();
+import { mobileCompanion } from '../platform/companion';
+export { mobileCompanion };
 
 export function companionDestination(route: AppRoute): AppRoute {
   if (route.kind === 'rewards' && route.tab === 'trophies')
     return { kind: 'companion', page: 'achievements' };
+  if (route.kind === 'rewards') return { kind: 'companion', page: 'home' };
   if (route.kind === 'game') return { kind: 'companion', page: 'titles', gameId: route.gameId };
   if (route.kind === 'channel') {
     if (isHelpChannel(route.channel)) return { kind: 'guides' };

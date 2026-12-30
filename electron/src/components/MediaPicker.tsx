@@ -1,3 +1,4 @@
+import { mobileCompanion } from '../platform/companion';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Image as ImageIcon, Loader2, Search, SmilePlus, Sparkles, X } from 'lucide-react';
 import type { GifItem, RewardsSnapshot } from '../api/types';
@@ -173,7 +174,7 @@ export function MediaPicker({
 
   // Lazy-load owned Rewards collectibles when Stickers tab opens
   useEffect(() => {
-    if (tab !== 'stickers' || !app) return;
+    if (mobileCompanion() || tab !== 'stickers' || !app) return;
     const base = app.client.baseUrl;
     if (cachedRewardsSnap && cachedRewardsBase === base) {
       setRewardsSnap(cachedRewardsSnap);
@@ -416,38 +417,40 @@ export function MediaPicker({
               </div>
             )}
 
-            <div className="media-picker-group">
-              <div className="media-picker-group-label">Your Rewards Collectibles</div>
-              {rewardsLoading ? (
-                <div className="media-picker-hint">Loading your collectibles…</div>
-              ) : rewardStickers.length > 0 ? (
-                <div className="media-picker-sticker-grid">
-                  {rewardStickers.map((item) => (
-                    <StickerTile
-                      key={item.tokenId}
-                      label={item.label}
-                      src={item.src}
-                      onClick={() => onSelectSticker(formatStickerToken(item.tokenId))}
-                    />
-                  ))}
-                </div>
-              ) : (
-                <div className="media-picker-hint">
-                  Earn or unlock more collectibles in{' '}
-                  <button
-                    type="button"
-                    className="media-picker-link"
-                    onClick={() => {
-                      app?.setRoute({ kind: 'rewards' });
-                      onClose();
-                    }}
-                  >
-                    Rewards
-                  </button>
-                  .
-                </div>
-              )}
-            </div>
+            {!mobileCompanion() && (
+              <div className="media-picker-group">
+                <div className="media-picker-group-label">Your Rewards Collectibles</div>
+                {rewardsLoading ? (
+                  <div className="media-picker-hint">Loading your collectibles…</div>
+                ) : rewardStickers.length > 0 ? (
+                  <div className="media-picker-sticker-grid">
+                    {rewardStickers.map((item) => (
+                      <StickerTile
+                        key={item.tokenId}
+                        label={item.label}
+                        src={item.src}
+                        onClick={() => onSelectSticker(formatStickerToken(item.tokenId))}
+                      />
+                    ))}
+                  </div>
+                ) : (
+                  <div className="media-picker-hint">
+                    Earn or unlock more collectibles in{' '}
+                    <button
+                      type="button"
+                      className="media-picker-link"
+                      onClick={() => {
+                        app?.setRoute({ kind: 'rewards' });
+                        onClose();
+                      }}
+                    >
+                      Rewards
+                    </button>
+                    .
+                  </div>
+                )}
+              </div>
+            )}
 
             {filteredPakka.length === 0 && rewardStickers.length === 0 && !rewardsLoading && (
               <div className="media-picker-empty">

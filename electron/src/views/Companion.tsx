@@ -74,9 +74,11 @@ function AccountPage() {
                 <button className="btn btn-primary" onClick={() => openPreferences('account')}>
                   {t('mobile.editProfile')}
                 </button>
-                <button className="btn" onClick={() => setRoute({ kind: 'rewards', tab: 'mine' })}>
-                  My items
-                </button>
+                {!mobileCompanion() && (
+                  <button className="btn" onClick={() => setRoute({ kind: 'rewards', tab: 'mine' })}>
+                    My items
+                  </button>
+                )}
               </div>
               <PrivateDetails account={account} />
             </>
@@ -124,25 +126,29 @@ function AccountPage() {
               />
             </section>
             <section className="cp-group">
-              <h2>Games & rewards</h2>
+              <h2>{mobileCompanion() ? 'Games' : 'Games & rewards'}</h2>
               <LinkRow
                 icon={<Trophy />}
                 title="Achievements"
                 detail="Unlocks and progress by game"
                 onClick={() => setRoute({ kind: 'companion', page: 'achievements' })}
               />
-              <LinkRow
-                icon={<Gift />}
-                title={t('nav.rewards')}
-                detail="Missions, points and shop"
-                onClick={() => setRoute({ kind: 'rewards', tab: 'missions' })}
-              />
-              <LinkRow
-                icon={<Activity />}
-                title="Play activity"
-                detail="Games and play time"
-                onClick={() => setRoute({ kind: 'rewards', tab: 'activity' })}
-              />
+              {!mobileCompanion() && (
+                <LinkRow
+                  icon={<Gift />}
+                  title={t('nav.rewards')}
+                  detail="Missions, points and shop"
+                  onClick={() => setRoute({ kind: 'rewards', tab: 'missions' })}
+                />
+              )}
+              {!mobileCompanion() && (
+                <LinkRow
+                  icon={<Activity />}
+                  title="Play activity"
+                  detail="Games and play time"
+                  onClick={() => setRoute({ kind: 'rewards', tab: 'activity' })}
+                />
+              )}
               <LinkRow
                 icon={<Users />}
                 title="Friend requests"
@@ -298,9 +304,11 @@ function HomePage() {
       </div>
       <div className="cp-row">
         <h2>Recently played</h2>
-        <button className="btn" onClick={() => setRoute({ kind: 'rewards', tab: 'activity' })}>
-          Activity
-        </button>
+        {!mobileCompanion() && (
+          <button className="btn" onClick={() => setRoute({ kind: 'rewards', tab: 'activity' })}>
+            Activity
+          </button>
+        )}
       </div>
       {failed ? (
         <button className="btn" onClick={() => setAttempt((a) => a + 1)}>
@@ -330,7 +338,7 @@ function HomePage() {
                   setRoute(
                     g
                       ? { kind: 'companion', page: 'titles', gameId: g.id }
-                      : { kind: 'rewards', tab: 'activity' },
+                      : { kind: 'companion', page: 'titles' },
                   )
                 }
               />

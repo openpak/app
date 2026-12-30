@@ -1,3 +1,4 @@
+import { mobileCompanion } from '../state/mobileCompanion';
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import {
   AlertCircle,
@@ -17,7 +18,7 @@ import { useApp } from '../state/AppContext';
 import { IonFilterSelect, IonSearchField, SectionTabs } from '../components/IonUI';
 import {
   GUIDE_LANGUAGES,
-  GUIDES_CATALOG,
+  GUIDES_CATALOG as allGuides,
   resolveGuideLang,
   type GuideCategory,
   type GuideEntry,
@@ -25,12 +26,16 @@ import {
 } from '../data/guidesCatalog';
 import './guides.css';
 
+const GUIDES_CATALOG = mobileCompanion()
+  ? allGuides.filter((guide) => guide.slug !== '13-openpak-rewards')
+  : allGuides;
+
 const CATEGORY_LABELS: Record<'all' | GuideCategory, string> = {
   all: 'All',
   setup: 'Setup & Updates',
   errors: 'Error Fixes',
   advanced: 'Advanced',
-  community: 'Rewards & Support',
+  community: mobileCompanion() ? 'Support' : 'Rewards & Support',
 };
 
 const CATEGORY_SHORT: Record<'all' | GuideCategory, string> = {

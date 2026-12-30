@@ -106,14 +106,16 @@ export function CompanionShell({ children }: { children: ReactNode }) {
             <span>Community</span>
           </button>
         )}
-        <button
-          aria-pressed={mobile ? route.kind === 'rewards' : undefined}
-          aria-label={t('nav.rewards')}
-          onClick={() => setRoute({ kind: 'rewards', tab: 'shop' })}
-        >
-          <Gift size={18} />
-          {rewardsReadyCount > 0 && <b>{rewardsReadyCount}</b>}
-        </button>
+        {!mobile && (
+          <button
+            aria-pressed={route.kind === 'rewards'}
+            aria-label={t('nav.rewards')}
+            onClick={() => setRoute({ kind: 'rewards', tab: 'shop' })}
+          >
+            <Gift size={18} />
+            {rewardsReadyCount > 0 && <b>{rewardsReadyCount}</b>}
+          </button>
+        )}
         <button
           aria-pressed={mobile ? route.kind === 'mentions' : undefined}
           aria-label={t('header.mentions')}

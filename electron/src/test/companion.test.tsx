@@ -90,7 +90,10 @@ it('starts in Companion by default and remembers a return to Community', async (
 it('keeps mobile on Companion even with the legacy preference and preserves account tools', async () => {
   vi.stubEnv('VITE_COMPANION_ONLY', 'true');
   vi.stubEnv('VITE_COMPANION_ENABLED', 'false');
-  render(<App clientOverride={new DemoOpenPakClient()} />);
+  const client = new DemoOpenPakClient();
+  const rewards = vi.spyOn(client, 'getRewards');
+  const theme = vi.spyOn(client, 'getEquippedTheme');
+  render(<App clientOverride={client} />);
   const nav = within(await screen.findByRole('navigation', { name: 'Companion navigation' }));
   expect(nav.getAllByRole('button')).toHaveLength(5);
   expect(screen.queryByRole('button', { name: 'Return to Community' })).toBeNull();
@@ -98,6 +101,10 @@ it('keeps mobile on Companion even with the legacy preference and preserves acco
   expect(nav.getByText('Friends').closest('button')).toHaveAttribute('aria-current', 'page');
   fireEvent.click(nav.getByText('Account'));
   expect(await screen.findByText('Parental controls')).toBeVisible();
+  expect(screen.queryByRole('button', { name: /rewards|my items/i })).toBeNull();
+  expect(rewards).not.toHaveBeenCalled();
+  expect(theme).not.toHaveBeenCalled();
+  expect(companionDestination({ kind: 'rewards', tab: 'shop' })).toEqual({ kind: 'companion', page: 'home' });
   fireEvent.click(screen.getByText('Help & support'));
   expect(screen.queryByRole('complementary', { name: 'Primary navigation' })).toBeNull();
   expect(screen.getByRole('navigation', { name: 'Companion navigation' })).toBeVisible();

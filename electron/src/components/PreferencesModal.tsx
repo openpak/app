@@ -436,7 +436,7 @@ export function PreferencesModal() {
     if (tab === 'account') {
       let alive = true;
       setSelectedAvatarKey(null);
-      Promise.allSettled([client.getAvatarPresets(), client.getRewards()]).then(
+      Promise.allSettled([client.getAvatarPresets(), mobileCompanion() ? null : client.getRewards()]).then(
         ([presetsRes, rewardsRes]) => {
           if (!alive) return;
           const base: AvatarChoice[] =
@@ -951,57 +951,59 @@ export function PreferencesModal() {
                     </div>
                   )}
 
-                  <div>
-                    <div
-                      style={{
-                        display: 'flex',
-                        alignItems: 'center',
-                        justifyContent: 'space-between',
-                        gap: 8,
-                        marginBottom: 6,
-                      }}
-                    >
-                      <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-                        <span style={{ fontSize: 11.5, color: 'var(--text-muted)' }}>Purchased shop icons</span>
-                        {shopIcons.some((ic) => ic.equipped) && (
-                          <span className="badge badge-teal">Equipped</span>
-                        )}
-                      </div>
-                      <button
-                        type="button"
-                        className="btn btn-sm"
-                        onClick={() => {
-                          setPreferencesOpen(false);
-                          setRoute({ kind: 'rewards' });
+                  {!mobileCompanion() && (
+                    <div>
+                      <div
+                        style={{
+                          display: 'flex',
+                          alignItems: 'center',
+                          justifyContent: 'space-between',
+                          gap: 8,
+                          marginBottom: 6,
                         }}
                       >
-                        Browse shop
-                      </button>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                          <span style={{ fontSize: 11.5, color: 'var(--text-muted)' }}>Purchased shop icons</span>
+                          {shopIcons.some((ic) => ic.equipped) && (
+                            <span className="badge badge-teal">Equipped</span>
+                          )}
+                        </div>
+                        <button
+                          type="button"
+                          className="btn btn-sm"
+                          onClick={() => {
+                            setPreferencesOpen(false);
+                            setRoute({ kind: 'rewards' });
+                          }}
+                        >
+                          Browse shop
+                        </button>
+                      </div>
+                      {shopIcons.length > 0 ? (
+                        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
+                          {shopIcons.map((av) => {
+                            const imgUrl = client.mediaUrl(av.url) ?? av.url;
+                            const isEquipped = Boolean(av.equipped);
+                            return (
+                              <AvatarChoiceTile
+                                key={av.id}
+                                choice={av}
+                                imgUrl={imgUrl}
+                                active={selectedAvatarKey === `profile_icon:${av.id}`}
+                                equipped={isEquipped}
+                                disabled={savingAvatar}
+                                onSelect={() => void handleSelectAvatar(av)}
+                              />
+                            );
+                          })}
+                        </div>
+                      ) : (
+                        <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>
+                          No shop icons owned yet — unlock icons in the Rewards Shop.
+                        </div>
+                      )}
                     </div>
-                    {shopIcons.length > 0 ? (
-                      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
-                        {shopIcons.map((av) => {
-                          const imgUrl = client.mediaUrl(av.url) ?? av.url;
-                          const isEquipped = Boolean(av.equipped);
-                          return (
-                            <AvatarChoiceTile
-                              key={av.id}
-                              choice={av}
-                              imgUrl={imgUrl}
-                              active={selectedAvatarKey === `profile_icon:${av.id}`}
-                              equipped={isEquipped}
-                              disabled={savingAvatar}
-                              onSelect={() => void handleSelectAvatar(av)}
-                            />
-                          );
-                        })}
-                      </div>
-                    ) : (
-                      <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>
-                        No shop icons owned yet — unlock icons in the Rewards Shop.
-                      </div>
-                    )}
-                  </div>
+                  )}
 
                   <form onSubmit={handleSaveProfile} style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
                     <div style={{ display: 'grid', gridTemplateColumns: '1fr 90px', gap: 8 }}>
@@ -2232,62 +2234,64 @@ export function PreferencesModal() {
                   ))}
                 </fieldset>
                 <DiagnosticsSetting />
-                <div className="surface-card" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
-                    <div>
-                      <div style={{ fontWeight: 600, fontSize: 13 }}>App theme</div>
-                      <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>
-                        Switch between the default theme and any theme purchased in the Rewards shop.
+                {!mobileCompanion() && (
+                  <div className="surface-card" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+                    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
+                      <div>
+                        <div style={{ fontWeight: 600, fontSize: 13 }}>App theme</div>
+                        <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>
+                          Switch between the default theme and any theme purchased in the Rewards shop.
+                        </div>
                       </div>
-                    </div>
-                    <button
-                      type="button"
-                      className="btn btn-sm"
-                      onClick={() => {
-                        setPreferencesOpen(false);
-                        setRoute({ kind: 'rewards', tab: 'shop', shopCategory: 'theme' });
-                      }}
-                    >
-                      Browse shop
-                    </button>
-                  </div>
-                  <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) 160px', gap: 10 }}>
-                    <label style={{ display: 'flex', flexDirection: 'column', gap: 5 }}>
-                      <span style={{ fontSize: 11.5, fontWeight: 600, color: 'var(--text-muted)' }}>Theme</span>
-                      <select
-                        aria-label="App theme"
-                        className="input"
-                        value={equippedTheme?.id ?? ''}
-                        disabled={switchingTheme}
-                        onChange={(e) => void handleSelectShopTheme(e.target.value)}
+                      <button
+                        type="button"
+                        className="btn btn-sm"
+                        onClick={() => {
+                          setPreferencesOpen(false);
+                          setRoute({ kind: 'rewards', tab: 'shop', shopCategory: 'theme' });
+                        }}
                       >
-                        <option value="">Default (OpenPak)</option>
-                        {ownedThemes.map((th) => (
-                          <option key={th.id} value={th.id}>
-                            {th.name}
-                          </option>
-                        ))}
-                      </select>
-                    </label>
-                    <label style={{ display: 'flex', flexDirection: 'column', gap: 5 }}>
-                      <span style={{ fontSize: 11.5, fontWeight: 600, color: 'var(--text-muted)' }}>Color mode</span>
-                      <select
-                        aria-label="Color mode"
-                        className="input"
-                        value={prefs.theme}
-                        onChange={(e) => updatePrefs({ theme: e.target.value as 'dark' | 'light' })}
-                      >
-                        <option value="dark">Dark</option>
-                        <option value="light">Light</option>
-                      </select>
-                    </label>
-                  </div>
-                  {ownedThemes.length === 0 && (
-                    <div style={{ fontSize: 12, color: 'var(--text-faint)' }}>
-                      Purchased shop themes automatically appear here.
+                        Browse shop
+                      </button>
                     </div>
-                  )}
-                </div>
+                    <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) 160px', gap: 10 }}>
+                      <label style={{ display: 'flex', flexDirection: 'column', gap: 5 }}>
+                        <span style={{ fontSize: 11.5, fontWeight: 600, color: 'var(--text-muted)' }}>Theme</span>
+                        <select
+                          aria-label="App theme"
+                          className="input"
+                          value={equippedTheme?.id ?? ''}
+                          disabled={switchingTheme}
+                          onChange={(e) => void handleSelectShopTheme(e.target.value)}
+                        >
+                          <option value="">Default (OpenPak)</option>
+                          {ownedThemes.map((th) => (
+                            <option key={th.id} value={th.id}>
+                              {th.name}
+                            </option>
+                          ))}
+                        </select>
+                      </label>
+                      <label style={{ display: 'flex', flexDirection: 'column', gap: 5 }}>
+                        <span style={{ fontSize: 11.5, fontWeight: 600, color: 'var(--text-muted)' }}>Color mode</span>
+                        <select
+                          aria-label="Color mode"
+                          className="input"
+                          value={prefs.theme}
+                          onChange={(e) => updatePrefs({ theme: e.target.value as 'dark' | 'light' })}
+                        >
+                          <option value="dark">Dark</option>
+                          <option value="light">Light</option>
+                        </select>
+                      </label>
+                    </div>
+                    {ownedThemes.length === 0 && (
+                      <div style={{ fontSize: 12, color: 'var(--text-faint)' }}>
+                        Purchased shop themes automatically appear here.
+                      </div>
+                    )}
+                  </div>
+                )}
 
                 <div className="surface-card" style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
                   <div style={{ fontWeight: 600, fontSize: 13 }}>{t('prefs.language')}</div>

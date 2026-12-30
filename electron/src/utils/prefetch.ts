@@ -3,7 +3,9 @@ const routes = {
   events: () => import('../views/EventsView'),
   game: () => import('../views/OpenVerseView'),
   saves: () => import('../views/SavesView'),
-  rewards: () => import('../views/RewardsView'),
+  rewards: async () => {
+    if (import.meta.env.VITE_COMPANION_ONLY !== 'true') await import('../views/RewardsView');
+  },
   voice: () => import('../views/VoiceView'),
   mentions: () => import('../views/MentionsView'),
   dms: () => import('../views/DirectMessagesView'),

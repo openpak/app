@@ -1,3 +1,4 @@
+import { mobileCompanion } from '../platform/companion';
 import { embeddedStaff, openStaff } from '../state/staffHandoff';
 import { useEffect, useMemo, useState, type MouseEvent as ReactMouseEvent, type ReactNode } from 'react';
 import {
@@ -398,7 +399,9 @@ export function MobileYouScreen({ onClose }: { onClose: () => void }) {
       <div className="m-you-section-title">{t('mobile.yourOpenPak')}</div>
       <IonList className="opk-inset-list">
         <YouRow icon={<Users size={18} />} label={t('nav.friends')} meta={t('mobile.friendsOnline', { count: onlineFriends })} badge={incomingRequests.length} onClick={go(() => setRoute({ kind: 'friends' }))} />
-        <YouRow icon={<Gift size={18} />} label={t('nav.rewards')} badge={rewardsReadyCount} onClick={go(() => setRoute({ kind: 'rewards' }))} />
+        {!mobileCompanion() && (
+          <YouRow icon={<Gift size={18} />} label={t('nav.rewards')} badge={rewardsReadyCount} onClick={go(() => setRoute({ kind: 'rewards' }))} />
+        )}
         <YouRow icon={<Cloud size={18} />} label={t('nav.saves')} onClick={go(() => setRoute({ kind: 'saves' }))} />
         <YouRow icon={<Radar size={18} />} label={t('nav.lobbies')} onClick={go(() => setRoute({ kind: 'find-players' }))} />
         <YouRow icon={<PartyPopper size={18} />} label={t('nav.events')} onClick={go(() => setRoute({ kind: 'events' }))} />

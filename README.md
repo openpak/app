@@ -17,8 +17,8 @@ The standalone desktop and shared web Community application lives in [electron/]
 
 ## Production mobile builds
 
-The Companion mobile workflow on main produces a signed direct APK and
-a signed Play AAB for `org.openpak.openpak`. The direct build sets
+The Companion mobile workflow on main produces a signed direct APK for `org.openpak.openpak` and
+a signed Play AAB for `org.openpak.companion`. The direct build sets
 `VITE_MAIN_UPDATES=true`. At launch, on resume after 15 minutes and hourly,
 it checks https://staff.openpak.org/api/v1/mobile/app for a higher build.
 Automatic downloads are optional. A verified download presents an install
@@ -41,13 +41,13 @@ Each title opens its own Lobbies and Achievements. Account → Achievements
 lists recorded progress from authenticated GET /api/v1/me/achievements.
 On mobile, the same view shows PS3 trophy summaries from GET /api/v1/me/trophies.
 Matching PS3 games keep their detailed unlock list without adding synced totals again.
-The phone Friends filter uses a compact select and Rewards keeps four tabs.
+The phone Friends filter uses a compact select.
 Account → Private details hides email and friend codes until revealed and
-conceals them after 30 seconds or on loss of focus. Equipped Rewards themes
-apply to Companion and the player website only.
+conceals them after 30 seconds or on loss of focus. Mobile Companion excludes Rewards, including
+points, missions, shop items and equipped themes. Use the website or Switch for Rewards.
 
-Invitations appear on Home and under Friends. Messages,
-Rewards and Mentions stay in the header. Mobile builds set
+Invitations appear on Home and under Friends. Messages
+and Mentions stay in the header. Mobile builds set
 `VITE_COMPANION_ONLY=true` and also check the native platform at runtime.
 A saved Community preference cannot reopen the sidebar. Public channel links
 route to updates, rules, support, guides or Home. All localized help links open
