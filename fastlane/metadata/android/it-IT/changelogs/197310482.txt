@@ -1,0 +1,1 @@
+Companion elimina le registrazioni scadute per le notifiche e conserva quelle più recenti.

@@ -1,0 +1,1 @@
+Companion verwijdert verlopen aanmeldingen voor meldingen en behoudt de nieuwere.

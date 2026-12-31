@@ -1,0 +1,1 @@
+Companion usuwa nieaktualne rejestracje powiadomień i zachowuje nowsze.

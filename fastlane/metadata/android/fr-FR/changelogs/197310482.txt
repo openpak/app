@@ -1,0 +1,1 @@
+Companion supprime les anciennes inscriptions aux notifications qui ne sont plus valides et conserve les nouvelles.

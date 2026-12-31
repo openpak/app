@@ -1,0 +1,1 @@
+Companion elimina los registros de notificaciones caducados y conserva los más recientes.

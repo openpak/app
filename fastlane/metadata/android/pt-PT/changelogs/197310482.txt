@@ -1,0 +1,1 @@
+O Companion elimina os registos de notificações expirados e mantém os mais recentes.

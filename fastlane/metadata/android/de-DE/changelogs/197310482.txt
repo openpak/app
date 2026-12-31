@@ -1,0 +1,1 @@
+Companion entfernt abgelaufene Benachrichtigungsregistrierungen und behält neuere bei.

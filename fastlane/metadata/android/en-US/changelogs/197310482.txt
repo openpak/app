@@ -1,0 +1,1 @@
+Companion now clears expired notification registrations without removing newer ones.
