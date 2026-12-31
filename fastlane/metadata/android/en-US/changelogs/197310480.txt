@@ -1,0 +1,1 @@
+Manage friends, read messages and check your games. Install a UnifiedPush distributor to receive optional notifications.
