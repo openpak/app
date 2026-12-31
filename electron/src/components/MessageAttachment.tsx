@@ -1,3 +1,4 @@
+import { useInterfaceText } from '../i18n/interfaceText';
 import { useEffect, useRef, useState } from 'react';
 import { Download, Eye, EyeOff, FileText, Image as ImageIcon } from 'lucide-react';
 import { IMAGE_FILENAME_RE } from '../utils/messageAttachments';
@@ -21,6 +22,7 @@ export function MessageAttachment({
   onDownload: () => Promise<Uint8Array>;
   onOpenLightbox: (url: string, filename: string) => void;
 }) {
+  const ui = useInterfaceText();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [thumbUrl, setThumbUrl] = useState<string | null>(null);
@@ -55,7 +57,7 @@ export function MessageAttachment({
       })
       .catch(() => {
         if (!active) return;
-        if (preview === 'manual') setError('Preview unavailable');
+        if (preview === 'manual') setError(ui("ui.Preview unavailable"));
         setPreview('hidden');
       })
       .finally(() => {
@@ -83,7 +85,7 @@ export function MessageAttachment({
       a.remove();
       window.setTimeout(() => URL.revokeObjectURL(url), 4000);
     } catch {
-      setError('Attachment unavailable');
+      setError(ui("ui.Attachment unavailable"));
     } finally {
       setBusy(false);
     }
@@ -108,7 +110,7 @@ export function MessageAttachment({
           {isImage ? <ImageIcon size={14} /> : <FileText size={14} />}
           <span className="msg-attach-name">{filename}</span>
           {typeof size === 'number' && size > 0 && (
-            <span className="msg-attach-size">{Math.ceil(size / 1024)} KB</span>
+            <span className="msg-attach-size">{Math.ceil(size / 1024)} {ui("ui.KB")}</span>
           )}
           <Download size={13} />
         </button>
@@ -120,7 +122,7 @@ export function MessageAttachment({
             disabled={busy}
           >
             {thumbUrl ? <EyeOff size={12} /> : <Eye size={12} />}
-            {thumbUrl ? 'Hide' : 'Preview'}
+            {thumbUrl ? ui("ui.Hide") : ui("ui.Preview")}
           </button>
         )}
       </div>
@@ -129,7 +131,7 @@ export function MessageAttachment({
           type="button"
           className="msg-attach-thumb-btn"
           onClick={() => onOpenLightbox(thumbUrl, filename)}
-          title="Click to zoom"
+          title={ui("ui.Click to zoom")}
         >
           <img src={thumbUrl} alt={filename} className="msg-attach-thumb" />
         </button>

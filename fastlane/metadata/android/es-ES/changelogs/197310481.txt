@@ -1,0 +1,1 @@
+El inicio de sesión ahora usa tu idioma. Si Companion no se inicia en un móvil antiguo, te explica cómo actualizar el navegador.

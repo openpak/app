@@ -1,3 +1,4 @@
+import { useInterfaceText } from '../i18n/interfaceText';
 import { CommunityInbox } from './CommunityInbox';
 import { mobileCompanion, companionBack } from '../state/mobileCompanion';
 import { useEffect, type ReactNode } from 'react';
@@ -19,6 +20,7 @@ import { OpenPakMark, UserAvatar } from './BrandIcons';
 import '../styles/companion.css';
 
 export function CompanionShell({ children }: { children: ReactNode }) {
+  const ui = useInterfaceText();
   const {
     account,
     prefs,
@@ -70,22 +72,22 @@ export function CompanionShell({ children }: { children: ReactNode }) {
       (route.kind === 'companion' && (!!route.gameId || route.page === 'achievements')) ||
       (route.kind === 'friends' && route.tab === 'invitations'));
   return (
-    <section className={mobile ? 'cp-shell cp-native' : 'cp-shell'} aria-label="OpenPak Companion">
+    <section className={mobile ? 'cp-shell cp-native' : 'cp-shell'} aria-label={ui("ui.OpenPak Companion")}>
       <header className="cp-bar">
         {more && (
-          <button aria-label="Back" onClick={() => setRoute(companionBack(route))}>
+          <button aria-label={ui("ui.Back")} onClick={() => setRoute(companionBack(route))}>
             <ArrowLeft size={20} />
           </button>
         )}
         <button className="cp-brand" onClick={() => setRoute({ kind: 'companion', page: 'home' })}>
           <OpenPakMark size={26} />
           <b>
-            OpenPak <span>Companion</span>
+            OpenPak <span>{ui("ui.Companion")}</span>
           </b>
         </button>
         {mobile ? (
           <button
-            aria-label="Messages"
+            aria-label={ui("ui.Messages")}
             aria-pressed={route.kind === 'dms'}
             onClick={() => setRoute({ kind: 'dms' })}
           >
@@ -95,15 +97,15 @@ export function CompanionShell({ children }: { children: ReactNode }) {
         ) : (
           <button
             className="cp-community"
-            title="Return to Community"
-            aria-label="Return to Community"
+            title={ui("ui.Return to Community")}
+            aria-label={ui("ui.Return to Community")}
             onClick={() => {
               updatePrefs({ companion: false });
               setRoute({ kind: 'updates' });
             }}
           >
             <MessagesSquare size={17} />
-            <span>Community</span>
+            <span>{ui("ui.Community")}</span>
           </button>
         )}
         {!mobile && (
@@ -125,13 +127,13 @@ export function CompanionShell({ children }: { children: ReactNode }) {
           {mentionUnreadTotal > 0 && <b>{mentionUnreadTotal}</b>}
         </button>
         {!mobile && (
-          <button aria-label="Open profile" onClick={() => setRoute({ kind: 'companion', page: 'account' })}>
+          <button aria-label={ui("ui.Open profile")} onClick={() => setRoute({ kind: 'companion', page: 'account' })}>
             <UserAvatar label={account?.display_name || account?.handle || '?'} url={account?.avatar_url} />
           </button>
         )}
       </header>
       {mobile && account && <CommunityInbox key={account.account_id} />}
-      <nav className="cp-nav" aria-label="Companion navigation">
+      <nav className="cp-nav" aria-label={ui("ui.Companion navigation")}>
         {tabs.map(([label, Icon, target, count]) => {
           const key =
             target.kind === 'companion'

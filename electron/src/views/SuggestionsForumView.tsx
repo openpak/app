@@ -1,3 +1,4 @@
+import { useInterfaceText } from '../i18n/interfaceText';
 import { embeddedStaff } from '../state/staffHandoff';
 import { canSpeakAsPakka } from '../state/staffDrafts';
 import {
@@ -139,6 +140,7 @@ export function SuggestionsForumView({
   initialChannel?: string;
   initialPostId?: number;
 } = {}) {
+  const ui = useInterfaceText();
   const isHelp = mode === 'help';
   const tagsList: readonly string[] = isHelp ? HELP_TAGS : SUGGESTION_TAGS;
 
@@ -692,7 +694,7 @@ export function SuggestionsForumView({
   // Topic Thread Detail View
   if (activeTopic) {
     return (
-      <section className="gm-view" aria-label={isHelp ? 'Help discussion' : 'Suggestion discussion'}>
+      <section className="gm-view" aria-label={isHelp ? ui("ui.Help discussion") : ui("ui.Suggestion discussion")}>
         <div className="gm-toolbar">
           <button
             type="button"
@@ -703,7 +705,7 @@ export function SuggestionsForumView({
               setReplyError(null);
             }}
           >
-            <ArrowLeft size={13} /> {isHelp ? 'Back to help forum' : 'Back to suggestions'}
+            <ArrowLeft size={13} /> {isHelp ? ui("ui.Back to help forum") : ui("ui.Back to suggestions")}
           </button>
 
           <div className="gm-toolbar-spacer" />
@@ -715,15 +717,15 @@ export function SuggestionsForumView({
             onClick={() => void handleToggleVote(activeTopic)}
           >
             <ArrowUp size={13} />
-            Upvote · {activeTopic.votes}
+            {ui("ui.Upvote ·")} {activeTopic.votes}
           </button>
 
           {activeTopic.canDelete && (
             <button
               type="button"
               className="icon-btn"
-              title="Delete suggestion"
-              aria-label="Delete suggestion"
+              title={ui("ui.Delete suggestion")}
+              aria-label={ui("ui.Delete suggestion")}
               onClick={() => void handleDeleteTopic(activeTopic)}
             >
               <Trash2 size={14} />
@@ -799,8 +801,8 @@ export function SuggestionsForumView({
                     className="icon-btn"
                     style={{ width: 26, height: 26 }}
                     disabled={reportedIds.has(activeTopic.id)}
-                    title={reportedIds.has(activeTopic.id) ? 'Reported' : 'Report post'}
-                    aria-label={reportedIds.has(activeTopic.id) ? 'Reported' : 'Report post'}
+                    title={reportedIds.has(activeTopic.id) ? ui("ui.Reported") : ui("ui.Report post")}
+                    aria-label={reportedIds.has(activeTopic.id) ? ui("ui.Reported") : ui("ui.Report post")}
                     onClick={() => void handleReportEntry(activeTopic.id, activeTopic.rawId)}
                   >
                     <Flag size={13} />
@@ -810,8 +812,8 @@ export function SuggestionsForumView({
                   type="button"
                   className="icon-btn"
                   style={{ width: 26, height: 26, color: copiedKey === `topic:${activeTopic.id}` ? 'var(--teal)' : undefined }}
-                  title={copiedKey === `topic:${activeTopic.id}` ? 'Copied' : 'Copy text'}
-                  aria-label={copiedKey === `topic:${activeTopic.id}` ? 'Copied' : 'Copy text'}
+                  title={copiedKey === `topic:${activeTopic.id}` ? ui("ui.Copied") : ui("ui.Copy text")}
+                  aria-label={copiedKey === `topic:${activeTopic.id}` ? ui("ui.Copied") : ui("ui.Copy text")}
                   onClick={() => {
                     const fullText = activeTopic.body
                       ? `${activeTopic.title}\n\n${activeTopic.body}`
@@ -831,14 +833,14 @@ export function SuggestionsForumView({
             </article>
 
             <div className="gm-section-head">
-              <span>Discussion ({activeReplies.length})</span>
+              <span>{ui("ui.Discussion (")}{activeReplies.length})</span>
             </div>
 
             {activeReplies.length === 0 ? (
               <div className="empty-state" style={{ minHeight: 140 }}>
                 <MessageSquare size={20} />
-                <strong>No replies yet</strong>
-                <p>Share feedback or build on this idea below.</p>
+                <strong>{ui("ui.No replies yet")}</strong>
+                <p>{ui("ui.Share feedback or build on this idea below.")}</p>
               </div>
             ) : (
               <div className="gm-verse-feed">
@@ -923,8 +925,8 @@ export function SuggestionsForumView({
                               className="icon-btn"
                               style={{ width: 26, height: 26 }}
                               disabled={isReported}
-                              title={isReported ? 'Reported' : 'Report reply'}
-                              aria-label={isReported ? 'Reported' : 'Report reply'}
+                              title={isReported ? ui("ui.Reported") : ui("ui.Report reply")}
+                              aria-label={isReported ? ui("ui.Reported") : ui("ui.Report reply")}
                               onClick={() => void handleReportEntry(r.id)}
                             >
                               <Flag size={13} />
@@ -935,8 +937,8 @@ export function SuggestionsForumView({
                               type="button"
                               className="icon-btn"
                               style={{ width: 26, height: 26, color: isCopied ? 'var(--teal)' : undefined }}
-                              title={isCopied ? 'Copied' : 'Copy text'}
-                              aria-label={isCopied ? 'Copied' : 'Copy text'}
+                              title={isCopied ? ui("ui.Copied") : ui("ui.Copy text")}
+                              aria-label={isCopied ? ui("ui.Copied") : ui("ui.Copy text")}
                               onClick={() => copyForumText(rKey, r.body)}
                             >
                               {isCopied ? <Check size={13} /> : <Copy size={13} />}
@@ -970,15 +972,15 @@ export function SuggestionsForumView({
                 value={replyDraft}
                 onChange={(e) => setReplyDraft(e.target.value)}
                 onKeyDown={handleReplyKeyDown}
-                placeholder={isHelp ? 'Reply with an answer or follow-up…' : 'Add a reply to this suggestion…'}
+                placeholder={isHelp ? ui("ui.Reply with an answer or follow-up…") : ui("ui.Add a reply to this suggestion…")}
               />
               <div className="gm-composer-bar">
                 <span style={{ fontSize: 11.5, color: 'var(--text-faint)' }}>
-                  Enter to reply · Shift+Enter for newline
+                  {ui("ui.Enter to reply · Shift+Enter for newline")}
                 </span>
-                {generating && <span role="status">Drafting…</span>}
+                {generating && <span role="status">{ui("ui.Drafting…")}</span>}
                 {staffSender && <button type="button" className="btn btn-sm" disabled={replying || !replyDraft.trim()}
-                  onClick={() => void handleSendReply(true)}>Send as Pakka</button>}
+                  onClick={() => void handleSendReply(true)}>{ui("ui.Send as Pakka")}</button>}
                 <button
                   type="button"
                   className="btn btn-primary btn-sm"
@@ -986,7 +988,7 @@ export function SuggestionsForumView({
                   onClick={() => void handleSendReply()}
                 >
                   <Send size={13} />
-                  {replying ? 'Sending…' : staffSender ? 'Send' : 'Reply'}
+                  {replying ? ui("ui.Sending…") : staffSender ? ui("ui.Send") : ui("ui.Reply")}
                 </button>
               </div>
             </div>
@@ -998,7 +1000,7 @@ export function SuggestionsForumView({
 
   // Forum Board View
   return (
-    <section className="gm-view" aria-label={isHelp ? 'Help forum' : 'Suggestions forum'}>
+    <section className="gm-view" aria-label={isHelp ? ui("ui.Help forum") : ui("ui.Suggestions forum")}>
       <div className="gm-toolbar">
         <SectionTabs
           ariaLabel={isHelp ? 'Sort help topics' : 'Sort suggestions'}
@@ -1051,8 +1053,8 @@ export function SuggestionsForumView({
         <button
           type="button"
           className="icon-btn"
-          title={isHelp ? 'Refresh help forum' : 'Refresh suggestions'}
-          aria-label={isHelp ? 'Refresh help forum' : 'Refresh suggestions'}
+          title={isHelp ? ui("ui.Refresh help forum") : ui("ui.Refresh suggestions")}
+          aria-label={isHelp ? ui("ui.Refresh help forum") : ui("ui.Refresh suggestions")}
           disabled={loading || refreshing}
           onClick={() => void loadBoard(true)}
         >
@@ -1063,13 +1065,13 @@ export function SuggestionsForumView({
       <div className="gm-scroll">
         <div className="gm-inner gm-forum-inner">
           {topics.some((t) => Boolean(t.tag)) && (
-            <div className="gm-forum-tags" role="group" aria-label="Filter by category">
+            <div className="gm-forum-tags" role="group" aria-label={ui("ui.Filter by category")}>
               <button
                 type="button"
                 className={`chip ${tagFilter === 'all' ? 'is-active' : ''}`}
                 onClick={() => setTagFilter('all')}
               >
-                All
+                {ui("ui.All")}
               </button>
               {tagsList.map((tag) => (
                 <button
@@ -1094,7 +1096,7 @@ export function SuggestionsForumView({
           {loading && visibleTopics.length === 0 ? (
             <div className="empty-state">
               <RefreshCw size={20} className="gm-spin" />
-              <strong>{isHelp ? 'Loading help topics…' : 'Loading suggestions…'}</strong>
+              <strong>{isHelp ? ui("ui.Loading help topics…") : ui("ui.Loading suggestions…")}</strong>
             </div>
           ) : visibleTopics.length === 0 ? (
             <div className="empty-state" style={{ minHeight: 260 }}>
@@ -1106,15 +1108,15 @@ export function SuggestionsForumView({
               <strong>
                 {query || tagFilter !== 'all'
                   ? isHelp
-                    ? 'No matching help topics'
-                    : 'No matching suggestions'
+                    ? ui("ui.No matching help topics")
+                    : ui("ui.No matching suggestions")
                   : isHelp
                     ? t('forum.noHelpTopics')
                     : t('forum.noSuggestions')}
               </strong>
               <p>
                 {query || tagFilter !== 'all'
-                  ? 'Try clearing your filter or search term.'
+                  ? ui("ui.Try clearing your filter or search term.")
                   : isHelp
                     ? t('forum.noHelpHint')
                     : t('forum.noSuggestionsHint')}
@@ -1141,7 +1143,7 @@ export function SuggestionsForumView({
                     <div className="gm-forum-card-head">
                       <span className="gm-forum-card-title">{topic.title}</span>
                       {topic.pinned && (
-                        <span className="badge" title="Pinned guide">
+                        <span className="badge" title={ui("ui.Pinned guide")}>
                           <Pin size={10} />
                         </span>
                       )}
@@ -1204,11 +1206,11 @@ export function SuggestionsForumView({
         >
           <div className="modal-dialog" onClick={(e) => e.stopPropagation()}>
             <div className="modal-head">
-              <h3 id="new-suggestion-title">{isHelp ? 'Ask for help' : 'New suggestion'}</h3>
+              <h3 id="new-suggestion-title">{isHelp ? ui("ui.Ask for help") : ui("ui.New suggestion")}</h3>
               <button
                 type="button"
                 className="icon-btn"
-                aria-label="Close"
+                aria-label={ui("ui.Close")}
                 disabled={creating}
                 onClick={() => setCreateOpen(false)}
               >
@@ -1218,7 +1220,7 @@ export function SuggestionsForumView({
             <div className="modal-body" style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
               <div style={{ display: 'flex', flexDirection: 'column', gap: 5, fontSize: 12 }}>
                 <span style={{ color: 'var(--text-secondary)', fontWeight: 500 }}>
-                  {isHelp ? 'Topic' : 'Category'}
+                  {isHelp ? ui("ui.Topic") : ui("ui.Category")}
                 </span>
                 <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
                   {tagsList.map((tag) => (
@@ -1235,20 +1237,20 @@ export function SuggestionsForumView({
               </div>
 
               <label style={{ display: 'flex', flexDirection: 'column', gap: 5, fontSize: 12 }}>
-                <span style={{ color: 'var(--text-secondary)', fontWeight: 500 }}>Title</span>
+                <span style={{ color: 'var(--text-secondary)', fontWeight: 500 }}>{ui("ui.Title")}</span>
                 <input
                   type="text"
                   className="input"
                   value={newTitle}
                   onChange={(e) => setNewTitle(e.target.value)}
-                  placeholder={isHelp ? 'Short summary of your issue or error code…' : 'Short, clear title for your idea…'}
+                  placeholder={isHelp ? ui("ui.Short summary of your issue or error code…") : 'Short, clear title for your idea…'}
                   autoFocus
                 />
               </label>
 
               <label style={{ display: 'flex', flexDirection: 'column', gap: 5, fontSize: 12 }}>
                 <span style={{ color: 'var(--text-secondary)', fontWeight: 500 }}>
-                  Details (optional)
+                  {ui("ui.Details (optional)")}
                 </span>
                 <textarea
                   className="textarea"
@@ -1257,8 +1259,8 @@ export function SuggestionsForumView({
                   onChange={(e) => setNewBody(e.target.value)}
                   placeholder={
                     isHelp
-                      ? 'Include your console or emulator, game, and what you have already tried…'
-                      : 'Explain the problem it solves or how it should work…'
+                      ? ui("ui.Include your console or emulator, game, and what you have already tried…")
+                      : ui("ui.Explain the problem it solves or how it should work…")
                   }
                 />
               </label>
@@ -1277,17 +1279,17 @@ export function SuggestionsForumView({
                 disabled={creating}
                 onClick={() => setCreateOpen(false)}
               >
-                Cancel
+                {ui("ui.Cancel")}
               </button>
               {staffSender && <button type="button" className="btn btn-sm" disabled={creating || !newTitle.trim()}
-                onClick={() => void handleCreateSuggestion(true)}>Send as Pakka</button>}
+                onClick={() => void handleCreateSuggestion(true)}>{ui("ui.Send as Pakka")}</button>}
               <button
                 type="button"
                 className="btn btn-primary btn-sm"
                 disabled={creating || !newTitle.trim()}
                 onClick={() => void handleCreateSuggestion()}
               >
-                <Send size={13} /> {creating ? 'Posting…' : isHelp ? 'Post question' : 'Post suggestion'}
+                <Send size={13} /> {creating ? ui("ui.Posting…") : isHelp ? ui("ui.Post question") : ui("ui.Post suggestion")}
               </button>
             </div>
           </div>

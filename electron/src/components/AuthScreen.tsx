@@ -1,3 +1,4 @@
+import { useInterfaceText } from '../i18n/interfaceText';
 import { mobileCompanion } from '../state/mobileCompanion';
 import { useMemo, useState, type FormEvent } from 'react';
 import { ArrowLeft, KeyRound, Minus, RotateCcw, ShieldCheck, Square, X } from 'lucide-react';
@@ -27,6 +28,7 @@ function isAtLeast16(birthdayIso: string): boolean {
 }
 
 export function AuthScreen() {
+  const ui = useInterfaceText();
   const { client, signIn, completeTwoFactor, restoreAndSignIn, t } = useApp();
 
   const [view, setView] = useState<AuthView>('login');
@@ -69,7 +71,7 @@ export function AuthScreen() {
     setError(null);
     setNotice(null);
     if (!email.trim() || !password) {
-      setError('Enter your email or handle and password.');
+      setError(ui("ui.Enter your email or handle and password."));
       return;
     }
     setBusy(true);
@@ -84,7 +86,7 @@ export function AuthScreen() {
         setView('deletion');
       }
     } catch (err: any) {
-      setError(err?.message || 'Could not sign in.');
+      setError(err?.message || t('auth.signInFailed'));
     } finally {
       setBusy(false);
     }
@@ -94,14 +96,14 @@ export function AuthScreen() {
     e.preventDefault();
     setError(null);
     if (!totpCode.trim()) {
-      setError('Enter your 6-digit authenticator code or a recovery code.');
+      setError(ui("ui.Enter your 6-digit authenticator code or a recovery code."));
       return;
     }
     setBusy(true);
     try {
       await completeTwoFactor(challenge, totpCode.trim(), persist);
     } catch (err: any) {
-      setError(err?.message || 'Verification failed.');
+      setError(err?.message || t('auth.verificationFailed'));
     } finally {
       setBusy(false);
     }
@@ -118,7 +120,7 @@ export function AuthScreen() {
         setView('2fa');
       }
     } catch (err: any) {
-      setError(err?.message || 'Could not restore account.');
+      setError(err?.message || t('auth.restoreFailed'));
     } finally {
       setBusy(false);
     }
@@ -129,15 +131,15 @@ export function AuthScreen() {
     setError(null);
     setNotice(null);
     if (!forgotEmail.trim()) {
-      setError('Enter your account email.');
+      setError(ui("ui.Enter your account email."));
       return;
     }
     setBusy(true);
     try {
       await client.forgotPassword(forgotEmail.trim());
-      setNotice('If an account matches that email, a password reset link has been sent.');
+      setNotice(ui("ui.If an account matches that email, a password reset link has been sent."));
     } catch (err: any) {
-      setError(err?.message || 'Could not send reset email.');
+      setError(err?.message || t('auth.resetFailed'));
     } finally {
       setBusy(false);
     }
@@ -148,15 +150,15 @@ export function AuthScreen() {
     setError(null);
     setNotice(null);
     if (!regDisplayName.trim() || !regHandle.trim() || !regEmail.trim() || !regPassword || !regBirthday) {
-      setError('Fill in all required fields.');
+      setError(ui("ui.Fill in all required fields."));
       return;
     }
     if (!isAtLeast16(regBirthday)) {
-      setError('You must be at least 16 years old to create an OpenPak account.');
+      setError(ui("ui.You must be at least 16 years old to create an OpenPak account."));
       return;
     }
     if (regPassword.length < 8) {
-      setError('Password must be at least 8 characters.');
+      setError(ui("ui.Password must be at least 8 characters."));
       return;
     }
     setBusy(true);
@@ -172,9 +174,9 @@ export function AuthScreen() {
       setEmail(regEmail.trim());
       setPassword('');
       setView('login');
-      setNotice('Account created. Check your email to verify, then sign in.');
+      setNotice(ui("ui.Account created. Check your email to verify, then sign in."));
     } catch (err: any) {
-      setError(err?.message || 'Could not create account.');
+      setError(err?.message || t('auth.createFailed'));
     } finally {
       setBusy(false);
     }
@@ -203,7 +205,7 @@ export function AuthScreen() {
               type="button"
               className="app-win-btn"
               onClick={() => void window.openpakDesktop?.windowMinimize()}
-              aria-label="Minimize window"
+              aria-label={ui("ui.Minimize window")}
             >
               <Minus size={14} />
             </button>
@@ -211,7 +213,7 @@ export function AuthScreen() {
               type="button"
               className="app-win-btn"
               onClick={() => void window.openpakDesktop?.windowToggleMaximize()}
-              aria-label="Maximize window"
+              aria-label={ui("ui.Maximize window")}
             >
               <Square size={12} />
             </button>
@@ -219,7 +221,7 @@ export function AuthScreen() {
               type="button"
               className="app-win-btn is-close"
               onClick={() => void window.openpakDesktop?.windowClose()}
-              aria-label="Close window"
+              aria-label={ui("ui.Close window")}
             >
               <X size={14} />
             </button>
@@ -257,11 +259,11 @@ export function AuthScreen() {
                 {mobileCompanion() ? 'OpenPak Companion' : 'OpenPak Community'}
               </div>
               <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>
-                {view === 'login' && 'Sign in to your account'}
-                {view === '2fa' && 'Two-factor verification'}
-                {view === 'deletion' && 'Account scheduled for deletion'}
-                {view === 'forgot' && 'Reset your password'}
-                {view === 'register' && 'Create an account'}
+                {view === 'login' && t('auth.subtitle')}
+                {view === '2fa' && t('auth.twoFactor')}
+                {view === 'deletion' && t('ui.This account is pending deletion')}
+                {view === 'forgot' && t('auth.resetTitle')}
+                {view === 'register' && t('auth.createAccount')}
               </div>
             </div>
           </div>
@@ -301,7 +303,7 @@ export function AuthScreen() {
           {view === 'login' && (
             <form onSubmit={handleLoginSubmit} style={{ display: 'flex', flexDirection: 'column', gap: 11 }}>
               <label style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
-                <span style={{ fontSize: 12, color: 'var(--text-secondary)', fontWeight: 500 }}>Email or handle</span>
+                <span style={{ fontSize: 12, color: 'var(--text-secondary)', fontWeight: 500 }}>{ui("ui.Email or handle")}</span>
                 <input
                   type="text"
                   className="input"
@@ -309,20 +311,20 @@ export function AuthScreen() {
                   autoFocus
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
-                  placeholder="you@example.com or handle"
+                  placeholder={ui("ui.you@example.com or handle")}
                   disabled={busy}
                 />
               </label>
 
               <label style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
-                <span style={{ fontSize: 12, color: 'var(--text-secondary)', fontWeight: 500 }}>Password</span>
+                <span style={{ fontSize: 12, color: 'var(--text-secondary)', fontWeight: 500 }}>{ui("ui.Password")}</span>
                 <input
                   type="password"
                   className="input"
                   autoComplete="current-password"
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
-                  placeholder="Password"
+                  placeholder={ui("ui.Password")}
                   disabled={busy}
                 />
               </label>
@@ -335,7 +337,7 @@ export function AuthScreen() {
                     onChange={(e) => setPersist(e.target.checked)}
                     disabled={busy}
                   />
-                  Keep me signed in
+                  {ui("ui.Keep me signed in")}
                 </label>
                 <button
                   type="button"
@@ -345,18 +347,18 @@ export function AuthScreen() {
                   }}
                   style={{ fontSize: 12, color: 'var(--teal)' }}
                 >
-                  Forgot password?
+                  {ui("ui.Forgot password?")}
                 </button>
               </div>
 
               <button type="submit" className="btn btn-primary" disabled={busy} style={{ width: '100%', padding: '8px 12px' }}>
-                {busy ? 'Signing in...' : 'Sign in'}
+                {busy ? ui("ui.Signing in...") : ui("ui.Sign in")}
               </button>
 
               <div style={{ textAlign: 'center', fontSize: 12.5, color: 'var(--text-muted)', paddingTop: 4 }}>
-                No account yet?{' '}
+                {ui("ui.No account yet?")}{' '}
                 <button type="button" onClick={() => switchView('register')} style={{ color: 'var(--teal)', fontWeight: 550 }}>
-                  Create account
+                  {ui("ui.Create account")}
                 </button>
               </div>
             </form>
@@ -366,11 +368,11 @@ export function AuthScreen() {
             <form onSubmit={handleTwoFactorSubmit} style={{ display: 'flex', flexDirection: 'column', gap: 11 }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 12.5, color: 'var(--text-secondary)' }}>
                 <ShieldCheck size={16} style={{ color: 'var(--teal)', flexShrink: 0 }} />
-                <span>Enter the 6-digit code from your authenticator app or a recovery code.</span>
+                <span>{ui("ui.Enter the 6-digit code from your authenticator app or a recovery code.")}</span>
               </div>
 
               <label style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
-                <span style={{ fontSize: 12, color: 'var(--text-secondary)', fontWeight: 500 }}>Verification code</span>
+                <span style={{ fontSize: 12, color: 'var(--text-secondary)', fontWeight: 500 }}>{ui("ui.Verification code")}</span>
                 <input
                   type="text"
                   className="input"
@@ -378,7 +380,7 @@ export function AuthScreen() {
                   autoComplete="one-time-code"
                   value={totpCode}
                   onChange={(e) => setTotpCode(e.target.value)}
-                  placeholder="123456 or recovery code"
+                  placeholder={ui("ui.123456 or recovery code")}
                   disabled={busy}
                 />
               </label>
@@ -386,11 +388,11 @@ export function AuthScreen() {
               <div style={{ display: 'flex', gap: 8 }}>
                 <button type="button" className="btn" onClick={() => switchView('login')} disabled={busy}>
                   <ArrowLeft size={14} />
-                  Back
+                  {ui("ui.Back")}
                 </button>
                 <button type="submit" className="btn btn-primary" disabled={busy} style={{ flex: 1 }}>
                   <KeyRound size={14} />
-                  {busy ? 'Verifying...' : 'Verify'}
+                  {busy ? t('connection.loading') : ui("ui.Verify")}
                 </button>
               </div>
             </form>
@@ -399,13 +401,12 @@ export function AuthScreen() {
           {view === 'deletion' && (
             <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
               <p style={{ margin: 0, fontSize: 13, color: 'var(--text-secondary)', lineHeight: 1.5 }}>
-                This account is pending deletion
-                {eraseAfter ? ` (scheduled for ${new Date(eraseAfter).toLocaleDateString()})` : ''}.
-                Restoring it cancels the deletion request and signs you back in.
+                {ui("ui.This account is pending deletion")}
+                {eraseAfter ? ` (${new Date(eraseAfter).toLocaleDateString()})` : ''}{ui("ui.. Restoring it cancels the deletion request and signs you back in.")}
               </p>
               <div style={{ display: 'flex', gap: 8 }}>
                 <button type="button" className="btn" onClick={() => switchView('login')} disabled={busy}>
-                  Cancel
+                  {ui("ui.Cancel")}
                 </button>
                 <button
                   type="button"
@@ -415,7 +416,7 @@ export function AuthScreen() {
                   style={{ flex: 1 }}
                 >
                   <RotateCcw size={14} />
-                  {busy ? 'Restoring...' : 'Restore account'}
+                  {busy ? t('connection.loading') : ui("ui.Restore account")}
                 </button>
               </div>
             </div>
@@ -424,14 +425,14 @@ export function AuthScreen() {
           {view === 'forgot' && (
             <form onSubmit={handleForgotSubmit} style={{ display: 'flex', flexDirection: 'column', gap: 11 }}>
               <label style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
-                <span style={{ fontSize: 12, color: 'var(--text-secondary)', fontWeight: 500 }}>Account email</span>
+                <span style={{ fontSize: 12, color: 'var(--text-secondary)', fontWeight: 500 }}>{ui("ui.Account email")}</span>
                 <input
                   type="email"
                   className="input"
                   autoFocus
                   value={forgotEmail}
                   onChange={(e) => setForgotEmail(e.target.value)}
-                  placeholder="you@example.com"
+                  placeholder={ui("ui.you@example.com")}
                   disabled={busy}
                 />
               </label>
@@ -439,10 +440,10 @@ export function AuthScreen() {
               <div style={{ display: 'flex', gap: 8 }}>
                 <button type="button" className="btn" onClick={() => switchView('login')} disabled={busy}>
                   <ArrowLeft size={14} />
-                  Back
+                  {ui("ui.Back")}
                 </button>
                 <button type="submit" className="btn btn-primary" disabled={busy} style={{ flex: 1 }}>
-                  {busy ? 'Sending...' : 'Send reset link'}
+                  {busy ? t('ui.Sending…') : ui("ui.Send reset link")}
                 </button>
               </div>
             </form>
@@ -452,59 +453,59 @@ export function AuthScreen() {
             <form onSubmit={handleRegisterSubmit} style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
               <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
                 <label style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
-                  <span style={{ fontSize: 12, color: 'var(--text-secondary)', fontWeight: 500 }}>Display name</span>
+                  <span style={{ fontSize: 12, color: 'var(--text-secondary)', fontWeight: 500 }}>{ui("ui.Display name")}</span>
                   <input
                     type="text"
                     className="input"
                     autoFocus
                     value={regDisplayName}
                     onChange={(e) => setRegDisplayName(e.target.value)}
-                    placeholder="Player"
+                    placeholder={ui("ui.Player")}
                     disabled={busy}
                   />
                 </label>
                 <label style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
-                  <span style={{ fontSize: 12, color: 'var(--text-secondary)', fontWeight: 500 }}>Handle</span>
+                  <span style={{ fontSize: 12, color: 'var(--text-secondary)', fontWeight: 500 }}>{ui("ui.Handle")}</span>
                   <input
                     type="text"
                     className="input"
                     value={regHandle}
                     onChange={(e) => setRegHandle(e.target.value)}
-                    placeholder="handle"
+                    placeholder={ui("ui.handle")}
                     disabled={busy}
                   />
                 </label>
               </div>
 
               <label style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
-                <span style={{ fontSize: 12, color: 'var(--text-secondary)', fontWeight: 500 }}>Email</span>
+                <span style={{ fontSize: 12, color: 'var(--text-secondary)', fontWeight: 500 }}>{ui("ui.Email")}</span>
                 <input
                   type="email"
                   className="input"
                   autoComplete="email"
                   value={regEmail}
                   onChange={(e) => setRegEmail(e.target.value)}
-                  placeholder="you@example.com"
+                  placeholder={ui("ui.you@example.com")}
                   disabled={busy}
                 />
               </label>
 
               <label style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
-                <span style={{ fontSize: 12, color: 'var(--text-secondary)', fontWeight: 500 }}>Password</span>
+                <span style={{ fontSize: 12, color: 'var(--text-secondary)', fontWeight: 500 }}>{ui("ui.Password")}</span>
                 <input
                   type="password"
                   className="input"
                   autoComplete="new-password"
                   value={regPassword}
                   onChange={(e) => setRegPassword(e.target.value)}
-                  placeholder="At least 8 characters"
+                  placeholder={ui("ui.At least 8 characters")}
                   disabled={busy}
                 />
               </label>
 
               <div style={{ display: 'grid', gridTemplateColumns: '1fr 100px', gap: 8 }}>
                 <label style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
-                  <span style={{ fontSize: 12, color: 'var(--text-secondary)', fontWeight: 500 }}>Birthday (16+)</span>
+                  <span style={{ fontSize: 12, color: 'var(--text-secondary)', fontWeight: 500 }}>{ui("ui.Birthday (16+)")}</span>
                   <input
                     type="date"
                     className="input"
@@ -514,14 +515,14 @@ export function AuthScreen() {
                   />
                 </label>
                 <label style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
-                  <span style={{ fontSize: 12, color: 'var(--text-secondary)', fontWeight: 500 }}>Country</span>
+                  <span style={{ fontSize: 12, color: 'var(--text-secondary)', fontWeight: 500 }}>{ui("ui.Country")}</span>
                   <select
                     className="input"
                     value={regCountry}
                     onChange={(e) => setRegCountry(e.target.value)}
                     disabled={busy}
                   >
-                    <option value="">Select country</option>
+                    <option value="">{ui("ui.Select country")}</option>
                     {countryOptions.map((c) => (
                       <option key={c.code} value={c.code}>
                         {c.name}
@@ -534,10 +535,10 @@ export function AuthScreen() {
               <div style={{ display: 'flex', gap: 8, marginTop: 2 }}>
                 <button type="button" className="btn" onClick={() => switchView('login')} disabled={busy}>
                   <ArrowLeft size={14} />
-                  Back
+                  {ui("ui.Back")}
                 </button>
                 <button type="submit" className="btn btn-primary" disabled={busy} style={{ flex: 1 }}>
-                  {busy ? 'Creating...' : 'Create account'}
+                  {busy ? t('connection.loading') : ui("ui.Create account")}
                 </button>
               </div>
             </form>

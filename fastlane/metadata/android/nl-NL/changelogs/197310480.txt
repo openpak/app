@@ -1,0 +1,1 @@
+Beheer vrienden, lees berichten en bekijk je games. Installeer een UnifiedPush-provider om optionele meldingen te ontvangen.

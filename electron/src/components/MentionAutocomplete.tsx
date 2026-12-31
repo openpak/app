@@ -1,3 +1,4 @@
+import { useInterfaceText } from '../i18n/interfaceText';
 import { Gamepad2, Hash, Lock, Megaphone } from 'lucide-react';
 import { GameArt, UserAvatar } from './BrandIcons';
 import type { MentionCandidate } from '../utils/mentions';
@@ -11,11 +12,12 @@ export function MentionAutocomplete({
   selectedIndex: number;
   onSelect: (candidate: MentionCandidate) => void;
 }) {
+  const ui = useInterfaceText();
   if (items.length === 0) return null;
   const activeIdx = ((selectedIndex % items.length) + items.length) % items.length;
 
   return (
-    <div className="msg-autocomplete" role="listbox" aria-label="Mention suggestions">
+    <div className="msg-autocomplete" role="listbox" aria-label={ui("ui.Mention suggestions")}>
       {items.map((item, idx) => (
         <button
           key={`${item.kind}-${item.tag}`}

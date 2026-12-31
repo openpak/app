@@ -1,3 +1,4 @@
+import { useInterfaceText } from './i18n/interfaceText';
 import { useEffect, useRef, useState } from 'react';
 import { ArrowLeft, ChevronRight, ExternalLink, Gamepad2, Search } from 'lucide-react';
 import Lobbies, { Friends } from './Lobbies';
@@ -50,6 +51,7 @@ function GameCover({ game }: { game: Game }) {
 }
 
 function Directory({ account }: { account: string | null }) {
+  const ui = useInterfaceText();
   const [query, search] = useState('');
   const [system, filter] = useState('');
   const [game, open] = useState<Game | null>(null);
@@ -73,7 +75,7 @@ function Directory({ account }: { account: string | null }) {
     return (
       <>
         <div className="opk-directory-bar">
-          <button type="button" aria-label="All communities" onClick={() => open(null)}>
+          <button type="button" aria-label={ui("ui.All communities")} onClick={() => open(null)}>
             <ArrowLeft size={17} />
           </button>
           <strong>{game.name}</strong>
@@ -90,10 +92,10 @@ function Directory({ account }: { account: string | null }) {
         <label>
           <Search size={16} />
           <input
-            aria-label="Search games"
+            aria-label={ui("ui.Search games")}
             type="search"
             value={query}
-            placeholder="Search games"
+            placeholder={ui("ui.Search games")}
             onChange={(e) => {
               search(e.target.value);
               reset();
@@ -101,14 +103,14 @@ function Directory({ account }: { account: string | null }) {
           />
         </label>
         <select
-          aria-label="Console"
+          aria-label={ui("ui.Console")}
           value={system}
           onChange={(e) => {
             filter(e.target.value);
             reset();
           }}
         >
-          <option value="">All consoles</option>
+          <option value="">{ui("ui.All consoles")}</option>
           {consoles.map((c) => (
             <option key={c}>{c}</option>
           ))}
@@ -162,11 +164,11 @@ function Directory({ account }: { account: string | null }) {
               reset();
             }}
           >
-            Clear filters
+            {ui("ui.Clear filters")}
           </button>
         )}
         {rows.length > limit && (
-          <button onClick={() => show((n) => n + 40)}>Show more games</button>
+          <button onClick={() => show((n) => n + 40)}>{ui("ui.Show more games")}</button>
         )}
       </div>
     </>
@@ -175,6 +177,7 @@ function Directory({ account }: { account: string | null }) {
 
 type Viewer = { account_id?: string; enabled?: boolean; code?: string };
 function Panel({ section = 'verse' }: { section?: 'friends' | 'calendar' | 'lobbies' | 'verse' }) {
+  const ui = useInterfaceText();
   const [viewer, setViewer] = useState<Viewer>();
   const [failed, setFailed] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -220,50 +223,50 @@ function Panel({ section = 'verse' }: { section?: 'friends' | 'calendar' | 'lobb
     <div className="opk-directory">
       {failed ? (
         <div className="opk-unlinked">
-          <p>Couldn’t check your OpenPak connection.</p>
+          <p>{ui("ui.Couldn’t check your OpenPak connection.")}</p>
           <button className="opk-link-btn" onClick={() => void update()}>
-            Try again
+            {ui("ui.Try again")}
           </button>
         </div>
       ) : !viewer ? (
-        <p role="status">Loading…</p>
+        <p role="status">{ui("ui.Loading…")}</p>
       ) : (
         <>
           {viewer.enabled && (
             <div className="opk-link-bar">
               {account ? (
                 <>
-                  <span>OpenPak connected</span>
+                  <span>{ui("ui.OpenPak connected")}</span>
                   <button disabled={busy} onClick={() => void update('disconnect')}>
-                    Disconnect
+                    {ui("ui.Disconnect")}
                   </button>
                 </>
               ) : viewer.code ? (
                 <>
                   <span>
-                    Enter{' '}
+                    {ui("ui.Enter")}{' '}
                     <strong>
                       {viewer.code.slice(0, 4)}-{viewer.code.slice(4)}
                     </strong>{' '}
-                    on{' '}
+                    {ui("ui.on")}{' '}
                     <a href={OPENPAK_APPROVAL_URL} target="_blank" rel="noopener noreferrer">
                       OpenPak
                     </a>{' '}
-                    within 5 minutes. Keep this code private.
+                    {ui("ui.within 5 minutes. Keep this code private.")}
                   </span>
                   <button disabled={busy} onClick={() => void update('disconnect')}>
-                    Cancel
+                    {ui("ui.Cancel")}
                   </button>
                 </>
               ) : (
                 <>
-                  <span>Use your OpenPak account</span>
+                  <span>{ui("ui.Use your OpenPak account")}</span>
                   <button
                     disabled={busy}
                     className="opk-link-btn"
                     onClick={() => void update('connect')}
                   >
-                    Connect
+                    {ui("ui.Connect")}
                   </button>
                 </>
               )}
@@ -284,12 +287,12 @@ function Panel({ section = 'verse' }: { section?: 'friends' | 'calendar' | 'lobb
           ) : (
             <div className="opk-unlinked">
               <Gamepad2 size={32} />
-              <strong>OpenPak connection required</strong>
+              <strong>{ui("ui.OpenPak connection required")}</strong>
               <p>
                 {section === 'calendar'
-                  ? 'Connect to see your event schedule.'
-                  : 'Sign in to see players.'}{' '}
-                You can still browse game communities in OpenVerse.
+                  ? ui("ui.Connect to see your event schedule.")
+                  : ui("ui.Sign in to see players.")}{' '}
+                {ui("ui.You can still browse game communities in OpenVerse.")}
               </p>
             </div>
           )}

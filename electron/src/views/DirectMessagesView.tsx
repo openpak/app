@@ -1,3 +1,4 @@
+import { useInterfaceText } from '../i18n/interfaceText';
 import { InboxHistory } from '../components/InboxHistory';
 import { swipeReply, useMessageNavigation } from '../hooks/useMessageNavigation';
 import { ScheduleMessage, useOutbox } from '../components/MessageOutbox';
@@ -247,6 +248,7 @@ function extractGroupReactionsList(
 }
 
 export function DirectMessagesView({ initialPeer, initialGroupId }: DirectMessagesViewProps) {
+  const ui = useInterfaceText();
   const {
     client,
     account,
@@ -1531,7 +1533,7 @@ export function DirectMessagesView({ initialPeer, initialGroupId }: DirectMessag
       return (
         <div className="empty-state">
           <RefreshCw size={18} className="msg-spin" />
-          <p>Loading conversation…</p>
+          <p>{ui("ui.Loading conversation…")}</p>
         </div>
       );
     }
@@ -1542,14 +1544,14 @@ export function DirectMessagesView({ initialPeer, initialGroupId }: DirectMessag
           <MessageSquare size={22} />
           <strong>
             {pinsOnly
-              ? 'No pinned messages'
+              ? ui("ui.No pinned messages")
               : threadBranchRoot !== null
-                ? 'Empty thread'
-                : 'No messages yet'}
+                ? ui("ui.Empty thread")
+                : ui("ui.No messages yet")}
           </strong>
           <p>
             {pinsOnly
-              ? 'Pin important messages to keep them easy to find here.'
+              ? ui("ui.Pin important messages to keep them easy to find here.")
               : `Say hello to ${activeTitle}.`}
           </p>
         </div>
@@ -1570,7 +1572,7 @@ export function DirectMessagesView({ initialPeer, initialGroupId }: DirectMessag
               disabled={loadingThread}
               onClick={() => void loadActiveThread({ before: groupHistory!.older })}
             >
-              Load earlier messages
+              {ui("ui.Load earlier messages")}
             </button>
           </div>
         )}
@@ -1778,10 +1780,10 @@ export function DirectMessagesView({ initialPeer, initialGroupId }: DirectMessag
                         {m.authorLabel}
                       </button>
                       <span className="msg-time">{formatClock(m.atMs)}</span>
-                      {m.edited && <span className="msg-time">· edited</span>}
+                      {m.edited && <span className="msg-time">{ui("ui.· edited")}</span>}
                       {m.pinned && (
                         <span className="badge badge-teal">
-                          <Pin size={10} /> Pinned
+                          <Pin size={10} /> {ui("ui.Pinned")}
                         </span>
                       )}
                     </div>
@@ -1813,20 +1815,20 @@ export function DirectMessagesView({ initialPeer, initialGroupId }: DirectMessag
                           className="btn btn-primary btn-sm"
                           onClick={() => void handleSaveEdit(m.id)}
                         >
-                          Save
+                          {ui("ui.Save")}
                         </button>
                         <button
                           type="button"
                           className="btn btn-ghost btn-sm"
                           onClick={() => setEditingMsgId(null)}
                         >
-                          Cancel
+                          {ui("ui.Cancel")}
                         </button>
-                        <span>Enter to save · Esc to cancel</span>
+                        <span>{ui("ui.Enter to save · Esc to cancel")}</span>
                       </div>
                     </div>
                   ) : m.deleted ? (
-                    <div className="msg-body is-deleted">Message deleted</div>
+                    <div className="msg-body is-deleted">{ui("ui.Message deleted")}</div>
                   ) : m.filename && IMAGE_FILENAME_RE.test(m.filename) && REDUNDANT_ATTACHMENT_BODY_RE.test((m.body || '').trim()) ? null : (
                     <div className="msg-body">
                       <FormattedText
@@ -1866,7 +1868,7 @@ export function DirectMessagesView({ initialPeer, initialGroupId }: DirectMessag
                           <button
                             type="button"
                             className="msg-react-pill"
-                            title="Add reaction"
+                            title={ui("ui.Add reaction")}
                             onClick={() => setPickerForMsgId((curr) => (curr === m.id ? null : m.id))}
                           >
                             <SmilePlus size={12} />
@@ -1906,20 +1908,20 @@ export function DirectMessagesView({ initialPeer, initialGroupId }: DirectMessag
 
                   {isConfirmDel && (
                     <div className="msg-confirm-bar">
-                      <span>Delete this message for everyone?</span>
+                      <span>{ui("ui.Delete this message for everyone?")}</span>
                       <button
                         type="button"
                         className="btn btn-danger btn-sm"
                         onClick={() => void handleDeleteMessage(m.id)}
                       >
-                        Delete
+                        {ui("ui.Delete")}
                       </button>
                       <button
                         type="button"
                         className="btn btn-ghost btn-sm"
                         onClick={() => setConfirmDeleteId(null)}
                       >
-                        Cancel
+                        {ui("ui.Cancel")}
                       </button>
                     </div>
                   )}
@@ -1941,8 +1943,8 @@ export function DirectMessagesView({ initialPeer, initialGroupId }: DirectMessag
                     <button
                       type="button"
                       className="icon-btn"
-                      title="Add reaction"
-                      aria-label="Add reaction"
+                      title={ui("ui.Add reaction")}
+                      aria-label={ui("ui.Add reaction")}
                       onClick={() => setPickerForMsgId((curr) => (curr === m.id ? null : m.id))}
                     >
                       <SmilePlus size={14} />
@@ -1950,8 +1952,8 @@ export function DirectMessagesView({ initialPeer, initialGroupId }: DirectMessag
                     <button
                       type="button"
                       className="icon-btn"
-                      title="Reply"
-                      aria-label="Reply"
+                      title={ui("ui.Reply")}
+                      aria-label={ui("ui.Reply")}
                       onClick={() => {
                         setReplyTo({
                           id: m.id,
@@ -1967,8 +1969,8 @@ export function DirectMessagesView({ initialPeer, initialGroupId }: DirectMessag
                       <button
                         type="button"
                         className="icon-btn"
-                        title="Filter reply thread"
-                        aria-label="Filter reply thread"
+                        title={ui("ui.Filter reply thread")}
+                        aria-label={ui("ui.Filter reply thread")}
                         onClick={() => setThreadBranchRoot(m.id)}
                       >
                         <GitBranch size={14} />
@@ -1977,8 +1979,8 @@ export function DirectMessagesView({ initialPeer, initialGroupId }: DirectMessag
                     <button
                       type="button"
                       className="icon-btn"
-                      title={m.pinned ? 'Unpin' : 'Pin'}
-                      aria-label={m.pinned ? 'Unpin' : 'Pin'}
+                      title={m.pinned ? ui("ui.Unpin") : ui("ui.Pin")}
+                      aria-label={m.pinned ? ui("ui.Unpin") : ui("ui.Pin")}
                       onClick={() => void handleTogglePin(m)}
                     >
                       {m.pinned ? <PinOff size={14} /> : <Pin size={14} />}
@@ -1986,8 +1988,8 @@ export function DirectMessagesView({ initialPeer, initialGroupId }: DirectMessag
                     <button
                       type="button"
                       className="icon-btn"
-                      title={copiedId === m.id ? 'Copied' : 'Copy text'}
-                      aria-label="Copy text"
+                      title={copiedId === m.id ? ui("ui.Copied") : ui("ui.Copy text")}
+                      aria-label={ui("ui.Copy text")}
                       onClick={() => {
                         void platformBridge.copyText(m.body);
                         setCopiedId(m.id);
@@ -2001,8 +2003,8 @@ export function DirectMessagesView({ initialPeer, initialGroupId }: DirectMessag
                         type="button"
                         className="icon-btn is-danger"
                         disabled={reportedMsgIds.has(m.id) || reportingMsgId === m.id}
-                        title={reportedMsgIds.has(m.id) ? 'Reported' : 'Report message'}
-                        aria-label={reportedMsgIds.has(m.id) ? 'Reported' : 'Report message'}
+                        title={reportedMsgIds.has(m.id) ? ui("ui.Reported") : ui("ui.Report message")}
+                        aria-label={reportedMsgIds.has(m.id) ? ui("ui.Reported") : ui("ui.Report message")}
                         onClick={() =>
                           void handleReportDmMessage({
                             id: m.id,
@@ -2020,8 +2022,8 @@ export function DirectMessagesView({ initialPeer, initialGroupId }: DirectMessag
                         <button
                           type="button"
                           className="icon-btn"
-                          title="Edit message"
-                          aria-label="Edit message"
+                          title={ui("ui.Edit message")}
+                          aria-label={ui("ui.Edit message")}
                           onClick={() => {
                             setEditingMsgId(m.id);
                             setEditingBody(m.body);
@@ -2032,8 +2034,8 @@ export function DirectMessagesView({ initialPeer, initialGroupId }: DirectMessag
                         <button
                           type="button"
                           className="icon-btn is-danger"
-                          title="Delete message"
-                          aria-label="Delete message"
+                          title={ui("ui.Delete message")}
+                          aria-label={ui("ui.Delete message")}
                           onClick={() => setConfirmDeleteId(m.id)}
                         >
                           <Trash2 size={14} />
@@ -2061,18 +2063,18 @@ export function DirectMessagesView({ initialPeer, initialGroupId }: DirectMessag
   return (
     <section
       className={`msg-dm-shell ${active ? 'has-active' : ''}`}
-      aria-label="Direct messages and groups"
+      aria-label={ui("ui.Direct messages and groups")}
     >
       {/* Left Inbox List Pane */}
-      <aside className="msg-dm-list-pane" aria-label="Conversations">
+      <aside className="msg-dm-list-pane" aria-label={ui("ui.Conversations")}>
         <div className="msg-dm-list-head">
-          <span className="msg-dm-list-title">Messages</span>
+          <span className="msg-dm-list-title">{ui("ui.Messages")}</span>
           <div className="msg-toolbar-group">
             <button
               type="button"
               className={`icon-btn ${crossSearchOpen ? 'is-active' : ''}`}
-              title="Search across all conversations"
-              aria-label="Search across all conversations"
+              title={ui("ui.Search across all conversations")}
+              aria-label={ui("ui.Search across all conversations")}
               onClick={() => setCrossSearchOpen((o) => !o)}
             >
               <Search size={14} />
@@ -2080,8 +2082,8 @@ export function DirectMessagesView({ initialPeer, initialGroupId }: DirectMessag
             <button
               type="button"
               className="icon-btn"
-              title="New DM"
-              aria-label="New DM"
+              title={ui("ui.New DM")}
+              aria-label={ui("ui.New DM")}
               onClick={() => {
                 setNewDmFilter('');
                 setNewDmOpen(true);
@@ -2092,8 +2094,8 @@ export function DirectMessagesView({ initialPeer, initialGroupId }: DirectMessag
             <button
               type="button"
               className="icon-btn"
-              title="New Group"
-              aria-label="New Group"
+              title={ui("ui.New Group")}
+              aria-label={ui("ui.New Group")}
               onClick={() => {
                 setNewGroupTitle('');
                 setNewGroupInvites([]);
@@ -2122,8 +2124,8 @@ export function DirectMessagesView({ initialPeer, initialGroupId }: DirectMessag
                 className="input"
                 value={crossQuery}
                 onChange={(e) => setCrossQuery(e.target.value)}
-                placeholder="Search loaded DMs & groups…"
-                aria-label="Search across inbox"
+                placeholder={ui("ui.Search loaded DMs & groups…")}
+                aria-label={ui("ui.Search across inbox")}
                 autoFocus
               />
               {crossQuery && (
@@ -2131,7 +2133,7 @@ export function DirectMessagesView({ initialPeer, initialGroupId }: DirectMessag
                   type="button"
                   className="msg-search-clear"
                   onClick={() => setCrossQuery('')}
-                  aria-label="Clear inbox search"
+                  aria-label={ui("ui.Clear inbox search")}
                 >
                   <X size={12} />
                 </button>
@@ -2144,14 +2146,14 @@ export function DirectMessagesView({ initialPeer, initialGroupId }: DirectMessag
                 className={`chip ${crossFilesOnly ? 'is-active' : ''}`}
                 onClick={() => setCrossFilesOnly((v) => !v)}
               >
-                <Paperclip size={11} /> Files
+                <Paperclip size={11} /> {ui("ui.Files")}
               </button>
               <button
                 type="button"
                 className={`chip ${crossPinnedOnly ? 'is-active' : ''}`}
                 onClick={() => setCrossPinnedOnly((v) => !v)}
               >
-                <Pin size={11} /> Pinned
+                <Pin size={11} /> {ui("ui.Pinned")}
               </button>
             </div>
           </div>
@@ -2181,8 +2183,8 @@ export function DirectMessagesView({ initialPeer, initialGroupId }: DirectMessag
                 <Search size={18} />
                 <p>
                   {crossQuery.trim() || crossFilesOnly || crossPinnedOnly
-                    ? 'No matches in loaded conversations.'
-                    : 'Type a keyword or choose Files / Pinned to search loaded histories.'}
+                    ? ui("ui.No matches in loaded conversations.")
+                    : ui("ui.Type a keyword or choose Files / Pinned to search loaded histories.")}
                 </p>
               </div>
             ) : (
@@ -2225,12 +2227,12 @@ export function DirectMessagesView({ initialPeer, initialGroupId }: DirectMessag
               <MessageSquare size={20} />
               <strong>
                 {inboxTab === 'unread'
-                  ? 'No unread messages'
+                  ? ui("ui.No unread messages")
                   : inboxTab === 'drafts'
-                    ? 'No saved drafts'
-                    : 'No conversations yet'}
+                    ? ui("ui.No saved drafts")
+                    : ui("ui.No conversations yet")}
               </strong>
-              <p>Start a DM with a friend or create a private group.</p>
+              <p>{ui("ui.Start a DM with a friend or create a private group.")}</p>
             </div>
           ) : (
             filteredInboxItems.map((item) => {
@@ -2347,7 +2349,7 @@ export function DirectMessagesView({ initialPeer, initialGroupId }: DirectMessag
                       <span className="msg-thread-preview">
                         {item.hasDraft ? (
                           <>
-                            <span className="msg-thread-draft-tag">Draft:</span>
+                            <span className="msg-thread-draft-tag">{ui("ui.Draft:")}</span>
                             {redactSpoilers(item.draftText)}
                           </>
                         ) : (
@@ -2372,7 +2374,7 @@ export function DirectMessagesView({ initialPeer, initialGroupId }: DirectMessag
                             void handleGroupInviteResponse(item.unjoinedGroup!.id, true)
                           }
                         >
-                          Join
+                          {ui("ui.Join")}
                         </button>
                         <button
                           type="button"
@@ -2381,7 +2383,7 @@ export function DirectMessagesView({ initialPeer, initialGroupId }: DirectMessag
                             void handleGroupInviteResponse(item.unjoinedGroup!.id, false)
                           }
                         >
-                          Decline
+                          {ui("ui.Decline")}
                         </button>
                       </div>
                     )}
@@ -2409,22 +2411,22 @@ export function DirectMessagesView({ initialPeer, initialGroupId }: DirectMessag
         {!active ? (
           <div className="empty-state">
             <MessageSquare size={26} />
-            <strong>Select a conversation</strong>
-            <p>Choose an existing thread from the left or start a new DM or private group.</p>
+            <strong>{ui("ui.Select a conversation")}</strong>
+            <p>{ui("ui.Choose an existing thread from the left or start a new DM or private group.")}</p>
             <div style={{ display: 'flex', gap: 8, marginTop: 6 }}>
               <button
                 type="button"
                 className="btn btn-primary btn-sm"
                 onClick={() => setNewDmOpen(true)}
               >
-                <MessageSquarePlus size={14} /> New DM
+                <MessageSquarePlus size={14} /> {ui("ui.New DM")}
               </button>
               <button
                 type="button"
                 className="btn btn-sm"
                 onClick={() => setNewGroupOpen(true)}
               >
-                <Users size={14} /> New Group
+                <Users size={14} /> {ui("ui.New Group")}
               </button>
             </div>
           </div>
@@ -2436,7 +2438,7 @@ export function DirectMessagesView({ initialPeer, initialGroupId }: DirectMessag
                 <button
                   type="button"
                   className="icon-btn msg-conv-back-btn"
-                  aria-label="Back to conversations"
+                  aria-label={ui("ui.Back to conversations")}
                   onClick={() => setActive(null)}
                 >
                   <ArrowLeft size={16} />
@@ -2478,7 +2480,7 @@ export function DirectMessagesView({ initialPeer, initialGroupId }: DirectMessag
                     <span className="msg-conv-title">{activeTitle}</span>
                     {groupHistory && (
                       <span className="msg-conv-subtitle">
-                        {groupHistory.members.length} members
+                        {groupHistory.members.length} {ui("ui.members")}
                       </span>
                     )}
                   </button>
@@ -2491,7 +2493,7 @@ export function DirectMessagesView({ initialPeer, initialGroupId }: DirectMessag
                       <span />
                       <span />
                     </span>
-                    typing…
+                    {ui("ui.typing…")}
                   </span>
                 )}
               </div>
@@ -2500,8 +2502,8 @@ export function DirectMessagesView({ initialPeer, initialGroupId }: DirectMessag
                 <button
                   type="button"
                   className="icon-btn"
-                  title="Start voice call"
-                  aria-label="Start voice call"
+                  title={ui("ui.Start voice call")}
+                  aria-label={ui("ui.Start voice call")}
                   onClick={() => void handleStartCall()}
                 >
                   <Phone size={15} />
@@ -2509,8 +2511,8 @@ export function DirectMessagesView({ initialPeer, initialGroupId }: DirectMessag
                 <button
                   type="button"
                   className={`icon-btn ${pinsOnly ? 'is-active' : ''}`}
-                  title="Pinned messages"
-                  aria-label="Toggle pinned messages"
+                  title={ui("ui.Pinned messages")}
+                  aria-label={ui("ui.Toggle pinned messages")}
                   onClick={() => setPinsOnly((v) => !v)}
                 >
                   <Pin size={15} />
@@ -2518,8 +2520,8 @@ export function DirectMessagesView({ initialPeer, initialGroupId }: DirectMessag
                 <button
                   type="button"
                   className={`icon-btn ${searchOpen ? 'is-active' : ''}`}
-                  title="Search conversation (Ctrl+F)"
-                  aria-label="Search conversation"
+                  title={ui("ui.Search conversation (Ctrl+F)")}
+                  aria-label={ui("ui.Search conversation")}
                   onClick={() => {
                     setSearchOpen((o) => {
                       const next = !o;
@@ -2536,8 +2538,8 @@ export function DirectMessagesView({ initialPeer, initialGroupId }: DirectMessag
                     <button
                       type="button"
                       className={`icon-btn ${activeGroup.muted ? 'is-active' : ''}`}
-                      title={activeGroup.muted ? 'Unmute group' : 'Mute group'}
-                      aria-label={activeGroup.muted ? 'Unmute group' : 'Mute group'}
+                      title={activeGroup.muted ? ui("ui.Unmute group") : ui("ui.Mute group")}
+                      aria-label={activeGroup.muted ? ui("ui.Unmute group") : ui("ui.Mute group")}
                       onClick={() =>
                         void runGroupAction({ action: 'mute', muted: !activeGroup.muted })
                       }
@@ -2547,8 +2549,8 @@ export function DirectMessagesView({ initialPeer, initialGroupId }: DirectMessag
                     <button
                       type="button"
                       className="icon-btn"
-                      title="Group settings"
-                      aria-label="Manage group"
+                      title={ui("ui.Group settings")}
+                      aria-label={ui("ui.Manage group")}
                       onClick={() => {
                         setGroupRenameInput(activeTitle);
                         setGroupManageError(null);
@@ -2583,11 +2585,11 @@ export function DirectMessagesView({ initialPeer, initialGroupId }: DirectMessag
                     }
                   }}
                   placeholder={`Search in ${activeTitle}…`}
-                  aria-label="Search messages in conversation"
+                  aria-label={ui("ui.Search messages in conversation")}
                 />
                 {active?.kind === 'group' && !!groupHistory?.older && (
                   <button type="button" className="btn btn-sm" disabled={loadingThread}
-                    onClick={() => void loadActiveThread({ before: groupHistory.older })}>Search earlier</button>
+                    onClick={() => void loadActiveThread({ before: groupHistory.older })}>{ui("ui.Search earlier")}</button>
                 )}
                 <span className="msg-search-count">
                   {searchQuery.trim()
@@ -2601,8 +2603,8 @@ export function DirectMessagesView({ initialPeer, initialGroupId }: DirectMessag
                   className="icon-btn"
                   disabled={activeSearchMatches.length === 0}
                   onClick={() => stepSearch(-1)}
-                  title="Previous match"
-                  aria-label="Previous match"
+                  title={ui("ui.Previous match")}
+                  aria-label={ui("ui.Previous match")}
                 >
                   <ChevronUp size={14} />
                 </button>
@@ -2611,8 +2613,8 @@ export function DirectMessagesView({ initialPeer, initialGroupId }: DirectMessag
                   className="icon-btn"
                   disabled={activeSearchMatches.length === 0}
                   onClick={() => stepSearch(1)}
-                  title="Next match"
-                  aria-label="Next match"
+                  title={ui("ui.Next match")}
+                  aria-label={ui("ui.Next match")}
                 >
                   <ChevronDown size={14} />
                 </button>
@@ -2623,8 +2625,8 @@ export function DirectMessagesView({ initialPeer, initialGroupId }: DirectMessag
                     setSearchOpen(false);
                     setSearchQuery('');
                   }}
-                  title="Close search"
-                  aria-label="Close search"
+                  title={ui("ui.Close search")}
+                  aria-label={ui("ui.Close search")}
                 >
                   <X size={14} />
                 </button>
@@ -2635,9 +2637,9 @@ export function DirectMessagesView({ initialPeer, initialGroupId }: DirectMessag
             {pinsOnly && (
               <div className="msg-inline-banner is-teal">
                 <Pin size={13} />
-                <span className="msg-inline-banner-text">Showing pinned messages</span>
+                <span className="msg-inline-banner-text">{ui("ui.Showing pinned messages")}</span>
                 <button type="button" className="btn btn-sm" onClick={() => setPinsOnly(false)}>
-                  Show all
+                  {ui("ui.Show all")}
                 </button>
               </div>
             )}
@@ -2645,13 +2647,13 @@ export function DirectMessagesView({ initialPeer, initialGroupId }: DirectMessag
             {threadBranchRoot !== null && (
               <div className="msg-inline-banner is-teal">
                 <GitBranch size={13} />
-                <span className="msg-inline-banner-text">Viewing reply thread branch</span>
+                <span className="msg-inline-banner-text">{ui("ui.Viewing reply thread branch")}</span>
                 <button
                   type="button"
                   className="btn btn-sm"
                   onClick={() => setThreadBranchRoot(null)}
                 >
-                  Back to all messages
+                  {ui("ui.Back to all messages")}
                 </button>
               </div>
             )}
@@ -2661,7 +2663,7 @@ export function DirectMessagesView({ initialPeer, initialGroupId }: DirectMessag
                 <AlertCircle size={14} />
                 <span className="msg-inline-banner-text">{threadError}</span>
                 <button type="button" className="btn btn-sm" onClick={() => void loadActiveThread()}>
-                  Retry
+                  {ui("ui.Retry")}
                 </button>
               </div>
             )}
@@ -2677,7 +2679,7 @@ export function DirectMessagesView({ initialPeer, initialGroupId }: DirectMessag
                 <button type="button" className="msg-jump-latest msg-first-unread" onClick={() => {
                   focusMessageById(navigation.unread!);
                   navigation.setUnread(null);
-                }}>Jump to first unread</button>
+                }}>{ui("ui.Jump to first unread")}</button>
               ) : null}
 
               {scrolledUp && (
@@ -2690,7 +2692,7 @@ export function DirectMessagesView({ initialPeer, initialGroupId }: DirectMessag
                   }}
                 >
                   <ArrowDown size={13} />
-                  Jump to latest
+                  {ui("ui.Jump to latest")}
                 </button>
               )}
             </div>
@@ -2698,8 +2700,8 @@ export function DirectMessagesView({ initialPeer, initialGroupId }: DirectMessag
             {dragOver && (
               <div className="msg-drop-overlay">
                 <Paperclip size={26} />
-                Drop up to five files to attach
-                <small>PNG, JPEG, GIF up to 4 MiB, or TXT/LOG up to 1 MiB</small>
+                {ui("ui.Drop up to five files to attach")}
+                <small>{ui("ui.PNG, JPEG, GIF up to 4 MiB, or TXT/LOG up to 1 MiB")}</small>
               </div>
             )}
 
@@ -2714,7 +2716,7 @@ export function DirectMessagesView({ initialPeer, initialGroupId }: DirectMessag
               )}
 
               {autocomplete?.kind === 'emoji' && autocomplete.emojiItems.length > 0 && (
-                <div className="msg-autocomplete" role="listbox" aria-label="Emoji suggestions">
+                <div className="msg-autocomplete" role="listbox" aria-label={ui("ui.Emoji suggestions")}>
                   {autocomplete.emojiItems.map((item, idx) => (
                     <button
                       key={`${item.kind}-${item.label}`}
@@ -2745,7 +2747,7 @@ export function DirectMessagesView({ initialPeer, initialGroupId }: DirectMessag
                       type="button"
                       className="icon-btn"
                       onClick={() => setSendError(null)}
-                      aria-label="Dismiss error"
+                      aria-label={ui("ui.Dismiss error")}
                     >
                       <X size={13} />
                     </button>
@@ -2757,13 +2759,13 @@ export function DirectMessagesView({ initialPeer, initialGroupId }: DirectMessag
                 <div className="msg-composer-meta-row">
                   <span className="msg-composer-meta-text">
                     <Reply size={13} style={{ color: 'var(--teal)' }} />
-                    Replying to <strong>{replyTo.author}</strong>: {replyTo.preview}
+                    {ui("ui.Replying to")} <strong>{replyTo.author}</strong>: {replyTo.preview}
                   </span>
                   <button
                     type="button"
                     className="icon-btn"
                     onClick={() => setReplyTo(null)}
-                    aria-label="Cancel reply"
+                    aria-label={ui("ui.Cancel reply")}
                   >
                     <X size={13} />
                   </button>
@@ -2785,7 +2787,7 @@ export function DirectMessagesView({ initialPeer, initialGroupId }: DirectMessag
                     onClick={() => {
                       setAttachment(null);
                     }}
-                    aria-label="Remove attachment"
+                    aria-label={ui("ui.Remove attachment")}
                   >
                     <X size={13} />
                   </button>
@@ -2829,8 +2831,8 @@ export function DirectMessagesView({ initialPeer, initialGroupId }: DirectMessag
                     <button
                       type="button"
                       className="icon-btn"
-                      title="Attach PNG/JPEG/GIF (≤ 4 MiB) or TXT/LOG (≤ 1 MiB)"
-                      aria-label="Attach file"
+                      title={ui("ui.Attach PNG/JPEG/GIF (≤ 4 MiB) or TXT/LOG (≤ 1 MiB)")}
+                      aria-label={ui("ui.Attach file")}
                       onClick={() => fileInputRef.current?.click()}
                     >
                       <Paperclip size={15} />
@@ -2839,8 +2841,8 @@ export function DirectMessagesView({ initialPeer, initialGroupId }: DirectMessag
                       <button
                         type="button"
                         className={`icon-btn ${composerEmojiOpen ? 'is-active' : ''}`}
-                        title="Emoji, GIFs, and stickers"
-                        aria-label="Emoji, GIFs, and stickers"
+                        title={ui("ui.Emoji, GIFs, and stickers")}
+                        aria-label={ui("ui.Emoji, GIFs, and stickers")}
                         onClick={() => setComposerEmojiOpen((o) => !o)}
                       >
                         <SmilePlus size={15} />
@@ -2867,7 +2869,7 @@ export function DirectMessagesView({ initialPeer, initialGroupId }: DirectMessag
                       onClick={() => void handleSend()}
                     >
                       <Send size={13} />
-                      Send
+                      {ui("ui.Send")}
                     </button>
                   </div>
                 </div>
@@ -2882,7 +2884,7 @@ export function DirectMessagesView({ initialPeer, initialGroupId }: DirectMessag
         <div className="modal-backdrop" onClick={() => setNewDmOpen(false)}>
           <div className="modal-dialog" onClick={(e) => e.stopPropagation()}>
             <div className="modal-head">
-              <h3>New Direct Message</h3>
+              <h3>{ui("ui.New Direct Message")}</h3>
               <button type="button" className="icon-btn" onClick={() => setNewDmOpen(false)}>
                 <X size={16} />
               </button>
@@ -2894,7 +2896,7 @@ export function DirectMessagesView({ initialPeer, initialGroupId }: DirectMessag
                   className="input"
                   value={newDmFilter}
                   onChange={(e) => setNewDmFilter(e.target.value)}
-                  placeholder="Search friends by handle…"
+                  placeholder={ui("ui.Search friends by handle…")}
                   autoFocus
                 />
               </div>
@@ -2931,7 +2933,7 @@ export function DirectMessagesView({ initialPeer, initialGroupId }: DirectMessag
                     );
                   })}
                 {friends.length === 0 && (
-                  <div className="app-nav-empty">Add friends first to start a direct message.</div>
+                  <div className="app-nav-empty">{ui("ui.Add friends first to start a direct message.")}</div>
                 )}
               </div>
             </div>
@@ -2944,7 +2946,7 @@ export function DirectMessagesView({ initialPeer, initialGroupId }: DirectMessag
         <div className="modal-backdrop" onClick={() => setNewGroupOpen(false)}>
           <div className="modal-dialog" onClick={(e) => e.stopPropagation()}>
             <div className="modal-head">
-              <h3>Create Private Group</h3>
+              <h3>{ui("ui.Create Private Group")}</h3>
               <button type="button" className="icon-btn" onClick={() => setNewGroupOpen(false)}>
                 <X size={16} />
               </button>
@@ -2952,7 +2954,7 @@ export function DirectMessagesView({ initialPeer, initialGroupId }: DirectMessag
             <div className="modal-body">
               <div className="msg-form-field">
                 <label className="msg-form-label" htmlFor="new-group-title">
-                  Group title
+                  {ui("ui.Group title")}
                 </label>
                 <input
                   id="new-group-title"
@@ -2961,14 +2963,14 @@ export function DirectMessagesView({ initialPeer, initialGroupId }: DirectMessag
                   maxLength={64}
                   value={newGroupTitle}
                   onChange={(e) => setNewGroupTitle(e.target.value)}
-                  placeholder="e.g. Weekend Cup Squad"
+                  placeholder={ui("ui.e.g. Weekend Cup Squad")}
                   autoFocus
                 />
               </div>
 
               <div className="msg-form-field">
                 <span className="msg-form-label">
-                  Invite friends ({newGroupInvites.length} selected · choose 2–9)
+                  {ui("ui.Invite friends (")}{newGroupInvites.length} {ui("ui.selected · choose 2–9)")}
                 </span>
                 <div className="msg-picker-list">
                   {friends.map((f) => {
@@ -3003,7 +3005,7 @@ export function DirectMessagesView({ initialPeer, initialGroupId }: DirectMessag
                     );
                   })}
                   {friends.length === 0 && (
-                    <div className="app-nav-empty">You need at least 2 friends to create a group.</div>
+                    <div className="app-nav-empty">{ui("ui.You need at least 2 friends to create a group.")}</div>
                   )}
                 </div>
               </div>
@@ -3017,7 +3019,7 @@ export function DirectMessagesView({ initialPeer, initialGroupId }: DirectMessag
             </div>
             <div className="modal-foot">
               <button type="button" className="btn" onClick={() => setNewGroupOpen(false)}>
-                Cancel
+                {ui("ui.Cancel")}
               </button>
               <button
                 type="button"
@@ -3030,7 +3032,7 @@ export function DirectMessagesView({ initialPeer, initialGroupId }: DirectMessag
                 }
                 onClick={() => void handleCreateGroup()}
               >
-                {newGroupBusy ? 'Creating…' : 'Create group'}
+                {newGroupBusy ? ui("ui.Creating…") : ui("ui.Create group")}
               </button>
             </div>
           </div>
@@ -3042,7 +3044,7 @@ export function DirectMessagesView({ initialPeer, initialGroupId }: DirectMessag
         <div className="modal-backdrop" onClick={() => setGroupManageOpen(false)}>
           <div className="modal-dialog" onClick={(e) => e.stopPropagation()}>
             <div className="modal-head">
-              <h3>Manage Group</h3>
+              <h3>{ui("ui.Manage Group")}</h3>
               <button type="button" className="icon-btn" onClick={() => setGroupManageOpen(false)}>
                 <X size={16} />
               </button>
@@ -3061,7 +3063,7 @@ export function DirectMessagesView({ initialPeer, initialGroupId }: DirectMessag
               {isGroupOwner && (
                 <div className="msg-form-field">
                   <label className="msg-form-label" htmlFor="group-rename-input">
-                    Rename group
+                    {ui("ui.Rename group")}
                   </label>
                   <div style={{ display: 'flex', gap: 6 }}>
                     <input
@@ -3080,7 +3082,7 @@ export function DirectMessagesView({ initialPeer, initialGroupId }: DirectMessag
                         void runGroupAction({ action: 'rename', title: groupRenameInput.trim() })
                       }
                     >
-                      Save
+                      {ui("ui.Save")}
                     </button>
                   </div>
                 </div>
@@ -3088,7 +3090,7 @@ export function DirectMessagesView({ initialPeer, initialGroupId }: DirectMessag
 
               <div className="msg-form-field">
                 <span className="msg-form-label">
-                  Members ({groupHistory?.members.length ?? 0})
+                  {ui("ui.Members (")}{groupHistory?.members.length ?? 0})
                 </span>
                 <div className="msg-picker-list">
                   {(groupHistory?.members ?? []).map((memberId) => {
@@ -3101,7 +3103,7 @@ export function DirectMessagesView({ initialPeer, initialGroupId }: DirectMessag
                         <span>{u.handle}</span>
                         {memberIsOwner && (
                           <span className="badge badge-teal">
-                            <Crown size={10} /> Owner
+                            <Crown size={10} /> {ui("ui.Owner")}
                           </span>
                         )}
                         <div style={{ marginLeft: 'auto', display: 'flex', gap: 4 }}>
@@ -3110,18 +3112,18 @@ export function DirectMessagesView({ initialPeer, initialGroupId }: DirectMessag
                               <button
                                 type="button"
                                 className="btn btn-sm"
-                                title="Transfer ownership"
+                                title={ui("ui.Transfer ownership")}
                                 disabled={groupManageBusy}
                                 onClick={() =>
                                   setGroupConfirm({ action: 'transfer', target: memberId })
                                 }
                               >
-                                <Crown size={12} /> Transfer
+                                <Crown size={12} /> {ui("ui.Transfer")}
                               </button>
                               <button
                                 type="button"
                                 className="icon-btn is-danger"
-                                title="Remove member"
+                                title={ui("ui.Remove member")}
                                 aria-label={`Remove ${u.handle}`}
                                 disabled={groupManageBusy}
                                 onClick={() =>
@@ -3142,7 +3144,7 @@ export function DirectMessagesView({ initialPeer, initialGroupId }: DirectMessag
               {(groupHistory?.pending?.length ?? 0) > 0 && (
                 <div className="msg-form-field">
                   <span className="msg-form-label">
-                    Pending invitations ({groupHistory!.pending.length})
+                    {ui("ui.Pending invitations (")}{groupHistory!.pending.length})
                   </span>
                   <div className="msg-picker-list">
                     {groupHistory!.pending.map((pendingId) => {
@@ -3151,7 +3153,7 @@ export function DirectMessagesView({ initialPeer, initialGroupId }: DirectMessag
                         <div key={pendingId} className="msg-picker-row">
                           <UserAvatar label={u.handle} url={u.avatarUrl} size={24} />
                           <span>{u.handle}</span>
-                          <span className="badge">Pending</span>
+                          <span className="badge">{ui("ui.Pending")}</span>
                           {isGroupOwner && (
                             <button
                               type="button"
@@ -3162,7 +3164,7 @@ export function DirectMessagesView({ initialPeer, initialGroupId }: DirectMessag
                                 void runGroupAction({ action: 'cancel_invite', target: pendingId })
                               }
                             >
-                              Cancel invite
+                              {ui("ui.Cancel invite")}
                             </button>
                           )}
                         </div>
@@ -3174,7 +3176,7 @@ export function DirectMessagesView({ initialPeer, initialGroupId }: DirectMessag
 
               {isGroupOwner && friendsNotInGroup.length > 0 && (
                 <div className="msg-form-field">
-                  <span className="msg-form-label">Invite a friend</span>
+                  <span className="msg-form-label">{ui("ui.Invite a friend")}</span>
                   <div className="msg-picker-list">
                     {friendsNotInGroup.map((f) => {
                       const label = formatHandle(f.handle, f.display_name || 'Friend');
@@ -3191,7 +3193,7 @@ export function DirectMessagesView({ initialPeer, initialGroupId }: DirectMessag
                               void runGroupAction({ action: 'invite', target: f.account_id })
                             }
                           >
-                            <UserPlus size={12} /> Invite
+                            <UserPlus size={12} /> {ui("ui.Invite")}
                           </button>
                         </div>
                       );
@@ -3204,9 +3206,9 @@ export function DirectMessagesView({ initialPeer, initialGroupId }: DirectMessag
                 <div className="msg-confirm-bar" style={{ width: '100%', justifyContent: 'space-between' }}>
                   <span>
                     {groupConfirm.action === 'close'
-                      ? 'Permanently close this group for all members?'
+                      ? ui("ui.Permanently close this group for all members?")
                       : groupConfirm.action === 'leave'
-                        ? 'Leave this private group?'
+                        ? ui("ui.Leave this private group?")
                         : `Transfer group ownership to ${lookupUser(groupConfirm.target || '').handle}?`}
                   </span>
                   <div style={{ display: 'flex', gap: 6 }}>
@@ -3222,14 +3224,14 @@ export function DirectMessagesView({ initialPeer, initialGroupId }: DirectMessag
                         }
                       }}
                     >
-                      Confirm
+                      {ui("ui.Confirm")}
                     </button>
                     <button
                       type="button"
                       className="btn btn-ghost btn-sm"
                       onClick={() => setGroupConfirm(null)}
                     >
-                      Cancel
+                      {ui("ui.Cancel")}
                     </button>
                   </div>
                 </div>
@@ -3244,7 +3246,7 @@ export function DirectMessagesView({ initialPeer, initialGroupId }: DirectMessag
                   disabled={groupManageBusy}
                   onClick={() => setGroupConfirm({ action: 'close' })}
                 >
-                  Close group
+                  {ui("ui.Close group")}
                 </button>
               ) : (
                 <button
@@ -3253,11 +3255,11 @@ export function DirectMessagesView({ initialPeer, initialGroupId }: DirectMessag
                   disabled={groupManageBusy}
                   onClick={() => setGroupConfirm({ action: 'leave' })}
                 >
-                  Leave group
+                  {ui("ui.Leave group")}
                 </button>
               )}
               <button type="button" className="btn btn-sm" onClick={() => setGroupManageOpen(false)}>
-                Done
+                {ui("ui.Done")}
               </button>
             </div>
           </div>
@@ -3278,7 +3280,7 @@ export function DirectMessagesView({ initialPeer, initialGroupId }: DirectMessag
               <button
                 type="button"
                 className="icon-btn"
-                title="Zoom out"
+                title={ui("ui.Zoom out")}
                 onClick={() =>
                   setLightbox((p) =>
                     p ? { ...p, zoom: Math.max(0.5, Math.round((p.zoom - 0.25) * 100) / 100) } : null,
@@ -3291,7 +3293,7 @@ export function DirectMessagesView({ initialPeer, initialGroupId }: DirectMessag
               <button
                 type="button"
                 className="icon-btn"
-                title="Zoom in"
+                title={ui("ui.Zoom in")}
                 onClick={() =>
                   setLightbox((p) =>
                     p ? { ...p, zoom: Math.min(4, Math.round((p.zoom + 0.25) * 100) / 100) } : null,
@@ -3305,7 +3307,7 @@ export function DirectMessagesView({ initialPeer, initialGroupId }: DirectMessag
                 className="btn btn-sm"
                 onClick={() => setLightbox((p) => (p ? { ...p, zoom: 1, panX: 0, panY: 0 } : null))}
               >
-                Reset
+                {ui("ui.Reset")}
               </button>
               <a
                 href={lightbox.url}
@@ -3313,12 +3315,12 @@ export function DirectMessagesView({ initialPeer, initialGroupId }: DirectMessag
                 className="btn btn-sm"
                 onClick={(e) => e.stopPropagation()}
               >
-                <Download size={13} /> Save
+                <Download size={13} /> {ui("ui.Save")}
               </a>
               <button
                 type="button"
                 className="icon-btn"
-                aria-label="Close lightbox"
+                aria-label={ui("ui.Close lightbox")}
                 onClick={() => setLightbox(null)}
               >
                 <X size={16} />

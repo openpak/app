@@ -1,3 +1,4 @@
+import { useInterfaceText } from '../i18n/interfaceText';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Activity,
@@ -96,6 +97,7 @@ function formatRelativeTime(iso: string): string {
 }
 
 export function VoiceView() {
+  const ui = useInterfaceText();
   const { client, account, isDemo, prefs, updatePrefs } = useApp();
   const voice = useVoice();
 
@@ -600,20 +602,20 @@ export function VoiceView() {
         type="button"
         className={`voice-ctrl-btn ${voice.muted ? 'is-muted' : ''}`}
         onClick={voice.toggleMute}
-        title="Toggle microphone (Ctrl/Cmd+Shift+M)"
+        title={ui("ui.Toggle microphone (Ctrl/Cmd+Shift+M)")}
       >
         {voice.muted ? <MicOff size={16} /> : <Mic size={16} />}
-        <span>{voice.muted ? 'Unmute' : 'Mute'}</span>
+        <span>{voice.muted ? ui("ui.Unmute") : ui("ui.Mute")}</span>
       </button>
 
       <button
         type="button"
         className={`voice-ctrl-btn ${voice.deafened ? 'is-muted' : ''}`}
         onClick={voice.toggleDeafen}
-        title="Toggle deafen (Ctrl/Cmd+Shift+D)"
+        title={ui("ui.Toggle deafen (Ctrl/Cmd+Shift+D)")}
       >
         {voice.deafened ? <HeadphoneOff size={16} /> : <Headphones size={16} />}
-        <span>{voice.deafened ? 'Undeafen' : 'Deafen'}</span>
+        <span>{voice.deafened ? ui("ui.Undeafen") : ui("ui.Deafen")}</span>
       </button>
 
       <button
@@ -623,18 +625,18 @@ export function VoiceView() {
         onClick={handleCameraToggle}
       >
         {voice.cameraOn ? <Video size={16} /> : <VideoOff size={16} />}
-        <span>{voice.cameraOn ? 'Stop camera' : 'Camera'}</span>
+        <span>{voice.cameraOn ? ui("ui.Stop camera") : ui("ui.Camera")}</span>
       </button>
 
       <button
         type="button"
         className={`voice-ctrl-btn ${voice.screenOn && !voice.consoleStreamInfo ? 'is-active' : ''}`}
         disabled={voice.status !== 'connected' || (!platformBridge.isElectron() && !navigator.mediaDevices?.getDisplayMedia)}
-        title={!platformBridge.isElectron() && !navigator.mediaDevices?.getDisplayMedia ? 'Screen sharing is unavailable on this device' : undefined}
+        title={!platformBridge.isElectron() && !navigator.mediaDevices?.getDisplayMedia ? ui("ui.Screen sharing is unavailable on this device") : undefined}
         onClick={() => void handleScreenToggle()}
       >
         {voice.screenOn && !voice.consoleStreamInfo ? <MonitorOff size={16} /> : <Monitor size={16} />}
-        <span>{voice.screenOn && !voice.consoleStreamInfo ? 'Stop share' : 'Share screen'}</span>
+        <span>{voice.screenOn && !voice.consoleStreamInfo ? ui("ui.Stop share") : ui("ui.Share screen")}</span>
       </button>
 
       {platformBridge.canStreamConsole() && (
@@ -642,7 +644,7 @@ export function VoiceView() {
           type="button"
           className={`voice-ctrl-btn ${voice.consoleStreamInfo ? 'is-active' : ''}`}
           disabled={voice.status !== 'connected'}
-          title="Stream your Nintendo Switch or Harbor from the same Wi-Fi network"
+          title={ui("ui.Stream your Nintendo Switch or Harbor from the same Wi-Fi network")}
           onClick={() => {
             if (voice.consoleStreamInfo) {
               voice.stopConsoleStream();
@@ -653,7 +655,7 @@ export function VoiceView() {
           }}
         >
           <Gamepad2 size={16} />
-          <span>{voice.consoleStreamInfo ? 'Stop console' : 'Stream console'}</span>
+          <span>{voice.consoleStreamInfo ? ui("ui.Stop console") : ui("ui.Stream console")}</span>
         </button>
       )}
 
@@ -664,7 +666,7 @@ export function VoiceView() {
             ? voice.pttActive
               ? `PTT live (${prefs.pttKey})`
               : voice.pttToggle ? `Press ${prefs.pttKey} to talk or stop` : `Hold ${prefs.pttKey} to talk`
-            : 'Open mic'}
+            : ui("ui.Open mic")}
         </span>
       )}
 
@@ -677,7 +679,7 @@ export function VoiceView() {
         }}
       >
         <PhoneOff size={16} />
-        <span>Leave</span>
+        <span>{ui("ui.Leave")}</span>
       </button>
     </div>
   );
@@ -701,7 +703,7 @@ export function VoiceView() {
               type="button"
               className="voice-code-pill sv-mono"
               onClick={() => void handleCopyCode()}
-              title="Copy 6-character room code"
+              title={ui("ui.Copy 6-character room code")}
             >
               {voice.room.code}
               {copiedCode ? <Check size={12} /> : <Copy size={12} />}
@@ -709,7 +711,7 @@ export function VoiceView() {
             <span className={`badge ${statusBadgeClass}`}>{statusLabel}</span>
             {quality && (
               <span className={`badge ${quality === 'Good' ? 'badge-teal' : quality === 'Fair' ? 'badge-warn' : 'badge-danger'}`}>
-                {quality} audio link
+                {quality} {ui("ui.audio link")}
               </span>
             )}
           </div>
@@ -719,32 +721,32 @@ export function VoiceView() {
               type="button"
               className={`btn btn-sm ${showStats ? 'btn-primary' : ''}`}
               onClick={() => setShowStats((s) => !s)}
-              title="Show call quality details"
+              title={ui("ui.Show call quality details")}
             >
               <Activity size={13} />
-              <span>Quality stats</span>
+              <span>{ui("ui.Quality stats")}</span>
             </button>
             <button type="button" className="btn btn-sm btn-danger" onClick={voice.leaveRoom}>
               <PhoneOff size={13} />
-              <span>Leave</span>
+              <span>{ui("ui.Leave")}</span>
             </button>
           </div>
         </div>
 
         {showStats && (
           <div className="voice-stats-drawer">
-            <span className="sv-muted">Call quality:</span>
+            <span className="sv-muted">{ui("ui.Call quality:")}</span>
             {remotePeers.length === 0 ? (
-              <span className="sv-faint">Waiting for other peers to join.</span>
+              <span className="sv-faint">{ui("ui.Waiting for other peers to join.")}</span>
             ) : (
               remotePeers.map((peer) => {
                 const st = voice.peerStats[peer.id];
                 return (
                   <span key={peer.id} className="voice-stat-chip">
                     <strong>{peer.name}</strong>
-                    <span className="sv-muted">RTT {st?.rttMs !== undefined ? `${st.rttMs} ms` : '—'}</span>
-                    <span className="sv-muted">Jitter {st?.jitterMs !== undefined ? `${st.jitterMs} ms` : '—'}</span>
-                    <span className="sv-muted">Loss {st?.lossPct !== undefined ? `${st.lossPct}%` : '—'}</span>
+                    <span className="sv-muted">{ui("ui.RTT")} {st?.rttMs !== undefined ? `${st.rttMs} ms` : '—'}</span>
+                    <span className="sv-muted">{ui("ui.Jitter")} {st?.jitterMs !== undefined ? `${st.jitterMs} ms` : '—'}</span>
+                    <span className="sv-muted">{ui("ui.Loss")} {st?.lossPct !== undefined ? `${st.lossPct}%` : '—'}</span>
                   </span>
                 );
               })
@@ -757,7 +759,7 @@ export function VoiceView() {
             <div className="sv-banner is-error">
               <span>{stageError || voice.error}</span>
               {stageError && (
-                <button type="button" className="icon-btn" onClick={() => setStageError(null)} aria-label="Dismiss">
+                <button type="button" className="icon-btn" onClick={() => setStageError(null)} aria-label={ui("ui.Dismiss")}>
                   <X size={14} />
                 </button>
               )}
@@ -801,7 +803,7 @@ export function VoiceView() {
                     <div className="voice-video-tile-overlay">
                       <span>{feed.label}</span>
                       <span className="voice-video-expand-hint">
-                        <Maximize2 size={11} /> Expand
+                        <Maximize2 size={11} /> {ui("ui.Expand")}
                       </span>
                     </div>
                   </div>
@@ -813,7 +815,7 @@ export function VoiceView() {
           <section>
             <div className="sv-section-head">
               <h3 className="sv-section-title">
-                <Users size={13} /> Participants ({remotePeers.length + 1} / {voice.room.max_members || 8})
+                <Users size={13} /> {ui("ui.Participants (")}{remotePeers.length + 1} / {voice.room.max_members || 8})
               </h3>
             </div>
             <div className="voice-peers-grid">
@@ -824,19 +826,19 @@ export function VoiceView() {
                     <UserAvatar label={selfLabel} url={account?.avatar_url} size={38} />
                   </div>
                   <div className="voice-peer-info">
-                    <div className="voice-peer-name">{selfLabel} (You)</div>
+                    <div className="voice-peer-name">{selfLabel} {ui("ui.(You)")}</div>
                     <div className="voice-peer-status">
                       {voice.deafened ? (
                         <span className="badge badge-danger">
-                          <HeadphoneOff size={10} /> Deafened
+                          <HeadphoneOff size={10} /> {ui("ui.Deafened")}
                         </span>
                       ) : voice.muted ? (
                         <span className="badge badge-danger">
-                          <MicOff size={10} /> Muted
+                          <MicOff size={10} /> {ui("ui.Muted")}
                         </span>
                       ) : (
                         <span className="badge badge-teal">
-                          <Mic size={10} /> {prefs.pttKey ? (voice.pttActive ? 'Talking' : `PTT (${prefs.pttKey})`) : 'Live'}
+                          <Mic size={10} /> {prefs.pttKey ? (voice.pttActive ? ui("ui.Talking") : `PTT (${prefs.pttKey})`) : ui("ui.Live")}
                         </span>
                       )}
                     </div>
@@ -862,14 +864,14 @@ export function VoiceView() {
                         <div className="voice-peer-status">
                           {peer.muted ? (
                             <span className="badge badge-danger">
-                              <MicOff size={10} /> Muted
+                              <MicOff size={10} /> {ui("ui.Muted")}
                             </span>
                           ) : peer.speaking ? (
-                            <span className="badge badge-teal">Speaking</span>
+                            <span className="badge badge-teal">{ui("ui.Speaking")}</span>
                           ) : (
-                            <span>Connected</span>
+                            <span>{ui("ui.Connected")}</span>
                           )}
-                          {localMuted && <span className="badge badge-warn">Muted locally</span>}
+                          {localMuted && <span className="badge badge-warn">{ui("ui.Muted locally")}</span>}
                         </div>
                       </div>
                     </div>
@@ -879,7 +881,7 @@ export function VoiceView() {
                         type="button"
                         className={`icon-btn ${localMuted ? 'is-danger' : ''}`}
                         onClick={() => voice.togglePeerLocalMute(peer.id)}
-                        title={localMuted ? 'Unmute peer locally' : 'Mute peer locally'}
+                        title={localMuted ? ui("ui.Unmute peer locally") : ui("ui.Mute peer locally")}
                       >
                         {localMuted ? <VolumeX size={15} /> : <Volume2 size={15} />}
                       </button>
@@ -913,7 +915,7 @@ export function VoiceView() {
           <div className="modal-backdrop" onClick={() => { stopCameraPreview(); setCameraModalOpen(false); }}>
             <div className="modal-dialog" onClick={(e) => e.stopPropagation()}>
               <div className="modal-head">
-                <h3>Camera preview</h3>
+                <h3>{ui("ui.Camera preview")}</h3>
                 <button
                   type="button"
                   className="icon-btn"
@@ -921,25 +923,25 @@ export function VoiceView() {
                     stopCameraPreview();
                     setCameraModalOpen(false);
                   }}
-                  aria-label="Close"
+                  aria-label={ui("ui.Close")}
                 >
                   <X size={16} />
                 </button>
               </div>
               <div className="modal-body sv-stack">
                 <p className="sv-muted" style={{ margin: 0, fontSize: 12.5 }}>
-                  This preview is private to you. Nothing is published to peers until you confirm below.
+                  {ui("ui.This preview is private to you. Nothing is published to peers until you confirm below.")}
                 </p>
                 <div className="voice-preview-box">
                   {previewStream ? (
                     <StreamVideo stream={previewStream} muted />
                   ) : (
-                    <span>{previewError || 'Starting camera preview…'}</span>
+                    <span>{previewError || ui("ui.Starting camera preview…")}</span>
                   )}
                 </div>
                 {videoInputs.length > 1 && (
                   <div className="voice-field">
-                    <label htmlFor="voice-camera-select">Camera device</label>
+                    <label htmlFor="voice-camera-select">{ui("ui.Camera device")}</label>
                     <select
                       id="voice-camera-select"
                       className="select"
@@ -949,7 +951,7 @@ export function VoiceView() {
                         void openCameraPreview(e.target.value || undefined);
                       }}
                     >
-                      <option value="">Default camera</option>
+                      <option value="">{ui("ui.Default camera")}</option>
                       {videoInputs.map((d, idx) => (
                         <option key={d.deviceId || idx} value={d.deviceId}>
                           {d.label || `Camera ${idx + 1}`}
@@ -968,7 +970,7 @@ export function VoiceView() {
                     setCameraModalOpen(false);
                   }}
                 >
-                  Cancel
+                  {ui("ui.Cancel")}
                 </button>
                 <button
                   type="button"
@@ -976,7 +978,7 @@ export function VoiceView() {
                   disabled={!previewStream}
                   onClick={() => void handleConfirmCameraPublish()}
                 >
-                  <Video size={14} /> Start camera
+                  <Video size={14} /> {ui("ui.Start camera")}
                 </button>
               </div>
             </div>
@@ -988,12 +990,12 @@ export function VoiceView() {
           <div className="modal-backdrop" onClick={() => setScreenModalOpen(false)}>
             <div className="modal-dialog is-wide" onClick={(e) => e.stopPropagation()}>
               <div className="modal-head">
-                <h3>Choose screen or window to share</h3>
+                <h3>{ui("ui.Choose screen or window to share")}</h3>
                 <button
                   type="button"
                   className="icon-btn"
                   onClick={() => setScreenModalOpen(false)}
-                  aria-label="Close"
+                  aria-label={ui("ui.Close")}
                 >
                   <X size={16} />
                 </button>
@@ -1001,12 +1003,12 @@ export function VoiceView() {
               <div className="modal-body">
                 {loadingSources ? (
                   <div className="empty-state">
-                    <p>Loading available screens and windows…</p>
+                    <p>{ui("ui.Loading available screens and windows…")}</p>
                   </div>
                 ) : screenSources.length === 0 ? (
                   <div className="empty-state">
-                    <strong>No capture sources found</strong>
-                    <p>Ensure screen recording permission is enabled in your OS settings.</p>
+                    <strong>{ui("ui.No capture sources found")}</strong>
+                    <p>{ui("ui.Ensure screen recording permission is enabled in your OS settings.")}</p>
                   </div>
                 ) : (
                   <div className="voice-sources-grid">
@@ -1032,7 +1034,7 @@ export function VoiceView() {
               </div>
               <div className="modal-foot">
                 <button type="button" className="btn" onClick={() => setScreenModalOpen(false)}>
-                  Cancel
+                  {ui("ui.Cancel")}
                 </button>
                 <button
                   type="button"
@@ -1040,7 +1042,7 @@ export function VoiceView() {
                   disabled={!selectedSourceId}
                   onClick={() => void handleConfirmScreenShare()}
                 >
-                  <Monitor size={14} /> Start sharing
+                  <Monitor size={14} /> {ui("ui.Start sharing")}
                 </button>
               </div>
             </div>
@@ -1059,7 +1061,7 @@ export function VoiceView() {
 
         {/* Expanded Video Viewer Overlay */}
         {expandedFeed && (
-          <div className="voice-expanded-overlay" role="dialog" aria-label="Expanded video viewer">
+          <div className="voice-expanded-overlay" role="dialog" aria-label={ui("ui.Expanded video viewer")}>
             <div className="voice-expanded-top">
               <div className="sv-row">
                 <strong>{expandedFeed.label}</strong>
@@ -1089,7 +1091,7 @@ export function VoiceView() {
                     className="icon-btn"
                     onClick={() => adjustZoom(-0.25)}
                     disabled={zoom <= 1}
-                    title="Zoom out"
+                    title={ui("ui.Zoom out")}
                   >
                     <ZoomOut size={14} />
                   </button>
@@ -1099,7 +1101,7 @@ export function VoiceView() {
                     className="icon-btn"
                     onClick={() => adjustZoom(0.25)}
                     disabled={zoom >= 4}
-                    title="Zoom in"
+                    title={ui("ui.Zoom in")}
                   >
                     <ZoomIn size={14} />
                   </button>
@@ -1108,7 +1110,7 @@ export function VoiceView() {
                     className="icon-btn"
                     onClick={resetZoom}
                     disabled={zoom === 1 && pan.x === 0 && pan.y === 0}
-                    title="Reset zoom (Ctrl/Cmd+0)"
+                    title={ui("ui.Reset zoom (Ctrl/Cmd+0)")}
                   >
                     <RotateCcw size={13} />
                   </button>
@@ -1122,7 +1124,7 @@ export function VoiceView() {
                     resetZoom();
                   }}
                 >
-                  <X size={14} /> Close viewer
+                  <X size={14} /> {ui("ui.Close viewer")}
                 </button>
               </div>
             </div>
@@ -1172,20 +1174,20 @@ export function VoiceView() {
       <div className="view-scroll">
         <div className="voice-dir">
           {voice.status === 'connecting' && (
-            <div className="sv-banner" role="status">Connecting to voice…
-              <button type="button" className="btn btn-sm" onClick={voice.leaveRoom}>Cancel</button>
+            <div className="sv-banner" role="status">{ui("ui.Connecting to voice…")}
+              <button type="button" className="btn btn-sm" onClick={voice.leaveRoom}>{ui("ui.Cancel")}</button>
             </div>
           )}
           {voice.error && (
             <div className="sv-banner is-error" role="alert">
               {voice.error}
-              <button type="button" className="btn btn-sm" onClick={voice.leaveRoom}>Dismiss</button>
+              <button type="button" className="btn btn-sm" onClick={voice.leaveRoom}>{ui("ui.Dismiss")}</button>
             </div>
           )}
           {dirError && (
             <div className="sv-banner is-error">
               <span>{dirError}</span>
-              <button type="button" className="icon-btn" onClick={() => setDirError(null)} aria-label="Dismiss">
+              <button type="button" className="icon-btn" onClick={() => setDirError(null)} aria-label={ui("ui.Dismiss")}>
                 <X size={14} />
               </button>
             </div>
@@ -1202,18 +1204,18 @@ export function VoiceView() {
                   <>
                     <h3>{gameRoom.title || `Game Voice · ${gameRoom.code}`}</h3>
                     <p>
-                      Matched to your current console session ·{' '}
+                      {ui("ui.Matched to your current console session ·")}{' '}
                       <strong>
                         {gameRoom.count ?? gameRoom.members ?? 0} / {gameRoom.capacity ?? gameRoom.max_members ?? 8}
                       </strong>{' '}
-                      in voice · Code <span className="sv-mono">{gameRoom.code}</span>
+                      {ui("ui.in voice · Code")} <span className="sv-mono">{gameRoom.code}</span>
                     </p>
                   </>
                 ) : (
                   <>
-                    <h3>No active console game voice room</h3>
+                    <h3>{ui("ui.No active console game voice room")}</h3>
                     <p>
-                      When your linked console joins a supported online gathering, its voice room appears here so you can choose to join.
+                      {ui("ui.When your linked console joins a supported online gathering, its voice room appears here so you can choose to join.")}
                     </p>
                   </>
                 )}
@@ -1225,7 +1227,7 @@ export function VoiceView() {
                 className="btn btn-primary"
                 onClick={() => void voice.joinRoom(gameRoom.code, { title: gameRoom.title })}
               >
-                <PhoneCall size={14} /> Join voice
+                <PhoneCall size={14} /> {ui("ui.Join voice")}
               </button>
             )}
           </section>
@@ -1238,7 +1240,7 @@ export function VoiceView() {
               disabled={busyAction !== null}
               onClick={() => void handleCreateRoom(true)}
             >
-              <Plus size={14} /> Start public room
+              <Plus size={14} /> {ui("ui.Start public room")}
             </button>
             <button
               type="button"
@@ -1246,24 +1248,24 @@ export function VoiceView() {
               disabled={busyAction !== null}
               onClick={() => void handleCreateRoom(false)}
             >
-              <KeyRound size={14} /> Create private code room
+              <KeyRound size={14} /> {ui("ui.Create private code room")}
             </button>
             <form className="voice-code-form" onSubmit={(e) => void handleJoinByCode(e)}>
               <input
                 type="text"
                 className="input voice-code-input"
-                placeholder="6-char code"
+                placeholder={ui("ui.6-char code")}
                 maxLength={6}
                 value={roomCodeInput}
                 onChange={(e) => setRoomCodeInput(e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 6))}
-                aria-label="Join by 6-character room code"
+                aria-label={ui("ui.Join by 6-character room code")}
               />
               <button
                 type="submit"
                 className="btn"
                 disabled={busyAction !== null || roomCodeInput.trim().length !== 6}
               >
-                Join
+                {ui("ui.Join")}
               </button>
             </form>
           </section>
@@ -1272,21 +1274,21 @@ export function VoiceView() {
           <section>
             <div className="sv-section-head">
               <h3 className="sv-section-title">
-                <Users size={13} /> Public voice rooms ({publicRooms.length})
+                <Users size={13} /> {ui("ui.Public voice rooms (")}{publicRooms.length})
               </h3>
               <button
                 type="button"
                 className="icon-btn"
                 onClick={() => void loadDirectory()}
-                title="Refresh public rooms"
-                aria-label="Refresh public rooms"
+                title={ui("ui.Refresh public rooms")}
+                aria-label={ui("ui.Refresh public rooms")}
               >
                 <RefreshCw size={14} />
               </button>
             </div>
             {publicRooms.length === 0 ? (
               <div className="surface-card sv-muted" style={{ fontSize: 12.5 }}>
-                No occupied public voice rooms right now. Start a public room above to invite others.
+                {ui("ui.No occupied public voice rooms right now. Start a public room above to invite others.")}
               </div>
             ) : (
               <div className="voice-rooms-grid">
@@ -1312,7 +1314,7 @@ export function VoiceView() {
                       </div>
                       <div className="sv-row">
                         <span className="sv-faint" style={{ fontSize: 11.5 }}>
-                          {cap - count > 0 ? `${cap - count} open seats` : 'Room full'}
+                          {cap - count > 0 ? `${cap - count} open seats` : ui("ui.Room full")}
                         </span>
                         <span className="sv-spacer" />
                         <button
@@ -1321,7 +1323,7 @@ export function VoiceView() {
                           disabled={count >= cap}
                           onClick={() => void voice.joinRoom(rm.code, { title: rm.title })}
                         >
-                          Join
+                          {ui("ui.Join")}
                         </button>
                       </div>
                     </div>
@@ -1337,7 +1339,7 @@ export function VoiceView() {
             <section className="surface-card">
               <div className="sv-section-head">
                 <h3 className="sv-section-title">
-                  <PhoneCall size={13} /> Recent calls
+                  <PhoneCall size={13} /> {ui("ui.Recent calls")}
                 </h3>
                 <div className="sv-row">
                   <button
@@ -1345,7 +1347,7 @@ export function VoiceView() {
                     className={`chip ${missedOnly ? 'is-active' : ''}`}
                     onClick={() => setMissedOnly((m) => !m)}
                   >
-                    <PhoneMissed size={12} /> Missed
+                    <PhoneMissed size={12} /> {ui("ui.Missed")}
                   </button>
                   <button
                     type="button"
@@ -1353,14 +1355,14 @@ export function VoiceView() {
                     disabled={callHistory.length === 0 || busyAction === 'clear-history'}
                     onClick={() => void handleClearHistory()}
                   >
-                    <Trash2 size={12} /> Clear
+                    <Trash2 size={12} /> {ui("ui.Clear")}
                   </button>
                 </div>
               </div>
 
               {filteredHistory.length === 0 ? (
                 <p className="sv-muted" style={{ margin: '8px 0 4px', fontSize: 12.5 }}>
-                  {missedOnly ? 'No missed calls.' : 'No recent calls yet.'}
+                  {missedOnly ? ui("ui.No missed calls.") : ui("ui.No recent calls yet.")}
                 </p>
               ) : (
                 <div className="voice-history-list">
@@ -1392,7 +1394,7 @@ export function VoiceView() {
                           className="btn btn-sm"
                           onClick={() => setCallbackConfirm(entry)}
                         >
-                          <PhoneCall size={12} /> Callback
+                          <PhoneCall size={12} /> {ui("ui.Callback")}
                         </button>
                       </div>
                     );
@@ -1405,27 +1407,27 @@ export function VoiceView() {
             <section className="surface-card voice-audio-panel">
               <div className="sv-section-head" style={{ marginBottom: 4 }}>
                 <h3 className="sv-section-title">
-                  <Mic size={13} /> Audio setup
+                  <Mic size={13} /> {ui("ui.Audio setup")}
                 </h3>
                 <button
                   type="button"
                   className="btn btn-ghost btn-sm"
                   onClick={() => void loadDevices()}
-                  title="Refresh audio devices"
+                  title={ui("ui.Refresh audio devices")}
                 >
                   <RefreshCw size={12} />
                 </button>
               </div>
 
               <div className="voice-field">
-                <label htmlFor="voice-mic-select">Microphone</label>
+                <label htmlFor="voice-mic-select">{ui("ui.Microphone")}</label>
                 <select
                   id="voice-mic-select"
                   className="select"
                   value={prefs.audioInputId}
                   onChange={(e) => updatePrefs({ audioInputId: e.target.value })}
                 >
-                  <option value="">System default microphone</option>
+                  <option value="">{ui("ui.System default microphone")}</option>
                   {audioInputs.map((d, idx) => (
                     <option key={d.deviceId || idx} value={d.deviceId}>
                       {d.label || `Microphone ${idx + 1}`}
@@ -1435,14 +1437,14 @@ export function VoiceView() {
               </div>
 
               <div className="voice-field">
-                <label htmlFor="voice-spk-select">Speaker / output</label>
+                <label htmlFor="voice-spk-select">{ui("ui.Speaker / output")}</label>
                 <select
                   id="voice-spk-select"
                   className="select"
                   value={prefs.audioOutputId}
                   onChange={(e) => updatePrefs({ audioOutputId: e.target.value })}
                 >
-                  <option value="">System default output</option>
+                  <option value="">{ui("ui.System default output")}</option>
                   {audioOutputs.map((d, idx) => (
                     <option key={d.deviceId || idx} value={d.deviceId}>
                       {d.label || `Speaker ${idx + 1}`}
@@ -1452,14 +1454,14 @@ export function VoiceView() {
               </div>
 
               <div className="voice-field">
-                <label htmlFor="voice-ptt-select">Push-to-Talk key</label>
+                <label htmlFor="voice-ptt-select">{ui("ui.Push-to-Talk key")}</label>
                 <select
                   id="voice-ptt-select"
                   className="select"
                   value={prefs.pttKey}
                   onChange={(e) => updatePrefs({ pttKey: e.target.value as LayoutPreferences['pttKey'] })}
                 >
-                  <option value="">Open mic (no Push-to-Talk)</option>
+                  <option value="">{ui("ui.Open mic (no Push-to-Talk)")}</option>
                   <option value="F6">F6</option>
                   <option value="F7">F7</option>
                   <option value="F8">F8</option>
@@ -1472,40 +1474,40 @@ export function VoiceView() {
                 <label>
                   <input type="checkbox" checked={prefs.echoCancellation ?? true}
                     onChange={(e) => { stopMicTest(); updatePrefs({ echoCancellation: e.target.checked }); }} />
-                  Echo cancellation
+                  {ui("ui.Echo cancellation")}
                 </label>
                 <label>
                   <input type="checkbox" checked={prefs.noiseSuppression ?? true}
                     onChange={(e) => { stopMicTest(); updatePrefs({ noiseSuppression: e.target.checked }); }} />
-                  Noise suppression
+                  {ui("ui.Noise suppression")}
                 </label>
-                <span className="sv-muted">Applies to the next mic check or call on supported devices.</span>
+                <span className="sv-muted">{ui("ui.Applies to the next mic check or call on supported devices.")}</span>
               </div>
 
               {/* Local 15-second Microphone Check (no signaling) */}
               <div className="voice-mic-check">
                 <div className="sv-row">
-                  <span style={{ fontSize: 12, fontWeight: 550 }}>15-second Microphone Check</span>
+                  <span style={{ fontSize: 12, fontWeight: 550 }}>{ui("ui.15-second Microphone Check")}</span>
                   <span className="sv-spacer" />
                   {micTestActive ? (
                     <button type="button" className="btn btn-sm btn-danger" onClick={stopMicTest}>
-                      Stop ({micTestSeconds}s)
+                      {ui("ui.Stop (")}{micTestSeconds}s)
                     </button>
                   ) : (
                     <button type="button" className="btn btn-sm" onClick={() => void startMicTest()}>
-                      <Mic size={12} /> Test mic
+                      <Mic size={12} /> {ui("ui.Test mic")}
                     </button>
                   )}
                 </div>
-                <div className="voice-meter-track" role="meter" aria-label="Microphone level" aria-valuenow={micLevel} aria-valuemin={0} aria-valuemax={100}>
+                <div className="voice-meter-track" role="meter" aria-label={ui("ui.Microphone level")} aria-valuenow={micLevel} aria-valuemin={0} aria-valuemax={100}>
                   <div className="voice-meter-fill" style={{ width: `${micLevel}%` }} />
                 </div>
                 <span className="sv-faint" style={{ fontSize: 11 }}>
                   {micTestError
                     ? micTestError
                     : micTestActive
-                      ? 'Local level meter only — no audio is sent over the network.'
-                      : 'Checks local microphone input for 15 seconds without joining a room.'}
+                      ? ui("ui.Local level meter only — no audio is sent over the network.")
+                      : ui("ui.Checks local microphone input for 15 seconds without joining a room.")}
                 </span>
               </div>
             </section>
@@ -1518,23 +1520,23 @@ export function VoiceView() {
         <div className="modal-backdrop" onClick={() => setCallbackConfirm(null)}>
           <div className="modal-dialog" onClick={(e) => e.stopPropagation()}>
             <div className="modal-head">
-              <h3>Confirm callback</h3>
-              <button type="button" className="icon-btn" onClick={() => setCallbackConfirm(null)} aria-label="Close">
+              <h3>{ui("ui.Confirm callback")}</h3>
+              <button type="button" className="icon-btn" onClick={() => setCallbackConfirm(null)} aria-label={ui("ui.Close")}>
                 <X size={16} />
               </button>
             </div>
             <div className="modal-body">
               <p style={{ margin: 0, fontSize: 13 }}>
-                Start a voice call with <strong>{callbackConfirm.name}</strong>
-                {callbackConfirm.group ? ' (group call)' : ''}? Your microphone will connect once you join.
+                {ui("ui.Start a voice call with")} <strong>{callbackConfirm.name}</strong>
+                {callbackConfirm.group ? ' (group call)' : ''}{ui("ui.? Your microphone will connect once you join.")}
               </p>
             </div>
             <div className="modal-foot">
               <button type="button" className="btn" onClick={() => setCallbackConfirm(null)}>
-                Cancel
+                {ui("ui.Cancel")}
               </button>
               <button type="button" className="btn btn-primary" onClick={() => void handleConfirmCallback()}>
-                <PhoneCall size={14} /> Start call
+                <PhoneCall size={14} /> {ui("ui.Start call")}
               </button>
             </div>
           </div>

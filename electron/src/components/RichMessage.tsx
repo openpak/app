@@ -1,3 +1,4 @@
+import { useInterfaceText } from '../i18n/interfaceText';
 import { mobileCompanion } from '../platform/companion';
 import { Fragment, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import {
@@ -160,12 +161,13 @@ function recordRecentEmoji(emoji: string) {
 }
 
 function SpoilerSpan({ children }: { children: ReactNode }) {
+  const ui = useInterfaceText();
   const [revealed, setRevealed] = useState(false);
   return (
     <span
       role="button"
       tabIndex={0}
-      aria-label={revealed ? 'Hide spoiler' : 'Reveal spoiler'}
+      aria-label={revealed ? ui("ui.Hide spoiler") : ui("ui.Reveal spoiler")}
       aria-expanded={revealed}
       onClick={(e) => {
         e.stopPropagation();
@@ -188,7 +190,7 @@ function SpoilerSpan({ children }: { children: ReactNode }) {
         userSelect: revealed ? 'text' : 'none',
         transition: 'background 120ms ease, color 120ms ease',
       }}
-      title={revealed ? 'Click to hide spoiler' : 'Click to reveal spoiler'}
+      title={revealed ? ui("ui.Click to hide spoiler") : ui("ui.Click to reveal spoiler")}
     >
       {children}
     </span>
@@ -1057,6 +1059,7 @@ export function EmojiPicker({
   onClose: () => void;
   embedded?: boolean;
 }) {
+  const ui = useInterfaceText();
   const [search, setSearch] = useState('');
   const [activeCategory, setActiveCategory] = useState<EmojiCategory | 'All'>('All');
   const inputRef = useRef<HTMLInputElement | null>(null);
@@ -1099,7 +1102,7 @@ export function EmojiPicker({
     <div
       ref={rootRef}
       role="dialog"
-      aria-label="Emoji picker"
+      aria-label={ui("ui.Emoji picker")}
       style={{
         width: 300,
         background: 'var(--bg-panel)',
@@ -1119,7 +1122,7 @@ export function EmojiPicker({
           type="text"
           value={search}
           onChange={(e) => setSearch(e.target.value)}
-          placeholder="Search emoji..."
+          placeholder={ui("ui.Search emoji...")}
           style={{
             flex: 1,
             minWidth: 0,
@@ -1130,7 +1133,7 @@ export function EmojiPicker({
             color: 'var(--text-primary)',
           }}
         />
-        <button type="button" className="icon-btn" onClick={onClose} aria-label="Close emoji picker" style={{ width: 22, height: 22 }}>
+        <button type="button" className="icon-btn" onClick={onClose} aria-label={ui("ui.Close emoji picker")} style={{ width: 22, height: 22 }}>
           <X size={13} />
         </button>
       </div>
@@ -1155,7 +1158,7 @@ export function EmojiPicker({
         {!search.trim() && activeCategory === 'All' && sessionRecents.length > 0 && (
           <div>
             <div style={{ fontSize: 10.5, fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.04em', color: 'var(--text-faint)', marginBottom: 4 }}>
-              Recent
+              {ui("ui.Recent")}
             </div>
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(8, 1fr)', gap: 2 }}>
               {sessionRecents.map((emoji) => (
@@ -1187,7 +1190,7 @@ export function EmojiPicker({
 
         {filtered.length === 0 ? (
           <div style={{ padding: '18px 8px', textAlign: 'center', fontSize: 12, color: 'var(--text-muted)' }}>
-            No matching emoji
+            {ui("ui.No matching emoji")}
           </div>
         ) : (
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(8, 1fr)', gap: 2 }}>

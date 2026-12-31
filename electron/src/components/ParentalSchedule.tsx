@@ -1,3 +1,4 @@
+import { useInterfaceText } from '../i18n/interfaceText';
 import { useState } from 'react';
 
 const days = ['monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday', 'sunday'];
@@ -13,6 +14,7 @@ type Rules = {
 };
 
 export function ParentalSchedule({ rules, change }: { rules: Rules; change: (rules: Rules) => void }) {
+  const ui = useInterfaceText();
   const [day, select] = useState(days[0]);
   const weekly = rules.timerMode === 'EACH_DAY_OF_THE_WEEK';
   const timer = (weekly ? rules.eachDayOfTheWeekRegulations?.[day] : rules.dailyRegulations) ?? {};
@@ -28,19 +30,19 @@ export function ParentalSchedule({ rules, change }: { rules: Rules; change: (rul
   return (
     <>
       <label>
-        Schedule
+        {ui("ui.Schedule")}
         <select
           className="input"
           value={weekly ? 'EACH_DAY_OF_THE_WEEK' : 'DAILY'}
           onChange={(e) => change({ ...rules, timerMode: e.target.value })}
         >
-          <option value="DAILY">Every day</option>
-          <option value="EACH_DAY_OF_THE_WEEK">By weekday</option>
+          <option value="DAILY">{ui("ui.Every day")}</option>
+          <option value="EACH_DAY_OF_THE_WEEK">{ui("ui.By weekday")}</option>
         </select>
       </label>
       {weekly && (
         <label>
-          Day
+          {ui("ui.Day")}
           <select className="input" value={day} onChange={(e) => select(e.target.value)}>
             {days.map((d) => (
               <option value={d} key={d}>
@@ -58,11 +60,11 @@ export function ParentalSchedule({ rules, change }: { rules: Rules; change: (rul
             set({ ...timer, timeToPlayInOneDay: { limitTime: 120, ...limit, enabled: e.target.checked } })
           }
         />{' '}
-        Daily play limit
+        {ui("ui.Daily play limit")}
       </label>
       {limit.enabled && (
         <label>
-          Minutes
+          {ui("ui.Minutes")}
           <input
             type="number"
             className="input"
@@ -87,11 +89,11 @@ export function ParentalSchedule({ rules, change }: { rules: Rules; change: (rul
           checked={!!bed.enabled}
           onChange={(e) => set({ ...timer, bedtime: { ...bed, enabled: e.target.checked, startingTime: time } })}
         />{' '}
-        Bedtime alarm
+        {ui("ui.Bedtime alarm")}
       </label>
       {bed.enabled && (
         <label>
-          Bedtime
+          {ui("ui.Bedtime")}
           <input
             className="input"
             type="time"

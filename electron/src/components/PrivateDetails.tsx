@@ -1,3 +1,4 @@
+import { useInterfaceText } from '../i18n/interfaceText';
 import { useEffect, useState } from 'react';
 import { ChevronDown, Copy, Eye, EyeOff, Lock } from 'lucide-react';
 import type { Account } from '../api/types';
@@ -98,6 +99,7 @@ export function PrivateValue({ label, value }: Field) {
 }
 
 export function PrivateDetails({ account }: { account: Account }) {
+  const ui = useInterfaceText();
   const [open, setOpen] = useState(false);
   usePrivacyReset(() => setOpen(false));
   const fields = accountDetails(account);
@@ -106,7 +108,7 @@ export function PrivateDetails({ account }: { account: Account }) {
     <div className="cp-private">
       <button className="cp-disclosure" aria-expanded={open} onClick={() => setOpen(!open)}>
         <Lock size={16} />
-        Private details
+        {ui("ui.Private details")}
         <ChevronDown size={16} />
       </button>
       {open &&

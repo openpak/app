@@ -1,3 +1,4 @@
+import { useInterfaceText } from '../i18n/interfaceText';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { ArrowDown, ArrowLeft, RefreshCw, Send } from 'lucide-react';
 import type { CommunityDM, CommunityThread, Friend } from '../api/types';
@@ -10,6 +11,7 @@ const label = (friend: Friend) => friend.display_name || friend.handle || friend
 const compare = (a: string, b: string) => a.length - b.length || a.localeCompare(b);
 
 export default function SharedMessages({ peer }: { peer?: string }) {
+  const ui = useInterfaceText();
   const { client, friends, setRoute, subscribeLive, refreshDmsAndGroups } = useApp();
   const session = client.token;
   const [threads, setThreads] = useState<CommunityThread[]>([]);
@@ -205,23 +207,23 @@ export default function SharedMessages({ peer }: { peer?: string }) {
     <section className="shared-dms">
       <header>
         {peer && (
-          <button className="icon-btn" aria-label="All messages" onClick={() => setRoute({ kind: 'dms' })}>
+          <button className="icon-btn" aria-label={ui("ui.All messages")} onClick={() => setRoute({ kind: 'dms' })}>
             <ArrowLeft />
           </button>
         )}
-        <strong>{peer ? (friend ? label(friend) : 'Conversation') : 'Messages'}</strong>
-        <button className="icon-btn" aria-label="Refresh messages" onClick={() => refresh((n) => n + 1)}>
+        <strong>{peer ? (friend ? label(friend) : ui("ui.Conversation")) : ui("ui.Messages")}</strong>
+        <button className="icon-btn" aria-label={ui("ui.Refresh messages")} onClick={() => refresh((n) => n + 1)}>
           <RefreshCw size={18} />
         </button>
       </header>
-      {error && <p role="alert">Couldn’t load Community messages. Try refreshing.</p>}
-      {!ready && !error && <p role="status">Loading messages…</p>}
+      {error && <p role="alert">{ui("ui.Couldn’t load Community messages. Try refreshing.")}</p>}
+      {!ready && !error && <p role="status">{ui("ui.Loading messages…")}</p>}
       {!peer ? (
         <div className="shared-contacts">
           <button className="btn btn-sm" onClick={() => setRoute({ kind: 'dms', legacy: true })}>
-            Groups and older chats
+            {ui("ui.Groups and older chats")}
           </button>
-          {ready && !contacts.length && <p>Add a friend to start a conversation.</p>}
+          {ready && !contacts.length && <p>{ui("ui.Add a friend to start a conversation.")}</p>}
           {contacts.map((f) => (
             <button
               key={f.account_id}
@@ -230,7 +232,7 @@ export default function SharedMessages({ peer }: { peer?: string }) {
             >
               <UserAvatar label={label(f)} url={f.avatar_url} size={38} />
               <strong>{label(f)}</strong>
-              {byPeer.get(f.account_id)?.unread && <span>Unread</span>}
+              {byPeer.get(f.account_id)?.unread && <span>{ui("ui.Unread")}</span>}
             </button>
           ))}
         </div>
@@ -249,14 +251,14 @@ export default function SharedMessages({ peer }: { peer?: string }) {
           >
             {older && (
               <button disabled={paging} className="btn btn-sm" onClick={previousPage}>
-                Earlier messages
+                {ui("ui.Earlier messages")}
               </button>
             )}
-            {ready && !messages.length && <p>Start a conversation</p>}
+            {ready && !messages.length && <p>{ui("ui.Start a conversation")}</p>}
             {messages.map((m) => (
               <article key={m.id} className={m.mine ? 'mine' : ''}>
                 {m.body}
-                {m.attachment && <div>[attachment]</div>}
+                {m.attachment && <div>{ui("ui.[attachment]")}</div>}
                 <time dateTime={m.timestamp}>
                   {new Date(m.timestamp).toLocaleString(undefined, {
                     dateStyle: 'short',
@@ -277,18 +279,18 @@ export default function SharedMessages({ peer }: { peer?: string }) {
                 markRead();
               }}
             >
-              New messages <ArrowDown size={16} aria-hidden="true" />
+              {ui("ui.New messages")} <ArrowDown size={16} aria-hidden="true" />
             </button>
           )}
-          {sending && <p role="status">Sending…</p>}
+          {sending && <p role="status">{ui("ui.Sending…")}</p>}
           {failed && (
             <div className="shared-retry" role="alert">
-              Couldn’t confirm delivery. Check the conversation before retrying.
+              {ui("ui.Couldn’t confirm delivery. Check the conversation before retrying.")}
               <button type="button" className="btn btn-sm" onClick={() => {
                 if (peer && session === client.token) outbox.delete(peer);
                 setAttempt(undefined);
                 setDraft('');
-              }}>Discard draft</button>
+              }}>{ui("ui.Discard draft")}</button>
             </div>
           )}
           <form
@@ -298,16 +300,16 @@ export default function SharedMessages({ peer }: { peer?: string }) {
             }}
           >
             <textarea
-              aria-label="Message"
-              placeholder="Message"
+              aria-label={ui("ui.Message")}
+              placeholder={ui("ui.Message")}
               rows={2}
               maxLength={2000}
               value={draft}
               disabled={sending || !ready}
               onChange={(e) => setDraft(e.target.value)}
             />
-            <button className="btn" aria-label={failed && attempt.body === draft.trim() ? 'Retry send' : 'Send'} disabled={sending || !ready || !draft.trim()}>
-              {failed && attempt.body === draft.trim() ? "Retry" : <Send size={20} />}
+            <button className="btn" aria-label={failed && attempt.body === draft.trim() ? ui("ui.Retry send") : ui("ui.Send")} disabled={sending || !ready || !draft.trim()}>
+              {failed && attempt.body === draft.trim() ? ui("ui.Retry") : <Send size={20} />}
             </button>
           </form>
         </>

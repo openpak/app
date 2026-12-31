@@ -1,3 +1,4 @@
+import { useInterfaceText } from './i18n/interfaceText';
 import {
   useCallback,
   useEffect,
@@ -497,6 +498,7 @@ function formatInline(source: string, query: string, depth: number, keyPrefix: s
 }
 
 function FormattedBody({ text, query = '' }: { text: string; query?: string }) {
+  const ui = useInterfaceText();
   const [revealed, setRevealed] = useState<Set<number>>(() => new Set());
 
   const parts = useMemo(() => {
@@ -541,7 +543,7 @@ function FormattedBody({ text, query = '' }: { text: string; query?: string }) {
               onClick={() => toggleSpoiler(part.start)}
               aria-expanded={shown}
             >
-              {shown ? 'Hide spoiler' : 'Spoiler'}
+              {shown ? ui("ui.Hide spoiler") : ui("ui.Spoiler")}
             </button>
             {shown && (
               <span className="opk-spoiler-revealed">
@@ -622,6 +624,7 @@ function CommunityAttachment({
   size?: number;
   onDownload: () => Promise<Uint8Array>;
 }) {
+  const ui = useInterfaceText();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
@@ -650,7 +653,7 @@ function CommunityAttachment({
       a.remove();
       setTimeout(() => URL.revokeObjectURL(url), 4000);
     } catch {
-      setError('Attachment unavailable');
+      setError(ui("ui.Attachment unavailable"));
     } finally {
       setBusy(false);
     }
@@ -671,7 +674,7 @@ function CommunityAttachment({
       const blob = new Blob([bytes.buffer as ArrayBuffer], { type: guessMime(filename) });
       setPreviewUrl(URL.createObjectURL(blob));
     } catch {
-      setError('Preview unavailable');
+      setError(ui("ui.Preview unavailable"));
     } finally {
       setBusy(false);
     }
@@ -699,7 +702,7 @@ function CommunityAttachment({
             disabled={busy}
           >
             {previewUrl ? <EyeOff size={13} /> : <Eye size={13} />}
-            {previewUrl ? 'Hide' : 'Preview'}
+            {previewUrl ? ui("ui.Hide") : ui("ui.Preview")}
           </button>
         )}
       </div>
@@ -719,6 +722,7 @@ function CommunityAttachment({
 /* ── Main Conversation Component ─────────────────────────────────────────── */
 
 export default function Conversation({ api, me, channel, peer, game }: ConversationProps) {
+  const ui = useInterfaceText();
   // Determine active mode from the single set prop
   const channelName: string = typeof channel?.name === 'string' ? channel.name : '';
   const channelVerseUrl: string =
@@ -1868,10 +1872,10 @@ export default function Conversation({ api, me, channel, peer, game }: Conversat
     return (
       <article key={`news-${item?.key ?? item?.date ?? idx}`} className="opk-news-card">
         <div className="opk-news-head">
-          <Avatar label="Pakka" url={null} toneSeed="pakka" isPakka />
+          <Avatar label={ui("ui.Pakka")} url={null} toneSeed="pakka" isPakka />
           <div className="opk-msg-head">
-            <span className="opk-msg-author is-official is-static">Pakka</span>
-            <span className="opk-msg-badge">Official</span>
+            <span className="opk-msg-author is-official is-static">{ui("ui.Pakka")}</span>
+            <span className="opk-msg-badge">{ui("ui.Official")}</span>
             {date && <span className="opk-msg-time">{formatDateTime(date)}</span>}
           </div>
         </div>
@@ -1882,8 +1886,8 @@ export default function Conversation({ api, me, channel, peer, game }: Conversat
         {typeof item?.image === 'string' && item.image && (
           <div className="opk-attach-card">
             <ImageIcon size={14} />
-            <span className="opk-attach-name">Announcement image</span>
-            <span className="opk-attach-meta">Open on web</span>
+            <span className="opk-attach-name">{ui("ui.Announcement image")}</span>
+            <span className="opk-attach-meta">{ui("ui.Open on web")}</span>
           </div>
         )}
         {links.length > 0 && (
@@ -1933,7 +1937,7 @@ export default function Conversation({ api, me, channel, peer, game }: Conversat
         className={`opk-event-card ${isLive ? 'is-live' : ''}`}
       >
         <div className="opk-event-top">
-          <span className="opk-event-status">{isLive ? '● Live now' : 'Upcoming'}</span>
+          <span className="opk-event-status">{isLive ? '● Live now' : ui("ui.Upcoming")}</span>
           {ev?.game && <span>{String(ev.game)}</span>}
           {when && (
             <span>
@@ -1946,7 +1950,7 @@ export default function Conversation({ api, me, channel, peer, game }: Conversat
           <div className="opk-body">{ev.detail}</div>
         )}
         {typeof ev?.code === 'string' && ev.code.trim() && (
-          <div className="opk-event-code">Room code: {ev.code}</div>
+          <div className="opk-event-code">{ui("ui.Room code:")} {ev.code}</div>
         )}
         <div className="opk-msg-foot">
           <button
@@ -1957,7 +1961,7 @@ export default function Conversation({ api, me, channel, peer, game }: Conversat
             }
           >
             {reminded ? <BellOff size={13} /> : <Bell size={13} />}
-            {reminded ? 'Remove reminder' : 'Remind me'}
+            {reminded ? ui("ui.Remove reminder") : ui("ui.Remind me")}
           </button>
         </div>
       </article>
@@ -1971,8 +1975,8 @@ export default function Conversation({ api, me, channel, peer, game }: Conversat
           <div className="opk-conv-empty-icon">
             <MessageSquare size={20} />
           </div>
-          <p className="opk-conv-empty-title">No messages yet</p>
-          <p className="opk-conv-empty-sub">Start a direct conversation with {peerLabel}.</p>
+          <p className="opk-conv-empty-title">{ui("ui.No messages yet")}</p>
+          <p className="opk-conv-empty-sub">{ui("ui.Start a direct conversation with")} {peerLabel}.</p>
         </div>
       );
     }
@@ -2077,30 +2081,30 @@ export default function Conversation({ api, me, channel, peer, game }: Conversat
                         {authorLabel}
                       </button>
                       {sentAt && <span className="opk-msg-time">{formatClock(sentAt)}</span>}
-                      {m?.edited === true && <span className="opk-msg-time">· edited</span>}
+                      {m?.edited === true && <span className="opk-msg-time">{ui("ui.· edited")}</span>}
                       {m?.pinned === true && (
                         <span className="opk-msg-badge is-pin">
-                          <Pin size={10} /> Pinned
+                          <Pin size={10} /> {ui("ui.Pinned")}
                         </span>
                       )}
                     </div>
                   )}
 
                   {m?.deleted ? (
-                    <div className="opk-body is-deleted">Message deleted</div>
+                    <div className="opk-body is-deleted">{ui("ui.Message deleted")}</div>
                   ) : (
                     <FormattedBody text={bodyText} query={activeSearchTerm} />
                   )}
 
                   {!m?.deleted && typeof m?.filename === 'string' && m.filename && (
-                    <div className="opk-attach-card" title="DM attachment download requires download_dm IPC">
+                    <div className="opk-attach-card" title={ui("ui.DM attachment download requires download_dm IPC")}>
                       {IMAGE_FILENAME_RE.test(m.filename) ? (
                         <ImageIcon size={14} />
                       ) : (
                         <FileText size={14} />
                       )}
                       <span className="opk-attach-name">{m.filename}</span>
-                      <span className="opk-attach-meta">Attachment</span>
+                      <span className="opk-attach-meta">{ui("ui.Attachment")}</span>
                     </div>
                   )}
 
@@ -2121,8 +2125,8 @@ export default function Conversation({ api, me, channel, peer, game }: Conversat
                     <button
                       type="button"
                       className="opk-conv-icon-btn"
-                      title="Reply"
-                      aria-label="Reply"
+                      title={ui("ui.Reply")}
+                      aria-label={ui("ui.Reply")}
                       onClick={() => {
                         setReplyTo({
                           id,
@@ -2138,8 +2142,8 @@ export default function Conversation({ api, me, channel, peer, game }: Conversat
                     <button
                       type="button"
                       className="opk-conv-icon-btn"
-                      title="Copy text"
-                      aria-label="Copy text"
+                      title={ui("ui.Copy text")}
+                      aria-label={ui("ui.Copy text")}
                       onClick={() => void copyText(copyId, bodyText)}
                     >
                       {copiedKey === copyId ? <Check size={14} /> : <Copy size={14} />}
@@ -2168,13 +2172,13 @@ export default function Conversation({ api, me, channel, peer, game }: Conversat
           <div className="opk-conv-empty-icon">
             {isUpdatesChannel ? <Megaphone size={20} /> : <MessageSquare size={20} />}
           </div>
-          <p className="opk-conv-empty-title">No messages yet</p>
+          <p className="opk-conv-empty-title">{ui("ui.No messages yet")}</p>
           <p className="opk-conv-empty-sub">
             {canWriteCommunity
               ? `Start the conversation in #${channelName}.`
               : isUpdatesChannel
-                ? 'News and announcements from Pakka will appear here.'
-                : 'Nothing posted in this channel yet.'}
+                ? ui("ui.News and announcements from Pakka will appear here.")
+                : ui("ui.Nothing posted in this channel yet.")}
           </p>
         </div>
       );
@@ -2194,7 +2198,7 @@ export default function Conversation({ api, me, channel, peer, game }: Conversat
               disabled={loading || refreshing}
               onClick={() => void loadView({ background: false, loadOlderBefore: olderCursor })}
             >
-              Load older messages
+              {ui("ui.Load older messages")}
             </button>
           </div>
         )}
@@ -2206,9 +2210,9 @@ export default function Conversation({ api, me, channel, peer, game }: Conversat
         {(isUpdatesChannel || channelName === 'rules') && newsFailed && (
           <div className="opk-conv-banner is-error">
             <AlertCircle size={15} />
-            <span className="opk-conv-banner-text">Could not load Pakka updates archive.</span>
+            <span className="opk-conv-banner-text">{ui("ui.Could not load Pakka updates archive.")}</span>
             <button type="button" className="opk-conv-btn" onClick={() => void fetchNews()}>
-              Retry
+              {ui("ui.Retry")}
             </button>
           </div>
         )}
@@ -2316,11 +2320,11 @@ export default function Conversation({ api, me, channel, peer, game }: Conversat
                       {created && <span className="opk-msg-time">{formatClock(created)}</span>}
                       {p?.pinned === true && (
                         <span className="opk-msg-badge is-pin">
-                          <Pin size={10} /> Pinned
+                          <Pin size={10} /> {ui("ui.Pinned")}
                         </span>
                       )}
                       {canManageCommunity && p?.review && (
-                        <span className="opk-msg-badge is-mod">Pakka · {String(p.review)}</span>
+                        <span className="opk-msg-badge is-mod">{ui("ui.Pakka ·")} {String(p.review)}</span>
                       )}
                     </div>
                   )}
@@ -2332,14 +2336,14 @@ export default function Conversation({ api, me, channel, peer, game }: Conversat
                       {sharedPreview ? (
                         <>
                           <div className="opk-shared-title">
-                            #{String(sharedPreview.channel ?? '')} · Post #{String(sharedPreview.id ?? '')}
+                            #{String(sharedPreview.channel ?? '')} {ui("ui.· Post #")}{String(sharedPreview.id ?? '')}
                           </div>
                           <div className="opk-shared-excerpt">
                             {redactSpoilers(String(sharedPreview.excerpt ?? ''))}
                           </div>
                         </>
                       ) : (
-                        <div className="opk-shared-excerpt">Original post unavailable</div>
+                        <div className="opk-shared-excerpt">{ui("ui.Original post unavailable")}</div>
                       )}
                     </div>
                   )}
@@ -2356,11 +2360,11 @@ export default function Conversation({ api, me, channel, peer, game }: Conversat
                     <div className="opk-room-card">
                       <Users size={14} />
                       <span>
-                        {players}/{capacity} players
+                        {players}/{capacity} {ui("ui.players")}
                       </span>
                       {p?.expires && (
                         <span className="opk-msg-time">
-                          until {formatClock(parseTimestamp(p.expires))}
+                          {ui("ui.until")} {formatClock(parseTimestamp(p.expires))}
                         </span>
                       )}
                       {p?.joined === true ? (
@@ -2369,7 +2373,7 @@ export default function Conversation({ api, me, channel, peer, game }: Conversat
                           className="opk-conv-btn"
                           onClick={() => void runCommunityAction('leave', { post: id })}
                         >
-                          {isSelf ? 'Close room' : 'Leave'}
+                          {isSelf ? ui("ui.Close room") : ui("ui.Leave")}
                         </button>
                       ) : (
                         canWriteCommunity &&
@@ -2379,7 +2383,7 @@ export default function Conversation({ api, me, channel, peer, game }: Conversat
                             className="opk-conv-btn is-primary"
                             onClick={() => void runCommunityAction('join', { post: id })}
                           >
-                            Join room
+                            {ui("ui.Join room")}
                           </button>
                         )
                       )}
@@ -2399,10 +2403,10 @@ export default function Conversation({ api, me, channel, peer, game }: Conversat
                         }
                         title={
                           !canReactCommunity
-                            ? 'Hearts'
+                            ? ui("ui.Hearts")
                             : p?.liked === true
-                              ? 'Remove heart'
-                              : 'Add heart'
+                              ? ui("ui.Remove heart")
+                              : ui("ui.Add heart")
                         }
                       >
                         <Heart size={12} fill={p?.liked === true ? 'currentColor' : 'none'} />
@@ -2415,8 +2419,8 @@ export default function Conversation({ api, me, channel, peer, game }: Conversat
                     <div className="opk-confirm-bar">
                       <span>
                         {confirmAction.kind === 'remove'
-                          ? 'Remove this message?'
-                          : 'Report this message to moderators?'}
+                          ? ui("ui.Remove this message?")
+                          : ui("ui.Report this message to moderators?")}
                       </span>
                       <button
                         type="button"
@@ -2428,14 +2432,14 @@ export default function Conversation({ api, me, channel, peer, game }: Conversat
                           )
                         }
                       >
-                        Confirm
+                        {ui("ui.Confirm")}
                       </button>
                       <button
                         type="button"
                         className="opk-conv-btn"
                         onClick={() => setConfirmAction(null)}
                       >
-                        Cancel
+                        {ui("ui.Cancel")}
                       </button>
                     </div>
                   )}
@@ -2446,8 +2450,8 @@ export default function Conversation({ api, me, channel, peer, game }: Conversat
                     <button
                       type="button"
                       className={`opk-conv-icon-btn ${p?.liked === true ? 'is-active' : ''}`}
-                      title={p?.liked === true ? 'Remove heart' : 'Heart'}
-                      aria-label={p?.liked === true ? 'Remove heart' : 'Heart'}
+                      title={p?.liked === true ? ui("ui.Remove heart") : ui("ui.Heart")}
+                      aria-label={p?.liked === true ? ui("ui.Remove heart") : ui("ui.Heart")}
                       onClick={() =>
                         void runCommunityAction(p?.liked === true ? 'unlike' : 'like', {
                           post: id,
@@ -2461,8 +2465,8 @@ export default function Conversation({ api, me, channel, peer, game }: Conversat
                     <button
                       type="button"
                       className="opk-conv-icon-btn"
-                      title="Reply"
-                      aria-label="Reply"
+                      title={ui("ui.Reply")}
+                      aria-label={ui("ui.Reply")}
                       onClick={() => {
                         setReplyTo({
                           id,
@@ -2479,8 +2483,8 @@ export default function Conversation({ api, me, channel, peer, game }: Conversat
                   <button
                     type="button"
                     className="opk-conv-icon-btn"
-                    title="Copy text"
-                    aria-label="Copy text"
+                    title={ui("ui.Copy text")}
+                    aria-label={ui("ui.Copy text")}
                     onClick={() => void copyText(copyId, noteBody)}
                   >
                     {copiedKey === copyId ? <Check size={14} /> : <Copy size={14} />}
@@ -2489,8 +2493,8 @@ export default function Conversation({ api, me, channel, peer, game }: Conversat
                     <button
                       type="button"
                       className="opk-conv-icon-btn"
-                      title={p?.pinned === true ? 'Unpin' : 'Pin'}
-                      aria-label={p?.pinned === true ? 'Unpin' : 'Pin'}
+                      title={p?.pinned === true ? ui("ui.Unpin") : ui("ui.Pin")}
+                      aria-label={p?.pinned === true ? ui("ui.Unpin") : ui("ui.Pin")}
                       onClick={() =>
                         void runCommunityAction(p?.pinned === true ? 'unpin' : 'pin', { post: id })
                       }
@@ -2502,8 +2506,8 @@ export default function Conversation({ api, me, channel, peer, game }: Conversat
                     <button
                       type="button"
                       className="opk-conv-icon-btn"
-                      title="Report"
-                      aria-label="Report"
+                      title={ui("ui.Report")}
+                      aria-label={ui("ui.Report")}
                       onClick={() => setConfirmAction({ kind: 'report', id })}
                     >
                       <Flag size={14} />
@@ -2513,8 +2517,8 @@ export default function Conversation({ api, me, channel, peer, game }: Conversat
                     <button
                       type="button"
                       className="opk-conv-icon-btn is-danger"
-                      title="Remove"
-                      aria-label="Remove"
+                      title={ui("ui.Remove")}
+                      aria-label={ui("ui.Remove")}
                       onClick={() => setConfirmAction({ kind: 'remove', id })}
                     >
                       <Trash2 size={14} />
@@ -2529,15 +2533,14 @@ export default function Conversation({ api, me, channel, peer, game }: Conversat
         {isUpdatesChannel && snapshot?.welcome === true && (
           <article className="opk-news-card is-welcome">
             <div className="opk-news-head">
-              <Avatar label="Pakka" url={null} toneSeed="pakka" isPakka />
+              <Avatar label={ui("ui.Pakka")} url={null} toneSeed="pakka" isPakka />
               <div className="opk-msg-head">
-                <span className="opk-msg-author is-official is-static">Welcome to OpenPak!</span>
-                <span className="opk-msg-time">Only you can see this</span>
+                <span className="opk-msg-author is-official is-static">{ui("ui.Welcome to OpenPak!")}</span>
+                <span className="opk-msg-time">{ui("ui.Only you can see this")}</span>
               </div>
             </div>
             <div className="opk-body">
-              Set up your console, then pick a channel to meet players. Keep personal details and
-              friend codes out of public posts.
+              {ui("ui.Set up your console, then pick a channel to meet players. Keep personal details and friend codes out of public posts.")}
             </div>
             <div className="opk-msg-foot">
               <button
@@ -2545,7 +2548,7 @@ export default function Conversation({ api, me, channel, peer, game }: Conversat
                 className="opk-conv-btn"
                 onClick={() => void runCommunityAction('dismiss_welcome')}
               >
-                Dismiss
+                {ui("ui.Dismiss")}
               </button>
             </div>
           </article>
@@ -2569,7 +2572,7 @@ export default function Conversation({ api, me, channel, peer, game }: Conversat
           <div className="opk-conv-banner is-accent">
             <ShieldAlert size={15} />
             <span className="opk-conv-banner-text">
-              Review the OpenVerse community rules before posting.
+              {ui("ui.Review the OpenVerse community rules before posting.")}
             </span>
             <a
               href={verseRulesUrl}
@@ -2577,7 +2580,7 @@ export default function Conversation({ api, me, channel, peer, game }: Conversat
               rel="noopener noreferrer"
               className="opk-conv-btn"
             >
-              Open rules <ExternalLink size={12} />
+              {ui("ui.Open rules")} <ExternalLink size={12} />
             </a>
           </div>
         )}
@@ -2586,7 +2589,7 @@ export default function Conversation({ api, me, channel, peer, game }: Conversat
           <div className="opk-conv-banner">
             <AlertCircle size={15} />
             <span className="opk-conv-banner-text">
-              Some posts are unavailable while their authors are verified.
+              {ui("ui.Some posts are unavailable while their authors are verified.")}
             </span>
           </div>
         )}
@@ -2599,7 +2602,7 @@ export default function Conversation({ api, me, channel, peer, game }: Conversat
               disabled={loading}
               onClick={() => setVersePage((p) => p + 1)}
             >
-              Older posts (page {versePage + 1})
+              {ui("ui.Older posts (page")} {versePage + 1})
             </button>
           </div>
         )}
@@ -2609,11 +2612,11 @@ export default function Conversation({ api, me, channel, peer, game }: Conversat
             <div className="opk-conv-empty-icon">
               <Gamepad2 size={20} />
             </div>
-            <p className="opk-conv-empty-title">No posts yet</p>
+            <p className="opk-conv-empty-title">{ui("ui.No posts yet")}</p>
             <p className="opk-conv-empty-sub">
               {canWriteVerse
-                ? 'Share the first post in this OpenVerse community.'
-                : 'No OpenVerse posts found on this page.'}
+                ? ui("ui.Share the first post in this OpenVerse community.")
+                : ui("ui.No OpenVerse posts found on this page.")}
             </p>
           </div>
         ) : (
@@ -2717,7 +2720,7 @@ export default function Conversation({ api, me, channel, peer, game }: Conversat
                     >
                       {author}
                     </button>
-                    {isOfficial && <span className="opk-msg-badge">Official</span>}
+                    {isOfficial && <span className="opk-msg-badge">{ui("ui.Official")}</span>}
                     {created && <span className="opk-msg-time">{formatDateTime(created)}</span>}
                   </div>
 
@@ -2728,7 +2731,7 @@ export default function Conversation({ api, me, channel, peer, game }: Conversat
                         className="opk-post-spoiler-gate"
                         onClick={() => setRevealedPosts((prev) => new Set(prev).add(id))}
                       >
-                        <Eye size={14} /> Reveal spoiler
+                        <Eye size={14} /> {ui("ui.Reveal spoiler")}
                       </button>
                     </div>
                   ) : (
@@ -2740,7 +2743,7 @@ export default function Conversation({ api, me, channel, peer, game }: Conversat
                         <img
                           key={url}
                           src={url}
-                          alt="Post media"
+                          alt={ui("ui.Post media")}
                           className="opk-attach-preview"
                           loading="lazy"
                         />
@@ -2772,7 +2775,7 @@ export default function Conversation({ api, me, channel, peer, game }: Conversat
                         className={`opk-react-pill is-heart ${liked ? 'is-mine' : ''}`}
                         disabled={!canReact || isBusyReact || loading}
                         onClick={() => void toggleVerseReaction(p)}
-                        title={!canReact ? 'Hearts' : liked ? 'Remove heart' : 'Add heart'}
+                        title={!canReact ? ui("ui.Hearts") : liked ? ui("ui.Remove heart") : ui("ui.Add heart")}
                       >
                         <Heart size={12} fill={liked ? 'currentColor' : 'none'} />
                         <span>{yeahs}</span>
@@ -2803,7 +2806,7 @@ export default function Conversation({ api, me, channel, peer, game }: Conversat
                         onClick={() =>
                           setEmojiPickerPost((curr) => (curr === id ? null : id))
                         }
-                        title="Add reaction"
+                        title={ui("ui.Add reaction")}
                       >
                         <SmilePlus size={12} />
                       </button>
@@ -2826,13 +2829,13 @@ export default function Conversation({ api, me, channel, peer, game }: Conversat
                           ? '1 reply'
                           : replyCount > 1
                             ? `${replyCount} replies`
-                            : 'Reply'}
+                            : ui("ui.Reply")}
                       </button>
                     )}
                   </div>
 
                   {emojiPickerPost === id && canReactEmoji && (
-                    <div className="opk-emoji-popover" role="listbox" aria-label="Choose reaction">
+                    <div className="opk-emoji-popover" role="listbox" aria-label={ui("ui.Choose reaction")}>
                       {QUICK_EMOJIS.map((emoji) => (
                         <button
                           key={emoji}
@@ -2849,21 +2852,21 @@ export default function Conversation({ api, me, channel, peer, game }: Conversat
                   {isConfirmDelete && (
                     <div className="opk-confirm-bar">
                       <span>
-                        {verseThread && !isRoot ? 'Delete your reply?' : 'Delete your post?'}
+                        {verseThread && !isRoot ? ui("ui.Delete your reply?") : ui("ui.Delete your post?")}
                       </span>
                       <button
                         type="button"
                         className="opk-conv-btn is-danger"
                         onClick={() => void deleteVersePost(id)}
                       >
-                        Delete
+                        {ui("ui.Delete")}
                       </button>
                       <button
                         type="button"
                         className="opk-conv-btn"
                         onClick={() => setConfirmAction(null)}
                       >
-                        Cancel
+                        {ui("ui.Cancel")}
                       </button>
                     </div>
                   )}
@@ -2874,8 +2877,8 @@ export default function Conversation({ api, me, channel, peer, game }: Conversat
                     <button
                       type="button"
                       className={`opk-conv-icon-btn ${liked ? 'is-active' : ''}`}
-                      title={liked ? 'Remove heart' : 'Heart'}
-                      aria-label={liked ? 'Remove heart' : 'Heart'}
+                      title={liked ? ui("ui.Remove heart") : ui("ui.Heart")}
+                      aria-label={liked ? ui("ui.Remove heart") : ui("ui.Heart")}
                       disabled={isBusyReact}
                       onClick={() => void toggleVerseReaction(p)}
                     >
@@ -2886,8 +2889,8 @@ export default function Conversation({ api, me, channel, peer, game }: Conversat
                     <button
                       type="button"
                       className="opk-conv-icon-btn"
-                      title="Copy text"
-                      aria-label="Copy text"
+                      title={ui("ui.Copy text")}
+                      aria-label={ui("ui.Copy text")}
                       onClick={() => void copyText(copyId, p.body)}
                     >
                       {copiedKey === copyId ? <Check size={14} /> : <Copy size={14} />}
@@ -2898,8 +2901,8 @@ export default function Conversation({ api, me, channel, peer, game }: Conversat
                       type="button"
                       className="opk-conv-icon-btn"
                       disabled={isReported}
-                      title={isReported ? 'Reported' : 'Report'}
-                      aria-label={isReported ? 'Reported' : 'Report'}
+                      title={isReported ? ui("ui.Reported") : ui("ui.Report")}
+                      aria-label={isReported ? ui("ui.Reported") : ui("ui.Report")}
                       onClick={() => {
                         setReportReason(11);
                         setReportNote('');
@@ -2914,8 +2917,8 @@ export default function Conversation({ api, me, channel, peer, game }: Conversat
                     <button
                       type="button"
                       className="opk-conv-icon-btn is-danger"
-                      title="Delete"
-                      aria-label="Delete"
+                      title={ui("ui.Delete")}
+                      aria-label={ui("ui.Delete")}
                       onClick={() => setConfirmAction({ kind: 'verse-delete', id })}
                     >
                       <Trash2 size={14} />
@@ -2936,7 +2939,7 @@ export default function Conversation({ api, me, channel, peer, game }: Conversat
                 disabled={loading}
                 onClick={() => setVersePage((p) => Math.max(1, p - 1))}
               >
-                Newer posts
+                {ui("ui.Newer posts")}
               </button>
             )}
             {verseSort === 'popular' && hasMore && (
@@ -2946,7 +2949,7 @@ export default function Conversation({ api, me, channel, peer, game }: Conversat
                 disabled={loading}
                 onClick={() => setVersePage((p) => p + 1)}
               >
-                Older posts
+                {ui("ui.Older posts")}
               </button>
             )}
           </div>
@@ -2975,7 +2978,7 @@ export default function Conversation({ api, me, channel, peer, game }: Conversat
     (mode === 'verse' ? draft.trim().length > 0 : draft.trim().length > 0 || attachment !== null);
 
   return (
-    <section className="opk-conv" aria-label="Conversation">
+    <section className="opk-conv" aria-label={ui("ui.Conversation")}>
       {/* Slim contextual utility bar (parent supplies main header) */}
       <div className="opk-conv-bar">
         <div className="opk-conv-bar-group">
@@ -2988,7 +2991,7 @@ export default function Conversation({ api, me, channel, peer, game }: Conversat
                 setVerseThread(null);
               }}
             >
-              <ArrowLeft size={13} /> Back to posts
+              <ArrowLeft size={13} /> {ui("ui.Back to posts")}
             </button>
           )}
 
@@ -3004,7 +3007,7 @@ export default function Conversation({ api, me, channel, peer, game }: Conversat
                   setVersePage(1);
                 }}
               >
-                <Clock size={13} /> Latest
+                <Clock size={13} /> {ui("ui.Latest")}
               </button>
               <button
                 type="button"
@@ -3015,9 +3018,9 @@ export default function Conversation({ api, me, channel, peer, game }: Conversat
                   setVersePage(1);
                 }}
               >
-                <Flame size={13} /> Popular
+                <Flame size={13} /> {ui("ui.Popular")}
               </button>
-              {versePage > 1 && <span className="opk-conv-meta-chip">Page {versePage}</span>}
+              {versePage > 1 && <span className="opk-conv-meta-chip">{ui("ui.Page")} {versePage}</span>}
             </>
           )}
 
@@ -3033,19 +3036,19 @@ export default function Conversation({ api, me, channel, peer, game }: Conversat
               }}
             >
               <History size={13} />
-              {earlierMessages ? 'Back to OpenVerse' : 'Earlier messages'}
+              {earlierMessages ? ui("ui.Back to OpenVerse") : ui("ui.Earlier messages")}
             </button>
           )}
 
           {isUpdatesChannel && (
             <span className="opk-conv-meta-chip">
-              <Megaphone size={12} /> Read-only updates
+              <Megaphone size={12} /> {ui("ui.Read-only updates")}
             </span>
           )}
 
           {mode === 'community' && !isUpdatesChannel && Number(selectedChannel?.slow ?? 0) > 0 && (
             <span className="opk-conv-meta-chip">
-              <Clock size={12} /> Slow mode · {Number(selectedChannel.slow)}s
+              <Clock size={12} /> {ui("ui.Slow mode ·")} {Number(selectedChannel.slow)}s
             </span>
           )}
         </div>
@@ -3056,8 +3059,8 @@ export default function Conversation({ api, me, channel, peer, game }: Conversat
           <button
             type="button"
             className={`opk-conv-icon-btn ${searchOpen ? 'is-active' : ''}`}
-            title="Search (Ctrl+F)"
-            aria-label="Search conversation"
+            title={ui("ui.Search (Ctrl+F)")}
+            aria-label={ui("ui.Search conversation")}
             onClick={() => {
               setSearchOpen((open) => {
                 const next = !open;
@@ -3072,8 +3075,8 @@ export default function Conversation({ api, me, channel, peer, game }: Conversat
           <button
             type="button"
             className="opk-conv-icon-btn"
-            title="Refresh"
-            aria-label="Refresh conversation"
+            title={ui("ui.Refresh")}
+            aria-label={ui("ui.Refresh conversation")}
             disabled={loading || refreshing}
             onClick={() => void loadView({ background: true })}
           >
@@ -3099,7 +3102,7 @@ export default function Conversation({ api, me, channel, peer, game }: Conversat
                     ? `Search messages with ${peerLabel}`
                     : mode === 'verse'
                       ? verseThread
-                        ? 'Search replies'
+                        ? ui("ui.Search replies")
                         : `Search posts · page ${versePage}`
                       : `Search #${channelName}`
                 }
@@ -3134,8 +3137,8 @@ export default function Conversation({ api, me, channel, peer, game }: Conversat
             <button
               type="button"
               className="opk-conv-icon-btn"
-              title="Previous match"
-              aria-label="Previous match"
+              title={ui("ui.Previous match")}
+              aria-label={ui("ui.Previous match")}
               disabled={activeSearchCount === 0}
               onClick={() => stepSearch(-1)}
             >
@@ -3144,8 +3147,8 @@ export default function Conversation({ api, me, channel, peer, game }: Conversat
             <button
               type="button"
               className="opk-conv-icon-btn"
-              title="Next match"
-              aria-label="Next match"
+              title={ui("ui.Next match")}
+              aria-label={ui("ui.Next match")}
               disabled={activeSearchCount === 0 && !(mode === 'community' && communitySearchOlder > 0)}
               onClick={() => stepSearch(1)}
             >
@@ -3154,8 +3157,8 @@ export default function Conversation({ api, me, channel, peer, game }: Conversat
             <button
               type="button"
               className="opk-conv-icon-btn"
-              title="Close search"
-              aria-label="Close search"
+              title={ui("ui.Close search")}
+              aria-label={ui("ui.Close search")}
               onClick={() => {
                 setSearchOpen(false);
                 setSearchQuery('');
@@ -3167,12 +3170,12 @@ export default function Conversation({ api, me, channel, peer, game }: Conversat
 
           {mode === 'community' && activeSearchTerm && (
             <div className="opk-conv-search-results">
-              {communitySearchBusy && <div className="opk-msg-time">Searching…</div>}
+              {communitySearchBusy && <div className="opk-msg-time">{ui("ui.Searching…")}</div>}
               {communitySearchError && (
                 <div className="opk-conv-banner is-error">{communitySearchError}</div>
               )}
               {!communitySearchBusy && !communitySearchError && communitySearchHits.length === 0 && (
-                <div className="opk-msg-time">No matching messages found.</div>
+                <div className="opk-msg-time">{ui("ui.No matching messages found.")}</div>
               )}
               {communitySearchHits.map((hit, idx) => (
                 <div
@@ -3197,7 +3200,7 @@ export default function Conversation({ api, me, channel, peer, game }: Conversat
                   className="opk-conv-btn"
                   onClick={() => void runCommunitySearch(searchQuery, communitySearchOlder)}
                 >
-                  Search older messages
+                  {ui("ui.Search older messages")}
                 </button>
               )}
             </div>
@@ -3210,21 +3213,21 @@ export default function Conversation({ api, me, channel, peer, game }: Conversat
         {loading ? (
           <div className="opk-conv-empty">
             <RefreshCw size={20} className="opk-spin" />
-            <p className="opk-conv-empty-sub">Loading conversation…</p>
+            <p className="opk-conv-empty-sub">{ui("ui.Loading conversation…")}</p>
           </div>
         ) : error ? (
           <div className="opk-conv-empty">
             <div className="opk-conv-empty-icon">
               <AlertCircle size={20} />
             </div>
-            <p className="opk-conv-empty-title">Could not load</p>
+            <p className="opk-conv-empty-title">{ui("ui.Could not load")}</p>
             <p className="opk-conv-empty-sub">{error}</p>
             <button
               type="button"
               className="opk-conv-btn is-primary"
               onClick={() => void loadView({ background: false })}
             >
-              Retry
+              {ui("ui.Retry")}
             </button>
           </div>
         ) : mode === 'dm' ? (
@@ -3251,7 +3254,7 @@ export default function Conversation({ api, me, channel, peer, game }: Conversat
             }
           }}
         >
-          <ArrowDown size={13} /> Jump to latest
+          <ArrowDown size={13} /> {ui("ui.Jump to latest")}
         </button>
       )}
 
@@ -3265,7 +3268,7 @@ export default function Conversation({ api, me, channel, peer, game }: Conversat
               <button
                 type="button"
                 className="opk-conv-icon-btn"
-                aria-label="Dismiss error"
+                aria-label={ui("ui.Dismiss error")}
                 onClick={() => setSendError(null)}
               >
                 <X size={13} />
@@ -3277,13 +3280,13 @@ export default function Conversation({ api, me, channel, peer, game }: Conversat
             <div className="opk-composer-ctx">
               <Reply size={13} />
               <span className="opk-composer-ctx-text">
-                Replying to <strong>{replyTo.author}</strong>: {replyTo.preview}
+                {ui("ui.Replying to")} <strong>{replyTo.author}</strong>: {replyTo.preview}
               </span>
               <button
                 type="button"
                 className="opk-conv-icon-btn"
-                title="Cancel reply"
-                aria-label="Cancel reply"
+                title={ui("ui.Cancel reply")}
+                aria-label={ui("ui.Cancel reply")}
                 onClick={() => {
                   setReplyTo(null);
                   nonceRef.current = null;
@@ -3307,8 +3310,8 @@ export default function Conversation({ api, me, channel, peer, game }: Conversat
               <button
                 type="button"
                 className="opk-conv-icon-btn"
-                title="Remove attachment"
-                aria-label="Remove attachment"
+                title={ui("ui.Remove attachment")}
+                aria-label={ui("ui.Remove attachment")}
                 onClick={() => {
                   setAttachment(null);
                   nonceRef.current = null;
@@ -3332,8 +3335,8 @@ export default function Conversation({ api, me, channel, peer, game }: Conversat
                 <button
                   type="button"
                   className="opk-conv-icon-btn"
-                  title="Attach PNG, JPEG, TXT or LOG (up to 1 MiB)"
-                  aria-label="Attach file"
+                  title={ui("ui.Attach PNG, JPEG, TXT or LOG (up to 1 MiB)")}
+                  aria-label={ui("ui.Attach file")}
                   disabled={sending}
                   onClick={() => fileInputRef.current?.click()}
                 >
@@ -3362,10 +3365,10 @@ export default function Conversation({ api, me, channel, peer, game }: Conversat
               className="opk-conv-btn is-primary"
               disabled={!canSubmit}
               onClick={() => void handleSend()}
-              aria-label="Send"
+              aria-label={ui("ui.Send")}
             >
               <Send size={13} />
-              <span>{sending ? 'Sending…' : mode === 'verse' ? (verseThread ? 'Reply' : 'Post') : 'Send'}</span>
+              <span>{sending ? ui("ui.Sending…") : mode === 'verse' ? (verseThread ? ui("ui.Reply") : ui("ui.Post")) : ui("ui.Send")}</span>
             </button>
           </div>
 
@@ -3378,12 +3381,12 @@ export default function Conversation({ api, me, channel, peer, game }: Conversat
                   onClick={() => setVerseSpoiler((v) => !v)}
                 >
                   {verseSpoiler ? <EyeOff size={12} /> : <Eye size={12} />}
-                  Spoiler
+                  {ui("ui.Spoiler")}
                 </button>
-                <span>Public on OpenVerse<span className="opk-key-hint"> · Enter to send</span></span>
+                <span>{ui("ui.Public on OpenVerse")}<span className="opk-key-hint"> {ui("ui.· Enter to send")}</span></span>
               </>
             ) : (
-              <span>Enter to send · Shift+Enter for newline</span>
+              <span>{ui("ui.Enter to send · Shift+Enter for newline")}</span>
             )}
             <div className="opk-conv-bar-spacer" />
             <span className={`opk-composer-counter ${overLimit ? 'is-over' : ''}`}>
@@ -3399,7 +3402,7 @@ export default function Conversation({ api, me, channel, peer, game }: Conversat
           className="opk-modal-backdrop"
           role="dialog"
           aria-modal="true"
-          aria-label="Member profile"
+          aria-label={ui("ui.Member profile")}
           onClick={() => setProfileModal(null)}
         >
           <div className="opk-modal-card" onClick={(e) => e.stopPropagation()}>
@@ -3424,7 +3427,7 @@ export default function Conversation({ api, me, channel, peer, game }: Conversat
               <button
                 type="button"
                 className="opk-conv-icon-btn"
-                aria-label="Close profile"
+                aria-label={ui("ui.Close profile")}
                 onClick={() => setProfileModal(null)}
               >
                 <X size={15} />
@@ -3432,29 +3435,29 @@ export default function Conversation({ api, me, channel, peer, game }: Conversat
             </div>
 
             {profileModal.loading ? (
-              <div className="opk-msg-time">Loading profile…</div>
+              <div className="opk-msg-time">{ui("ui.Loading profile…")}</div>
             ) : profileModal.profile?.failed ? (
-              <div className="opk-msg-time">Profile details unavailable.</div>
+              <div className="opk-msg-time">{ui("ui.Profile details unavailable.")}</div>
             ) : (
               <>
                 <div className="opk-msg-time">
                   {profileModal.profile?.relationship === 'friends'
-                    ? 'Friends'
+                    ? ui("ui.Friends")
                     : profileModal.profile?.relationship === 'self'
                       ? 'Signed-in account'
                       : profileModal.profile?.relationship === 'official'
-                        ? 'Official OpenPak account'
+                        ? ui("ui.Official OpenPak account")
                         : profileModal.profile?.relationship === 'incoming'
-                          ? 'Incoming friend request'
+                          ? ui("ui.Incoming friend request")
                           : profileModal.profile?.relationship === 'outgoing'
-                            ? 'Friend request pending'
-                            : 'Gameplay history is private.'}
+                            ? ui("ui.Friend request pending")
+                            : ui("ui.Gameplay history is private.")}
                 </div>
 
                 {profileModal.profile?.relationship === 'friends' &&
                   profileModal.profile.recent.length > 0 && (
                     <div className="opk-profile-recent">
-                      <strong className="opk-msg-time">Recently played</strong>
+                      <strong className="opk-msg-time">{ui("ui.Recently played")}</strong>
                       {profileModal.profile.recent.map((g, idx) => (
                         <div key={`${g.game}-${idx}`} className="opk-profile-recent-row">
                           <span>{g.game}</span>
@@ -3477,18 +3480,18 @@ export default function Conversation({ api, me, channel, peer, game }: Conversat
           className="opk-modal-backdrop"
           role="dialog"
           aria-modal="true"
-          aria-label="Report OpenVerse post"
+          aria-label={ui("ui.Report OpenVerse post")}
           onClick={() => !reportBusy && setReportModal(null)}
         >
           <div className="opk-modal-card" onClick={(e) => e.stopPropagation()}>
             <div className="opk-modal-head">
               <h3 className="opk-modal-title">
-                {reportModal.isReply ? 'Report this reply' : 'Report this post'}
+                {reportModal.isReply ? ui("ui.Report this reply") : ui("ui.Report this post")}
               </h3>
               <button
                 type="button"
                 className="opk-conv-icon-btn"
-                aria-label="Close"
+                aria-label={ui("ui.Close")}
                 disabled={reportBusy}
                 onClick={() => setReportModal(null)}
               >
@@ -3497,7 +3500,7 @@ export default function Conversation({ api, me, channel, peer, game }: Conversat
             </div>
 
             <div className="opk-msg-time">
-              OpenVerse moderators review reports privately. Your note is never shown publicly.
+              {ui("ui.OpenVerse moderators review reports privately. Your note is never shown publicly.")}
             </div>
 
             <select
@@ -3518,7 +3521,7 @@ export default function Conversation({ api, me, channel, peer, game }: Conversat
               rows={3}
               maxLength={280}
               disabled={reportBusy}
-              placeholder="Optional details (up to 280 characters)"
+              placeholder={ui("ui.Optional details (up to 280 characters)")}
               value={reportNote}
               onChange={(e) => setReportNote(e.target.value)}
             />
@@ -3532,7 +3535,7 @@ export default function Conversation({ api, me, channel, peer, game }: Conversat
                 disabled={reportBusy}
                 onClick={() => setReportModal(null)}
               >
-                Cancel
+                {ui("ui.Cancel")}
               </button>
               <button
                 type="button"
@@ -3540,7 +3543,7 @@ export default function Conversation({ api, me, channel, peer, game }: Conversat
                 disabled={reportBusy}
                 onClick={() => void submitVerseReport()}
               >
-                {reportBusy ? 'Sending…' : 'Send report'}
+                {reportBusy ? ui("ui.Sending…") : ui("ui.Send report")}
               </button>
             </div>
           </div>

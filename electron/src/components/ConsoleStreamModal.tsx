@@ -1,3 +1,4 @@
+import { useInterfaceText } from '../i18n/interfaceText';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Gamepad2, Lock, Radio, RefreshCw, Volume2, Wifi, X } from 'lucide-react';
 import { normalizePin, OPST_DEFAULT_TCP_PORT } from '../../electron/opst';
@@ -25,6 +26,7 @@ export function ConsoleStreamModal({
   initialVolume,
   onVolumeChange,
 }: ConsoleStreamModalProps) {
+  const ui = useInterfaceText();
   const [scanning, setScanning] = useState(false);
   const [consoles, setConsoles] = useState<DiscoveredConsole[]>([]);
   const [selectedId, setSelectedId] = useState<string>('');
@@ -115,7 +117,7 @@ export function ConsoleStreamModal({
     setError(null);
     const cleanPin = normalizePin(pin);
     if (!cleanPin) {
-      setError('Enter the 6-digit PIN shown on your Switch or Harbor.');
+      setError(ui("ui.Enter the 6-digit PIN shown on your Switch or Harbor."));
       return;
     }
 
@@ -125,7 +127,7 @@ export function ConsoleStreamModal({
       : (selectedConsole?.tcpPort ?? OPST_DEFAULT_TCP_PORT);
 
     if (!host) {
-      setError('Select a discovered console or enter its local IP address.');
+      setError(ui("ui.Select a discovered console or enter its local IP address."));
       return;
     }
 
@@ -141,7 +143,7 @@ export function ConsoleStreamModal({
             if (!publishedRef.current) {
               sessionRef.current = null;
               setPreviewSession(null);
-              setError('Console stream ended.');
+              setError(ui("ui.Console stream ended."));
             }
           },
         },
@@ -197,7 +199,7 @@ export function ConsoleStreamModal({
       <div className="modal-dialog is-wide" onClick={(e) => e.stopPropagation()}>
         <div className="modal-head">
           <h3 style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-            <Gamepad2 size={18} /> Stream from Switch or Harbor
+            <Gamepad2 size={18} /> {ui("ui.Stream from Switch or Harbor")}
           </h3>
           <button
             type="button"
@@ -206,7 +208,7 @@ export function ConsoleStreamModal({
               stopPreview();
               onClose();
             }}
-            aria-label="Close"
+            aria-label={ui("ui.Close")}
           >
             <X size={16} />
           </button>
@@ -219,7 +221,7 @@ export function ConsoleStreamModal({
             <>
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
                 <span style={{ fontSize: 13, opacity: 0.85 }}>
-                  Make sure your Switch or Harbor is on the same Wi-Fi network with streaming turned on.
+                  {ui("ui.Make sure your Switch or Harbor is on the same Wi-Fi network with streaming turned on.")}
                 </span>
                 <button
                   type="button"
@@ -228,7 +230,7 @@ export function ConsoleStreamModal({
                   onClick={() => void runScan()}
                 >
                   <RefreshCw size={14} className={scanning ? 'spin' : ''} />
-                  {scanning ? 'Scanning…' : 'Scan Wi-Fi'}
+                  {scanning ? ui("ui.Scanning…") : ui("ui.Scan Wi-Fi")}
                 </button>
               </div>
 
@@ -252,15 +254,15 @@ export function ConsoleStreamModal({
                     >
                       <div>
                         <strong style={{ display: 'block', fontSize: 14 }}>
-                          {c.deviceName} · {c.source === 'switch' ? 'Nintendo Switch' : 'Harbor'}
+                          {c.deviceName} · {c.source === 'switch' ? ui("ui.Nintendo Switch") : ui("ui.Harbor")}
                         </strong>
                         <span style={{ fontSize: 12, opacity: 0.75 }}>
                           {c.titleName ? `${c.titleName} · ` : ''}
-                          {c.host}:{c.tcpPort} · 720p {c.fps} fps
+                          {c.host}:{c.tcpPort} · 720p {c.fps} {ui("ui.fps")}
                         </span>
                       </div>
                       <span style={{ fontSize: 12, opacity: 0.85 }}>
-                        {c.busy ? 'In use' : 'Ready'}
+                        {c.busy ? ui("ui.In use") : ui("ui.Ready")}
                       </span>
                     </button>
                   ))}
@@ -268,9 +270,9 @@ export function ConsoleStreamModal({
               ) : !manualOpen ? (
                 <div className="empty-state" style={{ padding: '18px 12px' }}>
                   <Wifi size={20} style={{ marginBottom: 6, opacity: 0.7 }} />
-                  <strong>{scanning ? 'Looking for consoles on Wi-Fi…' : 'No consoles found automatically'}</strong>
+                  <strong>{scanning ? ui("ui.Looking for consoles on Wi-Fi…") : ui("ui.No consoles found automatically")}</strong>
                   <p style={{ marginTop: 4 }}>
-                    Turn on streaming in your Switch overlay or Harbor menu, or connect using its local IP address.
+                    {ui("ui.Turn on streaming in your Switch overlay or Harbor menu, or connect using its local IP address.")}
                   </p>
                 </div>
               ) : null}
@@ -282,14 +284,14 @@ export function ConsoleStreamModal({
                   style={{ fontSize: 12 }}
                   onClick={() => setManualOpen((v) => !v)}
                 >
-                  {manualOpen ? 'Back to discovered list' : 'Enter IP address manually'}
+                  {manualOpen ? ui("ui.Back to discovered list") : ui("ui.Enter IP address manually")}
                 </button>
               </div>
 
               {manualOpen && (
                 <div style={{ display: 'flex', gap: 8 }}>
                   <label style={{ flex: 2, display: 'flex', flexDirection: 'column', gap: 4, fontSize: 12 }}>
-                    Local IP address
+                    {ui("ui.Local IP address")}
                     <input
                       type="text"
                       className="input"
@@ -299,7 +301,7 @@ export function ConsoleStreamModal({
                     />
                   </label>
                   <label style={{ flex: 1, display: 'flex', flexDirection: 'column', gap: 4, fontSize: 12 }}>
-                    Port
+                    {ui("ui.Port")}
                     <input
                       type="text"
                       className="input"
@@ -312,7 +314,7 @@ export function ConsoleStreamModal({
 
               <label style={{ display: 'flex', flexDirection: 'column', gap: 4, fontSize: 12 }}>
                 <span style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-                  <Lock size={13} /> 6-digit pairing PIN
+                  <Lock size={13} /> {ui("ui.6-digit pairing PIN")}
                 </span>
                 <input
                   type="text"
@@ -329,8 +331,7 @@ export function ConsoleStreamModal({
               </label>
 
               <p style={{ fontSize: 12, opacity: 0.7, margin: 0 }}>
-                Streams at 720p 30 fps directly to up to {CONSOLE_MAX_VIEWERS} friends in this room.
-                On Nintendo Switch, live streaming works while playing games that support the Capture button.
+                {ui("ui.Streams at 720p 30 fps directly to up to")} {CONSOLE_MAX_VIEWERS} {ui("ui.friends in this room. On Nintendo Switch, live streaming works while playing games that support the Capture button.")}
               </p>
             </>
           ) : (
@@ -364,13 +365,13 @@ export function ConsoleStreamModal({
                     color: '#fff',
                   }}
                 >
-                  Private preview · {previewSession.welcome.deviceName} · 720p{stats ? ` · ${stats.fps} fps` : ''}
+                  {ui("ui.Private preview ·")} {previewSession.welcome.deviceName} · 720p{stats ? ` · ${stats.fps} fps` : ''}
                 </span>
               </div>
 
               <label style={{ display: 'flex', alignItems: 'center', gap: 10, fontSize: 13 }}>
                 <Volume2 size={16} />
-                <span>Game audio for viewers</span>
+                <span>{ui("ui.Game audio for viewers")}</span>
                 <input
                   type="range"
                   min={0}
@@ -393,7 +394,7 @@ export function ConsoleStreamModal({
           {!previewSession ? (
             <>
               <button type="button" className="btn" onClick={onClose}>
-                Cancel
+                {ui("ui.Cancel")}
               </button>
               <button
                 type="button"
@@ -401,16 +402,16 @@ export function ConsoleStreamModal({
                 disabled={connecting || pin.length !== 6 || (!manualOpen && !selectedConsole) || (manualOpen && !manualHost.trim())}
                 onClick={() => void handleConnectPreview()}
               >
-                <Radio size={14} /> {connecting ? 'Connecting…' : 'Preview stream'}
+                <Radio size={14} /> {connecting ? ui("ui.Connecting…") : ui("ui.Preview stream")}
               </button>
             </>
           ) : (
             <>
               <button type="button" className="btn" onClick={stopPreview}>
-                Back
+                {ui("ui.Back")}
               </button>
               <button type="button" className="btn btn-primary" onClick={() => void handleGoLive()}>
-                <Gamepad2 size={14} /> Go live to room
+                <Gamepad2 size={14} /> {ui("ui.Go live to room")}
               </button>
             </>
           )}

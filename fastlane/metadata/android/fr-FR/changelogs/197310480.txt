@@ -1,0 +1,1 @@
+Gérez vos amis, lisez vos messages et consultez vos jeux. Installez un distributeur UnifiedPush pour recevoir des notifications facultatives.

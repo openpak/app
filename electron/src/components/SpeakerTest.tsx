@@ -1,7 +1,9 @@
+import { useInterfaceText } from '../i18n/interfaceText';
 import { useEffect, useRef, useState } from 'react';
 import { Volume2 } from 'lucide-react';
 
 export function SpeakerTest({ output }: { output: string }) {
+  const ui = useInterfaceText();
   const context = useRef<AudioContext | null>(null);
   const [message, setMessage] = useState('');
   useEffect(() => {
@@ -22,7 +24,7 @@ export function SpeakerTest({ output }: { output: string }) {
       if (output && 'setSinkId' in ctx && typeof ctx.setSinkId === 'function') {
         await ctx.setSinkId(output);
       } else if (output) {
-        setMessage('Speaker testing is available only on the system output here.');
+        setMessage(ui("ui.Speaker testing is available only on the system output here."));
         await ctx.close();
         if (context.current === ctx) context.current = null;
         return;
@@ -41,22 +43,22 @@ export function SpeakerTest({ output }: { output: string }) {
         if (context.current !== ctx) return;
         void ctx?.close().catch(() => {});
         context.current = null;
-        setMessage('Did you hear two notes?');
+        setMessage(ui("ui.Did you hear two notes?"));
       };
       tone.start(now);
       tone.stop(now + 0.7);
-      setMessage('Playing test tone…');
+      setMessage(ui("ui.Playing test tone…"));
     } catch {
       if (context.current && context.current !== ctx) return;
       void ctx?.close().catch(() => {});
       context.current = null;
-      setMessage('Unable to play the test tone. Check your output device.');
+      setMessage(ui("ui.Unable to play the test tone. Check your output device."));
     }
   }
 
   return (
     <div className="sv-row">
-      <button type="button" className="btn btn-sm" onClick={() => void playTone()}><Volume2 size={12} /> Test speaker</button>
+      <button type="button" className="btn btn-sm" onClick={() => void playTone()}><Volume2 size={12} /> {ui("ui.Test speaker")}</button>
       <span className="sv-muted" role="status">{message}</span>
     </div>
   );

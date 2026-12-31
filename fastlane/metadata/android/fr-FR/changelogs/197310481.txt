@@ -1,0 +1,1 @@
+La connexion s’affiche dans votre langue. Si Companion ne démarre pas sur un ancien téléphone, l’application explique comment mettre à jour le navigateur.

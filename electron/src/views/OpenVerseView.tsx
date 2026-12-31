@@ -1,3 +1,4 @@
+import { useInterfaceText } from '../i18n/interfaceText';
 import { GameSessionPlanner } from '../components/GameSessionPlanner';
 import {
   useCallback,
@@ -157,6 +158,7 @@ function InlineMedia({
   isDrawing?: boolean;
   onOpenLightbox?: (url: string, alt: string, isDrawing: boolean) => void;
 }) {
+  const ui = useInterfaceText();
   const [broken, setBroken] = useState(false);
   const [attempt, setAttempt] = useState(0);
 
@@ -177,7 +179,7 @@ function InlineMedia({
         }}
       >
         {kind === 'video' ? <Video size={13} /> : <ImageIcon size={13} />}
-        <span>{kind === 'video' ? 'Video failed to load · Retry' : 'Image failed to load · Retry'}</span>
+        <span>{kind === 'video' ? ui("ui.Video failed to load · Retry") : ui("ui.Image failed to load · Retry")}</span>
         <RefreshCw size={12} />
       </button>
     );
@@ -226,6 +228,7 @@ function InlineMedia({
 }
 
 export function OpenVerseView({ gameId }: { gameId: number }) {
+  const ui = useInterfaceText();
   const {
     client,
     account,
@@ -1254,11 +1257,11 @@ export function OpenVerseView({ gameId }: { gameId: number }) {
   const activeSearchTerm = searchOpen ? searchQuery.trim() : '';
 
   return (
-    <section className="gm-view" aria-label="OpenVerse community">
+    <section className="gm-view" aria-label={ui("ui.OpenVerse community")}>
       {/* Inline Game Compatibility Voting Strip */}
       {activeCompat && (
-        <div className="gm-compat-strip" aria-label="Game compatibility voting">
-          <span className="gm-compat-label">Compatibility:</span>
+        <div className="gm-compat-strip" aria-label={ui("ui.Game compatibility voting")}>
+          <span className="gm-compat-label">{ui("ui.Compatibility:")}</span>
           {compatOptions.length > 1 ? (
             <IonFilterSelect
               ariaLabel="Choose tested client and OS setup"
@@ -1279,7 +1282,7 @@ export function OpenVerseView({ gameId }: { gameId: number }) {
               onClick={() => void castCompatVote(true)}
             >
               <ThumbsUp size={12} />
-              Worked · {activeCompat.works}
+              {ui("ui.Worked ·")} {activeCompat.works}
             </button>
             <button
               type="button"
@@ -1289,7 +1292,7 @@ export function OpenVerseView({ gameId }: { gameId: number }) {
               onClick={() => void castCompatVote(false)}
             >
               <ThumbsDown size={12} />
-              Didn’t work · {activeCompat.broken}
+              {ui("ui.Didn’t work ·")} {activeCompat.broken}
             </button>
           </div>
 
@@ -1300,7 +1303,7 @@ export function OpenVerseView({ gameId }: { gameId: number }) {
             className="btn btn-ghost btn-sm"
             onClick={() => setRoute({ kind: 'reports' })}
           >
-            All reports
+            {ui("ui.All reports")}
           </button>
         </div>
       )}
@@ -1316,7 +1319,7 @@ export function OpenVerseView({ gameId }: { gameId: number }) {
               onClick={() => setRoute({ kind: 'reports' })}
             >
               <ArrowLeft size={13} />
-              All games
+              {ui("ui.All games")}
             </button>
             <strong style={{ fontSize: 13 }}>{game?.name}</strong>
           </>
@@ -1336,7 +1339,7 @@ export function OpenVerseView({ gameId }: { gameId: number }) {
           />
         )}
 
-        {hasVerseCommunity && page > 1 && <span className="badge">Page {page}</span>}
+        {hasVerseCommunity && page > 1 && <span className="badge">{ui("ui.Page")} {page}</span>}
 
         <div className="gm-toolbar-spacer" />
 
@@ -1344,10 +1347,10 @@ export function OpenVerseView({ gameId }: { gameId: number }) {
           type="button"
           className={`btn btn-sm ${isPinned ? 'btn-ghost' : 'btn-primary'}`}
           onClick={() => toggleSubscribedGame(gameId)}
-          title={isPinned ? 'Remove from sidebar' : 'Add to sidebar'}
+          title={isPinned ? ui("ui.Remove from sidebar") : ui("ui.Add to sidebar")}
         >
           {isPinned ? <PinOff size={13} /> : <Pin size={13} />}
-          {isPinned ? 'Remove from sidebar' : 'Add to sidebar'}
+          {isPinned ? ui("ui.Remove from sidebar") : ui("ui.Add to sidebar")}
         </button>
 
         {hasVerseCommunity && (
@@ -1355,8 +1358,8 @@ export function OpenVerseView({ gameId }: { gameId: number }) {
             <button
               type="button"
               className={`icon-btn ${searchOpen ? 'is-active' : ''}`}
-              title="Search feed (Ctrl+F)"
-              aria-label="Search feed"
+              title={ui("ui.Search feed (Ctrl+F)")}
+              aria-label={ui("ui.Search feed")}
               onClick={() => {
                 setSearchOpen((open) => {
                   const next = !open;
@@ -1375,8 +1378,8 @@ export function OpenVerseView({ gameId }: { gameId: number }) {
             <button
               type="button"
               className="icon-btn"
-              title="Refresh feed"
-              aria-label="Refresh feed"
+              title={ui("ui.Refresh feed")}
+              aria-label={ui("ui.Refresh feed")}
               disabled={loading || refreshing}
               onClick={() => {
                 void loadFeed(true);
@@ -1429,8 +1432,8 @@ export function OpenVerseView({ gameId }: { gameId: number }) {
           <button
             type="button"
             className="icon-btn"
-            aria-label="Previous match"
-            title="Previous match"
+            aria-label={ui("ui.Previous match")}
+            title={ui("ui.Previous match")}
             disabled={searchMatches.length === 0}
             onClick={() => stepSearch(-1)}
           >
@@ -1439,8 +1442,8 @@ export function OpenVerseView({ gameId }: { gameId: number }) {
           <button
             type="button"
             className="icon-btn"
-            aria-label="Next match"
-            title="Next match"
+            aria-label={ui("ui.Next match")}
+            title={ui("ui.Next match")}
             disabled={searchMatches.length === 0}
             onClick={() => stepSearch(1)}
           >
@@ -1449,8 +1452,8 @@ export function OpenVerseView({ gameId }: { gameId: number }) {
           <button
             type="button"
             className="icon-btn"
-            aria-label="Close search"
-            title="Close search"
+            aria-label={ui("ui.Close search")}
+            title={ui("ui.Close search")}
             onClick={() => {
               setSearchOpen(false);
               setSearchQuery('');
@@ -1493,7 +1496,7 @@ export function OpenVerseView({ gameId }: { gameId: number }) {
           )}
 
           {game && hasVerseCommunity && channelEvents.length > 0 && (
-            <div className="gm-channel-events" aria-label="Game events">
+            <div className="gm-channel-events" aria-label={ui("ui.Game events")}>
               {channelEvents.map(({ event: ev, isLive, startMs, endMs }) => {
                 const countdown = formatEventCountdown({ isLive, startMs, endMs });
                 const shortTime = formatEventShortTime(isLive ? endMs : startMs);
@@ -1516,7 +1519,7 @@ export function OpenVerseView({ gameId }: { gameId: number }) {
                         <div className="gm-channel-event-meta">
                           <span className={`badge ${isLive ? 'gm-status-live' : 'badge-teal'}`}>
                             {isLive ? <span className="gm-live-dot" aria-hidden="true" /> : <Clock size={11} aria-hidden="true" />}
-                            {isLive ? 'Live now' : 'Upcoming'}
+                            {isLive ? ui("ui.Live now") : ui("ui.Upcoming")}
                           </span>
                           <span className="gm-channel-event-countdown">
                             {countdown} · {shortTime}
@@ -1531,7 +1534,7 @@ export function OpenVerseView({ gameId }: { gameId: number }) {
                           <button
                             type="button"
                             className={`gm-channel-event-code-btn${isCopied ? ' is-copied' : ''}`}
-                            title="Copy tournament / room code"
+                            title={ui("ui.Copy tournament / room code")}
                             aria-label={
                               isCopied
                                 ? `Copied ${formattedCode}`
@@ -1541,7 +1544,7 @@ export function OpenVerseView({ gameId }: { gameId: number }) {
                           >
                             <span className="gm-channel-event-code-meta">
                               <span className="gm-channel-event-code-label">
-                                {isCopied ? 'Copied' : 'Code'}
+                                {isCopied ? ui("ui.Copied") : ui("ui.Code")}
                               </span>
                               <span className="gm-channel-event-code-val">{formattedCode}</span>
                             </span>
@@ -1556,7 +1559,7 @@ export function OpenVerseView({ gameId }: { gameId: number }) {
                             onClick={() => void handleToggleEventRemind(ev)}
                           >
                             {ev.remind ? <BellOff size={12} /> : <Bell size={12} />}
-                            {ev.remind ? 'Reminded' : 'Remind me'}
+                            {ev.remind ? ui("ui.Reminded") : ui("ui.Remind me")}
                           </button>
                         )}
                         <button
@@ -1565,7 +1568,7 @@ export function OpenVerseView({ gameId }: { gameId: number }) {
                           onClick={() => setRoute({ kind: 'calendar' })}
                         >
                           <Calendar size={12} />
-                          Calendar
+                          {ui("ui.Calendar")}
                         </button>
                       </div>
                     </div>
@@ -1579,7 +1582,7 @@ export function OpenVerseView({ gameId }: { gameId: number }) {
             <div className="gm-banner" role="status">
               <MessageSquare size={15} />
               <span className="gm-banner-text">
-                OpenVerse community posts open once a game reaches beta or live.
+                {ui("ui.OpenVerse community posts open once a game reaches beta or live.")}
               </span>
             </div>
           ) : (
@@ -1588,7 +1591,7 @@ export function OpenVerseView({ gameId }: { gameId: number }) {
             <div className="gm-banner is-warn" role="status">
               <AlertCircle size={15} />
               <span className="gm-banner-text">
-                Some posts are hidden while their authors are being verified.
+                {ui("ui.Some posts are hidden while their authors are being verified.")}
               </span>
             </div>
           )}
@@ -1596,29 +1599,29 @@ export function OpenVerseView({ gameId }: { gameId: number }) {
           {loading && !feed ? (
             <div className="empty-state" role="status">
               <RefreshCw size={22} className="gm-spin" />
-              <strong>Loading OpenVerse feed…</strong>
+              <strong>{ui("ui.Loading OpenVerse feed…")}</strong>
             </div>
           ) : error && !feed ? (
             <div className="empty-state" role="alert">
               <AlertCircle size={24} />
-              <strong>Couldn’t load OpenVerse</strong>
+              <strong>{ui("ui.Couldn’t load OpenVerse")}</strong>
               <p>{error}</p>
               <button
                 type="button"
                 className="btn btn-primary btn-sm"
                 onClick={() => void loadFeed(false)}
               >
-                Retry
+                {ui("ui.Retry")}
               </button>
             </div>
           ) : posts.length === 0 ? (
             <div className="empty-state">
               <Gamepad2 size={24} />
-              <strong>No posts yet</strong>
+              <strong>{ui("ui.No posts yet")}</strong>
               <p>
                 {canWrite
-                  ? 'Start the conversation in this game’s OpenVerse community.'
-                  : 'No posts found on this page.'}
+                  ? ui("ui.Start the conversation in this game’s OpenVerse community.")
+                  : ui("ui.No posts found on this page.")}
               </p>
             </div>
           ) : (
@@ -1809,7 +1812,7 @@ export function OpenVerseView({ gameId }: { gameId: number }) {
                             }
                           >
                             <Eye size={14} />
-                            Spoiler · Click to reveal
+                            {ui("ui.Spoiler · Click to reveal")}
                           </button>
                         ) : (
                           <>
@@ -1853,7 +1856,7 @@ export function OpenVerseView({ gameId }: { gameId: number }) {
                               className={`gm-react-pill is-heart ${targetPost.yeahed ? 'is-mine' : ''}`}
                               disabled={!canReact || isBusyReact}
                               onClick={() => void handleToggleReaction(targetPost)}
-                              title={targetPost.yeahed ? 'Remove heart' : 'Heart post'}
+                              title={targetPost.yeahed ? ui("ui.Remove heart") : ui("ui.Heart post")}
                             >
                               <Heart size={12} fill={targetPost.yeahed ? 'currentColor' : 'none'} />
                               <span>{targetPost.yeahs}</span>
@@ -1884,10 +1887,10 @@ export function OpenVerseView({ gameId }: { gameId: number }) {
                                 disabled={isBusyReact || !canAddNewEmoji}
                                 title={
                                   canAddNewEmoji
-                                    ? 'Add emoji reaction'
+                                    ? ui("ui.Add emoji reaction")
                                     : `Limit of ${MAX_REACTIONS} reactions reached`
                                 }
-                                aria-label="Add emoji reaction"
+                                aria-label={ui("ui.Add emoji reaction")}
                                 onClick={() =>
                                   setEmojiPickerPost((curr) => (curr === id ? null : id))
                                 }
@@ -1918,7 +1921,7 @@ export function OpenVerseView({ gameId }: { gameId: number }) {
                                   ? '1 reply'
                                   : replyCount > 1
                                     ? `${replyCount} replies`
-                                    : 'Reply'}
+                                    : ui("ui.Reply")}
                               </span>
                             </button>
                           )}
@@ -1929,8 +1932,8 @@ export function OpenVerseView({ gameId }: { gameId: number }) {
                                 type="button"
                                 className="icon-btn"
                                 style={{ color: copiedPostId === id ? 'var(--teal)' : undefined }}
-                                title={copiedPostId === id ? 'Copied' : 'Copy text'}
-                                aria-label={copiedPostId === id ? 'Copied' : 'Copy text'}
+                                title={copiedPostId === id ? ui("ui.Copied") : ui("ui.Copy text")}
+                                aria-label={copiedPostId === id ? ui("ui.Copied") : ui("ui.Copy text")}
                                 onClick={() => {
                                   void platformBridge.copyText(targetPost.body);
                                   setCopiedPostId(id);
@@ -1948,8 +1951,8 @@ export function OpenVerseView({ gameId }: { gameId: number }) {
                                 type="button"
                                 className="icon-btn"
                                 disabled={isReported}
-                                title={isReported ? 'Reported' : opts.isReply ? 'Report reply' : 'Report post'}
-                                aria-label={isReported ? 'Reported' : opts.isReply ? 'Report reply' : 'Report post'}
+                                title={isReported ? ui("ui.Reported") : opts.isReply ? ui("ui.Report reply") : ui("ui.Report post")}
+                                aria-label={isReported ? ui("ui.Reported") : opts.isReply ? ui("ui.Report reply") : ui("ui.Report post")}
                                 onClick={() => {
                                   setReportReason(11);
                                   setReportNote('');
@@ -1964,8 +1967,8 @@ export function OpenVerseView({ gameId }: { gameId: number }) {
                               <button
                                 type="button"
                                 className="icon-btn is-danger"
-                                title="Delete"
-                                aria-label="Delete"
+                                title={ui("ui.Delete")}
+                                aria-label={ui("ui.Delete")}
                                 onClick={() => setConfirmDeleteId(id)}
                               >
                                 <Trash2 size={13} />
@@ -1976,20 +1979,20 @@ export function OpenVerseView({ gameId }: { gameId: number }) {
 
                         {isConfirmDelete && (
                           <div className="gm-confirm-row">
-                            <span>{opts.isReply ? 'Delete your reply?' : 'Delete your post?'}</span>
+                            <span>{opts.isReply ? ui("ui.Delete your reply?") : ui("ui.Delete your post?")}</span>
                             <button
                               type="button"
                               className="btn btn-danger btn-sm"
                               onClick={() => void handleDeletePost(id, opts.isReply ? opts.rootId : undefined)}
                             >
-                              Delete
+                              {ui("ui.Delete")}
                             </button>
                             <button
                               type="button"
                               className="btn btn-sm"
                               onClick={() => setConfirmDeleteId(null)}
                             >
-                              Cancel
+                              {ui("ui.Cancel")}
                             </button>
                           </div>
                         )}
@@ -2016,11 +2019,11 @@ export function OpenVerseView({ gameId }: { gameId: number }) {
                     {renderPostNode(post, { isReply: false, rootId })}
 
                     {isExpanded && (
-                      <div className="gm-verse-inline-thread" aria-label="Thread replies">
+                      <div className="gm-verse-inline-thread" aria-label={ui("ui.Thread replies")}>
                         {isLoadingThread && replies.length === 0 ? (
                           <div className="gm-verse-thread-status">
                             <RefreshCw size={12} className="gm-spin" />
-                            <span>Loading replies…</span>
+                            <span>{ui("ui.Loading replies…")}</span>
                           </div>
                         ) : threadErr ? (
                           <div className="gm-banner is-error">
@@ -2031,11 +2034,11 @@ export function OpenVerseView({ gameId }: { gameId: number }) {
                               className="btn btn-sm"
                               onClick={() => void loadInlineThread(rootId, false)}
                             >
-                              Retry
+                              {ui("ui.Retry")}
                             </button>
                           </div>
                         ) : replies.length === 0 ? (
-                          <div className="gm-verse-thread-status">No replies yet.</div>
+                          <div className="gm-verse-thread-status">{ui("ui.No replies yet.")}</div>
                         ) : (
                           <div className="gm-verse-reply-list">
                             {replies.map((reply) => renderPostNode(reply, { isReply: true, rootId }))}
@@ -2060,7 +2063,7 @@ export function OpenVerseView({ gameId }: { gameId: number }) {
                                   type="button"
                                   className="icon-btn"
                                   style={{ width: 18, height: 18 }}
-                                  aria-label="Remove reply attachment"
+                                  aria-label={ui("ui.Remove reply attachment")}
                                   onClick={() => setReplyFiles((prev) => ({ ...prev, [rootId]: null }))}
                                 >
                                   <X size={11} />
@@ -2074,8 +2077,8 @@ export function OpenVerseView({ gameId }: { gameId: number }) {
                               }}
                               rows={2}
                               value={rDraft}
-                              placeholder="Write an inline reply… (Ctrl+Enter to send)"
-                              aria-label="Inline reply"
+                              placeholder={ui("ui.Write an inline reply… (Ctrl+Enter to send)")}
+                              aria-label={ui("ui.Inline reply")}
                               onChange={(e) => {
                                 const val = e.target.value;
                                 setReplyDrafts((prev) => ({ ...prev, [rootId]: val }));
@@ -2109,8 +2112,8 @@ export function OpenVerseView({ gameId }: { gameId: number }) {
                                 <button
                                   type="button"
                                   className="icon-btn"
-                                  aria-label="Attach reply media"
-                                  title="Attach MP4 (≤16 MiB) or GIF/PNG/JPEG (≤8 MiB)"
+                                  aria-label={ui("ui.Attach reply media")}
+                                  title={ui("ui.Attach MP4 (≤16 MiB) or GIF/PNG/JPEG (≤8 MiB)")}
                                   onClick={() => replyFileInputsRef.current[rootId]?.click()}
                                 >
                                   <Paperclip size={13} />
@@ -2119,8 +2122,8 @@ export function OpenVerseView({ gameId }: { gameId: number }) {
                                   <button
                                     type="button"
                                     className={`icon-btn ${replyPickerPostId === rootId ? 'is-active' : ''}`}
-                                    aria-label="Reply emoji, GIFs, and stickers"
-                                    title="Emoji, GIFs, and stickers"
+                                    aria-label={ui("ui.Reply emoji, GIFs, and stickers")}
+                                    title={ui("ui.Emoji, GIFs, and stickers")}
                                     onClick={() =>
                                       setReplyPickerPostId((cur) => (cur === rootId ? null : rootId))
                                     }
@@ -2161,7 +2164,7 @@ export function OpenVerseView({ gameId }: { gameId: number }) {
                                   }
                                 >
                                   {rSpoiler ? <EyeOff size={11} /> : <Eye size={11} />}
-                                  Spoiler
+                                  {ui("ui.Spoiler")}
                                 </button>
                               </div>
                               <div className="gm-composer-right">
@@ -2175,7 +2178,7 @@ export function OpenVerseView({ gameId }: { gameId: number }) {
                                   onClick={() => void handlePublishReply(rootId)}
                                 >
                                   <Send size={12} />
-                                  {rSending ? 'Sending…' : 'Reply'}
+                                  {rSending ? ui("ui.Sending…") : ui("ui.Reply")}
                                 </button>
                               </div>
                             </div>
@@ -2199,7 +2202,7 @@ export function OpenVerseView({ gameId }: { gameId: number }) {
                   disabled={loading}
                   onClick={() => setPage((p) => Math.max(1, p - 1))}
                 >
-                  Newer posts
+                  {ui("ui.Newer posts")}
                 </button>
               )}
               {hasMore && (
@@ -2209,7 +2212,7 @@ export function OpenVerseView({ gameId }: { gameId: number }) {
                   disabled={loading}
                   onClick={() => setPage((p) => p + 1)}
                 >
-                  Older posts (page {page + 1})
+                  {ui("ui.Older posts (page")} {page + 1})
                 </button>
               )}
             </div>
@@ -2229,7 +2232,7 @@ export function OpenVerseView({ gameId }: { gameId: number }) {
               <button
                 type="button"
                 className="icon-btn"
-                aria-label="Dismiss error"
+                aria-label={ui("ui.Dismiss error")}
                 onClick={() => setComposerError(null)}
               >
                 <X size={13} />
@@ -2257,7 +2260,7 @@ export function OpenVerseView({ gameId }: { gameId: number }) {
                 type="button"
                 className="icon-btn"
                 style={{ width: 20, height: 20 }}
-                aria-label="Remove attachment"
+                aria-label={ui("ui.Remove attachment")}
                 onClick={() => setPickedFile(null)}
               >
                 <X size={12} />
@@ -2287,7 +2290,7 @@ export function OpenVerseView({ gameId }: { gameId: number }) {
               onPaste={(e) =>
                 handlePasteMedia(e, (file) => setPickedFile(file), (msg) => setComposerError(msg))
               }
-              placeholder="Write a public post on OpenVerse… (Ctrl+Enter to send)"
+              placeholder={ui("ui.Write a public post on OpenVerse… (Ctrl+Enter to send)")}
             />
             <div className="gm-composer-bar">
               <div className="gm-composer-left">
@@ -2302,17 +2305,17 @@ export function OpenVerseView({ gameId }: { gameId: number }) {
                   type="button"
                   className={`btn btn-ghost btn-sm ${pickedFile ? 'is-active' : ''}`}
                   onClick={() => fileInputRef.current?.click()}
-                  title="Attach MP4 (≤16 MiB) or GIF/PNG/JPEG (≤8 MiB)"
+                  title={ui("ui.Attach MP4 (≤16 MiB) or GIF/PNG/JPEG (≤8 MiB)")}
                 >
                   <Paperclip size={13} />
-                  Media
+                  {ui("ui.Media")}
                 </button>
                 <span className="gm-emoji-wrap">
                   <button
                     type="button"
                     className={`icon-btn ${composerPickerOpen ? 'is-active' : ''}`}
-                    aria-label="Emoji, GIFs, and stickers"
-                    title="Emoji, GIFs, and stickers"
+                    aria-label={ui("ui.Emoji, GIFs, and stickers")}
+                    title={ui("ui.Emoji, GIFs, and stickers")}
                     onClick={() => setComposerPickerOpen((o) => !o)}
                   >
                     <SmilePlus size={14} />
@@ -2335,7 +2338,7 @@ export function OpenVerseView({ gameId }: { gameId: number }) {
                   onClick={() => setSpoiler((s) => !s)}
                 >
                   {spoiler ? <EyeOff size={12} /> : <Eye size={12} />}
-                  Spoiler
+                  {ui("ui.Spoiler")}
                 </button>
               </div>
 
@@ -2350,7 +2353,7 @@ export function OpenVerseView({ gameId }: { gameId: number }) {
                   onClick={() => void handlePublish()}
                 >
                   <Send size={13} />
-                  {sending ? 'Posting…' : 'Post'}
+                  {sending ? ui("ui.Posting…") : ui("ui.Post")}
                 </button>
               </div>
             </div>
@@ -2361,7 +2364,7 @@ export function OpenVerseView({ gameId }: { gameId: number }) {
           <div className="gm-banner">
             <ShieldAlert size={14} />
             <span className="gm-banner-text">
-              This OpenVerse community is currently read-only for your account.
+              {ui("ui.This OpenVerse community is currently read-only for your account.")}
             </span>
           </div>
         </div>
@@ -2382,7 +2385,7 @@ export function OpenVerseView({ gameId }: { gameId: number }) {
               <button
                 type="button"
                 className="icon-btn"
-                aria-label="Close image preview"
+                aria-label={ui("ui.Close image preview")}
                 onClick={() => setLightbox(null)}
               >
                 <X size={16} />
@@ -2412,12 +2415,12 @@ export function OpenVerseView({ gameId }: { gameId: number }) {
           <div className="modal-dialog" onClick={(e) => e.stopPropagation()}>
             <div className="modal-head">
               <h3 id="verse-report-title">
-                Report {reportTarget.isReply ? 'reply' : 'post'} privately
+                {ui("ui.Report")} {reportTarget.isReply ? 'reply' : 'post'} {ui("ui.privately")}
               </h3>
               <button
                 type="button"
                 className="icon-btn"
-                aria-label="Close"
+                aria-label={ui("ui.Close")}
                 disabled={reportBusy}
                 onClick={() => setReportTarget(null)}
               >
@@ -2426,10 +2429,10 @@ export function OpenVerseView({ gameId }: { gameId: number }) {
             </div>
             <div className="modal-body">
               <p style={{ marginTop: 0, fontSize: 12.5, color: 'var(--text-muted)' }}>
-                Reports are sent privately to OpenPak moderators and are never visible to other players.
+                {ui("ui.Reports are sent privately to OpenPak moderators and are never visible to other players.")}
               </p>
 
-              <div className="gm-report-reasons" role="radiogroup" aria-label="Report reason">
+              <div className="gm-report-reasons" role="radiogroup" aria-label={ui("ui.Report reason")}>
                 {REPORT_REASONS.map((r) => (
                   <button
                     key={r.id}
@@ -2446,14 +2449,14 @@ export function OpenVerseView({ gameId }: { gameId: number }) {
 
               <label style={{ display: 'flex', flexDirection: 'column', gap: 5, fontSize: 12 }}>
                 <span style={{ color: 'var(--text-secondary)', fontWeight: 500 }}>
-                  Optional note ({countRunes(reportNote)}/{MAX_RUNES})
+                  {ui("ui.Optional note (")}{countRunes(reportNote)}/{MAX_RUNES})
                 </span>
                 <textarea
                   className="textarea"
                   rows={3}
                   value={reportNote}
                   onChange={(e) => setReportNote(e.target.value)}
-                  placeholder="Add helpful context for moderators…"
+                  placeholder={ui("ui.Add helpful context for moderators…")}
                 />
               </label>
 
@@ -2471,7 +2474,7 @@ export function OpenVerseView({ gameId }: { gameId: number }) {
                 disabled={reportBusy}
                 onClick={() => setReportTarget(null)}
               >
-                Cancel
+                {ui("ui.Cancel")}
               </button>
               <button
                 type="button"
@@ -2479,7 +2482,7 @@ export function OpenVerseView({ gameId }: { gameId: number }) {
                 disabled={reportBusy || countRunes(reportNote) > MAX_RUNES}
                 onClick={() => void handleSubmitReport()}
               >
-                {reportBusy ? 'Submitting…' : 'Submit report'}
+                {reportBusy ? ui("ui.Submitting…") : ui("ui.Submit report")}
               </button>
             </div>
           </div>

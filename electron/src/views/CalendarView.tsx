@@ -1,3 +1,4 @@
+import { useInterfaceText } from '../i18n/interfaceText';
 import { mobileCompanion } from '../state/mobileCompanion';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
@@ -69,6 +70,7 @@ function parseDetailPairs(detail: string): Array<{ key: string; value: string }>
 }
 
 export function CalendarView() {
+  const ui = useInterfaceText();
   const { client, catalogue, setRoute, refreshCommunity } = useApp();
 
   const [events, setEvents] = useState<CalendarEvent[] | null>(null);
@@ -245,13 +247,13 @@ export function CalendarView() {
   const nowMs = Date.now();
 
   return (
-    <section className="gm-view" aria-label="Events calendar">
+    <section className="gm-view" aria-label={ui("ui.Events calendar")}>
       <div className="gm-toolbar">
         {dayOpen && (
           <button
             type="button"
             className="btn btn-sm"
-            aria-label={selectedEvent ? 'Back to day agenda' : 'Back to month'}
+            aria-label={selectedEvent ? ui("ui.Back to day agenda") : ui("ui.Back to month")}
             onClick={() => {
               if (selectedEvent) setSelectedEventId('');
               else setDayOpen(false);
@@ -259,7 +261,7 @@ export function CalendarView() {
             }}
           >
             <ArrowLeft size={14} />
-            {selectedEvent ? 'Day' : 'Month'}
+            {selectedEvent ? ui("ui.Day") : ui("ui.Month")}
           </button>
         )}
 
@@ -275,7 +277,7 @@ export function CalendarView() {
           <button
             type="button"
             className="icon-btn"
-            aria-label={dayOpen ? 'Previous day' : 'Previous month'}
+            aria-label={dayOpen ? ui("ui.Previous day") : ui("ui.Previous month")}
             onClick={() => moveFocus(-1)}
           >
             <ChevronLeft size={16} />
@@ -289,12 +291,12 @@ export function CalendarView() {
               setDayOpen(false);
             }}
           >
-            Today
+            {ui("ui.Today")}
           </button>
           <button
             type="button"
             className="icon-btn"
-            aria-label={dayOpen ? 'Next day' : 'Next month'}
+            aria-label={dayOpen ? ui("ui.Next day") : ui("ui.Next month")}
             onClick={() => moveFocus(1)}
           >
             <ChevronRight size={16} />
@@ -316,8 +318,8 @@ export function CalendarView() {
         <button
           type="button"
           className="icon-btn"
-          aria-label="Refresh events"
-          title="Refresh events"
+          aria-label={ui("ui.Refresh events")}
+          title={ui("ui.Refresh events")}
           disabled={loading || refreshing}
           onClick={() => void loadSchedule(true)}
         >
@@ -330,19 +332,19 @@ export function CalendarView() {
           {loading && !events ? (
             <div className="empty-state" role="status">
               <RefreshCw size={22} className="gm-spin" />
-              <strong>Loading events…</strong>
+              <strong>{ui("ui.Loading events…")}</strong>
             </div>
           ) : failed && !events ? (
             <div className="empty-state" role="alert">
               <AlertCircle size={24} />
-              <strong>Couldn’t load the schedule</strong>
-              <p>Check your connection and refresh.</p>
+              <strong>{ui("ui.Couldn’t load the schedule")}</strong>
+              <p>{ui("ui.Check your connection and refresh.")}</p>
               <button
                 type="button"
                 className="btn btn-primary btn-sm"
                 onClick={() => void loadSchedule(false)}
               >
-                Retry
+                {ui("ui.Retry")}
               </button>
             </div>
           ) : (
@@ -351,7 +353,7 @@ export function CalendarView() {
                 <div className="gm-banner is-warn" role="status">
                   <AlertCircle size={14} />
                   <span className="gm-banner-text">
-                    Unavailable feeds: {offline.join(', ')}
+                    {ui("ui.Unavailable feeds:")} {offline.join(', ')}
                   </span>
                 </div>
               )}
@@ -382,15 +384,15 @@ export function CalendarView() {
                           <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
                             <span className="badge">{selectedEvent.game}</span>
                             {isLive ? (
-                              <span className="badge badge-teal">Live now</span>
+                              <span className="badge badge-teal">{ui("ui.Live now")}</span>
                             ) : isEnded ? (
-                              <span className="badge">Ended</span>
+                              <span className="badge">{ui("ui.Ended")}</span>
                             ) : (
-                              <span className="badge">Upcoming</span>
+                              <span className="badge">{ui("ui.Upcoming")}</span>
                             )}
                             {selectedEvent.remind && (
                               <span className="badge badge-teal">
-                                <Bell size={10} /> Reminder set
+                                <Bell size={10} /> {ui("ui.Reminder set")}
                               </span>
                             )}
                           </div>
@@ -423,7 +425,7 @@ export function CalendarView() {
                         <div className="gm-code-box">
                           <div>
                             <div style={{ fontSize: 11, color: 'var(--text-muted)', marginBottom: 2 }}>
-                              Tournament / room code
+                              {ui("ui.Tournament / room code")}
                             </div>
                             <span className="gm-code-val">{selectedEvent.code}</span>
                           </div>
@@ -433,7 +435,7 @@ export function CalendarView() {
                             onClick={() => void handleCopyCode(selectedEvent.code!)}
                           >
                             {copiedCode ? <Check size={13} /> : <Copy size={13} />}
-                            {copiedCode ? 'Copied' : 'Copy code'}
+                            {copiedCode ? ui("ui.Copied") : ui("ui.Copy code")}
                           </button>
                         </div>
                       )}
@@ -446,7 +448,7 @@ export function CalendarView() {
                           onClick={() => void handleToggleRemind(selectedEvent)}
                         >
                           {selectedEvent.remind ? <BellOff size={13} /> : <Bell size={13} />}
-                          {selectedEvent.remind ? 'Remove reminder' : 'Remind me'}
+                          {selectedEvent.remind ? ui("ui.Remove reminder") : ui("ui.Remind me")}
                         </button>
 
                         <button
@@ -455,7 +457,7 @@ export function CalendarView() {
                           onClick={() => setRoute({ kind: 'events', id: selectedEvent.id })}
                         >
                           <PartyPopper size={13} />
-                          Event page
+                          {ui("ui.Event page")}
                         </button>
 
                         <button
@@ -464,7 +466,7 @@ export function CalendarView() {
                           onClick={() => setRoute({ kind: 'find-players' })}
                         >
                           <Users size={13} />
-                          Find players
+                          {ui("ui.Find players")}
                         </button>
 
                         {!mobileCompanion() && selectedEvent.channel && (
@@ -489,8 +491,8 @@ export function CalendarView() {
                   {dayRows.length === 0 ? (
                     <div className="empty-state">
                       <CalendarDays size={24} />
-                      <strong>No events scheduled</strong>
-                      <p>Nothing scheduled for {dayLabel(focus)}.</p>
+                      <strong>{ui("ui.No events scheduled")}</strong>
+                      <p>{ui("ui.Nothing scheduled for")} {dayLabel(focus)}.</p>
                     </div>
                   ) : (
                     dayRows.map((ev) => {
@@ -509,10 +511,10 @@ export function CalendarView() {
                           <div className="gm-cal-agenda-body">
                             <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
                               <small>{ev.game}</small>
-                              {isLive && <span className="badge badge-teal">Live</span>}
+                              {isLive && <span className="badge badge-teal">{ui("ui.Live")}</span>}
                               {ev.remind && (
                                 <span className="badge badge-teal">
-                                  <Bell size={10} /> Reminded
+                                  <Bell size={10} /> {ui("ui.Reminded")}
                                 </span>
                               )}
                             </div>
@@ -529,7 +531,7 @@ export function CalendarView() {
                 </div>
               ) : (
                 /* Drill-down level 1: Monday-first Monthly Grid */
-                <div className="gm-cal-grid" role="grid" aria-label="Monthly calendar">
+                <div className="gm-cal-grid" role="grid" aria-label={ui("ui.Monthly calendar")}>
                   {Array.from({ length: 7 }, (_, i) => (
                     <div className="gm-cal-weekday" key={`wd-${i}`}>
                       {dayDate(i + 1 - offset).toLocaleDateString(undefined, { weekday: 'short' })}
@@ -568,7 +570,7 @@ export function CalendarView() {
                           </span>
                         ))}
                         {items.length > 2 && (
-                          <span className="gm-cal-more">+{items.length - 2} more</span>
+                          <span className="gm-cal-more">+{items.length - 2} {ui("ui.more")}</span>
                         )}
                       </button>
                     );

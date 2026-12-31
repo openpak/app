@@ -1,3 +1,4 @@
+import { useInterfaceText } from '../i18n/interfaceText';
 import { mobileCompanion } from '../state/mobileCompanion';
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import {
@@ -108,6 +109,7 @@ function GuideThumb({
 }
 
 export function GuidesView({ initialSlug }: { initialSlug?: string }) {
+  const ui = useInterfaceText();
   const { client, lang, setRoute } = useApp();
   const mediaBase = useMemo(() => guideMediaBase(client?.baseUrl), [client?.baseUrl]);
 
@@ -194,7 +196,7 @@ export function GuidesView({ initialSlug }: { initialSlug?: string }) {
         <IonSearchField
           value={query}
           onChange={setQuery}
-          placeholder="Search topic or error code"
+          placeholder={ui("ui.Search topic or error code")}
           ariaLabel="Search video guides"
         />
 
@@ -207,13 +209,12 @@ export function GuidesView({ initialSlug }: { initialSlug?: string }) {
       </div>
 
       <p className="guides-subtitle guides-intro">
-        Short voiced walkthroughs with burned-in captions for installing Switch Patcher, fixing common errors, and using
-        OpenPak, in 10 languages.
+        {ui("ui.Short voiced walkthroughs with burned-in captions for installing Switch Patcher, fixing common errors, and using OpenPak, in 10 languages.")}
       </p>
 
       {filtered.length === 0 ? (
         <div className="guides-empty">
-          No video guides match “{query}”. Try an error code like 2123-0011, 2321-4992, 2618-0201, or clear the filter.
+          {ui("ui.No video guides match “")}{query}{ui("ui.”. Try an error code like 2123-0011, 2321-4992, 2618-0201, or clear the filter.")}
         </div>
       ) : (
         <div className="guides-grid">
@@ -244,14 +245,14 @@ export function GuidesView({ initialSlug }: { initialSlug?: string }) {
       )}
 
       <div className="guides-footer-help">
-        <span>Still stuck after watching? Include your error code, console firmware, and diagnostics.txt.</span>
+        <span>{ui("ui.Still stuck after watching? Include your error code, console firmware, and diagnostics.txt.")}</span>
         <button
           type="button"
           className="guide-btn is-primary"
           onClick={() => setRoute({ kind: 'support' })}
         >
           <LifeBuoy size={14} />
-          Open support tickets
+          {ui("ui.Open support tickets")}
         </button>
       </div>
 
@@ -274,7 +275,7 @@ export function GuidesView({ initialSlug }: { initialSlug?: string }) {
                 type="button"
                 className="guide-modal-close"
                 onClick={() => setActiveSlug(null)}
-                aria-label="Close video"
+                aria-label={ui("ui.Close video")}
               >
                 <X size={16} />
               </button>
@@ -284,9 +285,9 @@ export function GuidesView({ initialSlug }: { initialSlug?: string }) {
               {videoError ? (
                 <div className="guide-player-error" role="alert">
                   <AlertCircle size={26} />
-                  <strong>Video unavailable</strong>
+                  <strong>{ui("ui.Video unavailable")}</strong>
                   <span>
-                    This clip could not be loaded yet. Make sure the guide media bundle is mounted on the server or try again shortly.
+                    {ui("ui.This clip could not be loaded yet. Make sure the guide media bundle is mounted on the server or try again shortly.")}
                   </span>
                   <code>{activeVideoUrl}</code>
                   <button
@@ -294,7 +295,7 @@ export function GuidesView({ initialSlug }: { initialSlug?: string }) {
                     className="guide-btn"
                     onClick={() => setVideoError(false)}
                   >
-                    Retry
+                    {ui("ui.Retry")}
                   </button>
                 </div>
               ) : (
@@ -313,7 +314,7 @@ export function GuidesView({ initialSlug }: { initialSlug?: string }) {
             </div>
 
             <div className="guide-modal-foot">
-              <div className="guides-lang-select" role="group" aria-label="Switch video language">
+              <div className="guides-lang-select" role="group" aria-label={ui("ui.Switch video language")}>
                 {GUIDE_LANGUAGES.map((l) => (
                   <button
                     key={l.code}
@@ -331,7 +332,7 @@ export function GuidesView({ initialSlug }: { initialSlug?: string }) {
               <div className="guide-modal-actions">
                 <button type="button" className="guide-btn" onClick={copyLink}>
                   {copied ? <Check size={13} /> : <Copy size={13} />}
-                  {copied ? 'Copied' : 'Copy link'}
+                  {copied ? ui("ui.Copied") : ui("ui.Copy link")}
                 </button>
                 <button
                   type="button"
@@ -340,7 +341,7 @@ export function GuidesView({ initialSlug }: { initialSlug?: string }) {
                   onClick={() => prevGuide && setActiveSlug(prevGuide.slug)}
                 >
                   <ChevronLeft size={14} />
-                  Previous
+                  {ui("ui.Previous")}
                 </button>
                 <button
                   type="button"
@@ -348,7 +349,7 @@ export function GuidesView({ initialSlug }: { initialSlug?: string }) {
                   disabled={!nextGuide}
                   onClick={() => nextGuide && setActiveSlug(nextGuide.slug)}
                 >
-                  Next
+                  {ui("ui.Next")}
                   <ChevronRight size={14} />
                 </button>
               </div>

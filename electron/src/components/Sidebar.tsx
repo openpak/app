@@ -1,3 +1,4 @@
+import { useInterfaceText } from '../i18n/interfaceText';
 import { embeddedStaff, openStaff } from '../state/staffHandoff';
 import { preloadOnIntent } from '../utils/prefetch';
 import { useEffect, useMemo, useRef, useState } from 'react';
@@ -86,6 +87,7 @@ const STAFF_ITEMS: Array<{
 ];
 
 export function Sidebar() {
+  const ui = useInterfaceText();
   const {
     client,
     account,
@@ -651,7 +653,7 @@ export function Sidebar() {
   };
 
   return (
-    <aside className="app-sidebar" aria-label="Primary navigation">
+    <aside className="app-sidebar" aria-label={ui("ui.Primary navigation")}>
       <div className="app-sidebar-head">
         <button
           type="button"
@@ -664,8 +666,8 @@ export function Sidebar() {
           type="button"
           className="icon-btn desktop-nav-toggle"
           onClick={() => updatePrefs({ navCollapsed: !prefs.navCollapsed })}
-          title={prefs.navCollapsed ? 'Expand navigation' : 'Collapse navigation'}
-          aria-label={prefs.navCollapsed ? 'Expand navigation' : 'Collapse navigation'}
+          title={prefs.navCollapsed ? ui("ui.Expand navigation") : ui("ui.Collapse navigation")}
+          aria-label={prefs.navCollapsed ? ui("ui.Expand navigation") : ui("ui.Collapse navigation")}
         >
           <PanelLeftClose size={15} />
         </button>
@@ -675,22 +677,22 @@ export function Sidebar() {
           type="button"
           className="app-sidebar-search-trigger"
           onClick={() => setQuickSwitcherOpen(true)}
-          title="Quick switcher (Ctrl+K)"
+          title={ui("ui.Quick switcher (Ctrl+K)")}
         >
           <Search size={14} style={{ flexShrink: 0 }} />
           <span>{t('nav.jumpTo')}</span>
           <kbd className="app-kbd">{isMac ? '⌘K' : 'Ctrl+K'}</kbd>
         </button>
 
-        {import.meta.env.VITE_COMPANION_ENABLED !== 'false' && <button type="button" className="app-nav-item" title="OpenPak Companion" onClick={() => {
+        {import.meta.env.VITE_COMPANION_ENABLED !== 'false' && <button type="button" className="app-nav-item" title={ui("ui.OpenPak Companion")} onClick={() => {
           updatePrefs({ companion: true });
           setRoute({ kind: 'companion', page: 'home' });
         }}>
           <Gamepad2 size={16} />
-          <span className="app-nav-item-label">Companion</span>
+          <span className="app-nav-item-label">{ui("ui.Companion")}</span>
         </button>}
         {/* Main navigation shortcuts */}
-        <section className="app-nav-section" aria-label="Main navigation">
+        <section className="app-nav-section" aria-label={ui("ui.Main navigation")}>
           <div className="app-nav-section-head" onContextMenu={(e) => openSectionMenu(e, 'main')}>
             <button
               type="button"
@@ -843,7 +845,7 @@ export function Sidebar() {
         </section>
 
         {/* 1. Community */}
-        <section className="app-nav-section" aria-label="Community channels">
+        <section className="app-nav-section" aria-label={ui("ui.Community channels")}>
           <div className="app-nav-section-head" onContextMenu={(e) => openSectionMenu(e, 'community')}>
             <button
               type="button"
@@ -914,7 +916,7 @@ export function Sidebar() {
         </section>
 
         {/* 2. Games */}
-        <section className="app-nav-section" aria-label="Games">
+        <section className="app-nav-section" aria-label={ui("ui.Games")}>
           <div className="app-nav-section-head" onContextMenu={(e) => openSectionMenu(e, 'games')}>
             <button
               type="button"
@@ -1000,7 +1002,7 @@ export function Sidebar() {
         </section>
 
         {/* 3. Platforms */}
-        <section className="app-nav-section" aria-label="Platforms">
+        <section className="app-nav-section" aria-label={ui("ui.Platforms")}>
           <div className="app-nav-section-head" onContextMenu={(e) => openSectionMenu(e, 'platforms')}>
             <button
               type="button"
@@ -1101,7 +1103,7 @@ export function Sidebar() {
         </section>
 
         {/* 4. Voice channels */}
-        <section className="app-nav-section" aria-label="Voice channels">
+        <section className="app-nav-section" aria-label={ui("ui.Voice channels")}>
           <div className="app-nav-section-head" onContextMenu={(e) => openSectionMenu(e, 'voice')}>
             <button
               type="button"
@@ -1123,13 +1125,13 @@ export function Sidebar() {
             >
               <span className="app-nav-item-icon"><Headphones size={15} /></span>
               <span className="app-nav-item-label">{t('sidebar.voiceLobby')}</span>
-              {voice.room && <span className="app-nav-badge">Live</span>}
+              {voice.room && <span className="app-nav-badge">{ui("ui.Live")}</span>}
             </button>
           )}
         </section>
 
         {/* 5. Troubleshooting */}
-        <section className="app-nav-section" aria-label="Troubleshooting">
+        <section className="app-nav-section" aria-label={ui("ui.Troubleshooting")}>
           <div className="app-nav-section-head" onContextMenu={(e) => openSectionMenu(e, 'troubleshooting')}>
             <button
               type="button"
@@ -1199,7 +1201,7 @@ export function Sidebar() {
 
         {/* 6. Development */}
         {developmentChannels.length > 0 && (
-          <section className="app-nav-section" aria-label="Development">
+          <section className="app-nav-section" aria-label={ui("ui.Development")}>
             <div className="app-nav-section-head" onContextMenu={(e) => openSectionMenu(e, 'development')}>
               <button
                 type="button"
@@ -1256,13 +1258,13 @@ export function Sidebar() {
 
         {/* 7. Staff (visible only when isStaff) */}
         {isStaff && !embeddedStaff() && (
-          <button type="button" className="app-nav-item" title="OpenPak Staff" aria-label="OpenPak Staff" onClick={() => void openStaff()}>
+          <button type="button" className="app-nav-item" title={ui("ui.OpenPak Staff")} aria-label={ui("ui.OpenPak Staff")} onClick={() => void openStaff()}>
             <span className="app-nav-item-icon"><Shield size={15} /></span>
-            <span className="app-nav-item-label">OpenPak Staff</span>
+            <span className="app-nav-item-label">{ui("ui.OpenPak Staff")}</span>
           </button>
         )}
         {isStaff && embeddedStaff() && (
-          <section className="app-nav-section" aria-label="Staff">
+          <section className="app-nav-section" aria-label={ui("ui.Staff")}>
             <div className="app-nav-section-head" onContextMenu={(e) => openSectionMenu(e, 'staff')}>
               <button
                 type="button"
@@ -1325,7 +1327,7 @@ export function Sidebar() {
 
       {/* Persistent Voice Dock */}
       {voice.room && (
-        <div className="app-voice-dock" aria-label="Active voice session">
+        <div className="app-voice-dock" aria-label={ui("ui.Active voice session")}>
           {collapsed ? (
             <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 4 }}>
               <button
@@ -1341,7 +1343,7 @@ export function Sidebar() {
                 type="button"
                 className={`icon-btn${voice.muted ? ' is-danger' : ''}`}
                 onClick={voice.toggleMute}
-                title={voice.muted ? 'Unmute' : 'Mute'}
+                title={voice.muted ? ui("ui.Unmute") : ui("ui.Mute")}
               >
                 {voice.muted ? <MicOff size={15} /> : <Mic size={15} />}
               </button>
@@ -1349,7 +1351,7 @@ export function Sidebar() {
                 type="button"
                 className="icon-btn is-danger"
                 onClick={voice.leaveRoom}
-                title="Leave voice"
+                title={ui("ui.Leave voice")}
               >
                 <PhoneOff size={15} />
               </button>
@@ -1362,11 +1364,11 @@ export function Sidebar() {
                   className="app-voice-dock-status"
                   {...preloadOnIntent('voice')}
                   onClick={() => setRoute({ kind: 'voice' })}
-                  title="Return to voice"
+                  title={ui("ui.Return to voice")}
                 >
-                  <strong>{voice.status === 'connecting' ? 'Connecting...' : 'Voice connected'}</strong>
+                  <strong>{voice.status === 'connecting' ? 'Connecting...' : ui("ui.Voice connected")}</strong>
                   <small>
-                    {voice.room.title || voice.room.code} · {voice.peers.length + 1} in room
+                    {voice.room.title || voice.room.code} · {voice.peers.length + 1} {ui("ui.in room")}
                   </small>
                 </button>
                 <button
@@ -1376,7 +1378,7 @@ export function Sidebar() {
                   onClick={() => setRoute({ kind: 'voice' })}
                   style={{ padding: '3px 7px', fontSize: 11.5 }}
                 >
-                  Return
+                  {ui("ui.Return")}
                 </button>
               </div>
               <div className="app-voice-dock-controls">
@@ -1384,8 +1386,8 @@ export function Sidebar() {
                   type="button"
                   className={`icon-btn${voice.muted ? ' is-danger' : ''}`}
                   onClick={voice.toggleMute}
-                  title={voice.muted ? 'Unmute microphone' : 'Mute microphone'}
-                  aria-label={voice.muted ? 'Unmute microphone' : 'Mute microphone'}
+                  title={voice.muted ? ui("ui.Unmute microphone") : ui("ui.Mute microphone")}
+                  aria-label={voice.muted ? ui("ui.Unmute microphone") : ui("ui.Mute microphone")}
                 >
                   {voice.muted ? <MicOff size={15} /> : <Mic size={15} />}
                 </button>
@@ -1393,8 +1395,8 @@ export function Sidebar() {
                   type="button"
                   className={`icon-btn${voice.deafened ? ' is-danger' : ''}`}
                   onClick={voice.toggleDeafen}
-                  title={voice.deafened ? 'Undeafen' : 'Deafen'}
-                  aria-label={voice.deafened ? 'Undeafen' : 'Deafen'}
+                  title={voice.deafened ? ui("ui.Undeafen") : ui("ui.Deafen")}
+                  aria-label={voice.deafened ? ui("ui.Undeafen") : ui("ui.Deafen")}
                 >
                   {voice.deafened ? <HeadphoneOff size={15} /> : <Headphones size={15} />}
                 </button>
@@ -1402,8 +1404,8 @@ export function Sidebar() {
                   type="button"
                   className="icon-btn is-danger"
                   onClick={voice.leaveRoom}
-                  title="Leave voice room"
-                  aria-label="Leave voice room"
+                  title={ui("ui.Leave voice room")}
+                  aria-label={ui("ui.Leave voice room")}
                   style={{ marginLeft: 'auto' }}
                 >
                   <PhoneOff size={15} />
@@ -1417,9 +1419,9 @@ export function Sidebar() {
       {/* Current-User Presence Strip */}
       <div className="app-user-strip" ref={presenceRef} onContextMenu={openUserStripMenu}>
         {presenceMenuOpen && (
-          <div className="popover-menu" role="menu" aria-label="Presence options">
+          <div className="popover-menu" role="menu" aria-label={ui("ui.Presence options")}>
             <div style={{ padding: '4px 8px', fontSize: 10.5, fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.04em', color: 'var(--text-faint)' }}>
-              Status
+              {ui("ui.Status")}
             </div>
             {PRESENCE_OPTIONS.map((opt) => (
               <button
@@ -1453,9 +1455,9 @@ export function Sidebar() {
               }}
             >
               <Eye size={14} />
-              <span style={{ flex: 1 }}>Game visibility</span>
+              <span style={{ flex: 1 }}>{ui("ui.Game visibility")}</span>
               <span className="badge">
-                {gameAudience === 'community' ? 'Everyone' : gameAudience === 'friends' ? 'Friends' : 'Off'}
+                {gameAudience === 'community' ? ui("ui.Everyone") : gameAudience === 'friends' ? ui("ui.Friends") : ui("ui.Off")}
               </span>
             </button>
 
@@ -1470,7 +1472,7 @@ export function Sidebar() {
               }}
             >
               <LogOut size={14} />
-              <span>Sign out</span>
+              <span>{ui("ui.Sign out")}</span>
             </button>
           </div>
         )}
@@ -1483,7 +1485,7 @@ export function Sidebar() {
             setPresenceMenuOpen((o) => !o);
           }}
           aria-expanded={presenceMenuOpen}
-          title={account ? `@${account.handle} — ${statusText}` : 'Status'}
+          title={account ? `@${account.handle} — ${statusText}` : ui("ui.Status")}
         >
           <UserAvatar
             label={account?.handle || account?.display_name || '?'}
@@ -1503,11 +1505,11 @@ export function Sidebar() {
               <div
                 className="popover-menu"
                 role="menu"
-                aria-label="Theme selector"
+                aria-label={ui("ui.Theme selector")}
                 style={{ right: 8, left: 'auto', minWidth: 220 }}
               >
                 <div style={{ padding: '4px 8px', fontSize: 10.5, fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.04em', color: 'var(--text-faint)' }}>
-                  Color mode
+                  {ui("ui.Color mode")}
                 </div>
                 <div style={{ display: 'flex', gap: 6, padding: '2px 8px 6px' }}>
                   {(['dark', 'light'] as const).map((mode) => (
@@ -1527,7 +1529,7 @@ export function Sidebar() {
                 <div style={{ height: 1, background: 'var(--border-subtle)', margin: '4px 0' }} />
 
                 <div style={{ padding: '4px 8px', fontSize: 10.5, fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.04em', color: 'var(--text-faint)' }}>
-                  Theme
+                  {ui("ui.Theme")}
                 </div>
                 <button
                   type="button"
@@ -1543,7 +1545,7 @@ export function Sidebar() {
                   <span style={{ width: 14, display: 'inline-flex', justifyContent: 'center' }}>
                     {!equippedTheme && <Check size={13} />}
                   </span>
-                  <span style={{ flex: 1 }}>Default (OpenPak)</span>
+                  <span style={{ flex: 1 }}>{ui("ui.Default (OpenPak)")}</span>
                 </button>
                 {ownedThemes.map((th) => {
                   const active = equippedTheme?.id === th.id;
@@ -1571,7 +1573,7 @@ export function Sidebar() {
                 })}
                 {ownedThemes.length === 0 && (
                   <div style={{ padding: '4px 10px 6px', fontSize: 11.5, color: 'var(--text-faint)' }}>
-                    Purchase themes in Rewards
+                    {ui("ui.Purchase themes in Rewards")}
                   </div>
                 )}
 
@@ -1587,7 +1589,7 @@ export function Sidebar() {
                   }}
                 >
                   <Gift size={14} />
-                  <span>Browse theme shop</span>
+                  <span>{ui("ui.Browse theme shop")}</span>
                 </button>
               </div>
             )}
@@ -1598,8 +1600,8 @@ export function Sidebar() {
                 setPresenceMenuOpen(false);
                 setThemeMenuOpen((o) => !o);
               }}
-              title="Theme selector"
-              aria-label="Theme selector"
+              title={ui("ui.Theme selector")}
+              aria-label={ui("ui.Theme selector")}
               aria-haspopup="menu"
               aria-expanded={themeMenuOpen}
             >
@@ -1610,8 +1612,8 @@ export function Sidebar() {
             type="button"
             className="icon-btn"
             onClick={() => setPreferencesOpen(true)}
-            title="Preferences"
-            aria-label="Preferences"
+            title={ui("ui.Preferences")}
+            aria-label={ui("ui.Preferences")}
           >
             <Settings size={15} />
           </button>

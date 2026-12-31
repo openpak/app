@@ -1,3 +1,4 @@
+import { useInterfaceText } from '../i18n/interfaceText';
 import { Component, useEffect, useState, type ReactNode } from 'react';
 import { platformBridge } from '../platform/bridge';
 import { useApp } from '../state/AppContext';
@@ -15,6 +16,7 @@ export function recordIncident(kind: Incident) {
 
 // No message, stack, user, URL, device identifier, or automatic upload.
 export function DiagnosticsSetting() {
+  const ui = useInterfaceText();
   const [active, setActive] = useState(enabled);
   const [message, setMessage] = useState('');
   return <div>
@@ -29,19 +31,20 @@ export function DiagnosticsSetting() {
           }
           setActive(next);
           setMessage('');
-        } catch { setMessage('Device storage is unavailable.'); }
-      }} /> Count app errors on this device
+        } catch { setMessage(ui("ui.Device storage is unavailable.")); }
+      }} /> {ui("ui.Count app errors on this device")}
     </label>
-    {active && <p>Counts reset on restart. Nothing is sent automatically. <CopyReport onResult={setMessage} /></p>}
+    {active && <p>{ui("ui.Counts reset on restart. Nothing is sent automatically.")} <CopyReport onResult={setMessage} /></p>}
     <span role="status">{message}</span>
   </div>;
 }
 
 function CopyReport({ onResult }: { onResult: (message: string) => void }) {
+  const ui = useInterfaceText();
   return <button type="button" className="btn btn-sm" onClick={async () => {
     const report = JSON.stringify({ version: platformBridge.version(), ...counts });
     onResult(await platformBridge.copyText(report) ? 'Copied error counts and app version.' : report);
-  }}>Copy error summary</button>;
+  }}>{ui("ui.Copy error summary")}</button>;
 }
 
 class ScreenBoundary extends Component<{ children: ReactNode }, { failed: boolean; message: string }> {

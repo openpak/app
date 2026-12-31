@@ -1,3 +1,4 @@
+import { useInterfaceText } from '../i18n/interfaceText';
 import { mobileCompanion } from '../platform/companion';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Image as ImageIcon, Loader2, Search, SmilePlus, Sparkles, X } from 'lucide-react';
@@ -70,6 +71,7 @@ export function MediaPicker({
   allowGifs = true,
   initialTab = 'emoji',
 }: MediaPickerProps) {
+  const ui = useInterfaceText();
   const app = useOptionalApp();
   const rootRef = useRef<HTMLDivElement | null>(null);
   const [tab, setTab] = useState<MediaPickerTab>(
@@ -228,7 +230,7 @@ export function MediaPicker({
       ref={rootRef}
       className="media-picker"
       role="dialog"
-      aria-label="Emoji, GIFs, and stickers"
+      aria-label={ui("ui.Emoji, GIFs, and stickers")}
       onClick={(e) => e.stopPropagation()}
     >
       <div className="media-picker-tabs">
@@ -241,7 +243,7 @@ export function MediaPicker({
             onClick={() => setTab('emoji')}
           >
             <SmilePlus size={13} />
-            Emoji
+            {ui("ui.Emoji")}
           </button>
           {allowGifs && (
             <button
@@ -252,7 +254,7 @@ export function MediaPicker({
               onClick={() => setTab('gifs')}
             >
               <ImageIcon size={13} />
-              GIFs
+              {ui("ui.GIFs")}
             </button>
           )}
           <button
@@ -263,14 +265,14 @@ export function MediaPicker({
             onClick={() => setTab('stickers')}
           >
             <Sparkles size={13} />
-            Stickers
+            {ui("ui.Stickers")}
           </button>
         </div>
         <button
           type="button"
           className="icon-btn"
           style={{ width: 24, height: 24 }}
-          aria-label="Close media picker"
+          aria-label={ui("ui.Close media picker")}
           onClick={onClose}
         >
           <X size={13} />
@@ -295,8 +297,8 @@ export function MediaPicker({
               type="text"
               value={gifQuery}
               onChange={(e) => setGifQuery(e.target.value)}
-              placeholder="Search GIFs…"
-              aria-label="Search GIFs"
+              placeholder={ui("ui.Search GIFs…")}
+              aria-label={ui("ui.Search GIFs")}
               autoFocus
             />
             {gifQuery && (
@@ -304,7 +306,7 @@ export function MediaPicker({
                 type="button"
                 className="icon-btn"
                 style={{ width: 20, height: 20 }}
-                aria-label="Clear GIF search"
+                aria-label={ui("ui.Clear GIF search")}
                 onClick={() => setGifQuery('')}
               >
                 <X size={12} />
@@ -315,22 +317,22 @@ export function MediaPicker({
           <div className="media-picker-scroll">
             {gifConfigured === false ? (
               <div className="media-picker-empty">
-                <strong>GIF search isn’t configured yet</strong>
-                <p>You can still upload or paste local .gif files directly.</p>
+                <strong>{ui("ui.GIF search isn’t configured yet")}</strong>
+                <p>{ui("ui.You can still upload or paste local .gif files directly.")}</p>
               </div>
             ) : gifError ? (
               <div className="media-picker-empty">
-                <strong>Could not load GIFs</strong>
+                <strong>{ui("ui.Could not load GIFs")}</strong>
                 <p>{gifError}</p>
               </div>
             ) : gifLoading && gifItems.length === 0 ? (
               <div className="media-picker-empty">
                 <Loader2 size={16} className="msg-spin" />
-                <span>Loading GIFs…</span>
+                <span>{ui("ui.Loading GIFs…")}</span>
               </div>
             ) : gifItems.length === 0 ? (
               <div className="media-picker-empty">
-                <span>No GIFs found.</span>
+                <span>{ui("ui.No GIFs found.")}</span>
               </div>
             ) : (
               <>
@@ -349,7 +351,7 @@ export function MediaPicker({
                         className="media-picker-gif-btn"
                         disabled={Boolean(pickingGifId)}
                         title={item.title || 'GIF'}
-                        aria-label={item.title || 'Send GIF'}
+                        aria-label={item.title || ui("ui.Send GIF")}
                         onClick={() => {
                           setPickingGifId(item.id);
                           Promise.resolve(onSelectGif(item)).finally(() => setPickingGifId(null));
@@ -372,7 +374,7 @@ export function MediaPicker({
                     disabled={gifLoading}
                     onClick={loadMoreGifs}
                   >
-                    {gifLoading ? 'Loading…' : 'Load more'}
+                    {gifLoading ? ui("ui.Loading…") : ui("ui.Load more")}
                   </button>
                 )}
               </>
@@ -380,7 +382,7 @@ export function MediaPicker({
           </div>
 
           <div className="media-picker-footer">
-            <span>Powered by KLIPY</span>
+            <span>{ui("ui.Powered by KLIPY")}</span>
           </div>
         </div>
       )}
@@ -393,8 +395,8 @@ export function MediaPicker({
               type="text"
               value={stickerQuery}
               onChange={(e) => setStickerQuery(e.target.value)}
-              placeholder="Search stickers…"
-              aria-label="Search stickers"
+              placeholder={ui("ui.Search stickers…")}
+              aria-label={ui("ui.Search stickers")}
               autoFocus
             />
           </label>
@@ -402,7 +404,7 @@ export function MediaPicker({
           <div className="media-picker-scroll">
             {filteredPakka.length > 0 && (
               <div className="media-picker-group">
-                <div className="media-picker-group-label">Pakka Pack (Free)</div>
+                <div className="media-picker-group-label">{ui("ui.Pakka Pack (Free)")}</div>
                 <div className="media-picker-sticker-grid">
                   {filteredPakka.map((s) => (
                     <StickerTile
@@ -419,9 +421,9 @@ export function MediaPicker({
 
             {!mobileCompanion() && (
               <div className="media-picker-group">
-                <div className="media-picker-group-label">Your Rewards Collectibles</div>
+                <div className="media-picker-group-label">{ui("ui.Your Rewards Collectibles")}</div>
                 {rewardsLoading ? (
-                  <div className="media-picker-hint">Loading your collectibles…</div>
+                  <div className="media-picker-hint">{ui("ui.Loading your collectibles…")}</div>
                 ) : rewardStickers.length > 0 ? (
                   <div className="media-picker-sticker-grid">
                     {rewardStickers.map((item) => (
@@ -435,7 +437,7 @@ export function MediaPicker({
                   </div>
                 ) : (
                   <div className="media-picker-hint">
-                    Earn or unlock more collectibles in{' '}
+                    {ui("ui.Earn or unlock more collectibles in")}{' '}
                     <button
                       type="button"
                       className="media-picker-link"
@@ -444,7 +446,7 @@ export function MediaPicker({
                         onClose();
                       }}
                     >
-                      Rewards
+                      {ui("ui.Rewards")}
                     </button>
                     .
                   </div>
@@ -454,7 +456,7 @@ export function MediaPicker({
 
             {filteredPakka.length === 0 && rewardStickers.length === 0 && !rewardsLoading && (
               <div className="media-picker-empty">
-                <span>No matching stickers.</span>
+                <span>{ui("ui.No matching stickers.")}</span>
               </div>
             )}
           </div>

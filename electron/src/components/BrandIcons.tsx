@@ -1,3 +1,4 @@
+import { useInterfaceText } from '../i18n/interfaceText';
 import { useEffect, useState } from 'react';
 import { BadgeCheck, Gamepad2 } from 'lucide-react';
 
@@ -36,10 +37,11 @@ export function isPakkaAuthor(
 }
 
 export function PakkaBadge() {
+  const ui = useInterfaceText();
   return (
-    <span className="badge badge-teal" title="Verified official Pakka service">
+    <span className="badge badge-teal" title={ui("ui.Verified official Pakka service")}>
       <BadgeCheck size={11} />
-      Pakka
+      {ui("ui.Pakka")}
     </span>
   );
 }

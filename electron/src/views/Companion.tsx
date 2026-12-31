@@ -1,3 +1,4 @@
+import { useInterfaceText } from '../i18n/interfaceText';
 import { LinkRow } from '../components/LinkRow';
 import { PrivateDetails } from '../components/PrivateDetails';
 import { GameAchievements, consoleNetwork } from './GameAchievements';
@@ -31,6 +32,7 @@ const discordEnabled = import.meta.env.VITE_COMPANION_DISCORD !== 'false';
 const discord = () => void platformBridge.openExternal('https://discord.gg/dmztkueT5u');
 
 function AccountPage() {
+  const ui = useInterfaceText();
   const {
     account,
     openPreferences,
@@ -49,10 +51,10 @@ function AccountPage() {
   return (
     <div className="cp-page cp-account">
       <div className="cp-row">
-        <h1>{preview ? 'Profile preview' : 'Account'}</h1>
+        <h1>{preview ? ui("ui.Profile preview") : ui("ui.Account")}</h1>
         <button className="btn" aria-pressed={preview} onClick={() => setPreview(!preview)}>
           <Eye size={16} />
-          {preview ? 'Back to account' : 'Preview profile'}
+          {preview ? ui("ui.Back to account") : ui("ui.Preview profile")}
         </button>
       </div>
       <div className="cp-columns">
@@ -76,7 +78,7 @@ function AccountPage() {
                 </button>
                 {!mobileCompanion() && (
                   <button className="btn" onClick={() => setRoute({ kind: 'rewards', tab: 'mine' })}>
-                    My items
+                    {ui("ui.My items")}
                   </button>
                 )}
               </div>
@@ -86,16 +88,15 @@ function AccountPage() {
         </section>
         {preview ? (
           <p>
-            Preview for another player. This shows your profile design only. Activity, private codes and
-            account details are hidden.
+            {ui("ui.Preview for another player. This shows your profile design only. Activity, private codes and account details are hidden.")}
           </p>
         ) : (
           <div className="cp-links">
             <section className="cp-group">
-              <h2>Account & privacy</h2>
+              <h2>{ui("ui.Account & privacy")}</h2>
               <LinkRow
                 icon={<ShieldCheck />}
-                title="Account & security"
+                title={ui("ui.Account & security")}
                 detail={
                   account.two_factor_enabled
                     ? 'Two-step sign-in enabled · Manage sessions'
@@ -105,19 +106,19 @@ function AccountPage() {
               />
               <LinkRow
                 icon={<Lock />}
-                title="Parental controls"
+                title={ui("ui.Parental controls")}
                 detail="Schedules, limits and PIN"
                 onClick={() => openPreferences('parental')}
               />
               <LinkRow
                 icon={<Settings />}
-                title="Linked accounts & consoles"
+                title={ui("ui.Linked accounts & consoles")}
                 detail="Email, connected devices and Discord"
                 onClick={() => openPreferences('account')}
               />
               <LinkRow
                 icon={<Eye />}
-                title="Privacy & presence"
+                title={ui("ui.Privacy & presence")}
                 detail={
                   'Current game · ' +
                   { friends: 'Friends', community: 'Everyone', nobody: 'Nobody' }[gameAudience]
@@ -126,11 +127,11 @@ function AccountPage() {
               />
             </section>
             <section className="cp-group">
-              <h2>{mobileCompanion() ? 'Games' : 'Games & rewards'}</h2>
+              <h2>{mobileCompanion() ? ui("ui.Games") : ui("ui.Games & rewards")}</h2>
               <LinkRow
                 icon={<Trophy />}
-                title="Achievements"
-                detail="Unlocks and progress by game"
+                title={ui("ui.Achievements")}
+                detail={ui("ui.Unlocks and progress by game")}
                 onClick={() => setRoute({ kind: 'companion', page: 'achievements' })}
               />
               {!mobileCompanion() && (
@@ -144,25 +145,25 @@ function AccountPage() {
               {!mobileCompanion() && (
                 <LinkRow
                   icon={<Activity />}
-                  title="Play activity"
-                  detail="Games and play time"
+                  title={ui("ui.Play activity")}
+                  detail={ui("ui.Games and play time")}
                   onClick={() => setRoute({ kind: 'rewards', tab: 'activity' })}
                 />
               )}
               <LinkRow
                 icon={<Users />}
-                title="Friend requests"
+                title={ui("ui.Friend requests")}
                 detail={incomingRequests.length + ' incoming'}
                 onClick={() => setRoute({ kind: 'friends', tab: 'pending' })}
               />
             </section>
             <section className="cp-group">
-              <h2>Settings & support</h2>
+              <h2>{ui("ui.Settings & support")}</h2>
               {isStaff && (
                 <LinkRow
                   icon={<ShieldCheck />}
-                  title="OpenPak Staff"
-                  detail="Sign in separately with two-step verification"
+                  title={ui("ui.OpenPak Staff")}
+                  detail={ui("ui.Sign in separately with two-step verification")}
                   onClick={() => void openStaff()}
                 />
               )}
@@ -174,19 +175,19 @@ function AccountPage() {
               />
               <LinkRow
                 icon={<PlayCircle />}
-                title="Video guides"
+                title={ui("ui.Video guides")}
                 detail="Setup, error codes and troubleshooting"
                 onClick={() => setRoute({ kind: 'guides' })}
               />
               <LinkRow
                 icon={<LifeBuoy />}
-                title="Help & support"
-                detail="Private support tickets"
+                title={ui("ui.Help & support")}
+                detail={ui("ui.Private support tickets")}
                 onClick={() => setRoute({ kind: 'support' })}
               />
             </section>
             <button className="btn" onClick={() => void signOut()}>
-              Sign out
+              {ui("ui.Sign out")}
             </button>
           </div>
         )}
@@ -196,6 +197,7 @@ function AccountPage() {
 }
 
 function HomePage() {
+  const ui = useInterfaceText();
   const {
     account,
     client,
@@ -248,7 +250,7 @@ function HomePage() {
   return (
     <div className="cp-page">
       <div className="cp-row">
-        <h1>Welcome back, {account?.display_name || account?.handle}</h1>
+        <h1>{ui("ui.Welcome back,")} {account?.display_name || account?.handle}</h1>
         <button className="btn" onClick={() => setRoute({ kind: 'status' })}>
           <Activity size={16} />
           {t('nav.status')}
@@ -259,11 +261,11 @@ function HomePage() {
         {featured?.art_url ? <GameArt src={featured.art_url} size={142} radius={22} /> : <OpenPakArt />}
         <div>
           <small>{next ? next.game : 'OpenPak · Multiplayer'}</small>
-          <h2>{next?.title || 'Find your next game'}</h2>
+          <h2>{next?.title || ui("ui.Find your next game")}</h2>
           <p>
             {next
               ? new Date(next.start).toLocaleString()
-              : 'Explore supported games and find people to play with.'}
+              : ui("ui.Explore supported games and find people to play with.")}
           </p>
           <div className="cp-actions">
             <button
@@ -272,11 +274,11 @@ function HomePage() {
                 setRoute(next ? { kind: 'events', id: next.id } : { kind: 'companion', page: 'titles' })
               }
             >
-              {next ? 'View event' : 'Browse titles'}
+              {next ? ui("ui.View event") : ui("ui.Browse titles")}
             </button>
             {discordEnabled && (
               <button className="btn" onClick={discord}>
-                Open Discord <ArrowUpRight size={15} />
+                {ui("ui.Open Discord")} <ArrowUpRight size={15} />
               </button>
             )}
           </div>
@@ -285,39 +287,39 @@ function HomePage() {
       <div className="cp-grid cp-shortcuts">
         <LinkRow
           icon={<Gamepad2 />}
-          title="Lobbies"
-          detail="Find players"
+          title={ui("ui.Lobbies")}
+          detail={ui("ui.Find players")}
           onClick={() => setRoute({ kind: 'find-players' })}
         />
         <LinkRow
           icon={<Inbox />}
-          title="Invitations"
-          detail={invitations.length ? invitations.length + ' waiting' : 'None pending'}
+          title={ui("ui.Invitations")}
+          detail={invitations.length ? invitations.length + ' waiting' : ui("ui.None pending")}
           onClick={() => setRoute({ kind: 'friends', tab: 'invitations' })}
         />
         <LinkRow
           icon={<CalendarDays />}
           title={t('nav.events')}
-          detail={mobileCompanion() ? 'Schedule' : 'Schedule and reminders'}
+          detail={mobileCompanion() ? ui("ui.Schedule") : ui("ui.Schedule and reminders")}
           onClick={() => setRoute({ kind: 'events' })}
         />
       </div>
       <div className="cp-row">
-        <h2>Recently played</h2>
+        <h2>{ui("ui.Recently played")}</h2>
         {!mobileCompanion() && (
           <button className="btn" onClick={() => setRoute({ kind: 'rewards', tab: 'activity' })}>
-            Activity
+            {ui("ui.Activity")}
           </button>
         )}
       </div>
       {failed ? (
         <button className="btn" onClick={() => setAttempt((a) => a + 1)}>
-          Retry play history
+          {ui("ui.Retry play history")}
         </button>
       ) : recent === null ? (
         <p role="status">{t('connection.loading')}</p>
       ) : recent.length === 0 ? (
-        <p>Your recent games will appear here.</p>
+        <p>{ui("ui.Your recent games will appear here.")}</p>
       ) : (
         <div className="cp-grid">
           {recent.map((a) => {
@@ -363,6 +365,7 @@ function OpenPakArt() {
 }
 
 function TitlesPage({ gameId }: { gameId?: number }) {
+  const ui = useInterfaceText();
   const { catalogue, client, setRoute, refreshAll, prefs, updatePrefs, t } = useApp();
   const [query, setQuery] = useState('');
   const system = prefs.companionSystem || '';
@@ -385,7 +388,7 @@ function TitlesPage({ gameId }: { gameId?: number }) {
       const result = await client.voteRequest(g.id);
       setVotes((old) => ({ ...old, [g.id]: result }));
     } catch {
-      setError('Could not update your request. Please try again.');
+      setError(ui("ui.Could not update your request. Please try again."));
     } finally {
       setBusy(false);
     }
@@ -402,7 +405,7 @@ function TitlesPage({ gameId }: { gameId?: number }) {
                 setRoute({ kind: 'companion', page: 'titles' });
               }}
             >
-              Back to titles
+              {ui("ui.Back to titles")}
             </button>
           </div>
         )}
@@ -430,43 +433,43 @@ function TitlesPage({ gameId }: { gameId?: number }) {
                 }
               >
                 <Gamepad2 size={17} />
-                Lobbies
+                {ui("ui.Lobbies")}
               </button>
               <button
                 className="btn"
                 onClick={() => setRoute({ kind: 'companion', page: 'achievements', gameId: selected.id })}
               >
                 <Trophy size={17} />
-                Achievements
+                {ui("ui.Achievements")}
               </button>
             </div>
             <GameFeatureList features={selected.features ?? []} />
             {selected.votable && (
               <button className="btn btn-primary" disabled={busy} onClick={() => void vote(selected)}>
-                {(votes[selected.id]?.voted ?? selected.voted) ? 'Withdraw request' : 'Request support'}
+                {(votes[selected.id]?.voted ?? selected.voted) ? ui("ui.Withdraw request") : ui("ui.Request support")}
               </button>
             )}
             {error && <p role="alert">{error}</p>}
             <div className="cp-actions">
               <button className="btn" onClick={discord}>
-                Discuss on Discord <ArrowUpRight size={16} />
+                {ui("ui.Discuss on Discord")} <ArrowUpRight size={16} />
               </button>
               {!mobileCompanion() && (
                 <button className="btn" onClick={() => setRoute({ kind: 'game', gameId: selected.id })}>
-                  OpenVerse
+                  {ui("ui.OpenVerse")}
                 </button>
               )}
             </div>
           </section>
         ) : (
-          <p>Title unavailable.</p>
+          <p>{ui("ui.Title unavailable.")}</p>
         )}
       </div>
     );
   return (
     <div className="cp-page">
       <div className="cp-row">
-        <h1>Titles</h1>
+        <h1>{ui("ui.Titles")}</h1>
         <button className="btn" onClick={() => setRoute({ kind: 'status' })}>
           {t('nav.status')}
         </button>
@@ -475,8 +478,8 @@ function TitlesPage({ gameId }: { gameId?: number }) {
         <input
           className="input"
           type="search"
-          aria-label="Search titles"
-          placeholder="Search titles"
+          aria-label={ui("ui.Search titles")}
+          placeholder={ui("ui.Search titles")}
           value={query}
           onChange={(e) => {
             setQuery(e.target.value);
@@ -485,14 +488,14 @@ function TitlesPage({ gameId }: { gameId?: number }) {
         />
         <select
           className="input"
-          aria-label="Console"
+          aria-label={ui("ui.Console")}
           value={system}
           onChange={(e) => {
             updatePrefs({ companionSystem: e.target.value });
             setLimit(30);
           }}
         >
-          <option value="">All consoles</option>
+          <option value="">{ui("ui.All consoles")}</option>
           {platforms.map((c) => (
             <option key={c}>{c}</option>
           ))}
@@ -500,10 +503,10 @@ function TitlesPage({ gameId }: { gameId?: number }) {
       </div>
       {!catalogue.length ? (
         <button className="btn" onClick={() => void refreshAll()}>
-          Reload catalogue
+          {ui("ui.Reload catalogue")}
         </button>
       ) : (
-        !list.length && <p>No matching titles.</p>
+        !list.length && <p>{ui("ui.No matching titles.")}</p>
       )}
       <div className="cp-grid">
         {list.slice(0, limit).map((g) => (
@@ -518,7 +521,7 @@ function TitlesPage({ gameId }: { gameId?: number }) {
       </div>
       {list.length > limit && (
         <button className="btn" onClick={() => setLimit((n) => n + 30)}>
-          Load more
+          {ui("ui.Load more")}
         </button>
       )}
     </div>

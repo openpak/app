@@ -1,3 +1,4 @@
+import { useInterfaceText } from '../i18n/interfaceText';
 import { mobileCompanion } from '../platform/companion';
 import { embeddedStaff, openStaff } from '../state/staffHandoff';
 import { useEffect, useMemo, useState, type MouseEvent as ReactMouseEvent, type ReactNode } from 'react';
@@ -64,6 +65,7 @@ export function MobileRail({
   onShowMessages: () => void;
   showBottomUser?: boolean;
 }) {
+  const ui = useInterfaceText();
   const {
     account,
     effectiveStatus,
@@ -122,7 +124,7 @@ export function MobileRail({
   const dmBadge = dmUnreadTotal;
 
   return (
-    <nav className="m-rail" aria-label="Servers">
+    <nav className="m-rail" aria-label={ui("ui.Servers")}>
       <div className="m-rail-list">
         <RailItem label="OpenPak" active={isHomeActive} onClick={() => setRoute({ kind: 'updates' })}>
           <OpenPakMark size={24} />
@@ -198,7 +200,7 @@ export function MobileRail({
             <img src={p.icon} alt="" className="m-rail-platform" />
           </RailItem>
         ))}
-        <RailItem label="Pin to rail" className="is-add" onClick={() => setCataloguePickerMode('rail')}>
+        <RailItem label={ui("ui.Pin to rail")} className="is-add" onClick={() => setCataloguePickerMode('rail')}>
           <Plus size={20} />
         </RailItem>
       </div>
@@ -209,7 +211,7 @@ export function MobileRail({
             className="m-rail-user-btn"
             onClick={() => setPreferencesOpen(true)}
             title={account.display_name || account.handle}
-            aria-label="Preferences"
+            aria-label={ui("ui.Preferences")}
           >
             <UserAvatar
               label={account.handle || account.display_name || '?'}
@@ -265,6 +267,7 @@ function RailItem({
 /* ── Bottom tab bar (Ionic IonTabBar) ────────────────────────────────────── */
 
 export function MobileTabBar({ active, onSelect }: { active: MobileTab | null; onSelect: (tab: MobileTab) => void }) {
+  const ui = useInterfaceText();
   const { account, effectiveStatus, dmUnreadTotal, incomingRequests, mentionUnreadTotal, t } = useApp();
   const messagesBadge = dmUnreadTotal + incomingRequests.length;
 
@@ -288,7 +291,7 @@ export function MobileTabBar({ active, onSelect }: { active: MobileTab | null; o
   );
 
   return (
-    <IonTabBar className="opk-tabbar app-mobile-tabbar" role="navigation" aria-label="Primary mobile navigation">
+    <IonTabBar className="opk-tabbar app-mobile-tabbar" role="navigation" aria-label={ui("ui.Primary mobile navigation")}>
       {item('home', t('mobile.home'), <Home size={20} />)}
       {item('messages', t('mobile.messages'), <MessageSquare size={20} />, messagesBadge)}
       {item('notifications', t('mobile.notifications'), <Bell size={20} />, mentionUnreadTotal)}
@@ -316,6 +319,7 @@ const PRESENCE: Array<{ mode: PresenceMode; key: 'presence.online' | 'presence.a
 ];
 
 export function MobileYouScreen({ onClose }: { onClose: () => void }) {
+  const ui = useInterfaceText();
   const {
     account,
     effectiveStatus,
@@ -340,9 +344,9 @@ export function MobileYouScreen({ onClose }: { onClose: () => void }) {
   };
 
   return (
-    <section className="m-you" aria-label="You">
+    <section className="m-you" aria-label={ui("ui.You")}>
       <div className="m-you-banner">
-        <button type="button" className="icon-btn m-you-settings" aria-label="Settings" onClick={go(() => openPreferences())}>
+        <button type="button" className="icon-btn m-you-settings" aria-label={ui("ui.Settings")} onClick={go(() => openPreferences())}>
           <Settings size={20} />
         </button>
       </div>
@@ -355,7 +359,7 @@ export function MobileYouScreen({ onClose }: { onClose: () => void }) {
             status={effectiveStatus}
           />
         </div>
-        <h2 className="m-you-name">{account?.display_name || account?.handle || 'Player'}</h2>
+        <h2 className="m-you-name">{account?.display_name || account?.handle || ui("ui.Player")}</h2>
         <div className="m-you-handle">@{account?.handle || 'player'}</div>
         {account?.motto && <div className="m-you-motto">{account.motto}</div>}
         <div className="m-you-actions">
@@ -589,6 +593,7 @@ export function useMessageLongPress(enabled: boolean) {
 }
 
 export function MessageActionSheet({ sheet, onClose }: { sheet: SheetState; onClose: () => void }) {
+  const ui = useInterfaceText();
   const reactions = sheet.actions.filter((a) => a.emoji);
   const rest = sheet.actions.filter((a) => !a.emoji);
   const run = (a: SheetAction) => {
@@ -613,7 +618,7 @@ export function MessageActionSheet({ sheet, onClose }: { sheet: SheetState; onCl
       breakpoints={[0, 0.55, 0.85]}
       onDidDismiss={onClose}
     >
-      <div className="m-sheet" role="dialog" aria-label="Message actions">
+      <div className="m-sheet" role="dialog" aria-label={ui("ui.Message actions")}>
         {(sheet.author || sheet.preview) && (
           <div className="m-sheet-preview">
             {sheet.author && <strong>{sheet.author}</strong>}
@@ -652,7 +657,7 @@ export function MessageActionSheet({ sheet, onClose }: { sheet: SheetState; onCl
         </IonList>
         <button type="button" className="m-sheet-cancel" onClick={onClose}>
           <X size={16} />
-          Close
+          {ui("ui.Close")}
         </button>
       </div>
     </IonModal>

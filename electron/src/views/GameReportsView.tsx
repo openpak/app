@@ -1,3 +1,4 @@
+import { useInterfaceText } from '../i18n/interfaceText';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   AlertCircle,
@@ -42,6 +43,7 @@ function rowKey(opt: GameReportOption): string {
 }
 
 export function GameReportsView() {
+  const ui = useInterfaceText();
   const { client, catalogue, setRoute, refreshAll } = useApp();
 
   const [tab, setTab] = useState<GamesTab>('compatibility');
@@ -90,7 +92,7 @@ export function GameReportsView() {
         setOptions(res.options ?? []);
         setError(null);
       } catch {
-        setError('Could not load game compatibility reports.');
+        setError(ui("ui.Could not load game compatibility reports."));
       } finally {
         setLoading(false);
         setRefreshing(false);
@@ -369,7 +371,7 @@ export function GameReportsView() {
       });
       setOptions(res.options ?? []);
     } catch {
-      setError('Could not submit compatibility vote. Try again.');
+      setError(ui("ui.Could not submit compatibility vote. Try again."));
     } finally {
       setVotingKey(null);
     }
@@ -398,7 +400,7 @@ export function GameReportsView() {
   );
 
   return (
-    <section className="gm-view" aria-label="Games directory">
+    <section className="gm-view" aria-label={ui("ui.Games directory")}>
       <div className="gm-toolbar">
         <SectionTabs
           ariaLabel="Games sections"
@@ -416,7 +418,7 @@ export function GameReportsView() {
             <IonSearchField
               value={query}
               onChange={setQuery}
-              placeholder="Search games…"
+              placeholder={ui("ui.Search games…")}
               ariaLabel="Search games or setups"
             />
 
@@ -459,8 +461,8 @@ export function GameReportsView() {
         <button
           type="button"
           className="icon-btn"
-          title="Refresh"
-          aria-label="Refresh games"
+          title={ui("ui.Refresh")}
+          aria-label={ui("ui.Refresh games")}
           disabled={loading || refreshing}
           onClick={() => {
             if (tab === 'compatibility') void loadReports(true);
@@ -487,12 +489,12 @@ export function GameReportsView() {
             loading && !options ? (
               <div className="empty-state" role="status">
                 <RefreshCw size={22} className="gm-spin" />
-                <strong>Loading game reports…</strong>
+                <strong>{ui("ui.Loading game reports…")}</strong>
               </div>
             ) : (
               <>
                 <div className="gm-section-head">
-                  <h3>Compatibility directory</h3>
+                  <h3>{ui("ui.Compatibility directory")}</h3>
                   <small>
                     {filtered.length} {filtered.length === 1 ? 'setup' : 'setups'} · {totalVotes}{' '}
                     {totalVotes === 1 ? 'vote' : 'votes'}
@@ -502,8 +504,8 @@ export function GameReportsView() {
                 {filtered.length === 0 ? (
                   <div className="empty-state">
                     <ClipboardCheck size={24} />
-                    <strong>No matching game reports</strong>
-                    <p>Adjust your search, console, or setup filters to see tested titles.</p>
+                    <strong>{ui("ui.No matching game reports")}</strong>
+                    <p>{ui("ui.Adjust your search, console, or setup filters to see tested titles.")}</p>
                   </div>
                 ) : (
                   <div className="gm-rep-grid">
@@ -564,16 +566,16 @@ export function GameReportsView() {
                 <>
                   <div className="gm-cat-summary">
                     <div>
-                      <h2 className="gm-section-title" style={{ marginBottom: 4 }}>Supported games</h2>
+                      <h2 className="gm-section-title" style={{ marginBottom: 4 }}>{ui("ui.Supported games")}</h2>
                       <p className="gm-hero-notes">
-                        What works on OpenPak today, who is playing right now, and what is being built next.
+                        {ui("ui.What works on OpenPak today, who is playing right now, and what is being built next.")}
                       </p>
                     </div>
                     <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
                       <div className="gm-cat-kpi">
                         <span className="gm-cat-kpi-label">
                           <span className="gm-live-dot" aria-hidden="true" />
-                          Online now
+                          {ui("ui.Online now")}
                         </span>
                         <span className="gm-cat-kpi-val">{onlineTotal}</span>
                         <span className="gm-cat-kpi-sub">
@@ -585,11 +587,11 @@ export function GameReportsView() {
                       <div className="gm-cat-kpi">
                         <span className="gm-cat-kpi-label">
                           <Gamepad2 size={12} aria-hidden="true" />
-                          Library
+                          {ui("ui.Library")}
                         </span>
                         <span className="gm-cat-kpi-val">{localCatalogue.length}</span>
                         <span className="gm-cat-kpi-sub">
-                          {localCatalogue.filter((g) => g.status === 'live' || g.status === 'beta').length} playable
+                          {localCatalogue.filter((g) => g.status === 'live' || g.status === 'beta').length} {ui("ui.playable")}
                         </span>
                       </div>
                     </div>
@@ -606,17 +608,17 @@ export function GameReportsView() {
                           className="btn btn-sm btn-primary"
                           onClick={() => setRoute({ kind: 'game', gameId: featuredGame.id })}
                         >
-                          {featuredGame.verse_url ? 'OpenVerse' : 'Open details'}
+                          {featuredGame.verse_url ? 'OpenVerse' : ui("ui.Open details")}
                         </button>
                       )}
                     />
                   )}
 
                   {onlineTitles.length > 0 && (
-                    <section aria-label="Players online" style={{ marginBottom: 16 }}>
+                    <section aria-label={ui("ui.Players online")} style={{ marginBottom: 16 }}>
                       <div className="gm-cat-kpi-label" style={{ marginBottom: 8 }}>
                         <Users size={13} aria-hidden="true" />
-                        <span>Players online</span>
+                        <span>{ui("ui.Players online")}</span>
                       </div>
                       <div className="gm-online-strip">
                         {onlineTitles.slice(0, 8).map(({ game: og, count }) => {
@@ -651,7 +653,7 @@ export function GameReportsView() {
               {filteredCatalogue.length === 0 ? (
                 <div className="empty-state">
                   <Gamepad2 size={24} />
-                  <strong>No matching titles</strong>
+                  <strong>{ui("ui.No matching titles")}</strong>
                 </div>
               ) : (
                 <div className="gm-cat-grid">
@@ -686,7 +688,7 @@ export function GameReportsView() {
                           {online > 0 && (
                             <span className="gm-cat-tag-live">
                               <span className="gm-live-dot" aria-hidden="true" />
-                              {online} online
+                              {online} {ui("ui.online")}
                             </span>
                           )}
                         </button>
@@ -714,7 +716,7 @@ export function GameReportsView() {
                           {total > 0 ? (
                             <>
                               <div className="gm-prog-row">
-                                <span>{done} of {total} features</span>
+                                <span>{done} {ui("ui.of")} {total} {ui("ui.features")}</span>
                                 {g.backend && <strong>{g.backend}</strong>}
                               </div>
                               <div className="gm-prog-track" aria-hidden="true">
@@ -735,7 +737,7 @@ export function GameReportsView() {
                             className={`btn btn-sm ${hasVerse ? 'btn-primary' : 'btn-ghost'}`}
                             onClick={() => setRoute({ kind: 'game', gameId: g.id })}
                           >
-                            {hasVerse ? 'OpenVerse' : 'Details'}
+                            {hasVerse ? 'OpenVerse' : ui("ui.Details")}
                           </button>
                           {votable ? (
                             <button
@@ -745,7 +747,7 @@ export function GameReportsView() {
                               onClick={() => void handleCatalogueVote(g)}
                             >
                               <ArrowUp size={12} />
-                              <span>{g.voted ? 'Voted' : 'Vote'} · {g.votes ?? 0}</span>
+                              <span>{g.voted ? ui("ui.Voted") : ui("ui.Vote")} · {g.votes ?? 0}</span>
                             </button>
                           ) : (
                             <span className={statusBadgeClass(g.status)}>{formatTitleStatus(g.status)}</span>
@@ -760,12 +762,12 @@ export function GameReportsView() {
           ) : loadingRankings && rankedGames.length === 0 ? (
             <div className="empty-state">
               <RefreshCw size={20} className="gm-spin" />
-              <strong>Loading leaderboards…</strong>
+              <strong>{ui("ui.Loading leaderboards…")}</strong>
             </div>
           ) : rankedGames.length === 0 ? (
             <div className="empty-state">
               <Trophy size={24} />
-              <strong>No leaderboards available yet</strong>
+              <strong>{ui("ui.No leaderboards available yet")}</strong>
             </div>
           ) : (
             <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
@@ -834,7 +836,7 @@ export function GameReportsView() {
               ) : (
                 <div className="empty-state" style={{ minHeight: 180 }}>
                   <Trophy size={22} />
-                  <strong>No scores recorded on this board yet</strong>
+                  <strong>{ui("ui.No scores recorded on this board yet")}</strong>
                 </div>
               )}
             </div>

@@ -1,3 +1,4 @@
+import { useInterfaceText } from '../i18n/interfaceText';
 import { LinkRow } from '../components/LinkRow';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
@@ -128,6 +129,7 @@ function totalGameBytes(game: CloudSaveGame): number {
 }
 
 export function SavesView() {
+  const ui = useInterfaceText();
   const { client } = useApp();
 
   const [saves, setSaves] = useState<CloudSaveGame[]>([]);
@@ -340,7 +342,7 @@ export function SavesView() {
     try {
       const { login_url } = await client.startNextcloudStorage(server);
       await platformBridge.openExternal(login_url);
-      setNotice('Opened Nextcloud login in your browser. Refresh once connected.');
+      setNotice(ui("ui.Opened Nextcloud login in your browser. Refresh once connected."));
       closeStorageModal();
       setNextcloudUrl('');
     } catch (err: any) {
@@ -355,7 +357,7 @@ export function SavesView() {
     setError(null);
     try {
       await client.disconnectSavesStorage();
-      setNotice('Disconnected external storage.');
+      setNotice(ui("ui.Disconnected external storage."));
       await loadAll(true);
     } catch (err: any) {
       setError(err?.message || 'Could not disconnect storage.');
@@ -379,12 +381,12 @@ export function SavesView() {
   const showNextcloud = isKindAvailable('nextcloud');
 
   return (
-    <section className="gm-view" aria-label="Cloud saves">
+    <section className="gm-view" aria-label={ui("ui.Cloud saves")}>
       <div className="gm-toolbar cp-save-tools">
         <IonSearchField
           value={query}
           onChange={setQuery}
-          placeholder="Search saved games…"
+          placeholder={ui("ui.Search saved games…")}
           ariaLabel="Search saved games"
         />
 
@@ -419,14 +421,14 @@ export function SavesView() {
         >
           {storage?.connected && <span className="sv-conn-dot" aria-hidden="true" />}
           <HardDrive size={13} />
-          {storage?.connected ? storageKindLabel(storage.kind) : 'Connect storage'}
+          {storage?.connected ? storageKindLabel(storage.kind) : ui("ui.Connect storage")}
         </button>}
 
         <button
           type="button"
           className="icon-btn"
-          title="Refresh saves"
-          aria-label="Refresh saves"
+          title={ui("ui.Refresh saves")}
+          aria-label={ui("ui.Refresh saves")}
           disabled={loading || refreshing}
           onClick={() => void loadAll(true)}
         >
@@ -455,7 +457,7 @@ export function SavesView() {
             >
               <CheckCircle2 size={14} />
               <span className="gm-banner-text">{notice}</span>
-              <button type="button" className="icon-btn" onClick={() => setNotice(null)} aria-label="Dismiss">
+              <button type="button" className="icon-btn" onClick={() => setNotice(null)} aria-label={ui("ui.Dismiss")}>
                 <X size={13} />
               </button>
             </div>
@@ -484,8 +486,8 @@ export function SavesView() {
                   </div>
                   <span className="sv-hero-sub">
                     {storage?.connected
-                      ? 'Automatic cross-device cloud backups'
-                      : 'Connect Drive, Dropbox, OneDrive, or Nextcloud for unlimited backups'}
+                      ? ui("ui.Automatic cross-device cloud backups")
+                      : ui("ui.Connect Drive, Dropbox, OneDrive, or Nextcloud for unlimited backups")}
                   </span>
                   {usage && usage.allowance > 0 && !storage?.connected && (
                     <div className="sv-allowance-row">
@@ -502,20 +504,20 @@ export function SavesView() {
 
               <div className="sv-hero-kpis">
                 <div className="sv-kpi">
-                  <span className="sv-kpi-label">Games</span>
+                  <span className="sv-kpi-label">{ui("ui.Games")}</span>
                   <span className="sv-kpi-val">{saves.length}</span>
                 </div>
                 <div className="sv-kpi">
-                  <span className="sv-kpi-label">Backups</span>
+                  <span className="sv-kpi-label">{ui("ui.Backups")}</span>
                   <span className="sv-kpi-val">{totalBackups}</span>
                 </div>
                 <div className="sv-kpi">
-                  <span className="sv-kpi-label">Backed up</span>
+                  <span className="sv-kpi-label">{ui("ui.Backed up")}</span>
                   <span className="sv-kpi-val">{formatBytes(usage?.total ?? totalLocalBytes)}</span>
                 </div>
                 {conflictCount > 0 && (
                   <div className="sv-kpi is-warn">
-                    <span className="sv-kpi-label">Conflicts</span>
+                    <span className="sv-kpi-label">{ui("ui.Conflicts")}</span>
                     <span className="sv-kpi-val">{conflictCount}</span>
                   </div>
                 )}
@@ -526,16 +528,16 @@ export function SavesView() {
           {loading && saves.length === 0 ? (
             <div className="empty-state">
               <RefreshCw size={20} className="gm-spin" />
-              <strong>Loading cloud saves…</strong>
+              <strong>{ui("ui.Loading cloud saves…")}</strong>
             </div>
           ) : visibleSaves.length === 0 ? (
             <div className="empty-state" style={{ minHeight: 240 }}>
               <Cloud size={24} style={{ color: 'var(--teal)' }} />
-              <strong>{query || sourceFilter ? 'No matching saves' : 'No cloud saves yet'}</strong>
+              <strong>{query || sourceFilter ? ui("ui.No matching saves") : ui("ui.No cloud saves yet")}</strong>
               <p>
                 {query || sourceFilter
-                  ? 'Try clearing your search or source filter.'
-                  : 'Console save backups uploaded from your Nintendo Switch or Harbor appear here.'}
+                  ? ui("ui.Try clearing your search or source filter.")
+                  : ui("ui.Console save backups uploaded from your Nintendo Switch or Harbor appear here.")}
               </p>
             </div>
           ) : (
@@ -563,7 +565,7 @@ export function SavesView() {
                             {shortDate && <span>{shortDate}</span>}
                           </span>
                           <span>{backups}</span>
-                          {hasConflict && <strong className="sv-row-conflict">Conflict</strong>}
+                          {hasConflict && <strong className="sv-row-conflict">{ui("ui.Conflict")}</strong>}
                         </>
                       }
                       onClick={() => setSelectedKey(key)}
@@ -586,7 +588,7 @@ export function SavesView() {
                       </div>
                       <span className="sv-card-plat">{platform}</span>
                       {hasConflict ? (
-                        <span className="sv-card-conflict">Conflict</span>
+                        <span className="sv-card-conflict">{ui("ui.Conflict")}</span>
                       ) : distinctSource ? (
                         <span className="sv-card-source">{source}</span>
                       ) : null}
@@ -629,14 +631,14 @@ export function SavesView() {
                   <code className="gm-tid">{selectedGame.title_id}</code>
                 </div>
                 <span className="sv-drawer-sub">
-                  {selectedGame.versions.length} backup{selectedGame.versions.length === 1 ? '' : 's'} ·{' '}
+                  {selectedGame.versions.length} {ui("ui.backup")}{selectedGame.versions.length === 1 ? '' : 's'} ·{' '}
                   {formatBytes(totalGameBytes(selectedGame))}
                 </span>
               </div>
               <button
                 type="button"
                 className="icon-btn"
-                aria-label="Close backup history"
+                aria-label={ui("ui.Close backup history")}
                 onClick={() => setSelectedKey(null)}
               >
                 <X size={16} />
@@ -645,7 +647,7 @@ export function SavesView() {
 
             <div className="sv-drawer-bar">
               <div className="sv-drawer-bar-title">
-                <span>Backup history</span>
+                <span>{ui("ui.Backup history")}</span>
                 <span className="badge">{selectedGame.versions.length}</span>
               </div>
               <button
@@ -661,7 +663,7 @@ export function SavesView() {
                   })
                 }
               >
-                <Trash2 size={13} /> Delete all
+                <Trash2 size={13} /> {ui("ui.Delete all")}
               </button>
             </div>
 
@@ -672,9 +674,9 @@ export function SavesView() {
                     <div className="sv-ver-top">
                       <div className="sv-ver-badges">
                         <strong>v{ver.number}</strong>
-                        {idx === 0 && <span className="badge badge-teal">Current</span>}
-                        {ver.conflict && <span className="badge badge-warn">Conflict</span>}
-                        {ver.pinned && <span className="badge">Pinned</span>}
+                        {idx === 0 && <span className="badge badge-teal">{ui("ui.Current")}</span>}
+                        {ver.conflict && <span className="badge badge-warn">{ui("ui.Conflict")}</span>}
+                        {ver.pinned && <span className="badge">{ui("ui.Pinned")}</span>}
                         {ver.console && <span className="badge">{ver.console}</span>}
                       </div>
                       <span className="sv-ver-size">{formatBytes(ver.size)}</span>
@@ -682,7 +684,7 @@ export function SavesView() {
 
                     <div className="sv-ver-meta">
                       <span>{formatDate(ver.saved_at || ver.created_at)}</span>
-                      {ver.parts > 1 && <span>· {ver.parts} parts</span>}
+                      {ver.parts > 1 && <span>· {ver.parts} {ui("ui.parts")}</span>}
                       {ver.sha256 && <code className="gm-tid">#{ver.sha256.slice(0, 8)}</code>}
                     </div>
 
@@ -694,7 +696,7 @@ export function SavesView() {
                           disabled={busyKey !== null}
                           onClick={() => void handleRestore(selectedGame, ver)}
                         >
-                          <RotateCcw size={12} /> Restore
+                          <RotateCcw size={12} /> {ui("ui.Restore")}
                         </button>
                       )}
                       {ver.parts <= 1 && (
@@ -704,13 +706,13 @@ export function SavesView() {
                           disabled={busyKey !== null}
                           onClick={() => void handleDownload(selectedGame, ver)}
                         >
-                          <Download size={12} /> Download
+                          <Download size={12} /> {ui("ui.Download")}
                         </button>
                       )}
                       <button
                         type="button"
                         className="icon-btn"
-                        title="Delete backup version"
+                        title={ui("ui.Delete backup version")}
                         aria-label={`Delete version ${ver.number}`}
                         disabled={busyKey !== null}
                         onClick={() =>
@@ -737,8 +739,8 @@ export function SavesView() {
         <div className="modal-backdrop" role="dialog" aria-modal="true" onClick={closeStorageModal}>
           <div className="modal-dialog" onClick={(e) => e.stopPropagation()}>
             <div className="modal-head">
-              <h3>Cloud save storage</h3>
-              <button type="button" className="icon-btn" onClick={closeStorageModal} aria-label="Close">
+              <h3>{ui("ui.Cloud save storage")}</h3>
+              <button type="button" className="icon-btn" onClick={closeStorageModal} aria-label={ui("ui.Close")}>
                 <X size={16} />
               </button>
             </div>
@@ -748,7 +750,7 @@ export function SavesView() {
                   <div>
                     <strong style={{ fontSize: 13 }}>{storageKindLabel(storage.kind)}</strong>
                     <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>
-                      Connected
+                      {ui("ui.Connected")}
                     </div>
                   </div>
                   <button
@@ -757,7 +759,7 @@ export function SavesView() {
                     disabled={busyKey !== null}
                     onClick={() => void handleDisconnectStorage()}
                   >
-                    <Unlink size={13} /> Disconnect
+                    <Unlink size={13} /> {ui("ui.Disconnect")}
                   </button>
                 </div>
               ) : (
@@ -770,7 +772,7 @@ export function SavesView() {
                 <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
                   {storage?.connected && (
                     <span style={{ fontSize: 12, color: 'var(--text-muted)' }}>
-                      Switch to another provider
+                      {ui("ui.Switch to another provider")}
                     </span>
                   )}
                   <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
@@ -782,7 +784,7 @@ export function SavesView() {
                         disabled={busyKey !== null}
                         onClick={() => void handleConnectOAuth(provider)}
                       >
-                        <ExternalLink size={12} /> Connect {storageKindLabel(provider)}
+                        <ExternalLink size={12} /> {ui("ui.Connect")} {storageKindLabel(provider)}
                       </button>
                     ))}
                     {showNextcloud && (
@@ -793,7 +795,7 @@ export function SavesView() {
                         disabled={busyKey !== null}
                         onClick={() => setNextcloudOpen((open) => !open)}
                       >
-                        <Cloud size={12} /> Connect Nextcloud
+                        <Cloud size={12} /> {ui("ui.Connect Nextcloud")}
                       </button>
                     )}
                   </div>
@@ -811,8 +813,8 @@ export function SavesView() {
                   <input
                     type="url"
                     className="input"
-                    aria-label="Nextcloud server URL"
-                    placeholder="https://cloud.example.com"
+                    aria-label={ui("ui.Nextcloud server URL")}
+                    placeholder={ui("ui.https://cloud.example.com")}
                     value={nextcloudUrl}
                     onChange={(e) => setNextcloudUrl(e.target.value)}
                   />
@@ -821,7 +823,7 @@ export function SavesView() {
                     className="btn btn-sm btn-primary"
                     disabled={!nextcloudUrl.trim() || busyKey !== null}
                   >
-                    Connect
+                    {ui("ui.Connect")}
                   </button>
                 </form>
               )}
@@ -835,8 +837,8 @@ export function SavesView() {
         <div className="modal-backdrop" role="dialog" aria-modal="true" onClick={() => setConfirmDelete(null)}>
           <div className="modal-dialog" onClick={(e) => e.stopPropagation()}>
             <div className="modal-head">
-              <h3>Delete cloud backup?</h3>
-              <button type="button" className="icon-btn" onClick={() => setConfirmDelete(null)} aria-label="Close">
+              <h3>{ui("ui.Delete cloud backup?")}</h3>
+              <button type="button" className="icon-btn" onClick={() => setConfirmDelete(null)} aria-label={ui("ui.Close")}>
                 <X size={16} />
               </button>
             </div>
@@ -849,7 +851,7 @@ export function SavesView() {
             </div>
             <div className="modal-foot">
               <button type="button" className="btn btn-sm" onClick={() => setConfirmDelete(null)}>
-                Cancel
+                {ui("ui.Cancel")}
               </button>
               <button
                 type="button"
@@ -857,7 +859,7 @@ export function SavesView() {
                 disabled={busyKey !== null}
                 onClick={() => void handleConfirmedDelete()}
               >
-                <Trash2 size={13} /> Delete
+                <Trash2 size={13} /> {ui("ui.Delete")}
               </button>
             </div>
           </div>

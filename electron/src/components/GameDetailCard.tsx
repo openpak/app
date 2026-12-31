@@ -1,3 +1,4 @@
+import { useInterfaceText } from '../i18n/interfaceText';
 import { useState, type ReactNode } from 'react';
 import { Check, ChevronDown, ChevronUp, Circle, Star } from 'lucide-react';
 import type { CatalogueGame, TitleFeature } from '../api/types';
@@ -138,6 +139,7 @@ export function GameFeatureList({
   columns?: 1 | 2;
   limit?: number;
 }) {
+  const ui = useInterfaceText();
   if (!features.length) return null;
   const shown = limit && features.length > limit ? features.slice(0, limit) : features;
   const extra = limit && features.length > limit ? features.length - limit : 0;
@@ -156,7 +158,7 @@ export function GameFeatureList({
           </li>
         ))}
       </ul>
-      {extra > 0 && <div className="gm-feat-extra">+{extra} more features</div>}
+      {extra > 0 && <div className="gm-feat-extra">+{extra} {ui("ui.more features")}</div>}
     </>
   );
 }
@@ -182,6 +184,7 @@ export function GameHeroCard({
   onToggleExpanded?: () => void;
   actions?: ReactNode;
 }) {
+  const ui = useInterfaceText();
   const { features, done, total, progress } = summarizeGameFeatures(game);
   const bg = fullOpenPakUrl(game.art_url);
   const updatedText = formatRelativeUpdated(game.last_updated);
@@ -198,7 +201,7 @@ export function GameHeroCard({
     return (
       <article
         className={`gm-hero-card is-collapsible${isExpanded ? ' is-expanded' : ''}`}
-        aria-label={featured ? 'Featured game' : `${game.name} details`}
+        aria-label={featured ? ui("ui.Featured game") : `${game.name} details`}
       >
         <button
           type="button"
@@ -221,13 +224,13 @@ export function GameHeroCard({
                 <span className="badge">{game.console}</span>
                 {featured && (
                   <span className="badge badge-warn">
-                    <Star size={11} /> Featured
+                    <Star size={11} /> {ui("ui.Featured")}
                   </span>
                 )}
                 {onlineCount > 0 && (
                   <span className="badge gm-status-live">
                     <span className="gm-live-dot" aria-hidden="true" />
-                    {onlineCount} {onlineCount === 1 ? 'player' : 'players'} online
+                    {onlineCount} {onlineCount === 1 ? 'player' : 'players'} {ui("ui.online")}
                   </span>
                 )}
               </span>
@@ -282,7 +285,7 @@ export function GameHeroCard({
   }
 
   return (
-    <article className={`gm-hero-card ${compact ? 'is-compact' : ''}`} aria-label={featured ? 'Featured game' : `${game.name} details`}>
+    <article className={`gm-hero-card ${compact ? 'is-compact' : ''}`} aria-label={featured ? ui("ui.Featured game") : `${game.name} details`}>
       <div className="gm-hero-media">
         {bg && <img className="gm-art-backdrop" src={bg} alt="" loading="lazy" aria-hidden="true" />}
         <div className="gm-hero-art-fg">
@@ -296,13 +299,13 @@ export function GameHeroCard({
           <span className="badge">{game.console}</span>
           {featured && (
             <span className="badge badge-warn">
-              <Star size={11} /> Featured
+              <Star size={11} /> {ui("ui.Featured")}
             </span>
           )}
           {onlineCount > 0 && (
             <span className="badge gm-status-live">
               <span className="gm-live-dot" aria-hidden="true" />
-              {onlineCount} {onlineCount === 1 ? 'player' : 'players'} online
+              {onlineCount} {onlineCount === 1 ? 'player' : 'players'} {ui("ui.online")}
             </span>
           )}
         </div>

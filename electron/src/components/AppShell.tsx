@@ -1,3 +1,4 @@
+import { useInterfaceText } from '../i18n/interfaceText';
 import { mobileCompanion, companionBack, companionLayout } from '../state/mobileCompanion';
 import { CompanionShell } from './CompanionShell';
 import { preloadOnIntent } from '../utils/prefetch';
@@ -66,6 +67,7 @@ import {
 import { isHelpChannel, isPlatformChannel, resolveGlobalChannelName, resolvePlatformInfo } from '../utils/channels';
 
 export function AppShell({ children }: { children: ReactNode }) {
+  const ui = useInterfaceText();
   const {
     client,
     account,
@@ -594,7 +596,7 @@ export function AppShell({ children }: { children: ReactNode }) {
             type="button"
             className={`icon-btn mobile-menu-btn${mobileMode === 'home' ? ' is-active' : ''}`}
             onClick={toggleMobileMenu}
-            aria-label={mobileMode === 'home' ? 'Close navigation' : 'Open navigation'}
+            aria-label={mobileMode === 'home' ? ui("ui.Close navigation") : ui("ui.Open navigation")}
             aria-expanded={mobileMode === 'home'}
           >
             <Menu size={16} />
@@ -607,8 +609,8 @@ export function AppShell({ children }: { children: ReactNode }) {
             type="button"
             className="icon-btn desktop-nav-toggle"
             onClick={() => updatePrefs({ navCollapsed: false })}
-            title="Expand navigation"
-            aria-label="Expand navigation"
+            title={ui("ui.Expand navigation")}
+            aria-label={ui("ui.Expand navigation")}
           >
             <PanelLeftOpen size={15} />
           </button>
@@ -619,11 +621,11 @@ export function AppShell({ children }: { children: ReactNode }) {
             {isPhone && mobileMode === 'home'
               ? 'OpenPak'
               : isPhone && mobileMode === 'notifications'
-                ? 'Notifications'
+                ? ui("ui.Notifications")
                 : isPhone && mobileMode === 'you'
-                  ? 'You'
+                  ? ui("ui.You")
                   : isPhone && mobileMode === 'messages' && route.kind === 'dms' && !route.peer && !route.groupId
-                    ? 'Messages'
+                    ? ui("ui.Messages")
                     : headerMeta.title}
           </h1>
           {headerMeta.desc && <span className="app-header-desc">{headerMeta.desc}</span>}
@@ -638,8 +640,8 @@ export function AppShell({ children }: { children: ReactNode }) {
               {...preloadOnIntent('mentions')}
               onClick={() => setRoute({ kind: 'mentions' })}
               onMouseUp={(e) => e.currentTarget.blur()}
-              title="Mentions"
-              aria-label="Mentions"
+              title={ui("ui.Mentions")}
+              aria-label={ui("ui.Mentions")}
               style={{ position: 'relative' }}
             >
               <AtSign size={15} />
@@ -654,8 +656,8 @@ export function AppShell({ children }: { children: ReactNode }) {
             className={`icon-btn${showMembers ? ' is-active' : ''}`}
             onClick={toggleMembers}
             onMouseUp={(e) => e.currentTarget.blur()}
-            title={showMembers ? 'Hide members' : 'Show members'}
-            aria-label={showMembers ? 'Hide members' : 'Show members'}
+            title={showMembers ? ui("ui.Hide members") : ui("ui.Show members")}
+            aria-label={showMembers ? ui("ui.Hide members") : ui("ui.Show members")}
           >
             <Users size={15} />
           </button>
@@ -678,7 +680,7 @@ export function AppShell({ children }: { children: ReactNode }) {
             type="button"
             className="app-titlebar-search"
             onClick={() => setQuickSwitcherOpen(true)}
-            title="Quick switcher (Ctrl+K)"
+            title={ui("ui.Quick switcher (Ctrl+K)")}
           >
             <Search size={13} />
             <span>{t('nav.jumpTo')}</span>
@@ -691,8 +693,8 @@ export function AppShell({ children }: { children: ReactNode }) {
               {...preloadOnIntent('mentions')}
               onClick={() => setRoute({ kind: 'mentions' })}
               onMouseUp={(e) => e.currentTarget.blur()}
-              title="Mentions"
-              aria-label="Mentions"
+              title={ui("ui.Mentions")}
+              aria-label={ui("ui.Mentions")}
             >
               <AtSign size={15} />
               {mentionUnreadTotal > 0 && (
@@ -705,7 +707,7 @@ export function AppShell({ children }: { children: ReactNode }) {
                   type="button"
                   className="app-win-btn"
                   onClick={() => void window.openpakDesktop?.windowMinimize()}
-                  aria-label="Minimize window"
+                  aria-label={ui("ui.Minimize window")}
                 >
                   <Minus size={14} />
                 </button>
@@ -713,7 +715,7 @@ export function AppShell({ children }: { children: ReactNode }) {
                   type="button"
                   className="app-win-btn"
                   onClick={() => void window.openpakDesktop?.windowToggleMaximize()}
-                  aria-label="Maximize window"
+                  aria-label={ui("ui.Maximize window")}
                 >
                   <Square size={12} />
                 </button>
@@ -721,7 +723,7 @@ export function AppShell({ children }: { children: ReactNode }) {
                   type="button"
                   className="app-win-btn is-close"
                   onClick={() => void window.openpakDesktop?.windowClose()}
-                  aria-label="Close window"
+                  aria-label={ui("ui.Close window")}
                 >
                   <X size={14} />
                 </button>
@@ -763,7 +765,7 @@ export function AppShell({ children }: { children: ReactNode }) {
         };
 
         return (
-          <div className="call-ring-banner" role="status" aria-label="App update available" style={{ justifyContent: 'space-between' }}>
+          <div className="call-ring-banner" role="status" aria-label={ui("ui.App update available")} style={{ justifyContent: 'space-between' }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: 8, minWidth: 0 }}>
               {status === 'downloading' ? (
                 <RefreshCw size={15} className="gm-spin" style={{ color: 'var(--teal)', flexShrink: 0 }} />
@@ -802,7 +804,7 @@ export function AppShell({ children }: { children: ReactNode }) {
               <button
                 type="button"
                 className="icon-btn"
-                aria-label="Dismiss update notice"
+                aria-label={ui("ui.Dismiss update notice")}
                 title={t('update.dismiss')}
                 onClick={() => setDismissedUpdateKey(bannerKey)}
               >
@@ -817,11 +819,11 @@ export function AppShell({ children }: { children: ReactNode }) {
         <div className="call-ring-banner" role="status" style={{ justifyContent: 'space-between' }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 8, minWidth: 0 }}>
             <Gift size={15} style={{ color: 'var(--teal)', flexShrink: 0 }} />
-            <span style={{ fontWeight: 550 }}>Previewing theme: {previewTheme.name}</span>
+            <span style={{ fontWeight: 550 }}>{ui("ui.Previewing theme:")} {previewTheme.name}</span>
           </div>
           <button type="button" className="btn btn-sm" onClick={() => setPreviewTheme(null)}>
             <X size={13} />
-            Stop preview
+            {ui("ui.Stop preview")}
           </button>
         </div>
       )}
@@ -830,17 +832,17 @@ export function AppShell({ children }: { children: ReactNode }) {
         <div className="call-ring-banner" role="alert">
           <div style={{ display: 'flex', alignItems: 'center', gap: 8, minWidth: 0 }}>
             <PhoneIncoming size={16} style={{ color: 'var(--teal)', flexShrink: 0 }} />
-            <span style={{ fontWeight: 550 }}>Incoming voice call</span>
+            <span style={{ fontWeight: 550 }}>{ui("ui.Incoming voice call")}</span>
             <span className="badge">{incomingRing.code}</span>
           </div>
           <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexShrink: 0 }}>
             <button type="button" className="btn btn-primary btn-sm" onClick={() => void handleAnswerCall()}>
               <PhoneIncoming size={13} />
-              Answer
+              {ui("ui.Answer")}
             </button>
             <button type="button" className="btn btn-danger btn-sm" onClick={() => void handleDeclineCall()}>
               <PhoneOff size={13} />
-              Decline
+              {ui("ui.Decline")}
             </button>
           </div>
         </div>
@@ -896,7 +898,7 @@ export function AppShell({ children }: { children: ReactNode }) {
           : `@${mentionAlert.author}`;
         const isPakka = isPakkaAuthor(undefined, cleanAuthor, mentionAlert.official);
         return (
-          <div className="app-mention-toast" role="status" aria-live="polite" aria-label="New mention">
+          <div className="app-mention-toast" role="status" aria-live="polite" aria-label={ui("ui.New mention")}>
             <div className="app-mention-toast-head">
               <AtSign size={14} style={{ color: 'var(--teal)', flexShrink: 0 }} />
               <strong className="truncate">{cleanAuthor}</strong>
@@ -913,7 +915,7 @@ export function AppShell({ children }: { children: ReactNode }) {
                 type="button"
                 className="icon-btn"
                 style={{ width: 20, height: 20 }}
-                aria-label="Dismiss alert"
+                aria-label={ui("ui.Dismiss alert")}
                 onClick={dismissMentionAlert}
               >
                 <X size={12} />
@@ -921,8 +923,8 @@ export function AppShell({ children }: { children: ReactNode }) {
             </div>
             <div className="app-mention-toast-preview">
               {mentionAlert.spoiler
-                ? 'Spoiler content — open Mentions to reveal'
-                : mentionAlert.preview || 'New mention'}
+                ? ui("ui.Spoiler content — open Mentions to reveal")
+                : mentionAlert.preview || ui("ui.New mention")}
             </div>
             <div className="app-mention-toast-actions">
               <button
@@ -938,7 +940,7 @@ export function AppShell({ children }: { children: ReactNode }) {
                     .catch(() => {});
                 }}
               >
-                Open {dest.label}
+                {ui("ui.Open")} {dest.label}
               </button>
               <button
                 type="button"
@@ -948,7 +950,7 @@ export function AppShell({ children }: { children: ReactNode }) {
                   setRoute({ kind: 'mentions' });
                 }}
               >
-                Inbox
+                {ui("ui.Inbox")}
               </button>
             </div>
           </div>

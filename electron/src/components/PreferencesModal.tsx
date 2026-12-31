@@ -1,3 +1,4 @@
+import { useInterfaceText } from '../i18n/interfaceText';
 import { PrivateValue } from './PrivateDetails';
 import { mobileCompanion } from '../state/mobileCompanion';
 import { microphoneSettings } from '../state/voiceMedia';
@@ -160,15 +161,17 @@ function AvatarChoiceTile({
 }
 
 function BrowserNotificationPermission() {
+  const ui = useInterfaceText();
   const [permission, setPermission] = useState(() => Notification.permission);
   if (permission === 'granted') return null;
-  if (permission === 'denied') return <small>Allow notifications in your browser’s site settings to receive alerts.</small>;
+  if (permission === 'denied') return <small>{ui("ui.Allow notifications in your browser’s site settings to receive alerts.")}</small>;
   return <button type="button" className="btn btn-sm" onClick={() => {
     void Notification.requestPermission().then(setPermission).catch(() => setPermission('denied'));
-  }}>Allow browser alerts</button>;
+  }}>{ui("ui.Allow browser alerts")}</button>;
 }
 
 export function PreferencesModal() {
+  const ui = useInterfaceText();
   const {
     account,
     client,
@@ -814,7 +817,7 @@ export function PreferencesModal() {
         ref={dialogRef}
         aria-modal="true"
         role="dialog"
-        aria-label="Preferences"
+        aria-label={ui("ui.Preferences")}
         style={{ height: 'min(82vh, 680px)' }}
       >
         <div className="modal-head">
@@ -823,7 +826,7 @@ export function PreferencesModal() {
             type="button"
             className="icon-btn"
             onClick={() => setPreferencesOpen(false)}
-            aria-label="Close preferences"
+            aria-label={ui("ui.Close preferences")}
           >
             <X size={16} />
           </button>
@@ -831,7 +834,7 @@ export function PreferencesModal() {
 
         <div className="prefs-layout">
           {/* Left sidebar tabs */}
-          <nav aria-label="Preference sections" className="prefs-nav">
+          <nav aria-label={ui("ui.Preference sections")} className="prefs-nav">
             <div style={{ position: 'relative', display: 'flex', alignItems: 'center' }}>
               <Search size={13} style={{ position: 'absolute', left: 9, color: 'var(--text-muted)', pointerEvents: 'none' }} />
               <input
@@ -839,7 +842,7 @@ export function PreferencesModal() {
                 className="input"
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
-                placeholder="Search settings..."
+                placeholder={ui("ui.Search settings...")}
                 style={{ padding: '5px 8px 5px 28px', fontSize: 12 }}
               />
             </div>
@@ -911,7 +914,7 @@ export function PreferencesModal() {
                     </div>
                     <label className="btn btn-sm" style={{ cursor: 'pointer' }}>
                       <Upload size={13} />
-                      Upload avatar
+                      {ui("ui.Upload avatar")}
                       <input
                         type="file"
                         accept="image/*"
@@ -927,7 +930,7 @@ export function PreferencesModal() {
 
                   {standardAvatars.length > 0 && (
                     <div>
-                      <div style={{ fontSize: 11.5, color: 'var(--text-muted)', marginBottom: 6 }}>Standard avatars</div>
+                      <div style={{ fontSize: 11.5, color: 'var(--text-muted)', marginBottom: 6 }}>{ui("ui.Standard avatars")}</div>
                       <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
                         {standardAvatars.map((av) => {
                           const imgUrl = client.mediaUrl(av.url) ?? av.url;
@@ -963,9 +966,9 @@ export function PreferencesModal() {
                         }}
                       >
                         <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-                          <span style={{ fontSize: 11.5, color: 'var(--text-muted)' }}>Purchased shop icons</span>
+                          <span style={{ fontSize: 11.5, color: 'var(--text-muted)' }}>{ui("ui.Purchased shop icons")}</span>
                           {shopIcons.some((ic) => ic.equipped) && (
-                            <span className="badge badge-teal">Equipped</span>
+                            <span className="badge badge-teal">{ui("ui.Equipped")}</span>
                           )}
                         </div>
                         <button
@@ -976,7 +979,7 @@ export function PreferencesModal() {
                             setRoute({ kind: 'rewards' });
                           }}
                         >
-                          Browse shop
+                          {ui("ui.Browse shop")}
                         </button>
                       </div>
                       {shopIcons.length > 0 ? (
@@ -999,7 +1002,7 @@ export function PreferencesModal() {
                         </div>
                       ) : (
                         <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>
-                          No shop icons owned yet — unlock icons in the Rewards Shop.
+                          {ui("ui.No shop icons owned yet — unlock icons in the Rewards Shop.")}
                         </div>
                       )}
                     </div>
@@ -1008,7 +1011,7 @@ export function PreferencesModal() {
                   <form onSubmit={handleSaveProfile} style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
                     <div style={{ display: 'grid', gridTemplateColumns: '1fr 90px', gap: 8 }}>
                       <label style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
-                        <span style={{ fontSize: 12, color: 'var(--text-muted)' }}>Display name</span>
+                        <span style={{ fontSize: 12, color: 'var(--text-muted)' }}>{ui("ui.Display name")}</span>
                         <input
                           type="text"
                           className="input"
@@ -1017,13 +1020,13 @@ export function PreferencesModal() {
                         />
                       </label>
                       <label style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
-                        <span style={{ fontSize: 12, color: 'var(--text-muted)' }}>Country</span>
+                        <span style={{ fontSize: 12, color: 'var(--text-muted)' }}>{ui("ui.Country")}</span>
                         <select
                           className="input"
                           value={country.toUpperCase()}
                           onChange={(e) => setCountry(e.target.value)}
                         >
-                          <option value="">Not set</option>
+                          <option value="">{ui("ui.Not set")}</option>
                           {country && !countryOptions.some((c) => c.code === country.toUpperCase()) && (
                             <option value={country.toUpperCase()}>{country.toUpperCase()}</option>
                           )}
@@ -1035,37 +1038,37 @@ export function PreferencesModal() {
                         </select>
                       </label>
                       <label style={{ display: 'grid', gap: 4 }}>
-                        Date of birth (private)
+                        {ui("ui.Date of birth (private)")}
                         <input type="date" className="input" value={birthday} required={!!account?.birthday}
                           onChange={e => setBirthday(e.target.value)} />
                       </label>
                     </div>
 
                     <label style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
-                      <span style={{ fontSize: 12, color: 'var(--text-muted)' }}>Motto</span>
+                      <span style={{ fontSize: 12, color: 'var(--text-muted)' }}>{ui("ui.Motto")}</span>
                       <input
                         type="text"
                         className="input"
                         value={motto}
                         onChange={(e) => setMotto(e.target.value)}
-                        placeholder="Short tagline"
+                        placeholder={ui("ui.Short tagline")}
                       />
                     </label>
 
                     <label style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
-                      <span style={{ fontSize: 12, color: 'var(--text-muted)' }}>Bio</span>
+                      <span style={{ fontSize: 12, color: 'var(--text-muted)' }}>{ui("ui.Bio")}</span>
                       <textarea
                         className="textarea"
                         rows={3}
                         value={bio}
                         onChange={(e) => setBio(e.target.value)}
-                        placeholder="About you"
+                        placeholder={ui("ui.About you")}
                       />
                     </label>
 
                     <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
                       <button type="submit" className="btn btn-primary btn-sm" disabled={savingProfile}>
-                        {savingProfile ? 'Saving...' : 'Save profile'}
+                        {savingProfile ? 'Saving...' : ui("ui.Save profile")}
                       </button>
                     </div>
                   </form>
@@ -1074,13 +1077,13 @@ export function PreferencesModal() {
                 <div className="surface-card" style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
                   <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
                     <div>
-                      <div style={{ fontWeight: 600, fontSize: 13 }}>Email address</div>
+                      <div style={{ fontWeight: 600, fontSize: 13 }}>{ui("ui.Email address")}</div>
                       <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>
-                        {activeAccount?.email ? <PrivateValue label="email address" value={activeAccount.email} /> : 'No email set'}{' '}
+                        {activeAccount?.email ? <PrivateValue label={ui("ui.email address")} value={activeAccount.email} /> : ui("ui.No email set")}{' '}
                         {activeAccount?.email_verified ? (
-                          <span className="badge badge-teal">Verified</span>
+                          <span className="badge badge-teal">{ui("ui.Verified")}</span>
                         ) : (
-                          <span className="badge badge-warn">Unverified</span>
+                          <span className="badge badge-warn">{ui("ui.Unverified")}</span>
                         )}
                       </div>
                     </div>
@@ -1097,7 +1100,7 @@ export function PreferencesModal() {
                           }
                         }}
                       >
-                        Resend verification
+                        {ui("ui.Resend verification")}
                       </button>
                     )}
                   </div>
@@ -1108,25 +1111,25 @@ export function PreferencesModal() {
                       className="input"
                       value={newEmail}
                       onChange={(e) => setNewEmail(e.target.value)}
-                      placeholder="New email"
+                      placeholder={ui("ui.New email")}
                     />
                     <input
                       type="password"
                       className="input"
                       value={emailPassword}
                       onChange={(e) => setEmailPassword(e.target.value)}
-                      placeholder="Current password"
+                      placeholder={ui("ui.Current password")}
                     />
                     <button type="submit" className="btn btn-sm">
-                      Update email
+                      {ui("ui.Update email")}
                     </button>
                   </form>
                 </div>
 
                 <div className="surface-card" style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-                  <div style={{ fontWeight: 600, fontSize: 13 }}>Linked consoles</div>
+                  <div style={{ fontWeight: 600, fontSize: 13 }}>{ui("ui.Linked consoles")}</div>
                   {(activeAccount?.linked_platforms ?? []).length === 0 ? (
-                    <div style={{ fontSize: 12.5, color: 'var(--text-muted)' }}>No linked consoles yet.</div>
+                    <div style={{ fontSize: 12.5, color: 'var(--text-muted)' }}>{ui("ui.No linked consoles yet.")}</div>
                   ) : (
                     <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
                       {(activeAccount?.linked_platforms ?? []).map((lp, idx) => (
@@ -1161,7 +1164,7 @@ export function PreferencesModal() {
                               }
                             }}
                           >
-                            Unlink
+                            {ui("ui.Unlink")}
                           </button>
                         </div>
                       ))}
@@ -1174,17 +1177,17 @@ export function PreferencesModal() {
                       className="input"
                       value={wfcCode}
                       onChange={(e) => setWfcCode(e.target.value)}
-                      placeholder="Wii / DS WFC friend code"
+                      placeholder={ui("ui.Wii / DS WFC friend code")}
                     />
                     <input
                       type="text"
                       className="input"
                       value={wfcName}
                       onChange={(e) => setWfcName(e.target.value)}
-                      placeholder="Label (optional)"
+                      placeholder={ui("ui.Label (optional)")}
                     />
                     <button type="submit" className="btn btn-sm">
-                      Link WFC
+                      {ui("ui.Link WFC")}
                     </button>
                   </form>
                 </div>
@@ -1193,15 +1196,15 @@ export function PreferencesModal() {
                 {consolePw && consolePw.nnid && (
                   <div className="surface-card" style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
                     <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
-                      <div style={{ fontWeight: 600, fontSize: 13 }}>Wii U / 3DS console password</div>
-                      <span className="badge">NNID: {consolePw.nnid}</span>
+                      <div style={{ fontWeight: 600, fontSize: 13 }}>{ui("ui.Wii U / 3DS console password")}</div>
+                      <span className="badge">{ui("ui.NNID:")} {consolePw.nnid}</span>
                     </div>
                     <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>
                       {consolePw.mode === 'custom'
-                        ? 'Using a separate console password for Wii U & 3DS.'
+                        ? ui("ui.Using a separate console password for Wii U & 3DS.")
                         : consolePw.mode === 'incompatible'
-                          ? 'Your OpenPak password is too long or uses characters Wii U cannot type. Set a separate console password below.'
-                          : 'Synced with your OpenPak password.'}
+                          ? ui("ui.Your OpenPak password is too long or uses characters Wii U cannot type. Set a separate console password below.")
+                          : ui("ui.Synced with your OpenPak password.")}
                     </div>
                     <form
                       onSubmit={async (e) => {
@@ -1230,7 +1233,7 @@ export function PreferencesModal() {
                         className="input"
                         value={consoleCurPw}
                         onChange={(e) => setConsoleCurPw(e.target.value)}
-                        placeholder="OpenPak password"
+                        placeholder={ui("ui.OpenPak password")}
                       />
                       <input
                         type="password"
@@ -1240,7 +1243,7 @@ export function PreferencesModal() {
                         placeholder={`Console password (${consolePw.min ?? 6}–${consolePw.max ?? 16} chars)`}
                       />
                       <button type="submit" className="btn btn-sm" disabled={savingConsolePw}>
-                        Save
+                        {ui("ui.Save")}
                       </button>
                     </form>
                   </div>
@@ -1250,20 +1253,20 @@ export function PreferencesModal() {
                 {(discordLink?.configured || discordLink?.linked) && (
                   <div className="surface-card" style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 10 }}>
                     <div style={{ flex: '1 1 220px' }}>
-                      <strong>Discord</strong>
-                      <div role="status">{discordLink.linked ? `Linked as ${discordLink.username || 'Discord user'}` : 'Not linked'}</div>
-                      <small>Optional for online play and public help. Sign in as @{account?.handle} on the website to manage your link and choose public roles.</small>
+                      <strong>{ui("ui.Discord")}</strong>
+                      <div role="status">{discordLink.linked ? `Linked as ${discordLink.username || 'Discord user'}` : ui("ui.Not linked")}</div>
+                      <small>{ui("ui.Optional for online play and public help. Sign in as @")}{account?.handle} {ui("ui.on the website to manage your link and choose public roles.")}</small>
                     </div>
                     {discordLink.configured && (
                       <button type="button" className="btn btn-sm" onClick={() => void platformBridge.openExternal('https://openpak.org/account#devices')}>
-                        {discordLink.linked ? 'Manage Discord' : 'Link Discord'}
+                        {discordLink.linked ? ui("ui.Manage Discord") : ui("ui.Link Discord")}
                       </button>
                     )}
-                    <button type="button" className="btn btn-sm" onClick={() => void refreshDiscord()}>Refresh Discord status</button>
+                    <button type="button" className="btn btn-sm" onClick={() => void refreshDiscord()}>{ui("ui.Refresh Discord status")}</button>
                     {discordLink.linked && (confirmUnlink ? (
                       <>
-                        <small>Unlinking removes verification and roles added by Pakka. You can still play.</small>
-                        <button type="button" className="btn btn-sm" disabled={unlinkPending} onClick={() => setConfirmUnlink(false)}>Cancel</button>
+                        <small>{ui("ui.Unlinking removes verification and roles added by Pakka. You can still play.")}</small>
+                        <button type="button" className="btn btn-sm" disabled={unlinkPending} onClick={() => setConfirmUnlink(false)}>{ui("ui.Cancel")}</button>
                         <button type="button" className="btn btn-danger btn-sm" disabled={unlinkPending} onClick={async () => {
                           setUnlinkPending(true);
                           try {
@@ -1277,10 +1280,10 @@ export function PreferencesModal() {
                             setConfirmUnlink(false);
                             setUnlinkPending(false);
                           }
-                        }}>Confirm unlink</button>
+                        }}>{ui("ui.Confirm unlink")}</button>
                       </>
                     ) : (
-                      <button type="button" className="btn btn-danger btn-sm" onClick={() => setConfirmUnlink(true)}>Unlink Discord</button>
+                      <button type="button" className="btn btn-danger btn-sm" onClick={() => setConfirmUnlink(true)}>{ui("ui.Unlink Discord")}</button>
                     ))}
                   </div>
                 )}
@@ -1448,7 +1451,7 @@ export function PreferencesModal() {
                   </div>
                   <button type="button" className="btn btn-danger btn-sm" onClick={() => void signOut()}>
                     <LogOut size={13} />
-                    Sign out
+                    {ui("ui.Sign out")}
                   </button>
                 </div>
               </>
@@ -1458,33 +1461,33 @@ export function PreferencesModal() {
             {tab === 'security' && (
               <>
                 <div className="surface-card" style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-                  <div style={{ fontWeight: 600, fontSize: 13 }}>Change password</div>
+                  <div style={{ fontWeight: 600, fontSize: 13 }}>{ui("ui.Change password")}</div>
                   <form onSubmit={handleChangePassword} style={{ display: 'grid', gridTemplateColumns: '1fr 1fr auto', gap: 8 }}>
                     <input
                       type="password"
                       className="input"
                       value={curPw}
                       onChange={(e) => setCurPw(e.target.value)}
-                      placeholder="Current password"
+                      placeholder={ui("ui.Current password")}
                     />
                     <input
                       type="password"
                       className="input"
                       value={newPw}
                       onChange={(e) => setNewPw(e.target.value)}
-                      placeholder="New password"
+                      placeholder={ui("ui.New password")}
                     />
                     <button type="submit" className="btn btn-primary btn-sm">
-                      Change
+                      {ui("ui.Change")}
                     </button>
                   </form>
                 </div>
 
                 <div className="surface-card" style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
                   <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-                    <div style={{ fontWeight: 600, fontSize: 13 }}>Two-factor authentication</div>
+                    <div style={{ fontWeight: 600, fontSize: 13 }}>{ui("ui.Two-factor authentication")}</div>
                     <span className={`badge${activeAccount?.two_factor_enabled ? ' badge-teal' : ''}`}>
-                      {activeAccount?.two_factor_enabled ? 'Enabled' : 'Disabled'}
+                      {activeAccount?.two_factor_enabled ? ui("ui.Enabled") : ui("ui.Disabled")}
                     </span>
                   </div>
 
@@ -1495,11 +1498,11 @@ export function PreferencesModal() {
                         className="input"
                         value={tfaPassword}
                         onChange={(e) => setTfaPassword(e.target.value)}
-                        placeholder="Confirm password to set up 2FA"
+                        placeholder={ui("ui.Confirm password to set up 2FA")}
                       />
                       <button type="submit" className="btn btn-primary btn-sm">
                         <KeyRound size={13} />
-                        Set up 2FA
+                        {ui("ui.Set up 2FA")}
                       </button>
                     </form>
                   )}
@@ -1507,7 +1510,7 @@ export function PreferencesModal() {
                   {tfaSetup && (
                     <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
                       <div style={{ fontSize: 12, color: 'var(--text-secondary)' }}>
-                        Add this secret to your authenticator app, then enter the generated 6-digit code:
+                        {ui("ui.Add this secret to your authenticator app, then enter the generated 6-digit code:")}
                       </div>
                       <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
                         <code
@@ -1529,7 +1532,7 @@ export function PreferencesModal() {
                           onClick={() => void navigator.clipboard?.writeText(tfaSetup.secret)}
                         >
                           <Copy size={13} />
-                          Copy
+                          {ui("ui.Copy")}
                         </button>
                       </div>
                       <form onSubmit={handleEnable2fa} style={{ display: 'flex', gap: 8 }}>
@@ -1538,10 +1541,10 @@ export function PreferencesModal() {
                           className="input"
                           value={tfaCode}
                           onChange={(e) => setTfaCode(e.target.value)}
-                          placeholder="6-digit code"
+                          placeholder={ui("ui.6-digit code")}
                         />
                         <button type="submit" className="btn btn-primary btn-sm">
-                          Enable 2FA
+                          {ui("ui.Enable 2FA")}
                         </button>
                       </form>
                     </div>
@@ -1561,7 +1564,7 @@ export function PreferencesModal() {
                     >
                       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
                         <strong style={{ fontSize: 12.5, color: 'var(--teal)' }}>
-                          One-time recovery codes ({recoveryCodes.length})
+                          {ui("ui.One-time recovery codes (")}{recoveryCodes.length})
                         </strong>
                         <button
                           type="button"
@@ -1569,7 +1572,7 @@ export function PreferencesModal() {
                           onClick={() => void navigator.clipboard?.writeText(recoveryCodes.join('\n'))}
                         >
                           <Copy size={12} />
-                          Copy all
+                          {ui("ui.Copy all")}
                         </button>
                       </div>
                       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: 4, fontFamily: 'ui-monospace, monospace', fontSize: 12 }}>
@@ -1587,26 +1590,26 @@ export function PreferencesModal() {
                         className="input"
                         value={disablePw}
                         onChange={(e) => setDisablePw(e.target.value)}
-                        placeholder="Password"
+                        placeholder={ui("ui.Password")}
                       />
                       <input
                         type="text"
                         className="input"
                         value={disableCode}
                         onChange={(e) => setDisableCode(e.target.value)}
-                        placeholder="6-digit code"
+                        placeholder={ui("ui.6-digit code")}
                       />
                       <button type="submit" className="btn btn-danger btn-sm">
-                        Disable 2FA
+                        {ui("ui.Disable 2FA")}
                       </button>
                     </form>
                   )}
                 </div>
 
                 <div className="surface-card" style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-                  <div style={{ fontWeight: 600, fontSize: 13 }}>Active sessions</div>
+                  <div style={{ fontWeight: 600, fontSize: 13 }}>{ui("ui.Active sessions")}</div>
                   {sessions.length === 0 ? (
-                    <div style={{ fontSize: 12.5, color: 'var(--text-muted)' }}>No active sessions reported.</div>
+                    <div style={{ fontSize: 12.5, color: 'var(--text-muted)' }}>{ui("ui.No active sessions reported.")}</div>
                   ) : (
                     sessions.map((s) => (
                       <div
@@ -1624,10 +1627,10 @@ export function PreferencesModal() {
                         <div>
                           <div style={{ fontSize: 12.5, fontWeight: 500, display: 'flex', alignItems: 'center', gap: 6 }}>
                             <span>{s.id}</span>
-                            {s.current && <span className="badge badge-teal">Current</span>}
+                            {s.current && <span className="badge badge-teal">{ui("ui.Current")}</span>}
                           </div>
                           <div style={{ fontSize: 11.5, color: 'var(--text-muted)' }}>
-                            Created {new Date(s.created_at).toLocaleDateString()} · Expires {new Date(s.expires_at).toLocaleDateString()}
+                            {ui("ui.Created")} {new Date(s.created_at).toLocaleDateString()} {ui("ui.· Expires")} {new Date(s.expires_at).toLocaleDateString()}
                           </div>
                         </div>
                         {!s.current && (
@@ -1644,7 +1647,7 @@ export function PreferencesModal() {
                               }
                             }}
                           >
-                            Revoke
+                            {ui("ui.Revoke")}
                           </button>
                         )}
                       </div>
@@ -1659,15 +1662,15 @@ export function PreferencesModal() {
               <>
                 <div className="surface-card" style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
                   <div>
-                    <div style={{ fontWeight: 600, fontSize: 13 }}>Game rich presence</div>
+                    <div style={{ fontWeight: 600, fontSize: 13 }}>{ui("ui.Game rich presence")}</div>
                     <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>
-                      Show the game and console or emulator you are playing on your online status. Enabled for everyone by default — switch to Friends only or opt out below.
+                      {ui("ui.Show the game and console or emulator you are playing on your online status. Enabled for everyone by default — switch to Friends only or opt out below.")}
                     </div>
                   </div>
                   <label style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 12.5, cursor: 'pointer' }}>
                     <input
                       type="checkbox"
-                      aria-label="Show current game in rich presence"
+                      aria-label={ui("ui.Show current game in rich presence")}
                       checked={gameAudience !== 'nobody'}
                       onChange={async (e) => {
                         const next: GameAudience = e.target.checked ? 'community' : 'nobody';
@@ -1683,7 +1686,7 @@ export function PreferencesModal() {
                         }
                       }}
                     />
-                    <span>Show current game on my online status</span>
+                    <span>{ui("ui.Show current game on my online status")}</span>
                   </label>
                   <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
                     {(
@@ -1714,9 +1717,9 @@ export function PreferencesModal() {
                 </div>
 
                 <div className="surface-card" style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-                  <div style={{ fontWeight: 600, fontSize: 13 }}>Blocked accounts ({blocked.length})</div>
+                  <div style={{ fontWeight: 600, fontSize: 13 }}>{ui("ui.Blocked accounts (")}{blocked.length})</div>
                   {blocked.length === 0 ? (
-                    <div style={{ fontSize: 12.5, color: 'var(--text-muted)' }}>No blocked accounts.</div>
+                    <div style={{ fontSize: 12.5, color: 'var(--text-muted)' }}>{ui("ui.No blocked accounts.")}</div>
                   ) : (
                     blocked.map((b) => (
                       <div
@@ -1748,7 +1751,7 @@ export function PreferencesModal() {
                             }
                           }}
                         >
-                          Unblock
+                          {ui("ui.Unblock")}
                         </button>
                       </div>
                     ))
@@ -1761,18 +1764,18 @@ export function PreferencesModal() {
             {tab === 'parental' && !parentalHidden && (
               <>
                 <div className="surface-card" role="note">
-                  <strong>Switch parental controls · Public alpha</strong>
-                  <p>OpenPak accounts require age 16 or older. Check settings on the Switch after syncing. Show alarm lets play continue. Choose Suspend software to pause play at the limit. These settings do not control Discord or Community chat.</p>
-                  <button type="button" className="btn btn-sm" onClick={() => void platformBridge.openExternal('https://docs.openpak.org/players/privacy/')}>Privacy and limits</button>
+                  <strong>{ui("ui.Switch parental controls · Public alpha")}</strong>
+                  <p>{ui("ui.OpenPak accounts require age 16 or older. Check settings on the Switch after syncing. Show alarm lets play continue. Choose Suspend software to pause play at the limit. These settings do not control Discord or Community chat.")}</p>
+                  <button type="button" className="btn btn-sm" onClick={() => void platformBridge.openExternal('https://docs.openpak.org/players/privacy/')}>{ui("ui.Privacy and limits")}</button>
                 </div>
                 {!parentalUnlocked ? (
                   <div className="surface-card" style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
                     <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
                       <Lock size={15} style={{ color: 'var(--teal)' }} />
-                      <strong style={{ fontSize: 13 }}>Unlock Parental Controls</strong>
+                      <strong style={{ fontSize: 13 }}>{ui("ui.Unlock Parental Controls")}</strong>
                     </div>
                     <div style={{ fontSize: 12.5, color: 'var(--text-muted)' }}>
-                       {isMobileApp() ? 'Use your device screen lock to continue.' : 'Confirm your account password to manage paired Nintendo Switch devices, PINs, and play activity.'}
+                       {isMobileApp() ? ui("ui.Use your device screen lock to continue.") : ui("ui.Confirm your account password to manage paired Nintendo Switch devices, PINs, and play activity.")}
                     </div>
                     <form onSubmit={handleUnlockParental} style={{ display: 'flex', gap: 8 }}>
                       {!isMobileApp() && <input
@@ -1780,27 +1783,27 @@ export function PreferencesModal() {
                         className="input"
                         value={parentalPassword}
                         onChange={(e) => setParentalPassword(e.target.value)}
-                        placeholder="Account password"
+                        placeholder={ui("ui.Account password")}
                       />}
                       <button type="submit" className="btn btn-primary btn-sm">
-                        Unlock
+                        {ui("ui.Unlock")}
                       </button>
                     </form>
                   </div>
                 ) : (
                   <>
-                    <button className="btn" type="button" onClick={lockParental}>Lock parental controls</button>
+                    <button className="btn" type="button" onClick={lockParental}>{ui("ui.Lock parental controls")}</button>
                     {!isMobileApp() && parentalDevices.length > 0 && (
-                      <label>Confirm your password before viewing or changing a PIN
+                      <label>{ui("ui.Confirm your password before viewing or changing a PIN")}
                         <input type="password" autoComplete="off" className="input" value={pinPassword}
                           onChange={e => setPinPassword(e.target.value)} />
                       </label>
                     )}
                     <div className="surface-card" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10 }}>
                       <div>
-                        <div style={{ fontWeight: 600, fontSize: 13 }}>Pair a Switch console</div>
+                        <div style={{ fontWeight: 600, fontSize: 13 }}>{ui("ui.Pair a Switch console")}</div>
                         <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>
-                          Generate a temporary pairing code for Nintendo Switch Parental Controls.
+                          {ui("ui.Generate a temporary pairing code for Nintendo Switch Parental Controls.")}
                         </div>
                         {pairingInfo && (
                           <div style={{ marginTop: 6, display: 'flex', alignItems: 'center', gap: 8 }}>
@@ -1809,7 +1812,7 @@ export function PreferencesModal() {
                             </span>
                             {pairingInfo.expires_at && (
                               <span style={{ fontSize: 11.5, color: 'var(--text-muted)' }}>
-                                Expires {new Date(pairingInfo.expires_at).toLocaleTimeString()}
+                                {ui("ui.Expires")} {new Date(pairingInfo.expires_at).toLocaleTimeString()}
                               </span>
                             )}
                           </div>
@@ -1829,13 +1832,13 @@ export function PreferencesModal() {
                           }
                         }}
                       >
-                        Mint pairing code
+                        {ui("ui.Mint pairing code")}
                       </button>
                     </div>
 
                     {parentalDevices.length === 0 ? (
                       <div className="surface-card" style={{ fontSize: 12.5, color: 'var(--text-muted)' }}>
-                        No paired consoles found.
+                        {ui("ui.No paired consoles found.")}
                       </div>
                     ) : (
                       parentalDevices.map((dev) => (
@@ -1846,14 +1849,14 @@ export function PreferencesModal() {
                               <div style={{ fontSize: 11.5, color: 'var(--text-muted)' }}>
                                 {dev.serial_number ? `Serial ${dev.serial_number}` : dev.moon_id}
                                 {dev.firmware ? ` · FW ${dev.firmware}` : ''}
-                                <div>Last console sync · {dev.synced_at ? new Date(dev.synced_at).toLocaleString() : 'No sync recorded'}</div>
-                                {!!dev.players?.length && <div>Players · {dev.players.map(player => player.nickname).join(', ')}</div>}
+                                <div>{ui("ui.Last console sync ·")} {dev.synced_at ? new Date(dev.synced_at).toLocaleString() : ui("ui.No sync recorded")}</div>
+                                {!!dev.players?.length && <div>{ui("ui.Players ·")} {dev.players.map(player => player.nickname).join(', ')}</div>}
                               </div>
                             </div>
                             {confirmRemoveMoon === dev.moon_id ? (
                               <div style={{ display: 'flex', gap: 4 }}>
                                 <button type="button" className="btn btn-sm" onClick={() => setConfirmRemoveMoon(null)}>
-                                  Cancel
+                                  {ui("ui.Cancel")}
                                 </button>
                                 <button
                                   type="button"
@@ -1869,7 +1872,7 @@ export function PreferencesModal() {
                                     }
                                   }}
                                 >
-                                  Confirm remove
+                                  {ui("ui.Confirm remove")}
                                 </button>
                               </div>
                             ) : (
@@ -1879,7 +1882,7 @@ export function PreferencesModal() {
                                 onClick={() => setConfirmRemoveMoon(dev.moon_id)}
                               >
                                 <Trash2 size={12} />
-                                Remove
+                                {ui("ui.Remove")}
                               </button>
                             )}
                           </div>
@@ -1893,7 +1896,7 @@ export function PreferencesModal() {
                               onChange={(e) =>
                                 setRenameDrafts((prev) => ({ ...prev, [dev.moon_id]: e.target.value }))
                               }
-                              placeholder="Device nickname"
+                              placeholder={ui("ui.Device nickname")}
                             />
                             <button
                               type="button"
@@ -1910,7 +1913,7 @@ export function PreferencesModal() {
                                 }
                               }}
                             >
-                              Rename
+                              {ui("ui.Rename")}
                             </button>
                           </div>
 
@@ -1931,11 +1934,11 @@ export function PreferencesModal() {
                                 }
                               }}
                             >
-                              View PIN
+                              {ui("ui.View PIN")}
                             </button>
                             {pinValues[dev.moon_id] && (
                               <span className="badge badge-teal" style={{ fontFamily: 'ui-monospace, monospace' }}>
-                                PIN: {pinValues[dev.moon_id]}
+                                {ui("ui.PIN:")} {pinValues[dev.moon_id]}
                               </span>
                             )}
                             <input
@@ -1948,7 +1951,7 @@ export function PreferencesModal() {
                               onChange={(e) =>
                                 setPinDrafts((prev) => ({ ...prev, [dev.moon_id]: e.target.value }))
                               }
-                              placeholder="New PIN"
+                              placeholder={ui("ui.New PIN")}
                             />
                             <button
                               type="button"
@@ -1969,7 +1972,7 @@ export function PreferencesModal() {
                                 }
                               }}
                             >
-                              Set PIN
+                              {ui("ui.Set PIN")}
                             </button>
                             <button
                               type="button"
@@ -1998,7 +2001,7 @@ export function PreferencesModal() {
                                 setEditingSettingMoon(dev.moon_id);
                               }}
                             >
-                              Restrictions
+                              {ui("ui.Restrictions")}
                             </button>
                             <button
                               type="button"
@@ -2015,7 +2018,7 @@ export function PreferencesModal() {
                                 }
                               }}
                             >
-                              7-day activity
+                              {ui("ui.7-day activity")}
                             </button>
                           </div>
 
@@ -2031,12 +2034,12 @@ export function PreferencesModal() {
                                 border: '1px solid var(--border-subtle)',
                               }}
                             >
-                              <div style={{ fontWeight: 600, fontSize: 12.5 }}>Play time &amp; restrictions</div>
+                              <div style={{ fontWeight: 600, fontSize: 12.5 }}>{ui("ui.Play time & restrictions")}</div>
                               <ParentalSchedule rules={settingDraft.schedule}
                                 change={schedule => setSettingDraft(s => ({ ...s, schedule }))} />
 
                               <label style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, fontSize: 12 }}>
-                                <span>When time is up</span>
+                                <span>{ui("ui.When time is up")}</span>
                                 <select
                                   className="select"
                                   style={{ width: 'auto', padding: '3px 8px', fontSize: 12 }}
@@ -2048,30 +2051,30 @@ export function PreferencesModal() {
                                     }))
                                   }
                                 >
-                                  <option value="ALARM">Show alarm</option>
-                                  <option value="FORCED_TERMINATION">Suspend software</option>
+                                  <option value="ALARM">{ui("ui.Show alarm")}</option>
+                                  <option value="FORCED_TERMINATION">{ui("ui.Suspend software")}</option>
                                 </select>
                               </label>
 
-                              <label>Restriction level
+                              <label>{ui("ui.Restriction level")}
                                 <select className="input" value={settingDraft.level} onChange={e => setSettingDraft(s => ({...s,level:e.target.value}))}>
-                                  <option value="NONE">None</option>
-                                  <option value="CHILDREN">Children</option>
-                                  <option value="YOUNG_TEENS">Young teens</option>
-                                  <option value="OLDER_TEENS">Older teens</option>
-                                  <option value="CUSTOM">Custom</option>
+                                  <option value="NONE">{ui("ui.None")}</option>
+                                  <option value="CHILDREN">{ui("ui.Children")}</option>
+                                  <option value="YOUNG_TEENS">{ui("ui.Young teens")}</option>
+                                  <option value="OLDER_TEENS">{ui("ui.Older teens")}</option>
+                                  <option value="CUSTOM">{ui("ui.Custom")}</option>
                                 </select>
                               </label>
                               {settingDraft.level === 'CUSTOM' && <>
-                              <label>Rating system
+                              <label>{ui("ui.Rating system")}
                                 <select className="input" value={settingDraft.rating} onChange={e => setSettingDraft(s => ({...s,rating:e.target.value}))}>
-                                  <option disabled value="">Console default</option>
+                                  <option disabled value="">{ui("ui.Console default")}</option>
                                   {['CERO','GRAC_GCRB','GSRMR','ESRB','CLASS_IND','USK','PEGI','PEGI_PORTUGAL','PEGI_BBFC','RUSSIAN','ACB','OFLC','IARC_GENERIC','GMEDIA'].map(name =>
                                     <option key={name} value={name}>{name.replaceAll('_',' ')}</option>)}
                                 </select>
                               </label>
                               <label style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, fontSize: 12 }}>
-                                <span>Age rating restriction</span>
+                                <span>{ui("ui.Age rating restriction")}</span>
                                 <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
                                   <input
                                     type="checkbox"
@@ -2098,7 +2101,7 @@ export function PreferencesModal() {
                               </label>
 
                               <label style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, fontSize: 12 }}>
-                                <span>Restrict online communication</span>
+                                <span>{ui("ui.Restrict online communication")}</span>
                                 <input
                                   type="checkbox"
                                   checked={settingDraft.ugcRestricted}
@@ -2107,7 +2110,7 @@ export function PreferencesModal() {
                               </label>
 
                               <label style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, fontSize: 12 }}>
-                                <span>Restrict social posting</span>
+                                <span>{ui("ui.Restrict social posting")}</span>
                                 <input
                                   type="checkbox"
                                   checked={settingDraft.snsRestricted}
@@ -2116,7 +2119,7 @@ export function PreferencesModal() {
                               </label>
 
                               <label style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, fontSize: 12 }}>
-                                <span>Restrict VR mode</span>
+                                <span>{ui("ui.Restrict VR mode")}</span>
                                 <input
                                   type="checkbox"
                                   checked={settingDraft.vrRestricted}
@@ -2127,7 +2130,7 @@ export function PreferencesModal() {
                               </>}
                               <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 6, marginTop: 2 }}>
                                 <button type="button" className="btn btn-sm" onClick={() => setEditingSettingMoon(null)}>
-                                  Cancel
+                                  {ui("ui.Cancel")}
                                 </button>
                                 <button
                                   type="button"
@@ -2168,7 +2171,7 @@ export function PreferencesModal() {
                                     }
                                   }}
                                 >
-                                  Save restrictions
+                                  {ui("ui.Save restrictions")}
                                 </button>
                               </div>
                             </div>
@@ -2177,7 +2180,7 @@ export function PreferencesModal() {
                           {activityByDevice[dev.moon_id] && (
                             <div style={{ display: 'flex', flexDirection: 'column', gap: 4, paddingTop: 4 }}>
                               {activityByDevice[dev.moon_id].length === 0 ? (
-                                <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>No play activity in the last 7 days.</div>
+                                <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>{ui("ui.No play activity in the last 7 days.")}</div>
                               ) : (
                                 activityByDevice[dev.moon_id].map((day) => (
                                   <div
@@ -2191,7 +2194,7 @@ export function PreferencesModal() {
                                   >
                                     <div style={{ display: 'flex', justifyContent: 'space-between', fontWeight: 550 }}>
                                       <span>{day.date}</span>
-                                      <span>{day.total_minutes} min</span>
+                                      <span>{day.total_minutes} {ui("ui.min")}</span>
                                     </div>
                                     {day.titles.length > 0 && (
                                       <div style={{ fontSize: 11.5, color: 'var(--text-muted)', marginTop: 2 }}>
@@ -2238,9 +2241,9 @@ export function PreferencesModal() {
                   <div className="surface-card" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
                     <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
                       <div>
-                        <div style={{ fontWeight: 600, fontSize: 13 }}>App theme</div>
+                        <div style={{ fontWeight: 600, fontSize: 13 }}>{ui("ui.App theme")}</div>
                         <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>
-                          Switch between the default theme and any theme purchased in the Rewards shop.
+                          {ui("ui.Switch between the default theme and any theme purchased in the Rewards shop.")}
                         </div>
                       </div>
                       <button
@@ -2251,20 +2254,20 @@ export function PreferencesModal() {
                           setRoute({ kind: 'rewards', tab: 'shop', shopCategory: 'theme' });
                         }}
                       >
-                        Browse shop
+                        {ui("ui.Browse shop")}
                       </button>
                     </div>
                     <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) 160px', gap: 10 }}>
                       <label style={{ display: 'flex', flexDirection: 'column', gap: 5 }}>
-                        <span style={{ fontSize: 11.5, fontWeight: 600, color: 'var(--text-muted)' }}>Theme</span>
+                        <span style={{ fontSize: 11.5, fontWeight: 600, color: 'var(--text-muted)' }}>{ui("ui.Theme")}</span>
                         <select
-                          aria-label="App theme"
+                          aria-label={ui("ui.App theme")}
                           className="input"
                           value={equippedTheme?.id ?? ''}
                           disabled={switchingTheme}
                           onChange={(e) => void handleSelectShopTheme(e.target.value)}
                         >
-                          <option value="">Default (OpenPak)</option>
+                          <option value="">{ui("ui.Default (OpenPak)")}</option>
                           {ownedThemes.map((th) => (
                             <option key={th.id} value={th.id}>
                               {th.name}
@@ -2273,21 +2276,21 @@ export function PreferencesModal() {
                         </select>
                       </label>
                       <label style={{ display: 'flex', flexDirection: 'column', gap: 5 }}>
-                        <span style={{ fontSize: 11.5, fontWeight: 600, color: 'var(--text-muted)' }}>Color mode</span>
+                        <span style={{ fontSize: 11.5, fontWeight: 600, color: 'var(--text-muted)' }}>{ui("ui.Color mode")}</span>
                         <select
-                          aria-label="Color mode"
+                          aria-label={ui("ui.Color mode")}
                           className="input"
                           value={prefs.theme}
                           onChange={(e) => updatePrefs({ theme: e.target.value as 'dark' | 'light' })}
                         >
-                          <option value="dark">Dark</option>
-                          <option value="light">Light</option>
+                          <option value="dark">{ui("ui.Dark")}</option>
+                          <option value="light">{ui("ui.Light")}</option>
                         </select>
                       </label>
                     </div>
                     {ownedThemes.length === 0 && (
                       <div style={{ fontSize: 12, color: 'var(--text-faint)' }}>
-                        Purchased shop themes automatically appear here.
+                        {ui("ui.Purchased shop themes automatically appear here.")}
                       </div>
                     )}
                   </div>
@@ -2312,9 +2315,9 @@ export function PreferencesModal() {
                 </div>
 
                 {!mobileCompanion() && <div className="surface-card" style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-                  <div style={{ fontWeight: 600, fontSize: 13 }}>Layout defaults</div>
+                  <div style={{ fontWeight: 600, fontSize: 13 }}>{ui("ui.Layout defaults")}</div>
                   <label style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10, cursor: 'pointer' }}>
-                    <span>Compact navigation rail</span>
+                    <span>{ui("ui.Compact navigation rail")}</span>
                     <input
                       type="checkbox"
                       checked={prefs.navCollapsed}
@@ -2322,7 +2325,7 @@ export function PreferencesModal() {
                     />
                   </label>
                   <label style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10, cursor: 'pointer' }}>
-                    <span>Show members sidebar</span>
+                    <span>{ui("ui.Show members sidebar")}</span>
                     <input
                       type="checkbox"
                       checked={prefs.membersOpen}
@@ -2332,9 +2335,9 @@ export function PreferencesModal() {
                 </div>}
 
                 <div className="surface-card" style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-                  <div style={{ fontWeight: 600, fontSize: 13 }}>Notifications</div>
+                  <div style={{ fontWeight: 600, fontSize: 13 }}>{ui("ui.Notifications")}</div>
                   <label style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10, cursor: 'pointer' }}>
-                    <span>{platformBridge.isMobile() ? t('mobile.notifications') : 'Desktop notifications'}</span>
+                    <span>{platformBridge.isMobile() ? t('mobile.notifications') : ui("ui.Desktop notifications")}</span>
                     <input
                       type="checkbox"
                       checked={prefs.desktopNotifications}
@@ -2342,18 +2345,18 @@ export function PreferencesModal() {
                     />
                   </label>
                   <label style={{ display: 'grid', gap: 5 }}>
-                    <span>Notification details</span>
+                    <span>{ui("ui.Notification details")}</span>
                     <select className="select" value={prefs.notificationDetail ?? 'names'}
                       onChange={(e) => {
                         const value = e.target.value;
                         if (value === 'type' || value === 'names' || value === 'preview') updatePrefs({ notificationDetail: value });
                       }}>
-                      <option value="type">Activity type only</option>
-                      <option value="names">Names and activity</option>
-                      <option value="preview">Names and message previews</option>
+                      <option value="type">{ui("ui.Activity type only")}</option>
+                      <option value="names">{ui("ui.Names and activity")}</option>
+                      <option value="preview">{ui("ui.Names and message previews")}</option>
                     </select>
                     <small style={{ color: 'var(--text-muted)' }}>
-                      Applies to alerts from the running app. Names and previews may appear on your lock screen.
+                      {ui("ui.Applies to alerts from the running app. Names and previews may appear on your lock screen.")}
                     </small>
                   </label>
                   {prefs.desktopNotifications && !platformBridge.isElectron() && !platformBridge.isMobile() &&
@@ -2361,13 +2364,13 @@ export function PreferencesModal() {
                   {platformBridge.isMobile() && <MobilePushSetting />}
                   {!mobileCompanion() && <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10 }}>
                     <div>
-                      <div>App-wide mute</div>
+                      <div>{ui("ui.App-wide mute")}</div>
                       <div style={{ fontSize: 11.5, color: 'var(--text-muted)' }}>
-                        Silence unread badges and channel alerts across all channels.
+                        {ui("ui.Silence unread badges and channel alerts across all channels.")}
                       </div>
                     </div>
                     <button type="button" className={`btn btn-sm${appMuted ? ' btn-primary' : ''}`} onClick={() => void handleToggleAppMute()}>
-                      {appMuted ? 'Muted' : 'Mute all'}
+                      {appMuted ? ui("ui.Muted") : ui("ui.Mute all")}
                     </button>
                   </div>}
                 </div>
@@ -2379,13 +2382,13 @@ export function PreferencesModal() {
               <>
                 <div className="surface-card" style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
                   <label style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
-                    <span style={{ fontSize: 12, color: 'var(--text-muted)' }}>Input device (microphone)</span>
+                    <span style={{ fontSize: 12, color: 'var(--text-muted)' }}>{ui("ui.Input device (microphone)")}</span>
                     <select
                       className="select"
                       value={prefs.audioInputId}
                       onChange={(e) => updatePrefs({ audioInputId: e.target.value })}
                     >
-                      <option value="">System default</option>
+                      <option value="">{ui("ui.System default")}</option>
                       {audioInputs.map((d, i) => (
                         <option key={d.deviceId || i} value={d.deviceId}>
                           {d.label || `Microphone ${i + 1}`}
@@ -2395,13 +2398,13 @@ export function PreferencesModal() {
                   </label>
 
                   <label style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
-                    <span style={{ fontSize: 12, color: 'var(--text-muted)' }}>Output device (speakers / headset)</span>
+                    <span style={{ fontSize: 12, color: 'var(--text-muted)' }}>{ui("ui.Output device (speakers / headset)")}</span>
                     <select
                       className="select"
                       value={prefs.audioOutputId}
                       onChange={(e) => updatePrefs({ audioOutputId: e.target.value })}
                     >
-                      <option value="">System default</option>
+                      <option value="">{ui("ui.System default")}</option>
                       {audioOutputs.map((d, i) => (
                         <option key={d.deviceId || i} value={d.deviceId}>
                           {d.label || `Speaker ${i + 1}`}
@@ -2411,7 +2414,7 @@ export function PreferencesModal() {
                   </label>
 
                   <div>
-                    <div style={{ fontSize: 12, color: 'var(--text-muted)', marginBottom: 6 }}>Push-to-Talk key</div>
+                    <div style={{ fontSize: 12, color: 'var(--text-muted)', marginBottom: 6 }}>{ui("ui.Push-to-Talk key")}</div>
                     <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
                       {(['', 'F6', 'F7', 'F8', 'F9'] as const).map((k) => (
                         <button
@@ -2420,7 +2423,7 @@ export function PreferencesModal() {
                           className={`chip${prefs.pttKey === k ? ' is-active' : ''}`}
                           onClick={() => updatePrefs({ pttKey: k })}
                         >
-                          {k || 'Off'}
+                          {k || ui("ui.Off")}
                         </button>
                       ))}
                     </div>
@@ -2430,19 +2433,19 @@ export function PreferencesModal() {
                 <div className="surface-card" style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
                   <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
                     <div>
-                      <div style={{ fontWeight: 600, fontSize: 13 }}>Local microphone check</div>
+                      <div style={{ fontWeight: 600, fontSize: 13 }}>{ui("ui.Local microphone check")}</div>
                       <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>
-                        15-second local level meter — audio never leaves your device.
+                        {ui("ui.15-second local level meter — audio never leaves your device.")}
                       </div>
                     </div>
                     {micTesting ? (
                       <button type="button" className="btn btn-danger btn-sm" onClick={stopMicCheck}>
-                        Stop ({micSecondsLeft}s)
+                        {ui("ui.Stop (")}{micSecondsLeft}s)
                       </button>
                     ) : (
                       <button type="button" className="btn btn-primary btn-sm" onClick={() => void startMicCheck()}>
                         <Mic size={13} />
-                        Test microphone
+                        {ui("ui.Test microphone")}
                       </button>
                     )}
                   </div>
@@ -2456,7 +2459,7 @@ export function PreferencesModal() {
                       overflow: 'hidden',
                     }}
                     role="progressbar"
-                    aria-label="Microphone input level"
+                    aria-label={ui("ui.Microphone input level")}
                     aria-valuemin={0}
                     aria-valuemax={100}
                     aria-valuenow={micLevel}
@@ -2478,14 +2481,14 @@ export function PreferencesModal() {
             {tab === 'updates' && (
               <div className="surface-card" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
                 {import.meta.env.VITE_FDROID === 'true' ? (
-                  <p>Manage updates in F-Droid. Install a UnifiedPush distributor such as ntfy for notifications.</p>
+                  <p>{ui("ui.Manage updates in F-Droid. Install a UnifiedPush distributor such as ntfy for notifications.")}</p>
                 ) : import.meta.env.VITE_APPLE_STORE === 'true' ? (
-                  <p>Updates are managed by the App Store or TestFlight. Enable automatic updates where you installed OpenPak.</p>
+                  <p>{ui("ui.Updates are managed by the App Store or TestFlight. Enable automatic updates where you installed OpenPak.")}</p>
                 ) : updateState?.installMode === 'play-store' ? (
                   <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10, flexWrap: 'wrap' }}>
                     <div>
                       <div style={{ fontWeight: 600, fontSize: 13.5 }}>
-                        Version {updateState.currentVersion || platformBridge.version()}
+                        {ui("ui.Version")} {updateState.currentVersion || platformBridge.version()}
                       </div>
                       <div style={{ fontSize: 12, color: 'var(--text-muted)', marginTop: 2 }}>
                         {t('prefs.playManaged')}
@@ -2508,24 +2511,24 @@ export function PreferencesModal() {
                 <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
                   <div>
                     <div style={{ fontWeight: 600, fontSize: 13.5 }}>
-                      Version {updateState?.currentVersion || platformBridge.version()}
+                      {ui("ui.Version")} {updateState?.currentVersion || platformBridge.version()}
                     </div>
                     <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>
                       {updateState?.status === 'checking'
-                        ? 'Checking for updates…'
+                        ? ui("ui.Checking for updates…")
                         : updateState?.status === 'downloading'
                           ? `Downloading v${updateState.availableVersion || ''}${typeof updateState.downloadProgress === 'number' ? ` (${updateState.downloadProgress}%)` : '…'}`
                           : updateState?.status === 'staged'
                             ? updateState.installMode === 'web-reload'
-                              ? 'New web version ready to load'
+                              ? ui("ui.New web version ready to load")
                               : `v${updateState.availableVersion || ''} verified and ready to install`
                             : updateState?.status === 'available'
                               ? `Update available: v${updateState.availableVersion || ''}`
                               : updateState?.status === 'up-to-date'
-                                ? 'You are up to date'
+                                ? ui("ui.You are up to date")
                                 : updateState?.status === 'error'
-                                  ? 'Update check failed'
-                                  : 'Checks automatically in the background'}
+                                  ? ui("ui.Update check failed")
+                                  : ui("ui.Checks automatically in the background")}
                     </div>
                   </div>
                   <button
@@ -2543,7 +2546,7 @@ export function PreferencesModal() {
                     }}
                   >
                     <RefreshCw size={13} className={checkingUpdate ? 'gm-spin' : ''} />
-                    {checkingUpdate ? 'Checking…' : 'Check for updates'}
+                    {checkingUpdate ? ui("ui.Checking…") : ui("ui.Check for updates")}
                   </button>
                 </div>
 
@@ -2557,7 +2560,7 @@ export function PreferencesModal() {
                       overflow: 'hidden',
                     }}
                     role="progressbar"
-                    aria-label="Update download progress"
+                    aria-label={ui("ui.Update download progress")}
                     aria-valuemin={0}
                     aria-valuemax={100}
                     aria-valuenow={updateState.downloadProgress ?? 0}
@@ -2596,7 +2599,7 @@ export function PreferencesModal() {
 
                 {updateState?.managed && (
                   <label style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10, cursor: 'pointer' }}>
-                    <span>Automatically download updates in the background</span>
+                    <span>{ui("ui.Automatically download updates in the background")}</span>
                     <input
                       type="checkbox"
                       checked={Boolean(updateState.autoDownload)}
@@ -2612,9 +2615,9 @@ export function PreferencesModal() {
                   <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10 }}>
                     <div style={{ fontSize: 12, color: 'var(--text-secondary)' }}>
                       {updateState.installMode === 'ios-manual'
-                        ? 'Download the latest .ipa and install it via AltStore, SideStore, or Sideloadly.'
+                        ? ui("ui.Download the latest .ipa and install it via AltStore, SideStore, or Sideloadly.")
                         : updateState.installMode === 'web-reload'
-                          ? 'Reload the page to load the newest version.'
+                          ? ui("ui.Reload the page to load the newest version.")
                           : 'A newer version is ready to download and verify.'}
                     </div>
                     <button
@@ -2629,10 +2632,10 @@ export function PreferencesModal() {
                       }}
                     >
                       {updateState.installMode === 'ios-manual'
-                        ? 'Download .ipa'
+                        ? ui("ui.Download .ipa")
                         : updateState.installMode === 'web-reload'
-                          ? 'Reload to update'
-                          : 'Download update'}
+                          ? ui("ui.Reload to update")
+                          : ui("ui.Download update")}
                     </button>
                   </div>
                 )}
@@ -2641,12 +2644,12 @@ export function PreferencesModal() {
                   <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10 }}>
                     <div style={{ fontSize: 12, color: voice.room ? 'var(--warn)' : 'var(--text-secondary)' }}>
                       {voice.room
-                        ? 'Leave your active voice call before restarting to install the update.'
+                        ? ui("ui.Leave your active voice call before restarting to install the update.")
                         : updateState.installMode === 'web-reload'
                           ? 'A newer web build is ready.'
                           : updateState.installMode === 'android-apk'
-                            ? 'Verified APK downloaded and ready to install in place.'
-                            : 'An update is verified and ready to install.'}
+                            ? ui("ui.Verified APK downloaded and ready to install in place.")
+                            : ui("ui.An update is verified and ready to install.")}
                     </div>
                     <button
                       type="button"
@@ -2655,10 +2658,10 @@ export function PreferencesModal() {
                       onClick={() => void platformBridge.installStagedUpdate()}
                     >
                       {updateState.installMode === 'web-reload'
-                        ? 'Reload to update'
+                        ? ui("ui.Reload to update")
                         : updateState.installMode === 'android-apk'
-                          ? 'Install update'
-                          : 'Restart to install'}
+                          ? ui("ui.Install update")
+                          : ui("ui.Restart to install")}
                     </button>
                   </div>
                 )}

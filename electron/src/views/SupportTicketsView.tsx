@@ -1,3 +1,4 @@
+import { useInterfaceText } from '../i18n/interfaceText';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowLeft,
@@ -72,6 +73,7 @@ function isBugTicket(t: PlayerTicket): boolean {
 }
 
 export function SupportTicketsView({ mode = 'support' }: { mode?: 'support' | 'bugs' }) {
+  const ui = useInterfaceText();
   const { client, account, channels, clearChannelUnread, refreshCommunity } = useApp();
   const contextMenu = useContextMenu();
   const isBugs = mode === 'bugs';
@@ -221,7 +223,7 @@ export function SupportTicketsView({ mode = 'support' }: { mode?: 'support' | 'b
       return;
     }
     if (file.size > MAX_ATTACHMENT_BYTES) {
-      setError('Attachments must be 10 MiB or smaller.');
+      setError(ui("ui.Attachments must be 10 MiB or smaller."));
       onValid(null);
       return;
     }
@@ -304,7 +306,7 @@ export function SupportTicketsView({ mode = 'support' }: { mode?: 'support' | 'b
                 setSelectedTicket(null);
               }}
             >
-              <ArrowLeft size={13} /> Back
+              <ArrowLeft size={13} /> {ui("ui.Back")}
             </button>
 
             <div style={{ minWidth: 0, flex: 1 }}>
@@ -325,7 +327,7 @@ export function SupportTicketsView({ mode = 'support' }: { mode?: 'support' | 'b
                   >
                     {selectedTicket.status}
                   </span>
-                  <span className="sv-faint">Updated {formatTime(selectedTicket.updated_at)}</span>
+                  <span className="sv-faint">{ui("ui.Updated")} {formatTime(selectedTicket.updated_at)}</span>
                 </div>
               )}
             </div>
@@ -343,8 +345,8 @@ export function SupportTicketsView({ mode = 'support' }: { mode?: 'support' | 'b
                     .join('\n\n');
                   copyTicketText(`thread:${selectedTicket.id}`, `#${selectedTicket.id} ${selectedTicket.subject}\n\n${transcript}`);
                 }}
-                title={copiedKey === `thread:${selectedTicket.id}` ? 'Copied' : 'Copy full thread'}
-                aria-label="Copy full thread"
+                title={copiedKey === `thread:${selectedTicket.id}` ? ui("ui.Copied") : ui("ui.Copy full thread")}
+                aria-label={ui("ui.Copy full thread")}
               >
                 {copiedKey === `thread:${selectedTicket.id}` ? <Check size={14} /> : <Copy size={14} />}
               </button>
@@ -354,8 +356,8 @@ export function SupportTicketsView({ mode = 'support' }: { mode?: 'support' | 'b
               type="button"
               className="icon-btn"
               onClick={() => void loadTicketDetail(selectedId)}
-              title="Refresh thread"
-              aria-label="Refresh thread"
+              title={ui("ui.Refresh thread")}
+              aria-label={ui("ui.Refresh thread")}
             >
               <RefreshCw size={14} />
             </button>
@@ -365,7 +367,7 @@ export function SupportTicketsView({ mode = 'support' }: { mode?: 'support' | 'b
             <div style={{ padding: '10px 16px 0' }}>
               <div className="sv-banner is-error">
                 <span>{error}</span>
-                <button type="button" className="icon-btn" onClick={() => setError(null)} aria-label="Dismiss">
+                <button type="button" className="icon-btn" onClick={() => setError(null)} aria-label={ui("ui.Dismiss")}>
                   <X size={14} />
                 </button>
               </div>
@@ -374,12 +376,12 @@ export function SupportTicketsView({ mode = 'support' }: { mode?: 'support' | 'b
 
           {loadingThread && !selectedTicket ? (
             <div className="empty-state">
-              <p>Loading ticket…</p>
+              <p>{ui("ui.Loading ticket…")}</p>
             </div>
           ) : !selectedTicket ? (
             <div className="empty-state">
               <Inbox size={24} />
-              <strong>Ticket unavailable</strong>
+              <strong>{ui("ui.Ticket unavailable")}</strong>
             </div>
           ) : (
             <>
@@ -432,8 +434,8 @@ export function SupportTicketsView({ mode = 'support' }: { mode?: 'support' | 'b
                       <div className="ticket-msg-head">
                         {isStaffReply && msg.sender && msg.sender !== 'Pakka' ? <strong>{msg.sender}</strong> : isStaffReply ? (
                           <>
-                            <UserAvatar label="Pakka" size={22} isPakka />
-                            <strong>Pakka</strong>
+                            <UserAvatar label={ui("ui.Pakka")} size={22} isPakka />
+                            <strong>{ui("ui.Pakka")}</strong>
                             <PakkaBadge />
                           </>
                         ) : (
@@ -450,8 +452,8 @@ export function SupportTicketsView({ mode = 'support' }: { mode?: 'support' | 'b
                           <button
                             type="button"
                             className={`icon-btn ticket-msg-copy-btn${isCopied ? ' is-copied' : ''}`}
-                            title={isCopied ? 'Copied' : 'Copy message'}
-                            aria-label={isCopied ? 'Copied' : 'Copy message'}
+                            title={isCopied ? ui("ui.Copied") : ui("ui.Copy message")}
+                            aria-label={isCopied ? ui("ui.Copied") : ui("ui.Copy message")}
                             onClick={() => copyTicketText(msgKey, msg.body)}
                           >
                             {isCopied ? <Check size={13} /> : <Copy size={13} />}
@@ -474,14 +476,14 @@ export function SupportTicketsView({ mode = 'support' }: { mode?: 'support' | 'b
               <form className="ticket-composer" onSubmit={(e) => void handleSendReply(e)}>
                 {selectedTicket.status === 'closed' && (
                   <span className="sv-muted" style={{ fontSize: 12.5 }}>
-                    Still need help? Reply here to reopen this ticket for the support team.
+                    {ui("ui.Still need help? Reply here to reopen this ticket for the support team.")}
                   </span>
                 )}
                 <textarea
                   ref={replyTextareaRef}
                   className="textarea"
                   rows={3}
-                  placeholder="Reply to OpenPak support…"
+                  placeholder={ui("ui.Reply to OpenPak support…")}
                   value={replyBody}
                   onChange={(e) => setReplyBody(e.target.value)}
                 />
@@ -499,7 +501,7 @@ export function SupportTicketsView({ mode = 'support' }: { mode?: 'support' | 'b
                         className="btn btn-sm"
                         onClick={() => replyFileInputRef.current?.click()}
                       >
-                        <Paperclip size={13} /> Attach
+                        <Paperclip size={13} /> {ui("ui.Attach")}
                       </button>
                       {replyFile && (
                         <span className="support-file-pill">
@@ -515,7 +517,7 @@ export function SupportTicketsView({ mode = 'support' }: { mode?: 'support' | 'b
                               setReplyFile(null);
                               if (replyFileInputRef.current) replyFileInputRef.current.value = '';
                             }}
-                            aria-label="Remove attachment"
+                            aria-label={ui("ui.Remove attachment")}
                           >
                             <X size={12} />
                           </button>
@@ -529,7 +531,7 @@ export function SupportTicketsView({ mode = 'support' }: { mode?: 'support' | 'b
                     className="btn btn-primary btn-sm"
                     disabled={!replyBody.trim() || sendingReply}
                   >
-                    <Send size={13} /> {sendingReply ? 'Sending…' : selectedTicket.status === 'closed' ? 'Reply and reopen' : 'Send reply'}
+                    <Send size={13} /> {sendingReply ? ui("ui.Sending…") : selectedTicket.status === 'closed' ? ui("ui.Reply and reopen") : ui("ui.Send reply")}
                   </button>
                 </div>
               </form>
@@ -567,7 +569,7 @@ export function SupportTicketsView({ mode = 'support' }: { mode?: 'support' | 'b
                 setError(null);
               }}
             >
-              <ArrowLeft size={13} /> Back to tickets
+              <ArrowLeft size={13} /> {ui("ui.Back to tickets")}
             </button>
           ) : (
             <SectionTabs
@@ -593,7 +595,7 @@ export function SupportTicketsView({ mode = 'support' }: { mode?: 'support' | 'b
                 setError(null);
               }}
             >
-              <Plus size={13} /> New ticket
+              <Plus size={13} /> {ui("ui.New ticket")}
             </button>
           )}
 
@@ -602,8 +604,8 @@ export function SupportTicketsView({ mode = 'support' }: { mode?: 'support' | 'b
             className="icon-btn"
             onClick={() => void loadTickets()}
             disabled={loadingList}
-            title="Refresh"
-            aria-label="Refresh tickets"
+            title={ui("ui.Refresh")}
+            aria-label={ui("ui.Refresh tickets")}
           >
             <RefreshCw size={14} />
           </button>
@@ -614,7 +616,7 @@ export function SupportTicketsView({ mode = 'support' }: { mode?: 'support' | 'b
             {error && (
               <div className="sv-banner is-error">
                 <span>{error}</span>
-                <button type="button" className="icon-btn" onClick={() => setError(null)} aria-label="Dismiss">
+                <button type="button" className="icon-btn" onClick={() => setError(null)} aria-label={ui("ui.Dismiss")}>
                   <X size={14} />
                 </button>
               </div>
@@ -625,18 +627,18 @@ export function SupportTicketsView({ mode = 'support' }: { mode?: 'support' | 'b
                 <div className="sv-row">
                   <div>
                     <h2 className="staff-detail-title">
-                      {isBugs ? 'Report a bug' : 'New support ticket'}
+                      {isBugs ? ui("ui.Report a bug") : ui("ui.New support ticket")}
                     </h2>
                     <p className="sv-muted" style={{ margin: '2px 0 0', fontSize: 12 }}>
                       {isBugs
-                        ? 'Opens a private bug ticket with OpenPak staff. Updates appear here.'
-                        : 'Private conversation with OpenPak staff.'}
+                        ? ui("ui.Opens a private bug ticket with OpenPak staff. Updates appear here.")
+                        : ui("ui.Private conversation with OpenPak staff.")}
                     </p>
                   </div>
                 </div>
 
                 <div className="voice-field">
-                  <label htmlFor="support-category">{isBugs ? 'Affected area' : 'Category'}</label>
+                  <label htmlFor="support-category">{isBugs ? ui("ui.Affected area") : ui("ui.Category")}</label>
                   <select
                     id="support-category"
                     className="select"
@@ -652,7 +654,7 @@ export function SupportTicketsView({ mode = 'support' }: { mode?: 'support' | 'b
                 </div>
 
                 <div className="voice-field">
-                  <label htmlFor="support-subject">{isBugs ? 'Bug summary' : 'Subject'}</label>
+                  <label htmlFor="support-subject">{isBugs ? ui("ui.Bug summary") : ui("ui.Subject")}</label>
                   <input
                     id="support-subject"
                     type="text"
@@ -660,7 +662,7 @@ export function SupportTicketsView({ mode = 'support' }: { mode?: 'support' | 'b
                     placeholder={
                       isBugs
                         ? 'e.g. Crash when joining a Splatoon 3 lobby on Harbor'
-                        : 'Short summary of your issue'
+                        : ui("ui.Short summary of your issue")
                     }
                     maxLength={140}
                     required
@@ -671,7 +673,7 @@ export function SupportTicketsView({ mode = 'support' }: { mode?: 'support' | 'b
 
                 <div className="voice-field">
                   <label htmlFor="support-description">
-                    {isBugs ? 'Steps to reproduce & details' : 'Description'}
+                    {isBugs ? ui("ui.Steps to reproduce & details") : ui("ui.Description")}
                   </label>
                   <textarea
                     id="support-description"
@@ -679,8 +681,8 @@ export function SupportTicketsView({ mode = 'support' }: { mode?: 'support' | 'b
                     rows={6}
                     placeholder={
                       isBugs
-                        ? 'What happened, what you expected, console/emulator version, and error codes…'
-                        : 'Include your console or emulator, game title, error code, and steps to reproduce…'
+                        ? ui("ui.What happened, what you expected, console/emulator version, and error codes…")
+                        : ui("ui.Include your console or emulator, game title, error code, and steps to reproduce…")
                     }
                     required
                     value={newBody}
@@ -690,21 +692,21 @@ export function SupportTicketsView({ mode = 'support' }: { mode?: 'support' | 'b
 
                 {!isBugs && <div className="voice-field">
                   <button type="button" className="btn btn-sm" disabled={checking || !newSubject.trim() || !newBody.trim()} onClick={checkGuide}>
-                    {checking ? 'Checking…' : 'Check for a guide before sending'}
+                    {checking ? ui("ui.Checking…") : ui("ui.Check for a guide before sending")}
                   </button>
                   {suggestion?.draft === draft && <div role="status">
                     <FormattedText text={suggestion.answer} />
                     <button type="button" className="btn btn-sm" onClick={() => {
                       setNewBody(newBody + '\n\nWhat I tried: \nWhat happened: ');
                       document.getElementById('support-description')?.focus();
-                    }}>Still need help? Add what you tried</button>
+                    }}>{ui("ui.Still need help? Add what you tried")}</button>
                   </div>}
                 </div>}
 
                 {attachmentsAllowed && (
                   <div className="voice-field">
                     <label htmlFor="support-file">
-                      {isBugs ? 'Log or screenshot (optional, max 10 MiB)' : 'Attachment (optional, max 10 MiB)'}
+                      {isBugs ? ui("ui.Log or screenshot (optional, max 10 MiB)") : ui("ui.Attachment (optional, max 10 MiB)")}
                     </label>
                     <div className="sv-row">
                       <input
@@ -719,7 +721,7 @@ export function SupportTicketsView({ mode = 'support' }: { mode?: 'support' | 'b
                         className="btn btn-sm"
                         onClick={() => newFileInputRef.current?.click()}
                       >
-                        <Paperclip size={13} /> Choose file
+                        <Paperclip size={13} /> {ui("ui.Choose file")}
                       </button>
                       {newFile && (
                         <span className="support-file-pill">
@@ -735,7 +737,7 @@ export function SupportTicketsView({ mode = 'support' }: { mode?: 'support' | 'b
                               setNewFile(null);
                               if (newFileInputRef.current) newFileInputRef.current.value = '';
                             }}
-                            aria-label="Remove attachment"
+                            aria-label={ui("ui.Remove attachment")}
                           >
                             <X size={12} />
                           </button>
@@ -753,22 +755,22 @@ export function SupportTicketsView({ mode = 'support' }: { mode?: 'support' | 'b
                     disabled={!newSubject.trim() || !newBody.trim() || submittingNew}
                   >
                     <Send size={14} />{' '}
-                    {submittingNew ? 'Submitting…' : isBugs ? 'Submit bug ticket' : 'Submit ticket'}
+                    {submittingNew ? ui("ui.Submitting…") : isBugs ? ui("ui.Submit bug ticket") : ui("ui.Submit ticket")}
                   </button>
                 </div>
               </form>
             ) : loadingList && scopedTickets.length === 0 ? (
               <div className="empty-state" style={{ minHeight: 240 }}>
-                <p>Loading tickets…</p>
+                <p>{ui("ui.Loading tickets…")}</p>
               </div>
             ) : scopedTickets.length === 0 ? (
               <div className="empty-state" style={{ minHeight: 260 }}>
                 {isBugs ? <Bug size={24} style={{ color: 'var(--teal)' }} /> : <Inbox size={24} />}
-                <strong>{isBugs ? 'No bug tickets yet' : 'No support tickets yet'}</strong>
+                <strong>{isBugs ? ui("ui.No bug tickets yet") : ui("ui.No support tickets yet")}</strong>
                 <p>
                   {isBugs
-                    ? 'Submit a private bug ticket and track staff replies here.'
-                    : 'Open a private ticket whenever you need account or connection help.'}
+                    ? ui("ui.Submit a private bug ticket and track staff replies here.")
+                    : ui("ui.Open a private ticket whenever you need account or connection help.")}
                 </p>
               </div>
             ) : (

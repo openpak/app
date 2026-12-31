@@ -1,3 +1,4 @@
+import { useInterfaceText } from '../i18n/interfaceText';
 import { useCallback, useEffect, useState } from 'react';
 import {
   Activity,
@@ -31,6 +32,7 @@ function formatGeneratedTime(raw?: string): string {
 }
 
 export function NetworkStatusView() {
+  const ui = useInterfaceText();
   const { client, syncNetworkStatus } = useApp();
 
   const [data, setData] = useState<NetworkStatusData | null>(null);
@@ -65,7 +67,7 @@ export function NetworkStatusView() {
           return true;
         });
       } catch {
-        setError('Could not reach status.openpak.org. Check your connection and refresh.');
+        setError(ui("ui.Could not reach status.openpak.org. Check your connection and refresh."));
       } finally {
         setLoading(false);
         setRefreshing(false);
@@ -122,11 +124,11 @@ export function NetworkStatusView() {
   void initializedExpand;
 
   return (
-    <section className="gm-view" aria-label="Network status">
+    <section className="gm-view" aria-label={ui("ui.Network status")}>
       <div className="gm-toolbar">
         <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: 12.5, color: 'var(--text-secondary)', fontWeight: 550 }}>
           <Activity size={14} style={{ color: 'var(--teal)' }} />
-          status.openpak.org
+          {ui("ui.status.openpak.org")}
         </span>
 
         <div className="gm-toolbar-spacer" />
@@ -140,15 +142,15 @@ export function NetworkStatusView() {
               else setExpanded(new Set(networks.map((n) => n.ID)));
             }}
           >
-            {allExpanded ? 'Collapse all' : 'Expand all'}
+            {allExpanded ? ui("ui.Collapse all") : ui("ui.Expand all")}
           </button>
         )}
 
         <button
           type="button"
           className="icon-btn"
-          title="Refresh status"
-          aria-label="Refresh status"
+          title={ui("ui.Refresh status")}
+          aria-label={ui("ui.Refresh status")}
           disabled={loading || refreshing}
           onClick={() => void loadStatus(true)}
         >
@@ -161,19 +163,19 @@ export function NetworkStatusView() {
           {loading && !data ? (
             <div className="empty-state" role="status">
               <RefreshCw size={22} className="gm-spin" />
-              <strong>Checking network status…</strong>
+              <strong>{ui("ui.Checking network status…")}</strong>
             </div>
           ) : error && !data ? (
             <div className="empty-state" role="alert">
               <AlertCircle size={24} />
-              <strong>Status unavailable</strong>
+              <strong>{ui("ui.Status unavailable")}</strong>
               <p>{error}</p>
               <button
                 type="button"
                 className="btn btn-primary btn-sm"
                 onClick={() => void loadStatus(false)}
               >
-                Retry
+                {ui("ui.Retry")}
               </button>
             </div>
           ) : data ? (
@@ -196,7 +198,7 @@ export function NetworkStatusView() {
                   <div>
                     <h2>{data.Headline}</h2>
                     <small>
-                      Last updated {formatGeneratedTime(data.Generated)} · auto-refreshes every 60s
+                      {ui("ui.Last updated")} {formatGeneratedTime(data.Generated)} {ui("ui.· auto-refreshes every 60s")}
                     </small>
                   </div>
                 </div>
@@ -204,13 +206,13 @@ export function NetworkStatusView() {
                 <div className="gm-stat-metrics">
                   <div className="gm-stat-metric">
                     <strong style={{ color: 'var(--status-online)' }}>{operationalCount}</strong>
-                    <small>Operational</small>
+                    <small>{ui("ui.Operational")}</small>
                   </div>
                   <div className="gm-stat-metric">
                     <strong style={{ color: data.Down > 0 ? 'var(--danger)' : 'var(--text-muted)' }}>
                       {data.Down}
                     </strong>
-                    <small>Down</small>
+                    <small>{ui("ui.Down")}</small>
                   </div>
                 </div>
               </div>

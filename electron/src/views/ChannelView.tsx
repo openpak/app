@@ -1,3 +1,4 @@
+import { useInterfaceText } from '../i18n/interfaceText';
 import { embeddedStaff } from '../state/staffHandoff';
 import { swipeReply, useMessageNavigation } from '../hooks/useMessageNavigation';
 import { ScheduleMessage, useOutbox } from '../components/MessageOutbox';
@@ -318,6 +319,7 @@ function PakkaNewsImage({
   inGallery?: boolean;
   onOpen: (url: string, filename: string) => void;
 }) {
+  const ui = useInterfaceText();
   const [blobUrl, setBlobUrl] = useState<string | null>(null);
   const [failed, setFailed] = useState(false);
 
@@ -369,7 +371,7 @@ function PakkaNewsImage({
       type="button"
       className="msg-update-img-btn"
       onClick={() => onOpen(blobUrl, alt || 'Announcement image')}
-      title="View full image"
+      title={ui("ui.View full image")}
     >
       <img
         src={blobUrl}
@@ -383,6 +385,7 @@ function PakkaNewsImage({
 }
 
 export function ChannelView({ channelName, highlightPostId }: ChannelViewProps) {
+  const ui = useInterfaceText();
   const {
     client,
     account,
@@ -1633,7 +1636,7 @@ export function ChannelView({ channelName, highlightPostId }: ChannelViewProps) 
       <article key={ev.id} className={`msg-event-card ${isLive ? 'is-live' : ''}`}>
         <div className="msg-event-meta">
           <span className={`badge ${isLive ? 'badge-teal' : ''}`}>
-            {isLive ? '● Live now' : 'Upcoming'}
+            {isLive ? '● Live now' : ui("ui.Upcoming")}
           </span>
           {ev.game && <span>{ev.game}</span>}
           {when && (
@@ -1650,14 +1653,14 @@ export function ChannelView({ channelName, highlightPostId }: ChannelViewProps) 
         )}
         {ev.code && (
           <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-            <span className="msg-event-code">Room code: {ev.code}</span>
+            <span className="msg-event-code">{ui("ui.Room code:")} {ev.code}</span>
             <button
               type="button"
               className="btn btn-sm"
               onClick={() => copyText(`ev-${ev.id}`, ev.code!)}
             >
               {copiedKey === `ev-${ev.id}` ? <Check size={12} /> : <Copy size={12} />}
-              {copiedKey === `ev-${ev.id}` ? 'Copied' : 'Copy'}
+              {copiedKey === `ev-${ev.id}` ? ui("ui.Copied") : ui("ui.Copy")}
             </button>
           </div>
         )}
@@ -1670,7 +1673,7 @@ export function ChannelView({ channelName, highlightPostId }: ChannelViewProps) 
             }
           >
             {ev.remind ? <BellOff size={12} /> : <Bell size={12} />}
-            {ev.remind ? 'Remove reminder' : 'Remind me'}
+            {ev.remind ? ui("ui.Remove reminder") : ui("ui.Remind me")}
           </button>
         </div>
       </article>
@@ -1700,18 +1703,18 @@ export function ChannelView({ channelName, highlightPostId }: ChannelViewProps) 
           .join(' ')}
       >
         <div className="msg-pakka-head">
-          <UserAvatar label="Pakka" size={28} isPakka />
-          <strong style={{ fontSize: 13 }}>Pakka</strong>
+          <UserAvatar label={ui("ui.Pakka")} size={28} isPakka />
+          <strong style={{ fontSize: 13 }}>{ui("ui.Pakka")}</strong>
           <PakkaBadge />
           {ann.source && <span className="badge">{ann.source}</span>}
           {date && <span className="msg-time">{formatDateTime(date)}</span>}
           {typeof ann.revision === 'number' && ann.revision > 0 && (
             <span className="badge">
-              rev {ann.revision}
+              {ui("ui.rev")} {ann.revision}
               {isEdited ? ' · edited' : ''}
             </span>
           )}
-          {isCancelled && <span className="badge badge-danger">Cancelled</span>}
+          {isCancelled && <span className="badge badge-danger">{ui("ui.Cancelled")}</span>}
         </div>
         {cleanedTitle && (
           <h3 className="msg-pakka-title">
@@ -1729,7 +1732,7 @@ export function ChannelView({ channelName, highlightPostId }: ChannelViewProps) 
               <PakkaNewsImage
                 key={img}
                 image={img}
-                alt={cleanedTitle || 'Announcement'}
+                alt={cleanedTitle || ui("ui.Announcement")}
                 baseUrl={client.baseUrl}
                 token={client.token}
                 inGallery={images.length > 1}
@@ -1750,15 +1753,13 @@ export function ChannelView({ channelName, highlightPostId }: ChannelViewProps) 
         {snap?.welcome === true && (
           <article className="msg-pakka-card is-welcome">
             <div className="msg-pakka-head">
-              <UserAvatar label="Pakka" size={28} isPakka />
-              <strong style={{ fontSize: 13.5 }}>Welcome to OpenPak</strong>
+              <UserAvatar label={ui("ui.Pakka")} size={28} isPakka />
+              <strong style={{ fontSize: 13.5 }}>{ui("ui.Welcome to OpenPak")}</strong>
               <PakkaBadge />
-              <span className="msg-time">Only visible to you</span>
+              <span className="msg-time">{ui("ui.Only visible to you")}</span>
             </div>
             <div className="msg-body">
-              Link your consoles in Account settings, follow your favorite games from the sidebar,
-              and join live rooms in Find players. Keep private credentials and friend codes out of
-              public channels.
+              {ui("ui.Link your consoles in Account settings, follow your favorite games from the sidebar, and join live rooms in Find players. Keep private credentials and friend codes out of public channels.")}
             </div>
             <div className="msg-foot">
               <button
@@ -1766,7 +1767,7 @@ export function ChannelView({ channelName, highlightPostId }: ChannelViewProps) 
                 className="btn btn-sm"
                 onClick={() => void runCommunityAction('dismiss_welcome')}
               >
-                Dismiss
+                {ui("ui.Dismiss")}
               </button>
             </div>
           </article>
@@ -1774,7 +1775,7 @@ export function ChannelView({ channelName, highlightPostId }: ChannelViewProps) 
 
         {unifiedUpdates.length > 0 && (
           <>
-            <div className="msg-section-label">Latest Updates</div>
+            <div className="msg-section-label">{ui("ui.Latest Updates")}</div>
             {unifiedUpdates.map((entry) => {
               if (entry.kind === 'announcement') {
                 return renderAnnouncementCard(
@@ -1794,8 +1795,8 @@ export function ChannelView({ channelName, highlightPostId }: ChannelViewProps) 
                     className={`msg-pakka-card ${highlightId === id ? 'is-highlighted' : ''}`}
                   >
                     <div className="msg-pakka-head">
-                      <UserAvatar label="Pakka" size={26} isPakka />
-                      <strong style={{ fontSize: 13 }}>Pakka</strong>
+                      <UserAvatar label={ui("ui.Pakka")} size={26} isPakka />
+                      <strong style={{ fontSize: 13 }}>{ui("ui.Pakka")}</strong>
                       <PakkaBadge />
                       {date && <span className="msg-time">{formatDateTime(date)}</span>}
                     </div>
@@ -1816,7 +1817,7 @@ export function ChannelView({ channelName, highlightPostId }: ChannelViewProps) 
                           <PakkaNewsImage
                             key={img}
                             image={img}
-                            alt={title || 'Update image'}
+                            alt={title || ui("ui.Update image")}
                             baseUrl={client.baseUrl}
                             token={client.token}
                             inGallery={images.length > 1}
@@ -1872,7 +1873,7 @@ export function ChannelView({ channelName, highlightPostId }: ChannelViewProps) 
                       isPakka={isPakkaAuthor(undefined, authorLabel, isOfficial)}
                     />
                     <strong style={{ fontSize: 13 }}>
-                      {isPakkaAuthor(undefined, authorLabel, isOfficial) ? 'Pakka' : authorLabel}
+                      {isPakkaAuthor(undefined, authorLabel, isOfficial) ? ui("ui.Pakka") : authorLabel}
                     </strong>
                     {isOfficial && <PakkaBadge />}
                     {date && <span className="msg-time">{formatDateTime(date)}</span>}
@@ -1904,7 +1905,7 @@ export function ChannelView({ channelName, highlightPostId }: ChannelViewProps) 
                         >
                           <img
                             src={url}
-                            alt="Update media"
+                            alt={ui("ui.Update media")}
                             className={`msg-update-img${inlineImages.length > 1 ? ' is-gallery' : ''}`}
                             loading="lazy"
                             referrerPolicy="no-referrer"
@@ -1940,8 +1941,8 @@ export function ChannelView({ channelName, highlightPostId }: ChannelViewProps) 
         {!hasAnything && !loading && (
           <div className="empty-state">
             <Megaphone size={22} />
-            <strong>No updates yet</strong>
-            <p>Official announcements and events from Pakka will appear here.</p>
+            <strong>{ui("ui.No updates yet")}</strong>
+            <p>{ui("ui.Official announcements and events from Pakka will appear here.")}</p>
           </div>
         )}
       </div>
@@ -1953,11 +1954,11 @@ export function ChannelView({ channelName, highlightPostId }: ChannelViewProps) 
       {rulesDoc ? (
         <article className="msg-pakka-card">
           <div className="msg-pakka-head">
-            <UserAvatar label="Pakka" size={28} isPakka />
-            <strong style={{ fontSize: 13.5 }}>Pakka</strong>
+            <UserAvatar label={ui("ui.Pakka")} size={28} isPakka />
+            <strong style={{ fontSize: 13.5 }}>{ui("ui.Pakka")}</strong>
             <PakkaBadge />
             {rulesDoc.date && (
-              <span className="msg-time">Updated {formatDateTime(parseTimestamp(rulesDoc.date))}</span>
+              <span className="msg-time">{ui("ui.Updated")} {formatDateTime(parseTimestamp(rulesDoc.date))}</span>
             )}
           </div>
           <h3 className="msg-pakka-title">{rulesDoc.title || 'OpenPak Community Rules'}</h3>
@@ -1971,8 +1972,8 @@ export function ChannelView({ channelName, highlightPostId }: ChannelViewProps) 
       ) : !loading ? (
         <div className="empty-state">
           <ShieldAlert size={22} />
-          <strong>Community Rules</strong>
-          <p>Synchronized rules from Pakka are currently unavailable.</p>
+          <strong>{ui("ui.Community Rules")}</strong>
+          <p>{ui("ui.Synchronized rules from Pakka are currently unavailable.")}</p>
         </div>
       ) : null}
     </div>
@@ -1994,7 +1995,7 @@ export function ChannelView({ channelName, highlightPostId }: ChannelViewProps) 
               disabled={loading}
               onClick={() => setVersePage((p) => p + 1)}
             >
-              Older posts (page {versePage + 1})
+              {ui("ui.Older posts (page")} {versePage + 1})
             </button>
           </div>
         )}
@@ -2002,11 +2003,11 @@ export function ChannelView({ channelName, highlightPostId }: ChannelViewProps) 
         {versePostsOrdered.length === 0 && !loading ? (
           <div className="empty-state">
             <Gamepad2 size={22} />
-            <strong>No posts yet</strong>
+            <strong>{ui("ui.No posts yet")}</strong>
             <p>
               {canWriteVerse
                 ? `Start the first OpenVerse discussion in #${channelName}.`
-                : 'No OpenVerse posts found on this page.'}
+                : ui("ui.No OpenVerse posts found on this page.")}
             </p>
           </div>
         ) : (
@@ -2206,7 +2207,7 @@ export function ChannelView({ channelName, highlightPostId }: ChannelViewProps) 
                         className="msg-spoiler-gate"
                         onClick={() => setRevealedSpoilers((prev) => new Set(prev).add(p.id))}
                       >
-                        <Eye size={13} /> Reveal spoiler
+                        <Eye size={13} /> {ui("ui.Reveal spoiler")}
                       </button>
                     </div>
                   ) : (
@@ -2236,7 +2237,7 @@ export function ChannelView({ channelName, highlightPostId }: ChannelViewProps) 
                         >
                           <img
                             src={url}
-                            alt={isDrawing ? `Drawing by ${authorLabel}` : 'Post media'}
+                            alt={isDrawing ? `Drawing by ${authorLabel}` : ui("ui.Post media")}
                             className="msg-attach-thumb"
                             loading="lazy"
                             referrerPolicy="no-referrer"
@@ -2309,7 +2310,7 @@ export function ChannelView({ channelName, highlightPostId }: ChannelViewProps) 
                           type="button"
                           className="msg-react-pill"
                           disabled={isBusyReact}
-                          title="Add reaction"
+                          title={ui("ui.Add reaction")}
                           onClick={() => setVersePickerPostId((c) => (c === p.id ? null : p.id))}
                         >
                           <SmilePlus size={12} />
@@ -2341,27 +2342,27 @@ export function ChannelView({ channelName, highlightPostId }: ChannelViewProps) 
                           ? '1 reply'
                           : (p.replies ?? 0) > 1
                             ? `${p.replies} replies`
-                            : 'Reply'}
+                            : ui("ui.Reply")}
                       </button>
                     )}
                   </div>
 
                   {isConfirmDel && (
                     <div className="msg-confirm-bar">
-                      <span>{verseThread && !isRoot ? 'Delete your reply?' : 'Delete your post?'}</span>
+                      <span>{verseThread && !isRoot ? ui("ui.Delete your reply?") : ui("ui.Delete your post?")}</span>
                       <button
                         type="button"
                         className="btn btn-danger btn-sm"
                         onClick={() => void deleteVersePost(p.id)}
                       >
-                        Delete
+                        {ui("ui.Delete")}
                       </button>
                       <button
                         type="button"
                         className="btn btn-ghost btn-sm"
                         onClick={() => setConfirmAction(null)}
                       >
-                        Cancel
+                        {ui("ui.Cancel")}
                       </button>
                     </div>
                   )}
@@ -2372,7 +2373,7 @@ export function ChannelView({ channelName, highlightPostId }: ChannelViewProps) 
                     <button
                       type="button"
                       className={`icon-btn ${p.yeahed ? 'is-active' : ''}`}
-                      title={p.yeahed ? 'Remove heart' : 'Heart'}
+                      title={p.yeahed ? ui("ui.Remove heart") : ui("ui.Heart")}
                       onClick={() => void toggleVerseReaction(p)}
                     >
                       <Heart size={14} fill={p.yeahed ? 'currentColor' : 'none'} />
@@ -2382,7 +2383,7 @@ export function ChannelView({ channelName, highlightPostId }: ChannelViewProps) 
                     <button
                       type="button"
                       className="icon-btn"
-                      title="Copy text"
+                      title={ui("ui.Copy text")}
                       onClick={() => copyText(`v-${p.id}`, p.body)}
                     >
                       {copiedKey === `v-${p.id}` ? <Check size={14} /> : <Copy size={14} />}
@@ -2393,7 +2394,7 @@ export function ChannelView({ channelName, highlightPostId }: ChannelViewProps) 
                       type="button"
                       className="icon-btn"
                       disabled={isReported}
-                      title={isReported ? 'Reported' : 'Report post'}
+                      title={isReported ? ui("ui.Reported") : ui("ui.Report post")}
                       onClick={() => {
                         setReportReason(11);
                         setReportNote('');
@@ -2408,7 +2409,7 @@ export function ChannelView({ channelName, highlightPostId }: ChannelViewProps) 
                     <button
                       type="button"
                       className="icon-btn is-danger"
-                      title="Delete post"
+                      title={ui("ui.Delete post")}
                       onClick={() => setConfirmAction({ kind: 'verse-delete', id: p.id })}
                     >
                       <Trash2 size={14} />
@@ -2428,12 +2429,12 @@ export function ChannelView({ channelName, highlightPostId }: ChannelViewProps) 
                 className="btn btn-sm"
                 onClick={() => setVersePage((p) => Math.max(1, p - 1))}
               >
-                Newer posts
+                {ui("ui.Newer posts")}
               </button>
             )}
             {verseSort === 'popular' && hasMore && (
               <button type="button" className="btn btn-sm" onClick={() => setVersePage((p) => p + 1)}>
-                Older posts
+                {ui("ui.Older posts")}
               </button>
             )}
           </div>
@@ -2449,7 +2450,7 @@ export function ChannelView({ channelName, highlightPostId }: ChannelViewProps) 
       return (
         <div className="empty-state">
           <MessageSquare size={22} />
-          <strong>No messages yet</strong>
+          <strong>{ui("ui.No messages yet")}</strong>
           <p>
             {earlierMessages
               ? `No archived messages found in #${channelName}.`
@@ -2475,7 +2476,7 @@ export function ChannelView({ channelName, highlightPostId }: ChannelViewProps) 
               disabled={loading || refreshing}
               onClick={() => void loadChannel({ before: olderCursor })}
             >
-              Load earlier
+              {ui("ui.Load earlier")}
             </button>
           </div>
         )}
@@ -2710,7 +2711,7 @@ export function ChannelView({ channelName, highlightPostId }: ChannelViewProps) 
                       {created && <span className="msg-time">{formatClock(created)}</span>}
                       {p.pinned && (
                         <span className="badge badge-teal">
-                          <Pin size={10} /> Pinned
+                          <Pin size={10} /> {ui("ui.Pinned")}
                         </span>
                       )}
                     </div>
@@ -2733,7 +2734,7 @@ export function ChannelView({ channelName, highlightPostId }: ChannelViewProps) 
                           <div className="msg-shared-head">
                             <Share2 size={11} />
                             <span>
-                              #{String(sharedPreview.channel || 'channel')} · Post #{sharedPostId}
+                              #{String(sharedPreview.channel || 'channel')} {ui("ui.· Post #")}{sharedPostId}
                             </span>
                           </div>
                           <div className="msg-shared-excerpt">
@@ -2744,7 +2745,7 @@ export function ChannelView({ channelName, highlightPostId }: ChannelViewProps) 
                         </>
                       ) : (
                         <div className="msg-shared-excerpt">
-                          Original post unavailable (removed or restricted channel).
+                          {ui("ui.Original post unavailable (removed or restricted channel).")}
                         </div>
                       )}
                     </div>
@@ -2782,8 +2783,8 @@ export function ChannelView({ channelName, highlightPostId }: ChannelViewProps) 
                     <div className="msg-confirm-bar">
                       <span>
                         {confirmAction.kind === 'remove'
-                          ? 'Remove this message?'
-                          : 'Report this message to moderators?'}
+                          ? ui("ui.Remove this message?")
+                          : ui("ui.Report this message to moderators?")}
                       </span>
                       <button
                         type="button"
@@ -2795,14 +2796,14 @@ export function ChannelView({ channelName, highlightPostId }: ChannelViewProps) 
                           )
                         }
                       >
-                        Confirm
+                        {ui("ui.Confirm")}
                       </button>
                       <button
                         type="button"
                         className="btn btn-ghost btn-sm"
                         onClick={() => setConfirmAction(null)}
                       >
-                        Cancel
+                        {ui("ui.Cancel")}
                       </button>
                     </div>
                   )}
@@ -2813,7 +2814,7 @@ export function ChannelView({ channelName, highlightPostId }: ChannelViewProps) 
                     <button
                       type="button"
                       className={`icon-btn ${p.liked ? 'is-active' : ''}`}
-                      title={p.liked ? 'Remove heart' : 'Heart'}
+                      title={p.liked ? ui("ui.Remove heart") : ui("ui.Heart")}
                       onClick={() =>
                         void runCommunityAction(p.liked ? 'unlike' : 'like', { post: p.id })
                       }
@@ -2825,7 +2826,7 @@ export function ChannelView({ channelName, highlightPostId }: ChannelViewProps) 
                     <button
                       type="button"
                       className="icon-btn"
-                      title="Reply"
+                      title={ui("ui.Reply")}
                       onClick={() => {
                         setReplyTo({
                           id: p.id,
@@ -2842,7 +2843,7 @@ export function ChannelView({ channelName, highlightPostId }: ChannelViewProps) 
                     <button
                       type="button"
                       className="icon-btn"
-                      title="Share to another channel"
+                      title={ui("ui.Share to another channel")}
                       onClick={() => {
                         setShareModal({ post: p, authorLabel });
                         setShareDest(shareDestinations[0].name);
@@ -2856,7 +2857,7 @@ export function ChannelView({ channelName, highlightPostId }: ChannelViewProps) 
                   <button
                     type="button"
                     className="icon-btn"
-                    title="Copy text"
+                    title={ui("ui.Copy text")}
                     onClick={() => copyText(`c-${p.id}`, noteBody)}
                   >
                     {copiedKey === `c-${p.id}` ? <Check size={14} /> : <Copy size={14} />}
@@ -2865,7 +2866,7 @@ export function ChannelView({ channelName, highlightPostId }: ChannelViewProps) 
                     <button
                       type="button"
                       className="icon-btn"
-                      title={p.pinned ? 'Unpin' : 'Pin'}
+                      title={p.pinned ? ui("ui.Unpin") : ui("ui.Pin")}
                       onClick={() =>
                         void runCommunityAction(p.pinned ? 'unpin' : 'pin', { post: p.id })
                       }
@@ -2877,7 +2878,7 @@ export function ChannelView({ channelName, highlightPostId }: ChannelViewProps) 
                     <button
                       type="button"
                       className="icon-btn"
-                      title="Report"
+                      title={ui("ui.Report")}
                       onClick={() => setConfirmAction({ kind: 'report', id: p.id })}
                     >
                       <Flag size={14} />
@@ -2887,7 +2888,7 @@ export function ChannelView({ channelName, highlightPostId }: ChannelViewProps) 
                     <button
                       type="button"
                       className="icon-btn is-danger"
-                      title="Remove"
+                      title={ui("ui.Remove")}
                       onClick={() => setConfirmAction({ kind: 'remove', id: p.id })}
                     >
                       <Trash2 size={14} />
@@ -2946,13 +2947,13 @@ export function ChannelView({ channelName, highlightPostId }: ChannelViewProps) 
         <div className="msg-toolbar-group">
           {mode === 'updates' && (
             <span style={{ fontSize: 12, color: 'var(--text-muted)' }}>
-              Official announcements · Read-only
+              {ui("ui.Official announcements · Read-only")}
             </span>
           )}
 
           {mode === 'rules' && (
             <span style={{ fontSize: 12, color: 'var(--text-muted)' }}>
-              Community guidelines · Read-only
+              {ui("ui.Community guidelines · Read-only")}
             </span>
           )}
 
@@ -2965,7 +2966,7 @@ export function ChannelView({ channelName, highlightPostId }: ChannelViewProps) 
                 setVerseThread(null);
               }}
             >
-              <ArrowLeft size={12} /> Back to posts
+              <ArrowLeft size={12} /> {ui("ui.Back to posts")}
             </button>
           )}
 
@@ -2981,7 +2982,7 @@ export function ChannelView({ channelName, highlightPostId }: ChannelViewProps) 
                   setVersePage(1);
                 }}
               >
-                <Clock size={12} /> Latest
+                <Clock size={12} /> {ui("ui.Latest")}
               </button>
               <button
                 type="button"
@@ -2992,7 +2993,7 @@ export function ChannelView({ channelName, highlightPostId }: ChannelViewProps) 
                   setVersePage(1);
                 }}
               >
-                <Flame size={12} /> Popular
+                <Flame size={12} /> {ui("ui.Popular")}
               </button>
             </>
           )}
@@ -3009,13 +3010,13 @@ export function ChannelView({ channelName, highlightPostId }: ChannelViewProps) 
               }}
             >
               <History size={12} />
-              {earlierMessages ? 'Back to OpenVerse' : 'Earlier messages'}
+              {earlierMessages ? ui("ui.Back to OpenVerse") : ui("ui.Earlier messages")}
             </button>
           )}
 
           {mode === 'chat' && !earlierMessages && Number(activeChannel?.slow ?? 0) > 0 && (
             <span className="chip">
-              <Clock size={12} /> Slow mode · {activeChannel!.slow}s
+              <Clock size={12} /> {ui("ui.Slow mode ·")} {activeChannel!.slow}s
             </span>
           )}
         </div>
@@ -3027,19 +3028,19 @@ export function ChannelView({ channelName, highlightPostId }: ChannelViewProps) 
             <button
               type="button"
               className={`btn btn-sm ${isPlatformPinned ? 'btn-ghost' : 'btn-primary'}`}
-              title={isPlatformPinned ? 'Remove from sidebar' : 'Add to sidebar'}
+              title={isPlatformPinned ? ui("ui.Remove from sidebar") : ui("ui.Add to sidebar")}
               onClick={() => toggleSubscribedPlatform(platformSlug)}
             >
               {isPlatformPinned ? <PinOff size={13} /> : <Pin size={13} />}
-              {isPlatformPinned ? 'Remove from sidebar' : 'Add to sidebar'}
+              {isPlatformPinned ? ui("ui.Remove from sidebar") : ui("ui.Add to sidebar")}
             </button>
           )}
 
           <button
             type="button"
             className={`icon-btn ${searchOpen ? 'is-active' : ''}`}
-            title="Search (Ctrl+F)"
-            aria-label="Search channel"
+            title={ui("ui.Search (Ctrl+F)")}
+            aria-label={ui("ui.Search channel")}
             onClick={() => {
               setSearchOpen((o) => {
                 const next = !o;
@@ -3056,8 +3057,8 @@ export function ChannelView({ channelName, highlightPostId }: ChannelViewProps) 
             <button
               type="button"
               className={`icon-btn ${isMutedAny ? 'is-active' : ''}`}
-              title="Notification mute settings"
-              aria-label="Notification mute settings"
+              title={ui("ui.Notification mute settings")}
+              aria-label={ui("ui.Notification mute settings")}
               onClick={() => setMuteMenuOpen((o) => !o)}
             >
               {isMutedAny ? <BellOff size={15} /> : <Bell size={15} />}
@@ -3067,8 +3068,8 @@ export function ChannelView({ channelName, highlightPostId }: ChannelViewProps) 
           <button
             type="button"
             className="icon-btn"
-            title="Refresh"
-            aria-label="Refresh channel"
+            title={ui("ui.Refresh")}
+            aria-label={ui("ui.Refresh channel")}
             disabled={loading || refreshing}
             onClick={() => void loadChannel({ background: true })}
           >
@@ -3076,8 +3077,8 @@ export function ChannelView({ channelName, highlightPostId }: ChannelViewProps) 
           </button>
 
           {muteMenuOpen && activeChannel && (
-            <div className="msg-mute-menu" role="menu" aria-label="Notification mute options">
-              <div className="msg-mute-menu-title">Mute Notifications</div>
+            <div className="msg-mute-menu" role="menu" aria-label={ui("ui.Notification mute options")}>
+              <div className="msg-mute-menu-title">{ui("ui.Mute Notifications")}</div>
               <button
                 type="button"
                 role="menuitemcheckbox"
@@ -3086,7 +3087,7 @@ export function ChannelView({ channelName, highlightPostId }: ChannelViewProps) 
                 disabled={muteBusy}
                 onClick={() => void toggleMuteScope('channel')}
               >
-                <span>This channel (#{channelName})</span>
+                <span>{ui("ui.This channel (#")}{channelName})</span>
                 {activeChannel.channel_muted ? <BellOff size={13} /> : <Bell size={13} />}
               </button>
               <button
@@ -3097,7 +3098,7 @@ export function ChannelView({ channelName, highlightPostId }: ChannelViewProps) 
                 disabled={muteBusy}
                 onClick={() => void toggleMuteScope('category')}
               >
-                <span>This category ({activeChannel.category})</span>
+                <span>{ui("ui.This category (")}{activeChannel.category})</span>
                 {activeChannel.category_muted ? <BellOff size={13} /> : <Bell size={13} />}
               </button>
               <button
@@ -3108,7 +3109,7 @@ export function ChannelView({ channelName, highlightPostId }: ChannelViewProps) 
                 disabled={muteBusy}
                 onClick={() => void toggleMuteScope('app')}
               >
-                <span>All Community alerts</span>
+                <span>{ui("ui.All Community alerts")}</span>
                 {activeChannel.app_muted ? <BellOff size={13} /> : <Bell size={13} />}
               </button>
             </div>
@@ -3140,7 +3141,7 @@ export function ChannelView({ channelName, highlightPostId }: ChannelViewProps) 
           />
           {mode === 'chat' && !!snap?.older && (
             <button type="button" className="btn btn-sm" disabled={loading || refreshing}
-              onClick={() => void loadChannel({ before: snap.older })}>Search earlier</button>
+              onClick={() => void loadChannel({ before: snap.older })}>{ui("ui.Search earlier")}</button>
           )}
           <span className="msg-search-count">
             {searchQuery.trim()
@@ -3154,7 +3155,7 @@ export function ChannelView({ channelName, highlightPostId }: ChannelViewProps) 
             className="icon-btn"
             disabled={searchMatches.length === 0}
             onClick={() => stepSearch(-1)}
-            title="Previous match"
+            title={ui("ui.Previous match")}
           >
             <ChevronUp size={14} />
           </button>
@@ -3163,7 +3164,7 @@ export function ChannelView({ channelName, highlightPostId }: ChannelViewProps) 
             className="icon-btn"
             disabled={searchMatches.length === 0}
             onClick={() => stepSearch(1)}
-            title="Next match"
+            title={ui("ui.Next match")}
           >
             <ChevronDown size={14} />
           </button>
@@ -3174,7 +3175,7 @@ export function ChannelView({ channelName, highlightPostId }: ChannelViewProps) 
               setSearchOpen(false);
               setSearchQuery('');
             }}
-            title="Close search"
+            title={ui("ui.Close search")}
           >
             <X size={14} />
           </button>
@@ -3185,14 +3186,14 @@ export function ChannelView({ channelName, highlightPostId }: ChannelViewProps) 
         <div className="msg-inline-banner is-teal">
           <History size={13} />
           <span className="msg-inline-banner-text">
-            Viewing legacy read-only chat archive for #{channelName}.
+            {ui("ui.Viewing legacy read-only chat archive for #")}{channelName}.
           </span>
           <button
             type="button"
             className="btn btn-sm"
             onClick={() => setEarlierMessages(false)}
           >
-            Back to OpenVerse
+            {ui("ui.Back to OpenVerse")}
           </button>
         </div>
       )}
@@ -3202,7 +3203,7 @@ export function ChannelView({ channelName, highlightPostId }: ChannelViewProps) 
           <AlertCircle size={14} />
           <span className="msg-inline-banner-text">{error}</span>
           <button type="button" className="btn btn-sm" onClick={() => void loadChannel()}>
-            Retry
+            {ui("ui.Retry")}
           </button>
         </div>
       )}
@@ -3213,7 +3214,7 @@ export function ChannelView({ channelName, highlightPostId }: ChannelViewProps) 
           {loading && posts.length === 0 && !verseFeed && !snap ? (
             <div className="empty-state">
               <RefreshCw size={18} className="msg-spin" />
-              <p>Loading #{channelName}…</p>
+              <p>{ui("ui.Loading #")}{channelName}…</p>
             </div>
           ) : mode === 'updates' ? (
             renderUpdatesView()
@@ -3231,7 +3232,7 @@ export function ChannelView({ channelName, highlightPostId }: ChannelViewProps) 
           <button type="button" className="msg-jump-latest msg-first-unread" onClick={() => {
             focusMessageById(navigation.unread!);
             navigation.setUnread(null);
-          }}>Jump to first unread</button>
+          }}>{ui("ui.Jump to first unread")}</button>
         ) : null}
 
         {scrolledUp && mode !== 'updates' && mode !== 'rules' && (
@@ -3241,14 +3242,14 @@ export function ChannelView({ channelName, highlightPostId }: ChannelViewProps) 
             onClick={() => scrollToBottom('smooth')}
           >
             <ArrowDown size={13} />
-            Jump to latest
+            {ui("ui.Jump to latest")}
           </button>
         )}
 
         {dragOver && (
           <div className="msg-drop-overlay">
             <Paperclip size={26} />
-            {mode === 'verse' ? 'Drop file to attach' : 'Drop up to five files to attach'}
+            {mode === 'verse' ? ui("ui.Drop file to attach") : ui("ui.Drop up to five files to attach")}
             <small>
               {mode === 'verse'
                 ? 'MP4 up to 16 MiB, or GIF/PNG/JPEG up to 8 MiB'
@@ -3280,7 +3281,7 @@ export function ChannelView({ channelName, highlightPostId }: ChannelViewProps) 
                   type="button"
                   className="icon-btn"
                   onClick={() => setSendError(null)}
-                  aria-label="Dismiss error"
+                  aria-label={ui("ui.Dismiss error")}
                 >
                   <X size={13} />
                 </button>
@@ -3292,13 +3293,13 @@ export function ChannelView({ channelName, highlightPostId }: ChannelViewProps) 
             <div className="msg-composer-meta-row">
               <span className="msg-composer-meta-text">
                 <Reply size={13} style={{ color: 'var(--teal)' }} />
-                Replying to <strong>{replyTo.author}</strong>: {replyTo.preview}
+                {ui("ui.Replying to")} <strong>{replyTo.author}</strong>: {replyTo.preview}
               </span>
               <button
                 type="button"
                 className="icon-btn"
                 onClick={() => setReplyTo(null)}
-                aria-label="Cancel reply"
+                aria-label={ui("ui.Cancel reply")}
               >
                 <X size={13} />
               </button>
@@ -3321,7 +3322,7 @@ export function ChannelView({ channelName, highlightPostId }: ChannelViewProps) 
                   setAttachment(null);
                   setVerseFile(null);
                 }}
-                aria-label="Remove attachment"
+                aria-label={ui("ui.Remove attachment")}
               >
                 <X size={13} />
               </button>
@@ -3351,7 +3352,7 @@ export function ChannelView({ channelName, highlightPostId }: ChannelViewProps) 
               placeholder={
                 mode === 'verse'
                   ? verseThread
-                    ? 'Write a public reply on OpenVerse…'
+                    ? ui("ui.Write a public reply on OpenVerse…")
                     : `Write a public post in #${channelName}…`
                   : `Message #${channelName}`
               }
@@ -3377,10 +3378,10 @@ export function ChannelView({ channelName, highlightPostId }: ChannelViewProps) 
                   className="icon-btn"
                   title={
                     mode === 'verse'
-                      ? 'Attach MP4 (≤ 16 MiB) or GIF/PNG/JPEG (≤ 8 MiB)'
-                      : 'Attach PNG/JPEG/GIF (≤ 4 MiB) or TXT/LOG (≤ 1 MiB)'
+                      ? ui("ui.Attach MP4 (≤ 16 MiB) or GIF/PNG/JPEG (≤ 8 MiB)")
+                      : ui("ui.Attach PNG/JPEG/GIF (≤ 4 MiB) or TXT/LOG (≤ 1 MiB)")
                   }
-                  aria-label="Attach file"
+                  aria-label={ui("ui.Attach file")}
                   onClick={() => fileInputRef.current?.click()}
                 >
                   {mode === 'verse' ? <ImageIcon size={15} /> : <Paperclip size={15} />}
@@ -3390,8 +3391,8 @@ export function ChannelView({ channelName, highlightPostId }: ChannelViewProps) 
                   <button
                     type="button"
                     className={`icon-btn ${composerPickerOpen ? 'is-active' : ''}`}
-                    title="Emoji, GIFs, and stickers"
-                    aria-label="Emoji, GIFs, and stickers"
+                    title={ui("ui.Emoji, GIFs, and stickers")}
+                    aria-label={ui("ui.Emoji, GIFs, and stickers")}
                     onClick={() => setComposerPickerOpen((o) => !o)}
                   >
                     <SmilePlus size={15} />
@@ -3416,17 +3417,17 @@ export function ChannelView({ channelName, highlightPostId }: ChannelViewProps) 
                     onClick={() => setVerseSpoiler((s) => !s)}
                   >
                     <EyeOff size={12} />
-                    Spoiler
+                    {ui("ui.Spoiler")}
                   </button>
                 )}
               </div>
 
               <div className="msg-composer-right">
-                {drafting && <span role="status">Drafting…</span>}
+                {drafting && <span role="status">{ui("ui.Drafting…")}</span>}
                 {staffSender && (
                   <button type="button" className="btn btn-sm"
                     disabled={sending || overLimit || (!draft.trim() && !attachment)}
-                    onClick={() => void handleSend(0, true)}>Send as Pakka</button>
+                    onClick={() => void handleSend(0, true)}>{ui("ui.Send as Pakka")}</button>
                 )}
                 {mode === 'chat' && <ScheduleMessage disabled={overLimit || (!draft.trim() && !attachment)} onSchedule={handleSend} />}
                 {(mode === 'verse' || charCount > 750) && (
@@ -3445,7 +3446,7 @@ export function ChannelView({ channelName, highlightPostId }: ChannelViewProps) 
                   onClick={() => void handleSend()}
                 >
                   <Send size={13} />
-                  {sending ? 'Sending…' : mode === 'verse' ? (verseThread ? 'Reply' : 'Post') : 'Send'}
+                  {sending ? ui("ui.Sending…") : mode === 'verse' ? (verseThread ? ui("ui.Reply") : ui("ui.Post")) : ui("ui.Send")}
                 </button>
               </div>
             </div>
@@ -3458,7 +3459,7 @@ export function ChannelView({ channelName, highlightPostId }: ChannelViewProps) 
         <div className="modal-backdrop" onClick={() => setShareModal(null)}>
           <div className="modal-dialog" onClick={(e) => e.stopPropagation()}>
             <div className="modal-head">
-              <h3>Share post to another channel</h3>
+              <h3>{ui("ui.Share post to another channel")}</h3>
               <button type="button" className="icon-btn" onClick={() => setShareModal(null)}>
                 <X size={16} />
               </button>
@@ -3467,7 +3468,7 @@ export function ChannelView({ channelName, highlightPostId }: ChannelViewProps) 
               <div className="msg-shared-card" style={{ marginTop: 0, marginBottom: 12 }}>
                 <div className="msg-shared-head">
                   <span>
-                    #{channelName} · Post #{shareModal.post.id} by {shareModal.authorLabel}
+                    #{channelName} {ui("ui.· Post #")}{shareModal.post.id} {ui("ui.by")} {shareModal.authorLabel}
                   </span>
                 </div>
                 <div className="msg-shared-excerpt">
@@ -3477,7 +3478,7 @@ export function ChannelView({ channelName, highlightPostId }: ChannelViewProps) 
 
               <div className="msg-form-field">
                 <label className="msg-form-label" htmlFor="share-dest-select">
-                  Destination channel
+                  {ui("ui.Destination channel")}
                 </label>
                 <select
                   id="share-dest-select"
@@ -3500,8 +3501,8 @@ export function ChannelView({ channelName, highlightPostId }: ChannelViewProps) 
                 >
                   <AlertTriangle size={14} />
                   <span>
-                    You are sharing a link from private <strong>#{channelName}</strong> into public{' '}
-                    <strong>#{selectedShareDestChannel.name}</strong>. Members without access to #
+                    {ui("ui.You are sharing a link from private")} <strong>#{channelName}</strong> {ui("ui.into public")}{' '}
+                    <strong>#{selectedShareDestChannel.name}</strong>{ui("ui.. Members without access to #")}
                     {channelName} will only see &ldquo;Original post unavailable&rdquo;, though your
                     note below will be visible.
                   </span>
@@ -3513,15 +3514,14 @@ export function ChannelView({ channelName, highlightPostId }: ChannelViewProps) 
                 >
                   <Lock size={13} />
                   <span>
-                    Sends <code>openpak://post/{shareModal.post.id}</code>. Previews are
-                    permission-checked per viewer.
+                    {ui("ui.Sends")} <code>{ui("ui.openpak://post/")}{shareModal.post.id}</code>{ui("ui.. Previews are permission-checked per viewer.")}
                   </span>
                 </div>
               )}
 
               <div className="msg-form-field">
                 <label className="msg-form-label" htmlFor="share-note-input">
-                  Optional note
+                  {ui("ui.Optional note")}
                 </label>
                 <textarea
                   id="share-note-input"
@@ -3530,7 +3530,7 @@ export function ChannelView({ channelName, highlightPostId }: ChannelViewProps) 
                   maxLength={500}
                   value={shareNote}
                   onChange={(e) => setShareNote(e.target.value)}
-                  placeholder="Add context for the destination channel…"
+                  placeholder={ui("ui.Add context for the destination channel…")}
                 />
               </div>
 
@@ -3543,7 +3543,7 @@ export function ChannelView({ channelName, highlightPostId }: ChannelViewProps) 
             </div>
             <div className="modal-foot">
               <button type="button" className="btn" onClick={() => setShareModal(null)}>
-                Cancel
+                {ui("ui.Cancel")}
               </button>
               <button
                 type="button"
@@ -3552,7 +3552,7 @@ export function ChannelView({ channelName, highlightPostId }: ChannelViewProps) 
                 onClick={() => void handleShareSubmit()}
               >
                 <Share2 size={13} />
-                {shareBusy ? 'Sharing…' : `Share to #${shareDest}`}
+                {shareBusy ? ui("ui.Sharing…") : `Share to #${shareDest}`}
               </button>
             </div>
           </div>
@@ -3564,7 +3564,7 @@ export function ChannelView({ channelName, highlightPostId }: ChannelViewProps) 
         <div className="modal-backdrop" onClick={() => setReportModal(null)}>
           <div className="modal-dialog" onClick={(e) => e.stopPropagation()}>
             <div className="modal-head">
-              <h3>Report {reportModal.isReply ? 'reply' : 'post'}</h3>
+              <h3>{ui("ui.Report")} {reportModal.isReply ? 'reply' : 'post'}</h3>
               <button type="button" className="icon-btn" onClick={() => setReportModal(null)}>
                 <X size={16} />
               </button>
@@ -3572,7 +3572,7 @@ export function ChannelView({ channelName, highlightPostId }: ChannelViewProps) 
             <div className="modal-body">
               <div className="msg-form-field">
                 <label className="msg-form-label" htmlFor="verse-report-reason">
-                  Reason
+                  {ui("ui.Reason")}
                 </label>
                 <select
                   id="verse-report-reason"
@@ -3589,7 +3589,7 @@ export function ChannelView({ channelName, highlightPostId }: ChannelViewProps) 
               </div>
               <div className="msg-form-field">
                 <label className="msg-form-label" htmlFor="verse-report-note">
-                  Additional details (optional · {countRunes(reportNote)}/280)
+                  {ui("ui.Additional details (optional ·")} {countRunes(reportNote)}/280)
                 </label>
                 <textarea
                   id="verse-report-note"
@@ -3598,7 +3598,7 @@ export function ChannelView({ channelName, highlightPostId }: ChannelViewProps) 
                   maxLength={280}
                   value={reportNote}
                   onChange={(e) => setReportNote(e.target.value)}
-                  placeholder="Share context for moderators…"
+                  placeholder={ui("ui.Share context for moderators…")}
                 />
               </div>
               {reportError && (
@@ -3610,7 +3610,7 @@ export function ChannelView({ channelName, highlightPostId }: ChannelViewProps) 
             </div>
             <div className="modal-foot">
               <button type="button" className="btn" onClick={() => setReportModal(null)}>
-                Cancel
+                {ui("ui.Cancel")}
               </button>
               <button
                 type="button"
@@ -3618,7 +3618,7 @@ export function ChannelView({ channelName, highlightPostId }: ChannelViewProps) 
                 disabled={reportBusy}
                 onClick={() => void submitVerseReport()}
               >
-                {reportBusy ? 'Submitting…' : 'Submit report'}
+                {reportBusy ? ui("ui.Submitting…") : ui("ui.Submit report")}
               </button>
             </div>
           </div>
@@ -3639,7 +3639,7 @@ export function ChannelView({ channelName, highlightPostId }: ChannelViewProps) 
               <button
                 type="button"
                 className="icon-btn"
-                title="Zoom out"
+                title={ui("ui.Zoom out")}
                 onClick={() =>
                   setLightbox((p) =>
                     p ? { ...p, zoom: Math.max(0.5, Math.round((p.zoom - 0.25) * 100) / 100) } : null,
@@ -3652,7 +3652,7 @@ export function ChannelView({ channelName, highlightPostId }: ChannelViewProps) 
               <button
                 type="button"
                 className="icon-btn"
-                title="Zoom in"
+                title={ui("ui.Zoom in")}
                 onClick={() =>
                   setLightbox((p) =>
                     p ? { ...p, zoom: Math.min(4, Math.round((p.zoom + 0.25) * 100) / 100) } : null,
@@ -3666,7 +3666,7 @@ export function ChannelView({ channelName, highlightPostId }: ChannelViewProps) 
                 className="btn btn-sm"
                 onClick={() => setLightbox((p) => (p ? { ...p, zoom: 1, panX: 0, panY: 0 } : null))}
               >
-                Reset
+                {ui("ui.Reset")}
               </button>
               <a
                 href={lightbox.url}
@@ -3674,12 +3674,12 @@ export function ChannelView({ channelName, highlightPostId }: ChannelViewProps) 
                 className="btn btn-sm"
                 onClick={(e) => e.stopPropagation()}
               >
-                <Download size={13} /> Save
+                <Download size={13} /> {ui("ui.Save")}
               </a>
               <button
                 type="button"
                 className="icon-btn"
-                aria-label="Close lightbox"
+                aria-label={ui("ui.Close lightbox")}
                 onClick={() => setLightbox(null)}
               >
                 <X size={16} />

@@ -541,15 +541,34 @@ excludes the Firebase plugin, verifies the runtime dependencies and outputs
 an unsigned APK. Install a UnifiedPush distributor such as ntfy and opt in
 to notifications in Companion. Delivery requires a configured OpenPak Web
 Push sender. The candidate recipe in `fdroid/org.openpak.companion.yml`
-uses source tag `fdroid-companion-v0.49.0`. This tag does not publish a
+uses source tag `fdroid-companion-v0.49.1`. This tag does not publish a
 direct-install update. The candidate still needs catalogue review. A differently signed installation of the same package
 cannot be updated in place.
 
 ## Catalogue updates
 
-Use a source-only tag such as `fdroid-companion-v0.49.0` after verifying the
+Use a source-only tag such as `fdroid-companion-v0.49.1` after verifying the
 Android version name and code against the finished APK. Keep the listing,
 screenshots and versioned release notes under `fastlane/metadata/android/en-US`.
 Submit only `metadata/org.openpak.companion.yml` to fdroiddata.
 Run `fdroid checkupdates --auto org.openpak.companion` in a clean catalogue
 checkout and inspect the resulting recipe before requesting inclusion.
+
+### Companion translations
+
+The Android app uses the interface in `electron/src`. Select a language
+in Preferences or follow the device language. Shared controls use
+`useInterfaceText` with the same language tables as the application.
+Add new entries to all eleven tables under `electron/src/i18n/locales`
+and preserve interpolation keys. Run `npm run test:ui -- src/test/i18n.test.tsx`
+from `electron` to check language switching and interpolation.
+
+For each release include the translated descriptions and version-code
+changelog under `fastlane/metadata/android/<locale>`. Check the generated
+F-Droid index for all eleven languages before submission.
+
+Companion keeps a small recovery page in `electron/public/startup-error.html`.
+Capacitor loads it when the embedded browser is unsupported or the main page
+fails to load. Keep its script compatible with older browsers and independent
+of the main module bundle. Check its eleven messages alongside the sign-in
+headings whenever adding a language.

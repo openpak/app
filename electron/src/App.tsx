@@ -1,3 +1,4 @@
+import { useInterfaceText } from './i18n/interfaceText';
 import { mobileCompanion } from './state/mobileCompanion';
 import { embeddedStaff } from './state/staffHandoff';
 import { ScreenRecovery } from './components/Diagnostics';
@@ -130,6 +131,7 @@ function ActiveView() {
 }
 
 function CommunityRoot() {
+  const ui = useInterfaceText();
   const { booting, account, retryBoot, signOut, t } = useApp();
 
   if (booting) {
@@ -137,7 +139,7 @@ function CommunityRoot() {
       <div className="app-root" style={{ alignItems: 'center', justifyContent: 'center' }}>
         <div className="empty-state" role="status">
           <strong>{mobileCompanion() ? 'OpenPak Companion' : 'OpenPak Community'}</strong>
-          <p>Connecting to OpenPak…</p>
+          <p>{ui("ui.Connecting to OpenPak…")}</p>
         </div>
       </div>
     );

@@ -1,0 +1,1 @@
+Verwalte Freunde, lies Nachrichten und sieh dir deine Spiele an. Installiere einen UnifiedPush-Distributor, um optionale Benachrichtigungen zu erhalten.

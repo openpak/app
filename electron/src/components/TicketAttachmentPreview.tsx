@@ -1,3 +1,4 @@
+import { useInterfaceText } from '../i18n/interfaceText';
 import { useCallback, useEffect, useState } from 'react';
 import { Download, Eye, EyeOff, FileText, Paperclip, RefreshCw, X } from 'lucide-react';
 import { useApp } from '../state/AppContext';
@@ -67,6 +68,7 @@ function triggerBrowserDownload(blob: Blob, filename: string) {
 }
 
 export function TicketAttachmentPreview({ attachment }: { attachment: TicketAttachment }) {
+  const ui = useInterfaceText();
   const { client } = useApp();
   const imageMime = detectImageMime(attachment);
   const isText = !imageMime && isTextAttachment(attachment);
@@ -187,7 +189,7 @@ export function TicketAttachmentPreview({ attachment }: { attachment: TicketAtta
       {imageMime && (
         <div className="ticket-attachment-media">
           {loadingImage && !imageUrl && (
-            <div className="ticket-attachment-placeholder">Loading image preview…</div>
+            <div className="ticket-attachment-placeholder">{ui("ui.Loading image preview…")}</div>
           )}
           {imageError && !imageUrl && (
             <div className="ticket-attachment-placeholder is-error">
@@ -197,7 +199,7 @@ export function TicketAttachmentPreview({ attachment }: { attachment: TicketAtta
                 className="btn btn-sm"
                 onClick={() => setImageRetry((n) => n + 1)}
               >
-                <RefreshCw size={12} /> Retry
+                <RefreshCw size={12} /> {ui("ui.Retry")}
               </button>
             </div>
           )}
@@ -207,7 +209,7 @@ export function TicketAttachmentPreview({ attachment }: { attachment: TicketAtta
               className="ticket-attachment-thumb-btn"
               onClick={() => setLightboxOpen(true)}
               aria-label={`Preview ${attachment.name}`}
-              title="View full image"
+              title={ui("ui.View full image")}
             >
               <img
                 src={imageUrl}
@@ -234,7 +236,7 @@ export function TicketAttachmentPreview({ attachment }: { attachment: TicketAtta
             onClick={() => void handleToggleText()}
           >
             {textOpen ? <EyeOff size={12} /> : <Eye size={12} />}
-            {textOpen ? 'Hide' : 'Preview'}
+            {textOpen ? ui("ui.Hide") : ui("ui.Preview")}
           </button>
         )}
         <button
@@ -244,7 +246,7 @@ export function TicketAttachmentPreview({ attachment }: { attachment: TicketAtta
           onClick={() => void handleDownload()}
         >
           <Download size={12} />
-          {downloading ? 'Downloading…' : 'Download'}
+          {downloading ? ui("ui.Downloading…") : ui("ui.Download")}
         </button>
       </div>
 
@@ -254,7 +256,7 @@ export function TicketAttachmentPreview({ attachment }: { attachment: TicketAtta
 
       {isText && textOpen && (
         <div className="ticket-attachment-text-wrap">
-          {loadingText && <div className="ticket-attachment-note">Loading preview…</div>}
+          {loadingText && <div className="ticket-attachment-note">{ui("ui.Loading preview…")}</div>}
           {textError && (
             <div className="ticket-attachment-note is-error">
               <span>{textError}</span>
@@ -267,7 +269,7 @@ export function TicketAttachmentPreview({ attachment }: { attachment: TicketAtta
                   void handleToggleText();
                 }}
               >
-                <RefreshCw size={12} /> Retry
+                <RefreshCw size={12} /> {ui("ui.Retry")}
               </button>
             </div>
           )}
@@ -276,7 +278,7 @@ export function TicketAttachmentPreview({ attachment }: { attachment: TicketAtta
               <pre className="ticket-attachment-pre">{textContent}</pre>
               {textTruncated && (
                 <div className="ticket-attachment-note">
-                  Preview truncated to the first 64 KiB. Download to view the full file.
+                  {ui("ui.Preview truncated to the first 64 KiB. Download to view the full file.")}
                 </div>
               )}
             </>
@@ -303,13 +305,13 @@ export function TicketAttachmentPreview({ attachment }: { attachment: TicketAtta
                 disabled={downloading}
                 onClick={() => void handleDownload()}
               >
-                <Download size={12} /> Download
+                <Download size={12} /> {ui("ui.Download")}
               </button>
               <button
                 type="button"
                 className="icon-btn"
                 onClick={() => setLightboxOpen(false)}
-                aria-label="Close preview"
+                aria-label={ui("ui.Close preview")}
               >
                 <X size={16} />
               </button>

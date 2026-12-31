@@ -1,3 +1,4 @@
+import { useInterfaceText } from './i18n/interfaceText';
 import { useEffect, useState } from 'react';
 import { ChevronDown, Gamepad2, Lock, RefreshCw, Search, UserRound, Users } from 'lucide-react';
 import Conversation from './Conversation';
@@ -134,6 +135,7 @@ function Toolbar({
   search: (q: string) => void;
   refresh: () => void;
 }) {
+  const ui = useInterfaceText();
   return (
     <div className="opk-directory-bar">
       <label>
@@ -146,7 +148,7 @@ function Toolbar({
           onChange={(e) => search(e.target.value)}
         />
       </label>
-      <button aria-label="Refresh" onClick={refresh}>
+      <button aria-label={ui("ui.Refresh")} onClick={refresh}>
         <RefreshCw size={16} />
       </button>
     </div>
@@ -154,6 +156,7 @@ function Toolbar({
 }
 type Roster = { friends: Friend[] };
 export function Friends({ api }: { api: API }) {
+  const ui = useInterfaceText();
   const { value, failed, refresh } = useLive<Roster>(api, 'friends', 20000);
   const [q, search] = useState('');
   const rows = (value?.friends ?? [])
@@ -164,30 +167,30 @@ export function Friends({ api }: { api: API }) {
     );
   return (
     <>
-      <Toolbar title="Search friends" query={q} search={search} refresh={refresh} />
+      <Toolbar title={ui("ui.Search friends")} query={q} search={search} refresh={refresh} />
       <div className="opk-directory-list">
         <p role="status">
           {failed
             ? 'Couldn’t load your friends.'
             : !value
-              ? 'Loading friends…'
+              ? ui("ui.Loading friends…")
               : !rows.length
                 ? q
-                  ? 'No matching friends'
-                  : 'No OpenPak friends yet'
+                  ? ui("ui.No matching friends")
+                  : ui("ui.No OpenPak friends yet")
                 : rows.filter((f) => f.online).length + ' online · ' + rows.length + ' friends'}
         </p>
         {rows.map((f) => (
           <div key={f.account_id} className="opk-game">
             <Picture src={f.avatar_url} />
             <span>
-              <strong>{f.handle ? '@' + f.handle : 'Friend'}</strong>
+              <strong>{f.handle ? '@' + f.handle : ui("ui.Friend")}</strong>
               <small>
                 {f.title_name ||
                   ({ dnd: 'Do not disturb', away: 'Away' } as Record<string, string>)[
                     f.status ?? ''
                   ] ||
-                  (f.online ? 'Online' : 'Offline')}
+                  (f.online ? ui("ui.Online") : ui("ui.Offline"))}
               </small>
             </span>
           </div>
@@ -198,6 +201,7 @@ export function Friends({ api }: { api: API }) {
 }
 
 export default function Lobbies({ api, me }: { api: API; me: { account_id: string } }) {
+  const ui = useInterfaceText();
   const { value: s, failed, stamp, refresh } = useLive<Snapshot>(api, 'lobbies', 10000);
   const { value: roster } = useLive<Roster>(api, 'friends', 30000);
   const [catalogue, setGames] = useState<
@@ -249,7 +253,7 @@ export default function Lobbies({ api, me }: { api: API; me: { account_id: strin
     return (
       <div className="opk-live">
         <div className="opk-directory-bar">
-          <button onClick={() => open(undefined)}>← Find players</button>
+          <button onClick={() => open(undefined)}>{ui("ui.← Find players")}</button>
           <strong>{discussion.name}</strong>
         </div>
         <div className="opk-directory-body">
@@ -260,19 +264,19 @@ export default function Lobbies({ api, me }: { api: API; me: { account_id: strin
   const missing = s?.games.filter((g) => !g.available).length;
   return (
     <div className="opk-live">
-      <Toolbar title="Search active games" query={q} search={search} refresh={refresh} />
+      <Toolbar title={ui("ui.Search active games")} query={q} search={search} refresh={refresh} />
       <div className="opk-live-scroll">
         {!s ? (
           <p role="status">
             {failed
               ? 'Couldn’t load network activity. Try refreshing.'
-              : 'Checking network activity…'}
+              : ui("ui.Checking network activity…")}
           </p>
         ) : (
           <>
             <div className="opk-live-heading">
-              <strong>Connected players</strong>
-              <small>Updated {stamp?.toLocaleTimeString()}</small>
+              <strong>{ui("ui.Connected players")}</strong>
+              <small>{ui("ui.Updated")} {stamp?.toLocaleTimeString()}</small>
             </div>
             <div className="opk-networks">
               {[
@@ -284,16 +288,16 @@ export default function Lobbies({ api, me }: { api: API; me: { account_id: strin
                   aria-pressed={n === network}
                   onClick={() => choose(n === network ? '' : n)}
                 >
-                  <span>{n ? label(n) : 'All networks'}</span>
+                  <span>{n ? label(n) : ui("ui.All networks")}</span>
                   <b>{(n ? s.networks?.[n] : s.online) ?? '–'}</b>
                 </button>
               ))}
             </div>
             <div className="opk-live-heading">
-              <strong>Now playing</strong>
+              <strong>{ui("ui.Now playing")}</strong>
               <small>
                 {rows.length} {rows.length === 1 ? 'game' : 'games'} ·{' '}
-                {rows.reduce((n, g) => n + g.rooms.length, 0)} rooms
+                {rows.reduce((n, g) => n + g.rooms.length, 0)} {ui("ui.rooms")}
               </small>
             </div>
             <div className="opk-filters">
@@ -309,19 +313,19 @@ export default function Lobbies({ api, me }: { api: API; me: { account_id: strin
             </div>
             {(!s.playing || !!missing || !s.games.length) && (
               <p role="status">
-                {!s.playing ? 'Player totals unavailable. ' : ''}
-                {missing || !s.games.length ? 'Some room feeds are unavailable.' : ''}
+                {!s.playing ? ui("ui.Player totals unavailable. ") : ''}
+                {missing || !s.games.length ? ui("ui.Some room feeds are unavailable.") : ''}
               </p>
             )}
             {!rows.length && (
               <p>
                 {q
-                  ? 'No games match your search.'
+                  ? ui("ui.No games match your search.")
                   : filter === 'friends'
-                    ? 'No friends sharing a game here.'
+                    ? ui("ui.No friends sharing a game here.")
                     : filter === 'spots'
-                      ? 'No public spots reported.'
-                      : 'No active titles reported.'}
+                      ? ui("ui.No public spots reported.")
+                      : ui("ui.No active titles reported.")}
               </p>
             )}
             {rows.map((g) => {
@@ -336,7 +340,7 @@ export default function Lobbies({ api, me }: { api: API; me: { account_id: strin
                       {system} ·{' '}
                       {g.rooms.length
                         ? g.rooms.length + (g.rooms.length === 1 ? ' room' : ' rooms')
-                        : 'No rooms reported'}
+                        : ui("ui.No rooms reported")}
                       {spots > 0 && ' · ' + spots + ' public ' + (spots === 1 ? 'spot' : 'spots')}
                     </small>
                     {friends.length > 0 && (
@@ -348,14 +352,14 @@ export default function Lobbies({ api, me }: { api: API; me: { account_id: strin
                   {g.players !== undefined && (
                     <span className="opk-live-count">
                       <Users size={15} />
-                      {g.players} playing
+                      {g.players} {ui("ui.playing")}
                     </span>
                   )}
                 </>
               );
               const discuss = game?.verse_url ? (
                 <button className="opk-discuss" onClick={() => open(game)}>
-                  Discuss on OpenVerse
+                  {ui("ui.Discuss on OpenVerse")}
                 </button>
               ) : null;
               if (!g.rooms.length)
@@ -377,7 +381,7 @@ export default function Lobbies({ api, me }: { api: API; me: { account_id: strin
                         <div className="opk-live-heading">
                           <span>
                             {r.private ? <Lock size={14} /> : <Users size={14} />}{' '}
-                            {r.private ? 'Private' : 'Public'} room {i + 1}
+                            {r.private ? ui("ui.Private") : ui("ui.Public")} {ui("ui.room")} {i + 1}
                           </span>
                           <b>
                             {r.players.length}/{r.capacity}
@@ -395,7 +399,7 @@ export default function Lobbies({ api, me }: { api: API; me: { account_id: strin
                                 <span key={j}>
                                   <Picture src={friend?.avatar_url} />
                                   {self
-                                    ? 'You'
+                                    ? ui("ui.You")
                                     : friend?.handle
                                       ? '@' + friend.handle
                                       : 'Player ' + (j + 1)}

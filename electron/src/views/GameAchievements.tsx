@@ -1,3 +1,4 @@
+import { useInterfaceText } from '../i18n/interfaceText';
 import { useEffect, useState } from 'react';
 import { Trophy } from 'lucide-react';
 import type { AchievementGame, CatalogueGame, CompanionCard } from '../api/types';
@@ -35,6 +36,7 @@ export function matchesGame(game: AchievementGame, title: CatalogueGame) {
 }
 
 export function GameAchievements({ gameId }: { gameId?: number }) {
+  const ui = useInterfaceText();
   const { client, catalogue, setRoute, openPreferences } = useApp();
   const [card, setCard] = useState<CompanionCard | null>();
   const [games, setGames] = useState<AchievementGame[]>();
@@ -99,31 +101,31 @@ export function GameAchievements({ gameId }: { gameId?: number }) {
   const total = card?.stats.find((s) => s.key === 'trophies.total')?.value;
   return (
     <div className="cp-page cp-achievements">
-      <h1>Achievements</h1>
+      <h1>{ui("ui.Achievements")}</h1>
       {title && <h2>{title.name}</h2>}
       {!gameId && (!!games?.length || !!card?.rows.length) && (
         <input
           className="input"
           type="search"
-          aria-label="Search achievements by game or console"
-          placeholder="Search games or consoles"
+          aria-label={ui("ui.Search achievements by game or console")}
+          placeholder={ui("ui.Search games or consoles")}
           value={query}
           onChange={(e) => setQuery(e.target.value)}
         />
       )}
       {!gameId && card && !card.linked && !query && (
         <button className="btn" onClick={() => openPreferences('account')}>
-          Link PS3 for trophies
+          {ui("ui.Link PS3 for trophies")}
         </button>
       )}
       {card === null && (
         <button className="btn" onClick={() => retry((n) => n + 1)}>
-          Retry PS3 trophy sync
+          {ui("ui.Retry PS3 trophy sync")}
         </button>
       )}
       {card?.linked && (trophyRows.length > 0 || (!gameId && !query && !!total)) && (
         <details className="cp-game-progress" open={!!gameId || !entries.length}>
-          <summary>PS3 trophies{!gameId && !query && total ? ' · ' + total + ' earned' : ''}</summary>
+          <summary>{ui("ui.PS3 trophies")}{!gameId && !query && total ? ' · ' + total + ' earned' : ''}</summary>
           {!gameId && !query && (
             <div className="cp-trophy-stats">
               {card.stats
@@ -151,25 +153,25 @@ export function GameAchievements({ gameId }: { gameId?: number }) {
       )}
       {error ? (
         <div className="cp-card" role="alert">
-          Couldn’t load achievements.
+          {ui("ui.Couldn’t load achievements.")}
           <button className="btn" onClick={() => retry((n) => n + 1)}>
-            Try again
+            {ui("ui.Try again")}
           </button>
         </div>
       ) : !games ? (
-        <p role="status">Loading achievements…</p>
+        <p role="status">{ui("ui.Loading achievements…")}</p>
       ) : !entries.length && trophyRows.length ? null : !entries.length ? (
         <div className="cp-card">
           <Trophy aria-hidden="true" />
-          <strong>{query ? 'No matching games' : 'No achievements recorded yet'}</strong>
+          <strong>{query ? ui("ui.No matching games") : ui("ui.No achievements recorded yet")}</strong>
           <p>
             {query
-              ? 'Try another game or console.'
-              : 'Unlocks and progress appear when a supported game syncs with OpenPak.'}
+              ? ui("ui.Try another game or console.")
+              : ui("ui.Unlocks and progress appear when a supported game syncs with OpenPak.")}
           </p>
           {gameId && (
             <button className="btn" onClick={() => setRoute({ kind: 'companion', page: 'achievements' })}>
-              All achievements
+              {ui("ui.All achievements")}
             </button>
           )}
         </div>
@@ -185,7 +187,7 @@ export function GameAchievements({ gameId }: { gameId?: number }) {
               <summary>
                 {label} · {platform}
                 <small>
-                  {earned} unlocked · {game.items.length - earned} in progress
+                  {earned} {ui("ui.unlocked ·")} {game.items.length - earned} {ui("ui.in progress")}
                 </small>
               </summary>
               {game.items.map((item, index) => (
@@ -193,7 +195,7 @@ export function GameAchievements({ gameId }: { gameId?: number }) {
                   <Trophy size={18} aria-hidden="true" />
                   <div>
                     <strong>
-                      {item.name || (item.unlocked_at ? 'Achievement unlocked' : 'Achievement in progress')}
+                      {item.name || (item.unlocked_at ? ui("ui.Achievement unlocked") : ui("ui.Achievement in progress"))}
                     </strong>
                     {item.description && <p>{item.description}</p>}
                     <small>
@@ -204,7 +206,7 @@ export function GameAchievements({ gameId }: { gameId?: number }) {
                     </small>
                     {!item.unlocked_at && (
                       <progress
-                        aria-label={item.name || 'Achievement progress'}
+                        aria-label={item.name || ui("ui.Achievement progress")}
                         max={100}
                         value={item.progress}
                       />

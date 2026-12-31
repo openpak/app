@@ -1,3 +1,4 @@
+import { useInterfaceText } from '../i18n/interfaceText';
 import { mobileCompanion } from '../state/mobileCompanion';
 import { useCallback, useEffect, useMemo, useState, type CSSProperties, type ReactNode } from 'react';
 import {
@@ -196,6 +197,7 @@ export function EventsView({ id }: { id?: string }) {
 /* ── Hub ─────────────────────────────────────────────────────────────────── */
 
 function EventsHub() {
+  const ui = useInterfaceText();
   const { setRoute, catalogue } = useApp();
   const { events, failed, reload } = useCalendarEvents();
   const { bundle } = useSplatfests();
@@ -219,9 +221,9 @@ function EventsHub() {
   return (
     <div className="view-page ev-page">
       <div className="gm-toolbar">
-        <span className="ev-sub">Splatfests, tournaments and community nights across OpenPak.</span>
+        <span className="ev-sub">{ui("ui.Splatfests, tournaments and community nights across OpenPak.")}</span>
         <div className="gm-toolbar-spacer" />
-        <button type="button" className="icon-btn" title="Refresh events" aria-label="Refresh events" onClick={() => void reload()}>
+        <button type="button" className="icon-btn" title={ui("ui.Refresh events")} aria-label={ui("ui.Refresh events")} onClick={() => void reload()}>
           <RefreshCw size={14} />
         </button>
       </div>
@@ -237,12 +239,12 @@ function EventsHub() {
             <span className="ev-feature-split" aria-hidden="true" />
             <span className="ev-feature-body">
               <span className="ev-feature-kicker">
-                <PartyPopper size={14} /> Splatfest
+                <PartyPopper size={14} /> {ui("ui.Splatfest")}
               </span>
               <span className="ev-feature-teams">
                 {fest.teams.map((t, i) => (
                   <span key={t.name} className="ev-feature-team">
-                    {i > 0 && <span className="ev-vs">vs</span>}
+                    {i > 0 && <span className="ev-vs">{ui("ui.vs")}</span>}
                     <span className="ev-swatch" style={{ background: t.color }} />
                     {t.name}
                   </span>
@@ -257,23 +259,23 @@ function EventsHub() {
                   {fmtDay.format(Date.parse(fest.start))} – {fmtDay.format(Date.parse(fest.end))}
                 </span>
               </span>
-              <span className="ev-feature-games">Splatoon · Splatoon 2 · Splatoon 3</span>
+              <span className="ev-feature-games">{ui("ui.Splatoon · Splatoon 2 · Splatoon 3")}</span>
             </span>
             <ChevronRight size={20} className="ev-feature-chevron" />
           </button>
         )}
 
-        {failed && !events && <div className="ev-empty">Could not load events. Check your connection and try again.</div>}
+        {failed && !events && <div className="ev-empty">{ui("ui.Could not load events. Check your connection and try again.")}</div>}
         {events && events.length === 0 && !fest && (
           <div className="ev-empty">
             <CalendarDays size={22} />
-            No events scheduled right now. Check back soon.
+            {ui("ui.No events scheduled right now. Check back soon.")}
           </div>
         )}
 
-        <EventGroup title="Happening now" events={groups.live} now={now} catalogue={catalogue} />
-        <EventGroup title="Upcoming" events={groups.upcoming} now={now} catalogue={catalogue} />
-        <EventGroup title="Recently ended" events={groups.recent} now={now} catalogue={catalogue} muted />
+        <EventGroup title={ui("ui.Happening now")} events={groups.live} now={now} catalogue={catalogue} />
+        <EventGroup title={ui("ui.Upcoming")} events={groups.upcoming} now={now} catalogue={catalogue} />
+        <EventGroup title={ui("ui.Recently ended")} events={groups.recent} now={now} catalogue={catalogue} muted />
       </div>
     </div>
   );
@@ -292,6 +294,7 @@ function EventGroup({
   catalogue: CatalogueGame[];
   muted?: boolean;
 }) {
+  const ui = useInterfaceText();
   const { setRoute } = useApp();
   if (events.length === 0) return null;
   return (
@@ -319,7 +322,7 @@ function EventGroup({
                 <span className="ev-row-meta">
                   <PhasePill phase={phase} />
                   <span>{phaseLabel(phase, ev.start, ev.end, undefined, now)}</span>
-                  {ev.remind && <Bell size={12} className="ev-row-bell" aria-label="Reminder on" />}
+                  {ev.remind && <Bell size={12} className="ev-row-bell" aria-label={ui("ui.Reminder on")} />}
                 </span>
               </span>
               <ChevronRight size={18} className="ev-row-chevron" />
@@ -334,6 +337,7 @@ function EventGroup({
 /* ── Single event ────────────────────────────────────────────────────────── */
 
 function EventPage({ id }: { id: string }) {
+  const ui = useInterfaceText();
   const { client, setRoute, catalogue, refreshCommunity } = useApp();
   const { events, setEvents, failed } = useCalendarEvents();
   const now = useNow();
@@ -344,15 +348,15 @@ function EventPage({ id }: { id: string }) {
 
   const ev = events?.find((e) => e.id === id);
   if (!events) {
-    return <div className="view-page ev-page"><div className="ev-empty">{failed ? 'Could not load this event.' : 'Loading event…'}</div></div>;
+    return <div className="view-page ev-page"><div className="ev-empty">{failed ? ui("ui.Could not load this event.") : ui("ui.Loading event…")}</div></div>;
   }
   if (!ev) {
     return (
       <div className="view-page ev-page">
         <div className="ev-empty">
-          This event is no longer listed.
+          {ui("ui.This event is no longer listed.")}
           <button type="button" className="btn btn-sm" onClick={() => setRoute({ kind: 'events' })}>
-            All events
+            {ui("ui.All events")}
           </button>
         </div>
       </div>
@@ -377,7 +381,7 @@ function EventPage({ id }: { id: string }) {
       }
       void refreshCommunity();
     } catch {
-      setError('Could not update the reminder. Try again.');
+      setError(ui("ui.Could not update the reminder. Try again."));
     } finally {
       setBusy(false);
     }
@@ -390,7 +394,7 @@ function EventPage({ id }: { id: string }) {
       setCopied(true);
       window.setTimeout(() => setCopied(false), 1800);
     } catch {
-      setError('Copy failed. Select the code instead.');
+      setError(ui("ui.Copy failed. Select the code instead."));
     }
   };
 
@@ -439,11 +443,11 @@ function EventPage({ id }: { id: string }) {
           </div>
           <dl className="ev-times">
             <div>
-              <dt>Starts</dt>
+              <dt>{ui("ui.Starts")}</dt>
               <dd>{when(ev.start)}</dd>
             </div>
             <div>
-              <dt>Ends</dt>
+              <dt>{ui("ui.Ends")}</dt>
               <dd>{when(ev.end)}</dd>
             </div>
           </dl>
@@ -452,7 +456,7 @@ function EventPage({ id }: { id: string }) {
         {ev.code && (
           <button type="button" className={`ev-code${copied ? ' is-copied' : ''}`} onClick={() => void copyCode()}>
             <span>
-              <small>Room code</small>
+              <small>{ui("ui.Room code")}</small>
               <strong>{ev.code}</strong>
             </span>
             {copied ? <Check size={18} /> : <Copy size={18} />}
@@ -467,17 +471,17 @@ function EventPage({ id }: { id: string }) {
             onClick={() => void toggleRemind()}
           >
             {ev.remind ? <BellOff size={15} /> : <Bell size={15} />}
-            {ev.remind ? 'Reminder on' : 'Remind me'}
+            {ev.remind ? ui("ui.Reminder on") : ui("ui.Remind me")}
           </button>
           {!mobileCompanion() && ev.channel && (
             <button type="button" className="btn" onClick={() => setRoute({ kind: 'channel', channel: ev.channel as string })}>
               <Hash size={15} />
-              Open channel
+              {ui("ui.Open channel")}
             </button>
           )}
           <button type="button" className="btn" onClick={() => void share()}>
             {shared ? <Check size={15} /> : <Share2 size={15} />}
-            {shared ? 'Copied' : 'Share'}
+            {shared ? ui("ui.Copied") : ui("ui.Share")}
           </button>
         </div>
         {error && <div className="ev-error">{error}</div>}
@@ -486,8 +490,8 @@ function EventPage({ id }: { id: string }) {
           <button type="button" className="ev-link-card" onClick={() => setRoute({ kind: 'events', id: 'splatfest' })}>
             <PartyPopper size={18} />
             <span>
-              <strong>Live Splatfest results</strong>
-              <small>Teams, votes, wins and top players</small>
+              <strong>{ui("ui.Live Splatfest results")}</strong>
+              <small>{ui("ui.Teams, votes, wins and top players")}</small>
             </span>
             <ChevronRight size={18} />
           </button>
@@ -495,7 +499,7 @@ function EventPage({ id }: { id: string }) {
 
         {ev.detail && (
           <section className="ev-card">
-            <h3 className="ev-card-title">About this event</h3>
+            <h3 className="ev-card-title">{ui("ui.About this event")}</h3>
             <p className="ev-detail">{ev.detail}</p>
           </section>
         )}
@@ -509,6 +513,7 @@ function EventPage({ id }: { id: string }) {
 type FestGame = 's1' | 's2' | 's3';
 
 function SplatfestPage() {
+  const ui = useInterfaceText();
   const { bundle, loading, reload } = useSplatfests();
   const now = useNow(15000);
   const available: FestGame[] = useMemo(() => {
@@ -542,29 +547,29 @@ function SplatfestPage() {
           }))}
         />
         <span className="sv-spacer" />
-        <button type="button" className="icon-btn" aria-label="Refresh Splatfest" onClick={() => void reload()}>
+        <button type="button" className="icon-btn" aria-label={ui("ui.Refresh Splatfest")} onClick={() => void reload()}>
           <RefreshCw size={15} className={loading ? 'ev-spin' : undefined} />
         </button>
       </div>
       <div className="ev-scroll">
-        {!bundle && <div className="ev-empty">Loading Splatfest…</div>}
+        {!bundle && <div className="ev-empty">{ui("ui.Loading Splatfest…")}</div>}
         {bundle && !bundle.s1 && !bundle.s2 && !bundle.s3 && (
-          <div className="ev-empty">Live Splatfest data is unavailable right now. Try again in a moment.</div>
+          <div className="ev-empty">{ui("ui.Live Splatfest data is unavailable right now. Try again in a moment.")}</div>
         )}
         {bundle && (
           <>
             <div className="ev-fest-console">
-              {names[tab]} on {consoles[tab]}
+              {names[tab]} {ui("ui.on")} {consoles[tab]}
             </div>
             {tab === 's1' && <S1Panel bundle={bundle} now={now} />}
             {tab === 's2' && <S2Panel bundle={bundle} now={now} fallbackTeams={fest?.teams} />}
             {tab === 's3' && <S3Panel bundle={bundle} now={now} />}
             <section className="ev-card">
-              <h3 className="ev-card-title">How to take part</h3>
+              <h3 className="ev-card-title">{ui("ui.How to take part")}</h3>
               <ol className="ev-steps">
-                <li>Pick your team in {names[tab]} before the Splatfest starts.</li>
-                <li>Play Splatfest battles while it is live. Every win counts for your team.</li>
-                <li>Results arrive shortly after it ends. Check back here to see who won.</li>
+                <li>{ui("ui.Pick your team in")} {names[tab]} {ui("ui.before the Splatfest starts.")}</li>
+                <li>{ui("ui.Play Splatfest battles while it is live. Every win counts for your team.")}</li>
+                <li>{ui("ui.Results arrive shortly after it ends. Check back here to see who won.")}</li>
               </ol>
             </section>
           </>
@@ -587,6 +592,7 @@ function FestHero({
   result?: string;
   now: number;
 }) {
+  const ui = useInterfaceText();
   const phase = festPhase(start, end, result, now);
   return (
     <div
@@ -597,7 +603,7 @@ function FestHero({
         {teams.map((t, i) => (
           <div key={`${t.name}-${i}`} className="ev-fest-team">
             <span className="ev-fest-team-swatch" style={{ background: t.color || FALLBACK_TEAM_COLORS[i] }} />
-            <span className="ev-fest-team-name">Team {t.name}</span>
+            <span className="ev-fest-team-name">{ui("ui.Team")} {t.name}</span>
           </div>
         ))}
       </div>
@@ -607,16 +613,16 @@ function FestHero({
       </div>
       <dl className="ev-times">
         <div>
-          <dt>Starts</dt>
+          <dt>{ui("ui.Starts")}</dt>
           <dd>{when(start)}</dd>
         </div>
         <div>
-          <dt>Ends</dt>
+          <dt>{ui("ui.Ends")}</dt>
           <dd>{when(end)}</dd>
         </div>
         {result && (
           <div>
-            <dt>Results</dt>
+            <dt>{ui("ui.Results")}</dt>
             <dd>{when(result)}</dd>
           </div>
         )}
@@ -656,8 +662,9 @@ function SplitBar({ label, values, colors, icon }: { label: string; values: numb
 }
 
 function S1Panel({ bundle, now }: { bundle: SplatfestBundle; now: number }) {
+  const ui = useInterfaceText();
   const s1 = bundle.s1;
-  if (!s1?.schedule && !s1?.nex) return <div className="ev-empty">No Splatfest scheduled for Splatoon right now.</div>;
+  if (!s1?.schedule && !s1?.nex) return <div className="ev-empty">{ui("ui.No Splatfest scheduled for Splatoon right now.")}</div>;
   const colors = [FALLBACK_TEAM_COLORS[0], FALLBACK_TEAM_COLORS[1]];
   const s2Teams = bundle.s2?.schedule?.teams;
   const teams = (s1.schedule?.teams || ['Alpha', 'Bravo']).map((name, i) => {
@@ -674,7 +681,7 @@ function S1Panel({ bundle, now }: { bundle: SplatfestBundle; now: number }) {
       {s1.schedule && s1.schedule.stages.length > 0 && (
         <section className="ev-card">
           <h3 className="ev-card-title">
-            <MapIcon size={15} /> Splatfest stages
+            <MapIcon size={15} /> {ui("ui.Splatfest stages")}
           </h3>
           <div className="ev-chips">
             {s1.schedule.stages.map((id) => (
@@ -687,13 +694,13 @@ function S1Panel({ bundle, now }: { bundle: SplatfestBundle; now: number }) {
       )}
       {nex && (
         <section className="ev-card">
-          <SplitBar label="Team votes" values={nex.votes} colors={colors} icon={<Users size={15} />} />
-          <SplitBar label="Wins" values={nex.wins} colors={colors} icon={<Trophy size={15} />} />
+          <SplitBar label={ui("ui.Team votes")} values={nex.votes} colors={colors} icon={<Users size={15} />} />
+          <SplitBar label={ui("ui.Wins")} values={nex.wins} colors={colors} icon={<Trophy size={15} />} />
         </section>
       )}
       {judd && judd.teams.length > 0 && (
         <section className="ev-card">
-          <h3 className="ev-card-title">Team stats</h3>
+          <h3 className="ev-card-title">{ui("ui.Team stats")}</h3>
           <div className="ev-table" role="table">
             <div className="ev-tr ev-th" role="row">
               <span role="columnheader" />
@@ -728,17 +735,17 @@ function S1Panel({ bundle, now }: { bundle: SplatfestBundle; now: number }) {
       {nex && (
         <section className="ev-card">
           <h3 className="ev-card-title">
-            <Trophy size={15} /> Top players
+            <Trophy size={15} /> {ui("ui.Top players")}
           </h3>
           {nex.leaders.length === 0 ? (
-            <p className="ev-muted">No scores yet. The leaderboard fills in once battles start.</p>
+            <p className="ev-muted">{ui("ui.No scores yet. The leaderboard fills in once battles start.")}</p>
           ) : (
             <ol className="ev-leaders">
               {nex.leaders.slice(0, 10).map((l, i) => (
                 <li key={`${l.name}-${i}`}>
                   <span className="ev-rank">{i + 1}</span>
                   <i style={{ background: colors[l.team] }} />
-                  <span className="ev-leader-name">{l.name || 'Player'}</span>
+                  <span className="ev-leader-name">{l.name || ui("ui.Player")}</span>
                   <strong>{l.score.toLocaleString()}</strong>
                 </li>
               ))}
@@ -759,8 +766,9 @@ function S2Panel({
   now: number;
   fallbackTeams?: Array<{ name: string; color?: string }>;
 }) {
+  const ui = useInterfaceText();
   const sched = bundle.s2?.schedule;
-  if (!sched) return <div className="ev-empty">No Splatfest scheduled for Splatoon 2 right now.</div>;
+  if (!sched) return <div className="ev-empty">{ui("ui.No Splatfest scheduled for Splatoon 2 right now.")}</div>;
   const teams = sched.teams.length
     ? sched.teams.map((t, i) => ({ name: t.name, color: teamColor(t.color) || FALLBACK_TEAM_COLORS[i] }))
     : fallbackTeams || [];
@@ -774,19 +782,20 @@ function S2Panel({
       <FestHero teams={teams} start={sched.start} end={sched.end} result={sched.result} now={now} />
       {stats && (
         <section className="ev-card">
-          <SplitBar label="Players per team" values={participants} colors={colors} icon={<Users size={15} />} />
-          {scores.some((s) => s > 0) && <SplitBar label="Team score" values={scores} colors={colors} icon={<Trophy size={15} />} />}
-          <p className="ev-muted">{stats.participants.toLocaleString()} players have joined so far.</p>
+          <SplitBar label={ui("ui.Players per team")} values={participants} colors={colors} icon={<Users size={15} />} />
+          {scores.some((s) => s > 0) && <SplitBar label={ui("ui.Team score")} values={scores} colors={colors} icon={<Trophy size={15} />} />}
+          <p className="ev-muted">{stats.participants.toLocaleString()} {ui("ui.players have joined so far.")}</p>
         </section>
       )}
-      {sched.announce && <p className="ev-muted ev-center">Announced {when(sched.announce)}</p>}
+      {sched.announce && <p className="ev-muted ev-center">{ui("ui.Announced")} {when(sched.announce)}</p>}
     </>
   );
 }
 
 function S3Panel({ bundle, now }: { bundle: SplatfestBundle; now: number }) {
+  const ui = useInterfaceText();
   const fest = bundle.s3?.fests?.[0];
-  if (!fest) return <div className="ev-empty">No Splatfest scheduled for Splatoon 3 right now.</div>;
+  if (!fest) return <div className="ev-empty">{ui("ui.No Splatfest scheduled for Splatoon 3 right now.")}</div>;
   // Splatoon 3 Splatfests have three teams; the feed names them by slot.
   const teams = fest.teams.map((id, i) => ({
     name: `${id.charAt(0).toUpperCase()}${id.slice(1)}`,
@@ -805,7 +814,7 @@ function S3Panel({ bundle, now }: { bundle: SplatfestBundle; now: number }) {
       <FestHero teams={teams} start={fest.times.start} end={fest.times.end} result={fest.times.close} now={now} />
       <section className="ev-card">
         <h3 className="ev-card-title">
-          <CalendarDays size={15} /> Timeline
+          <CalendarDays size={15} /> {ui("ui.Timeline")}
         </h3>
         <ol className="ev-timeline">
           {rows
@@ -821,11 +830,11 @@ function S3Panel({ bundle, now }: { bundle: SplatfestBundle; now: number }) {
       </section>
       {entries.some((n) => n > 0) && (
         <section className="ev-card">
-          <SplitBar label="Players per team" values={entries} colors={teams.map((t) => t.color)} icon={<Users size={15} />} />
+          <SplitBar label={ui("ui.Players per team")} values={entries} colors={teams.map((t) => t.color)} icon={<Users size={15} />} />
         </section>
       )}
       {typeof fest.matches === 'number' && fest.matches > 0 && (
-        <p className="ev-muted ev-center">{fest.matches.toLocaleString()} battles played</p>
+        <p className="ev-muted ev-center">{fest.matches.toLocaleString()} {ui("ui.battles played")}</p>
       )}
     </>
   );

@@ -1,3 +1,4 @@
+import { useInterfaceText } from '../i18n/interfaceText';
 import { mobileCompanion, visibleMention } from '../state/mobileCompanion';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
@@ -43,6 +44,7 @@ function formatHandle(raw?: string): string {
 }
 
 export function MentionsView() {
+  const ui = useInterfaceText();
   const {
     client,
     catalogue,
@@ -166,7 +168,7 @@ export function MentionsView() {
   };
 
   return (
-    <section className="msg-page" aria-label="Mentions inbox">
+    <section className="msg-page" aria-label={ui("ui.Mentions inbox")}>
       <div className="msg-toolbar">
         <SectionTabs
           placement="top"
@@ -189,14 +191,14 @@ export function MentionsView() {
           onClick={() => void markRead(unreadOnPage.map((m) => m.post))}
         >
           <CheckCheck size={14} />
-          Mark page read
+          {ui("ui.Mark page read")}
         </button>
 
         <button
           type="button"
           className="icon-btn"
-          title="Refresh mentions"
-          aria-label="Refresh mentions"
+          title={ui("ui.Refresh mentions")}
+          aria-label={ui("ui.Refresh mentions")}
           disabled={loading}
           onClick={() => void loadMentions()}
         >
@@ -208,7 +210,7 @@ export function MentionsView() {
         <div className="msg-inline-banner is-error">
           <span className="msg-inline-banner-text">{error}</span>
           <button type="button" className="btn btn-sm" onClick={() => void loadMentions()}>
-            Retry
+            {ui("ui.Retry")}
           </button>
         </div>
       )}
@@ -217,16 +219,16 @@ export function MentionsView() {
         {loading && items.length === 0 ? (
           <div className="empty-state">
             <RefreshCw size={18} className="msg-spin" />
-            <p>Loading mentions…</p>
+            <p>{ui("ui.Loading mentions…")}</p>
           </div>
         ) : items.length === 0 ? (
           <div className="empty-state">
             <AtSign size={22} />
-            <strong>{filter === 'unread' ? 'All caught up' : 'No mentions yet'}</strong>
+            <strong>{filter === 'unread' ? ui("ui.All caught up") : ui("ui.No mentions yet")}</strong>
             <p>
               {filter === 'unread'
-                ? 'You have no unread @handle mentions.'
-                : mobileCompanion() ? 'Mentions in messages and groups appear here.' : 'When someone mentions your @handle in a DM, group, channel, or OpenVerse community, it appears here.'}
+                ? ui("ui.You have no unread @handle mentions.")
+                : mobileCompanion() ? ui("ui.Mentions in messages and groups appear here.") : ui("ui.When someone mentions your @handle in a DM, group, channel, or OpenVerse community, it appears here.")}
             </p>
           </div>
         ) : (
@@ -256,7 +258,7 @@ export function MentionsView() {
                     }
                   }}
                 >
-                  {!item.seen && <span className="msg-mention-dot" aria-label="Unread" />}
+                  {!item.seen && <span className="msg-mention-dot" aria-label={ui("ui.Unread")} />}
                   <button
                     type="button"
                     className="msg-avatar-btn"
@@ -264,9 +266,9 @@ export function MentionsView() {
                       e.stopPropagation();
                       if (!isPakka) openAuthorProfile(item.author);
                     }}
-                    aria-label={isPakka ? 'Pakka' : `View profile for ${authorLabel}`}
+                    aria-label={isPakka ? ui("ui.Pakka") : `View profile for ${authorLabel}`}
                   >
-                    <UserAvatar label={isPakka ? 'Pakka' : authorLabel} size={30} isPakka={isPakka} />
+                    <UserAvatar label={isPakka ? ui("ui.Pakka") : authorLabel} size={30} isPakka={isPakka} />
                   </button>
 
                   <div className="msg-mention-body">
@@ -279,7 +281,7 @@ export function MentionsView() {
                           if (!isPakka) openAuthorProfile(item.author);
                         }}
                       >
-                        {isPakka ? 'Pakka' : authorLabel}
+                        {isPakka ? ui("ui.Pakka") : authorLabel}
                       </button>
                       {isPakka && <PakkaBadge />}
                       {targetBadge && (
@@ -307,7 +309,7 @@ export function MentionsView() {
                           }}
                         >
                           <Eye size={13} />
-                          Reveal spoiler preview
+                          {ui("ui.Reveal spoiler preview")}
                         </button>
                       </div>
                     ) : (
@@ -321,8 +323,8 @@ export function MentionsView() {
                     <button
                       type="button"
                       className="icon-btn"
-                      title="Mark read"
-                      aria-label="Mark mention read"
+                      title={ui("ui.Mark read")}
+                      aria-label={ui("ui.Mark mention read")}
                       disabled={busyMark}
                       onClick={(e) => {
                         e.stopPropagation();
@@ -344,7 +346,7 @@ export function MentionsView() {
                   disabled={loadingMore}
                   onClick={() => void loadMentions({ offset: items.length, append: true })}
                 >
-                  {loadingMore ? 'Loading…' : 'Load more mentions'}
+                  {loadingMore ? ui("ui.Loading…") : ui("ui.Load more mentions")}
                 </button>
               </div>
             )}

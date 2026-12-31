@@ -1,3 +1,4 @@
+import { useInterfaceText } from '../i18n/interfaceText';
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { Clock, X } from 'lucide-react';
 import type { OpenPakClient } from '../api/client';
@@ -122,16 +123,17 @@ export function useOutbox(client: OpenPakClient, key: string, target: Destinatio
 }
 
 export function ScheduleMessage({ disabled, onSchedule }: { disabled: boolean; onSchedule: (at: number) => void }) {
+  const ui = useInterfaceText();
   const [open, setOpen] = useState(false);
   return <div className="msg-schedule">
-    <button type="button" className="icon-btn" title="Schedule message" aria-label="Schedule message"
+    <button type="button" className="icon-btn" title={ui("ui.Schedule message")} aria-label={ui("ui.Schedule message")}
       aria-expanded={open} disabled={disabled} onClick={() => setOpen(!open)}><Clock size={15} /></button>
     {open && !disabled && <div className="msg-schedule-options">
-      <strong>Send later</strong>
-      <span>Keep the app open and stay signed in. If the device sleeps, delivery may be delayed.</span>
+      <strong>{ui("ui.Send later")}</strong>
+      <span>{ui("ui.Keep the app open and stay signed in. If the device sleeps, delivery may be delayed.")}</span>
       {[5, 30, 60].map((minutes) => <button key={minutes} type="button" className="btn btn-sm"
-        onClick={() => { setOpen(false); onSchedule(Date.now() + minutes * 60000); }}>In {minutes} minutes</button>)}
-      <button type="button" className="btn btn-sm" onClick={() => setOpen(false)}>Cancel</button>
+        onClick={() => { setOpen(false); onSchedule(Date.now() + minutes * 60000); }}>{ui("ui.In")} {minutes} {ui("ui.minutes")}</button>)}
+      <button type="button" className="btn btn-sm" onClick={() => setOpen(false)}>{ui("ui.Cancel")}</button>
     </div>}
   </div>;
 }

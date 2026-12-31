@@ -1,3 +1,4 @@
+import { useInterfaceText } from '../i18n/interfaceText';
 import { mobileCompanion } from '../state/mobileCompanion';
 import { embeddedStaff } from '../state/staffHandoff';
 import { normalizeGame, publicSeats } from '../utils/gameActivity';
@@ -245,6 +246,7 @@ function buildActiveGames(snapshot: FindPlayersSnapshot, catalogue: CatalogueGam
 }
 
 function RoomMetadata({ room }: { room: FindPlayersRoom }) {
+  const ui = useInterfaceText();
   const pills = [
     room.gid != null && room.gid > 0 && `GID #${room.gid}`,
     room.open === true ? 'Open' : room.open === false ? 'Closed' : null,
@@ -258,13 +260,14 @@ function RoomMetadata({ room }: { room: FindPlayersRoom }) {
   return (
     <div className="gm-room-meta-strip">
       {pills.map((pill) => <span className="gm-room-meta-pill" key={String(pill)}>{pill}</span>)}
-      {room.code && <code className="gm-room-meta-pill">Code: {room.code}</code>}
+      {room.code && <code className="gm-room-meta-pill">{ui("ui.Code:")} {room.code}</code>}
       {description && <span className="gm-room-desc">{description}</span>}
     </div>
   );
 }
 
 export function FindPlayersView({ title = '', initialNetwork = '' }: { title?: string; initialNetwork?: string }) {
+  const ui = useInterfaceText();
   const initial = canonicalNetwork(initialNetwork);
   const { client, account, isStaff, friends, catalogue, setRoute, setProfilePopover } = useApp();
 
@@ -478,9 +481,9 @@ export function FindPlayersView({ title = '', initialNetwork = '' }: { title?: s
         <UserAvatar label={label} url={ap.avatar_url} size={18} />
         <span>{label}</span>
         {opts.showNet && !distinct && <span className="gm-player-tag">{networkLabel(opts.net)}</span>}
-        {opts.inRoom && <span className="gm-player-tag is-room">In room</span>}
+        {opts.inRoom && <span className="gm-player-tag is-room">{ui("ui.In room")}</span>}
         {tag && <span className="gm-player-tag">{tag}</span>}
-        {ap.idle && <span className="gm-player-tag is-idle">Idle</span>}
+        {ap.idle && <span className="gm-player-tag is-idle">{ui("ui.Idle")}</span>}
       </button>
     );
   };
@@ -543,7 +546,7 @@ export function FindPlayersView({ title = '', initialNetwork = '' }: { title?: s
             <span className="badge">{g.system}</span>
             {g.publicSpots > 0 && (
               <span className="badge gm-spots-badge">
-                {g.publicSpots} open
+                {g.publicSpots} {ui("ui.open")}
               </span>
             )}
           </div>
@@ -551,7 +554,7 @@ export function FindPlayersView({ title = '', initialNetwork = '' }: { title?: s
             <span>
               {hasRooms
                 ? `${g.rooms.length} ${g.rooms.length === 1 ? 'active room' : 'active rooms'}`
-                : 'Playing now'}
+                : ui("ui.Playing now")}
             </span>
             {g.friends.length > 0 && (
               <span>
@@ -599,12 +602,12 @@ export function FindPlayersView({ title = '', initialNetwork = '' }: { title?: s
             <button
               type="button"
               className="gm-game-verse-btn"
-              title="Open OpenVerse community"
+              title={ui("ui.Open OpenVerse community")}
               aria-label={`OpenVerse community for ${g.title}`}
               onClick={() => setRoute({ kind: 'game', gameId: g.catalogueGame!.id })}
             >
               <MessageSquare size={13} />
-              <span>OpenVerse</span>
+              <span>{ui("ui.OpenVerse")}</span>
             </button>
           )}
         </div>
@@ -669,7 +672,7 @@ export function FindPlayersView({ title = '', initialNetwork = '' }: { title?: s
                   <>
                     <UserAvatar label={label} url={isSelf ? account?.avatar_url : avatar} size={18} />
                     <span>{label}</span>
-                    {host && <span className="gm-host-pill">Host</span>}
+                    {host && <span className="gm-host-pill">{ui("ui.Host")}</span>}
                   </>
                 );
 
@@ -708,12 +711,12 @@ export function FindPlayersView({ title = '', initialNetwork = '' }: { title?: s
                   <div className="gm-room-head">
                     <span className="gm-room-label">
                       {isPrivate ? <Lock size={12} /> : <Users size={12} />}
-                      {isPrivate ? 'Private' : 'Public'} room {roomIdx + 1}
+                      {isPrivate ? ui("ui.Private") : ui("ui.Public")} {ui("ui.room")} {roomIdx + 1}
                     </span>
                     <span className="gm-room-occupancy">
                       {openSeats > 0 && (
                         <span className="badge gm-spots-badge">
-                          {openSeats} open
+                          {openSeats} {ui("ui.open")}
                         </span>
                       )}
                       <span>
@@ -730,14 +733,14 @@ export function FindPlayersView({ title = '', initialNetwork = '' }: { title?: s
                   </div>
 
                   {openSeats > 0 && room.players.some((id) => g.friends.some((f) => f.account_id === id)) && (
-                    <small>Open {g.title} on your console and use the in-game friends menu to join if available.</small>
+                    <small>{ui("ui.Open")} {g.title} {ui("ui.on your console and use the in-game friends menu to join if available.")}</small>
                   )}
                   {canInspect && <RoomMetadata room={room} />}
                   {visibleSlots.length > 0 ? (
                     <div className="gm-roster">{visibleSlots}</div>
                   ) : isPrivate ? (
                     <span className="gm-room-privacy-note">
-                      Private room roster hidden ({room.players.length}/{room.capacity} occupied)
+                      {ui("ui.Private room roster hidden (")}{room.players.length}/{room.capacity} {ui("ui.occupied)")}
                     </span>
                   ) : null}
                 </div>
@@ -750,13 +753,13 @@ export function FindPlayersView({ title = '', initialNetwork = '' }: { title?: s
   };
 
   return (
-    <section className="gm-view cp-lobbies" aria-label="Find players">
-      {mobileCompanion() && <h1>Lobbies</h1>}
+    <section className="gm-view cp-lobbies" aria-label={ui("ui.Find players")}>
+      {mobileCompanion() && <h1>{ui("ui.Lobbies")}</h1>}
       <div className="gm-toolbar">
         <IonSearchField
           value={query}
           onChange={setQuery}
-          placeholder="Search active games…"
+          placeholder={ui("ui.Search active games…")}
           ariaLabel="Search active games"
         />
 
@@ -776,8 +779,8 @@ export function FindPlayersView({ title = '', initialNetwork = '' }: { title?: s
         <button
           type="button"
           className="icon-btn"
-          title="Refresh live activity"
-          aria-label="Refresh live activity"
+          title={ui("ui.Refresh live activity")}
+          aria-label={ui("ui.Refresh live activity")}
           disabled={loading || refreshing}
           onClick={() => void fetchLobbies(true)}
         >
@@ -790,32 +793,32 @@ export function FindPlayersView({ title = '', initialNetwork = '' }: { title?: s
           {loading && !snapshot ? (
             <div className="empty-state" role="status">
               <RefreshCw size={22} className="gm-spin" />
-              <strong>Checking live network activity…</strong>
-              <p>Fetching connected player counts and live game rooms.</p>
+              <strong>{ui("ui.Checking live network activity…")}</strong>
+              <p>{ui("ui.Fetching connected player counts and live game rooms.")}</p>
             </div>
           ) : failed && !snapshot ? (
             <div className="empty-state" role="alert">
               <AlertCircle size={24} />
-              <strong>Couldn’t load network activity</strong>
-              <p>Check your connection and try refreshing.</p>
+              <strong>{ui("ui.Couldn’t load network activity")}</strong>
+              <p>{ui("ui.Check your connection and try refreshing.")}</p>
               <button
                 type="button"
                 className="btn btn-primary btn-sm"
                 onClick={() => void fetchLobbies(false)}
               >
-                Retry
+                {ui("ui.Retry")}
               </button>
             </div>
           ) : (
             <>
               <div className="gm-section-head">
-                <h3>Connected players</h3>
+                <h3>{ui("ui.Connected players")}</h3>
                 <small>
-                  {updatedAt ? `Updated ${updatedAt.toLocaleTimeString()}` : 'Live'}
+                  {updatedAt ? `Updated ${updatedAt.toLocaleTimeString()}` : ui("ui.Live")}
                 </small>
               </div>
 
-              <div className="gm-net-pills" role="group" aria-label="Filter by console network">
+              <div className="gm-net-pills" role="group" aria-label={ui("ui.Filter by console network")}>
                 {visibleNetworkTiles.map((tile) => {
                   const count = tile.id === '' ? totalConnected : (networkCounts[tile.id] ?? 0);
                   const isActive = network === tile.id;
@@ -842,15 +845,15 @@ export function FindPlayersView({ title = '', initialNetwork = '' }: { title?: s
                     aria-expanded={showEmptyNetworks}
                     onClick={() => setShowEmptyNetworks((prev) => !prev)}
                   >
-                    {showEmptyNetworks ? 'Hide empty' : `+${emptyNetworkCount} quiet`}
+                    {showEmptyNetworks ? ui("ui.Hide empty") : `+${emptyNetworkCount} quiet`}
                   </button>
                 )}
               </div>
 
               <div className="gm-section-head">
                 <div className="gm-game-title-row">
-                  <h3>Currently played games</h3>
-                  {canInspect && snapshot?.staff_view && <span className="badge">Staff view</span>}
+                  <h3>{ui("ui.Currently played games")}</h3>
+                  {canInspect && snapshot?.staff_view && <span className="badge">{ui("ui.Staff view")}</span>}
                 </div>
                 <small>
                   {matchedGames.length} {matchedGames.length === 1 ? 'game' : 'games'} · {totalRooms}{' '}
@@ -862,8 +865,8 @@ export function FindPlayersView({ title = '', initialNetwork = '' }: { title?: s
                 <div className="gm-banner is-warn" role="status">
                   <AlertCircle size={15} />
                   <span className="gm-banner-text">
-                    {!(snapshot.playing || snapshot.status_titles || (canInspect && snapshot.active_players)) ? 'Player totals unavailable. ' : ''}
-                    {unavailableFeeds > 0 ? 'Some room feeds are temporarily unavailable.' : ''}
+                    {!(snapshot.playing || snapshot.status_titles || (canInspect && snapshot.active_players)) ? ui("ui.Player totals unavailable. ") : ''}
+                    {unavailableFeeds > 0 ? ui("ui.Some room feeds are temporarily unavailable.") : ''}
                   </span>
                 </div>
               )}
@@ -873,17 +876,17 @@ export function FindPlayersView({ title = '', initialNetwork = '' }: { title?: s
                   <Gamepad2 size={24} />
                   <strong>
                     {query.trim()
-                      ? 'No games match your search'
+                      ? ui("ui.No games match your search")
                       : filter === 'friends'
-                        ? 'No friends in active games'
+                        ? ui("ui.No friends in active games")
                         : filter === 'spots'
-                          ? 'No public open spots'
-                          : 'No active titles reported'}
+                          ? ui("ui.No public open spots")
+                          : ui("ui.No active titles reported")}
                   </strong>
                   <p>
                     {network
                       ? `No active players reported on ${networkLabel(network)} right now.`
-                      : 'Live rooms and online sessions will appear here automatically.'}
+                      : ui("ui.Live rooms and online sessions will appear here automatically.")}
                   </p>
                 </div>
               ) : (
@@ -891,7 +894,7 @@ export function FindPlayersView({ title = '', initialNetwork = '' }: { title?: s
                   {gamesWithRooms.length > 0 && (
                     <div className="gm-lobby-group">
                       {gamesWithoutRooms.length > 0 && (
-                        <div className="gm-lobby-group-label">Active rooms</div>
+                        <div className="gm-lobby-group-label">{ui("ui.Active rooms")}</div>
                       )}
                       <div className="gm-game-list">
                         {gamesWithRooms.map(renderGameCard)}
@@ -902,7 +905,7 @@ export function FindPlayersView({ title = '', initialNetwork = '' }: { title?: s
                   {gamesWithoutRooms.length > 0 && (
                     <div className="gm-lobby-group">
                       {gamesWithRooms.length > 0 && (
-                        <div className="gm-lobby-group-label">Playing now</div>
+                        <div className="gm-lobby-group-label">{ui("ui.Playing now")}</div>
                       )}
                       <div className="gm-game-grid">
                         {gamesWithoutRooms.map(renderGameCard)}
@@ -921,11 +924,11 @@ export function FindPlayersView({ title = '', initialNetwork = '' }: { title?: s
                         >
                           <div className="gm-game-info">
                             <div className="gm-game-title-row">
-                              <span className="gm-game-title">Online on console menu</span>
-                              <span className="badge">Staff view</span>
+                              <span className="gm-game-title">{ui("ui.Online on console menu")}</span>
+                              <span className="badge">{ui("ui.Staff view")}</span>
                             </div>
                             <div className="gm-game-sub">
-                              <span>Signed in online without an active game session</span>
+                              <span>{ui("ui.Signed in online without an active game session")}</span>
                             </div>
                           </div>
                           <div className="gm-game-right">

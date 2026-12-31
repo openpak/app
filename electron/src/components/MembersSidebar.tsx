@@ -1,3 +1,4 @@
+import { useInterfaceText } from '../i18n/interfaceText';
 import { useEffect, useMemo, useState } from 'react';
 import { BadgeCheck, Copy, Gamepad2, MessageSquare, Shield, User } from 'lucide-react';
 import { useApp } from '../state/AppContext';
@@ -105,6 +106,7 @@ function normalizeTitleKey(name: string): string {
 type RosterEntry = CommunityMember;
 
 export function MembersSidebar() {
+  const ui = useInterfaceText();
   const { members, friends, catalogue, channels, route, account, prefs, isStaff, client, setProfilePopover, setRoute, t } = useApp();
   const contextMenu = useContextMenu();
   const [subscribersState, setSubscribersState] = useState<{ key: string; ids: Set<string> } | null>(null);
@@ -376,14 +378,14 @@ export function MembersSidebar() {
   };
 
   return (
-    <aside className="app-members" aria-label="Members">
+    <aside className="app-members" aria-label={ui("ui.Members")}>
       {visibleRoster.length === 0 ? (
         <div className="empty-state" style={{ padding: '24px 12px' }}>
-          <strong>{channelScope ? 'No channel members' : 'No members'}</strong>
+          <strong>{channelScope ? ui("ui.No channel members") : ui("ui.No members")}</strong>
           <p>
             {channelScope
-              ? 'No members have added this channel yet.'
-              : 'Community members and friends will appear here.'}
+              ? ui("ui.No members have added this channel yet.")
+              : ui("ui.Community members and friends will appear here.")}
           </p>
         </div>
       ) : (
@@ -432,9 +434,9 @@ export function MembersSidebar() {
                             {isPakka ? PAKKA_OFFICIAL_HANDLE : m.handle.replace(/^@+/, '')}
                           </span>
                           {isBot && (
-                            <span className="app-member-bot-badge" title="Verified official OpenPak bot">
+                            <span className="app-member-bot-badge" title={ui("ui.Verified official OpenPak bot")}>
                               <BadgeCheck size={10} />
-                              BOT
+                              {ui("ui.BOT")}
                             </span>
                           )}
                         </span>
@@ -461,7 +463,7 @@ export function MembersSidebar() {
                         ) : m.console ? (
                           <div className="app-member-game">
                             <span className="app-member-game-text" title={`Online on ${m.console}`}>
-                              Online on {m.console}
+                              {ui("ui.Online on")} {m.console}
                             </span>
                           </div>
                         ) : null}

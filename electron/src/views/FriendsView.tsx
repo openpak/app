@@ -1,3 +1,4 @@
+import { useInterfaceText } from '../i18n/interfaceText';
 import { gameForFriend, normalizeGame } from '../utils/gameActivity';
 import { useMemo, useState, type FormEvent } from 'react';
 import {
@@ -105,6 +106,7 @@ function presenceLabel(status: string): string {
 }
 
 export function FriendsView({ initialTab = 'all' }: { initialTab?: FriendsTab } = {}) {
+  const ui = useInterfaceText();
   const {
     client,
     friends,
@@ -288,7 +290,7 @@ export function FriendsView({ initialTab = 'all' }: { initialTab?: FriendsTab } 
   const pendingTotal = incomingRequests.length + outgoingRequests.length;
 
   return (
-    <section className="msg-page" aria-label="Friends">
+    <section className="msg-page" aria-label={ui("ui.Friends")}>
       <div className="msg-toolbar">
         <SectionTabs
           compactSelect
@@ -336,8 +338,8 @@ export function FriendsView({ initialTab = 'all' }: { initialTab?: FriendsTab } 
         <button
           type="button"
           className="icon-btn"
-          title="Refresh friends"
-          aria-label="Refresh friends"
+          title={ui("ui.Refresh friends")}
+          aria-label={ui("ui.Refresh friends")}
           onClick={() => void handleRefresh()}
           disabled={refreshing}
         >
@@ -350,13 +352,13 @@ export function FriendsView({ initialTab = 'all' }: { initialTab?: FriendsTab } 
       <form className="msg-add-friend-bar" onSubmit={(e) => void handleAddFriend(e)}>
         <span className="msg-add-friend-label">
           <UserPlus size={14} />
-          Add friend
+          {ui("ui.Add friend")}
         </span>
         <select
           className="select msg-add-friend-kind"
           value={addKind}
           onChange={(e) => setAddKind(e.target.value as FriendCodeKind)}
-          aria-label="Friend identifier type"
+          aria-label={ui("ui.Friend identifier type")}
         >
           {KIND_OPTIONS.map((opt) => (
             <option key={opt.value} value={opt.value}>
@@ -370,14 +372,14 @@ export function FriendsView({ initialTab = 'all' }: { initialTab?: FriendsTab } 
           value={addInput}
           onChange={(e) => setAddInput(e.target.value)}
           placeholder={activeKindMeta.placeholder}
-          aria-label="Friend handle or console code"
+          aria-label={ui("ui.Friend handle or console code")}
         />
         <button
           type="submit"
           className="btn btn-primary btn-sm"
           disabled={!addInput.trim() || addBusy}
         >
-          {addBusy ? 'Sending…' : 'Send request'}
+          {addBusy ? ui("ui.Sending…") : ui("ui.Send request")}
         </button>
       </form>
       )}
@@ -388,7 +390,7 @@ export function FriendsView({ initialTab = 'all' }: { initialTab?: FriendsTab } 
           <button
             type="button"
             className="icon-btn"
-            aria-label="Dismiss message"
+            aria-label={ui("ui.Dismiss message")}
             onClick={() => setFeedback(null)}
           >
             <X size={13} />
@@ -404,21 +406,21 @@ export function FriendsView({ initialTab = 'all' }: { initialTab?: FriendsTab } 
                 <Users size={22} />
                 <strong>
                   {q
-                    ? 'No matching friends'
+                    ? ui("ui.No matching friends")
                     : tab === 'online'
-                      ? 'No friends online right now'
-                      : 'No friends yet'}
+                      ? ui("ui.No friends online right now")
+                      : ui("ui.No friends yet")}
                 </strong>
                 <p>
                   {q
-                    ? 'Try clearing your search filter.'
-                    : 'Use the Add friend bar above to connect by @handle, Switch, 3DS, Wii U, or email.'}
+                    ? ui("ui.Try clearing your search filter.")
+                    : ui("ui.Use the Add friend bar above to connect by @handle, Switch, 3DS, Wii U, or email.")}
                 </p>
               </div>
             ) : (
               <>
                 <div className="msg-section-label">
-                  {tab === 'online' ? 'Online' : 'All Friends'} · {visibleFriends.length}
+                  {tab === 'online' ? ui("ui.Online") : ui("ui.All Friends")} · {visibleFriends.length}
                 </div>
                 {visibleFriends.map((f) => {
                   const status = presenceStatusOf(f);
@@ -522,7 +524,7 @@ export function FriendsView({ initialTab = 'all' }: { initialTab?: FriendsTab } 
                         </div>
 
                         {gameActivity.recent.includes(f.account_id) &&
-                          <small>{matchingRoom?.together ? 'In your room' : 'Recently in your room'}</small>}
+                          <small>{matchingRoom?.together ? ui("ui.In your room") : ui("ui.Recently in your room")}</small>}
                         <div className="msg-friend-sub">
                           {f.online && f.title_name ? (
                             <>
@@ -530,24 +532,24 @@ export function FriendsView({ initialTab = 'all' }: { initialTab?: FriendsTab } 
                                 className={`msg-activity-pill ${isLobby ? 'is-lobby' : 'is-connected'}`}
                               >
                                 <Gamepad2 size={11} />
-                                {isLobby ? 'In lobby' : 'Connected'}
+                                {isLobby ? ui("ui.In lobby") : ui("ui.Connected")}
                               </span>
                               {game?.art_url && <GameArt src={game.art_url} size={19} radius={4} />}
                               {game ? (
-                                <button type="button" className="msg-friend-game" title="View game and plan a session"
+                                <button type="button" className="msg-friend-game" title={ui("ui.View game and plan a session")}
                                   onClick={() => setRoute({ kind: 'game', gameId: game.id })}>{f.title_name}</button>
                               ) : <span className="msg-friend-game">{f.title_name}</span>}
-                              {minutes >= 1 && <span title="Online duration">{minutes} min online</span>}
-                              {matchingRoom && matchingRoom.seats > 0 && <span>{matchingRoom.seats} open</span>}
-                              {deviceLabel && <span className="msg-friend-device">on {deviceLabel}</span>}
+                              {minutes >= 1 && <span title={ui("ui.Online duration")}>{minutes} {ui("ui.min online")}</span>}
+                              {matchingRoom && matchingRoom.seats > 0 && <span>{matchingRoom.seats} {ui("ui.open")}</span>}
+                              {deviceLabel && <span className="msg-friend-device">{ui("ui.on")} {deviceLabel}</span>}
                             </>
                           ) : f.online && deviceLabel ? (
                             <span className="msg-activity-pill is-connected">
                               <Gamepad2 size={11} />
-                              Online on {deviceLabel}
+                              {ui("ui.Online on")} {deviceLabel}
                             </span>
                           ) : isOfficial ? (
-                            <span>Official Bot</span>
+                            <span>{ui("ui.Official Bot")}</span>
                           ) : (
                             <span>{presenceLabel(status)}</span>
                           )}
@@ -559,14 +561,14 @@ export function FriendsView({ initialTab = 'all' }: { initialTab?: FriendsTab } 
                           <button type="button" className="btn btn-sm"
                             aria-label={`View ${handle}’s lobbies for ${f.title_name}`}
                             onClick={() => setRoute({ kind: 'find-players', title: f.title_name, network: f.namespace })}>
-                            <Gamepad2 size={14} /> Lobbies
+                            <Gamepad2 size={14} /> {ui("ui.Lobbies")}
                           </button>
                         )}
                         {isOfficial ? (
                           <button
                             type="button"
                             className="icon-btn"
-                            title="View profile"
+                            title={ui("ui.View profile")}
                             aria-label={`View profile for ${handle}`}
                             onClick={() => openProfile(f)}
                           >
@@ -575,7 +577,7 @@ export function FriendsView({ initialTab = 'all' }: { initialTab?: FriendsTab } 
                         ) : isConfirming ? (
                           <div className="msg-inline-confirm">
                             <span>
-                              {confirming.action === 'remove' ? 'Remove friend?' : 'Block player?'}
+                              {confirming.action === 'remove' ? ui("ui.Remove friend?") : ui("ui.Block player?")}
                             </span>
                             <button
                               type="button"
@@ -594,14 +596,14 @@ export function FriendsView({ initialTab = 'all' }: { initialTab?: FriendsTab } 
                                 )
                               }
                             >
-                              Confirm
+                              {ui("ui.Confirm")}
                             </button>
                             <button
                               type="button"
                               className="btn btn-ghost btn-sm"
                               onClick={() => setConfirming(null)}
                             >
-                              Cancel
+                              {ui("ui.Cancel")}
                             </button>
                           </div>
                         ) : (
@@ -609,7 +611,7 @@ export function FriendsView({ initialTab = 'all' }: { initialTab?: FriendsTab } 
                             <button
                               type="button"
                               className="icon-btn"
-                              title="Message"
+                              title={ui("ui.Message")}
                               aria-label={`Message ${handle}`}
                               onClick={() => setRoute({ kind: 'dms', peer: f.account_id })}
                             >
@@ -618,7 +620,7 @@ export function FriendsView({ initialTab = 'all' }: { initialTab?: FriendsTab } 
                             <button
                               type="button"
                               className="icon-btn"
-                              title="Voice call"
+                              title={ui("ui.Voice call")}
                               aria-label={`Voice call ${handle}`}
                               disabled={isBusy}
                               onClick={() => void handleCallFriend(f)}
@@ -628,7 +630,7 @@ export function FriendsView({ initialTab = 'all' }: { initialTab?: FriendsTab } 
                             <button
                               type="button"
                               className="icon-btn"
-                              title="View profile"
+                              title={ui("ui.View profile")}
                               aria-label={`View profile for ${handle}`}
                               onClick={() => openProfile(f)}
                             >
@@ -637,7 +639,7 @@ export function FriendsView({ initialTab = 'all' }: { initialTab?: FriendsTab } 
                             <button
                               type="button"
                               className="icon-btn"
-                              title="Remove friend"
+                              title={ui("ui.Remove friend")}
                               aria-label={`Remove ${handle}`}
                               disabled={isBusy}
                               onClick={() =>
@@ -649,7 +651,7 @@ export function FriendsView({ initialTab = 'all' }: { initialTab?: FriendsTab } 
                             <button
                               type="button"
                               className="icon-btn is-danger"
-                              title="Block"
+                              title={ui("ui.Block")}
                               aria-label={`Block ${handle}`}
                               disabled={isBusy}
                               onClick={() =>
@@ -674,13 +676,13 @@ export function FriendsView({ initialTab = 'all' }: { initialTab?: FriendsTab } 
             {visibleInvitations.length === 0 ? (
               <div className="empty-state">
                 <Mail size={22} />
-                <strong>No game invitations</strong>
-                <p>Multiplayer invitations sent to your linked consoles appear here without consuming them.</p>
+                <strong>{ui("ui.No game invitations")}</strong>
+                <p>{ui("ui.Multiplayer invitations sent to your linked consoles appear here without consuming them.")}</p>
               </div>
             ) : (
               <>
                 <div className="msg-section-label">
-                  Waiting on console · {visibleInvitations.length}
+                  {ui("ui.Waiting on console ·")} {visibleInvitations.length}
                 </div>
                 {visibleInvitations.map((inv) => {
                   const expired = inv.expires_at ? new Date(inv.expires_at).getTime() <= Date.now() : false;
@@ -697,12 +699,12 @@ export function FriendsView({ initialTab = 'all' }: { initialTab?: FriendsTab } 
                         <div className="msg-friend-name-row">
                           <strong style={{ fontSize: 13.5 }}>{inv.from}</strong>
                           <span className={`badge ${expired ? '' : 'badge-teal'}`}>
-                            {expired ? 'Expired' : gameName}
+                            {expired ? ui("ui.Expired") : gameName}
                           </span>
                           {inv.namespace && <span className="badge">{inv.namespace.toUpperCase()}</span>}
                         </div>
                         <div className="msg-friend-sub">
-                          <span>Accept on your console to join this session</span>
+                          <span>{ui("ui.Accept on your console to join this session")}</span>
                         </div>
                       </div>
                       <div className="msg-friend-actions">
@@ -723,7 +725,7 @@ export function FriendsView({ initialTab = 'all' }: { initialTab?: FriendsTab } 
                             }
                           }}
                         >
-                          Decline
+                          {ui("ui.Decline")}
                         </button>
                       </div>
                     </div>
@@ -739,16 +741,16 @@ export function FriendsView({ initialTab = 'all' }: { initialTab?: FriendsTab } 
             {visibleIncoming.length === 0 && visibleOutgoing.length === 0 ? (
               <div className="empty-state">
                 <UserPlus size={22} />
-                <strong>No pending friend requests</strong>
-                <p>Incoming and outgoing friend requests will appear here.</p>
+                <strong>{ui("ui.No pending friend requests")}</strong>
+                <p>{ui("ui.Incoming and outgoing friend requests will appear here.")}</p>
               </div>
             ) : (
               <>
                 <div className="msg-section-label">
-                  Incoming · {visibleIncoming.length}
+                  {ui("ui.Incoming ·")} {visibleIncoming.length}
                 </div>
                 {visibleIncoming.length === 0 ? (
-                  <div className="app-nav-empty">No incoming requests.</div>
+                  <div className="app-nav-empty">{ui("ui.No incoming requests.")}</div>
                 ) : (
                   visibleIncoming.map((req) => {
                     const handle = friendHandle(req);
@@ -816,9 +818,9 @@ export function FriendsView({ initialTab = 'all' }: { initialTab?: FriendsTab } 
                             >
                               {handle}
                             </button>
-                            <span className="badge badge-teal">Incoming</span>
+                            <span className="badge badge-teal">{ui("ui.Incoming")}</span>
                           </div>
-                          <div className="msg-friend-sub">Wants to be your friend</div>
+                          <div className="msg-friend-sub">{ui("ui.Wants to be your friend")}</div>
                         </div>
                         <div className="msg-friend-actions">
                           <button
@@ -834,7 +836,7 @@ export function FriendsView({ initialTab = 'all' }: { initialTab?: FriendsTab } 
                             }
                           >
                             <Check size={13} />
-                            Accept
+                            {ui("ui.Accept")}
                           </button>
                           <button
                             type="button"
@@ -849,7 +851,7 @@ export function FriendsView({ initialTab = 'all' }: { initialTab?: FriendsTab } 
                             }
                           >
                             <X size={13} />
-                            Decline
+                            {ui("ui.Decline")}
                           </button>
                         </div>
                       </div>
@@ -858,10 +860,10 @@ export function FriendsView({ initialTab = 'all' }: { initialTab?: FriendsTab } 
                 )}
 
                 <div className="msg-section-label">
-                  Outgoing · {visibleOutgoing.length}
+                  {ui("ui.Outgoing ·")} {visibleOutgoing.length}
                 </div>
                 {visibleOutgoing.length === 0 ? (
-                  <div className="app-nav-empty">No outgoing requests.</div>
+                  <div className="app-nav-empty">{ui("ui.No outgoing requests.")}</div>
                 ) : (
                   visibleOutgoing.map((req) => {
                     const handle = friendHandle(req);
@@ -918,9 +920,9 @@ export function FriendsView({ initialTab = 'all' }: { initialTab?: FriendsTab } 
                             >
                               {handle}
                             </button>
-                            <span className="badge">Outgoing</span>
+                            <span className="badge">{ui("ui.Outgoing")}</span>
                           </div>
-                          <div className="msg-friend-sub">Waiting for response</div>
+                          <div className="msg-friend-sub">{ui("ui.Waiting for response")}</div>
                         </div>
                         <div className="msg-friend-actions">
                           <button
@@ -936,7 +938,7 @@ export function FriendsView({ initialTab = 'all' }: { initialTab?: FriendsTab } 
                             }
                           >
                             <X size={13} />
-                            Cancel request
+                            {ui("ui.Cancel request")}
                           </button>
                         </div>
                       </div>
@@ -953,12 +955,12 @@ export function FriendsView({ initialTab = 'all' }: { initialTab?: FriendsTab } 
             {visibleBlocked.length === 0 ? (
               <div className="empty-state">
                 <ShieldOff size={22} />
-                <strong>No blocked accounts</strong>
-                <p>Accounts you block cannot message or call you.</p>
+                <strong>{ui("ui.No blocked accounts")}</strong>
+                <p>{ui("ui.Accounts you block cannot message or call you.")}</p>
               </div>
             ) : (
               <>
-                <div className="msg-section-label">Blocked · {visibleBlocked.length}</div>
+                <div className="msg-section-label">{ui("ui.Blocked ·")} {visibleBlocked.length}</div>
                 {visibleBlocked.map((b) => {
                   const handle = friendHandle(b);
                   const isBusy = busyIds.has(b.account_id);
@@ -997,7 +999,7 @@ export function FriendsView({ initialTab = 'all' }: { initialTab?: FriendsTab } 
                         <div className="msg-friend-name-row">
                           <span className="msg-friend-handle">{handle}</span>
                         </div>
-                        <div className="msg-friend-sub">Blocked</div>
+                        <div className="msg-friend-sub">{ui("ui.Blocked")}</div>
                       </div>
                       <div className="msg-friend-actions">
                         <button
@@ -1012,7 +1014,7 @@ export function FriendsView({ initialTab = 'all' }: { initialTab?: FriendsTab } 
                             )
                           }
                         >
-                          Unblock
+                          {ui("ui.Unblock")}
                         </button>
                       </div>
                     </div>

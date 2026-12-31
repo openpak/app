@@ -1,3 +1,4 @@
+import { useInterfaceText } from '../i18n/interfaceText';
 import { useEffect, useRef, useState } from 'react';
 import { useApp } from '../state/AppContext';
 import { sessionDmCache, sessionGroupCache, syncDmHistory } from '../state/dmSession';
@@ -21,6 +22,7 @@ export async function fullGroupHistory(client: Pick<OpenPakClient, 'getGroupHist
 
 // Explicit opt-in because a large inbox may require many requests.
 export function InboxHistory({ onLoaded }: { onLoaded: () => void }) {
+  const ui = useInterfaceText();
   const { client, dmConversations, groups } = useApp();
   const generation = useRef(0);
   const [busy, setBusy] = useState(false);
@@ -61,7 +63,7 @@ export function InboxHistory({ onLoaded }: { onLoaded: () => void }) {
       generation.current++;
       setStatus('Stopped. Searching loaded messages.');
       setBusy(false);
-    }}>{busy ? 'Stop loading' : 'Load all conversations'}</button>
+    }}>{busy ? ui("ui.Stop loading") : ui("ui.Load all conversations")}</button>
     <small role="status"> {status}</small>
   </div>;
 }

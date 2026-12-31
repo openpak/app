@@ -1,0 +1,1 @@
+Connectez-vous avec OpenPak pour suivre vos amis, consulter vos messages et voir vos jeux. Installez un distributeur UnifiedPush tel que ntfy pour recevoir des notifications Android facultatives. Obtenez de l’aide pour votre compte sur https://openpak.org/help.

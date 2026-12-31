@@ -1,0 +1,1 @@
+OpenPak에 로그인하여 친구 소식을 확인하고, 메시지를 읽고, 게임을 살펴보세요. 선택적인 Android 알림을 받으려면 ntfy 같은 UnifiedPush 배포 앱을 설치하세요. 계정 도움말은 https://openpak.org/help 페이지에서 확인할 수 있습니다.

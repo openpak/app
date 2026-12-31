@@ -1,3 +1,4 @@
+import { InterfaceText } from '../i18n/interfaceText';
 import { mobileCompanion, companionLayout, companionDestination, visibleMention } from '../state/mobileCompanion';
 import { embeddedStaff, openStaff } from '../state/staffHandoff';
 import { useGameActivity } from '../hooks/useGameActivity';
@@ -1644,7 +1645,11 @@ export function AppProvider({
     subscribeLive,
   };
 
-  return <AppContext.Provider value={value}>{children}</AppContext.Provider>;
+  return (
+    <AppContext.Provider value={value}>
+      <InterfaceText.Provider value={t}>{children}</InterfaceText.Provider>
+    </AppContext.Provider>
+  );
 }
 
 export function useApp(): AppContextValue {

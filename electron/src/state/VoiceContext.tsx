@@ -1,3 +1,4 @@
+import { useInterfaceText } from '../i18n/interfaceText';
 import {
   createContext,
   useCallback,
@@ -78,6 +79,7 @@ export interface VoiceContextValue {
 const VoiceContext = createContext<VoiceContextValue | null>(null);
 
 export function VoiceProvider({ children }: { children: ReactNode }) {
+  const ui = useInterfaceText();
   const { client, account, isDemo, prefs, unreadTotal, dmUnreadTotal, presenceMode } = useApp();
 
   const [room, setRoom] = useState<VoiceRoom | null>(null);
@@ -465,7 +467,7 @@ export function VoiceProvider({ children }: { children: ReactNode }) {
             wsRef.current.send(JSON.stringify({ type: 'signal', to: peerId, data: { sdp: pc.localDescription } }));
           }
         } catch {
-          if (current()) setError('Could not reconnect audio. Leave and rejoin to retry.');
+          if (current()) setError(ui("ui.Could not reconnect audio. Leave and rejoin to retry."));
         }
       };
 
@@ -531,13 +533,13 @@ export function VoiceProvider({ children }: { children: ReactNode }) {
 
       if (!client.token) {
         setStatus('error');
-        setError('Sign in required to join voice.');
+        setError(ui("ui.Sign in required to join voice."));
         return;
       }
 
       try {
         if (!navigator.mediaDevices?.getUserMedia) {
-          setError('No microphone available. Joined listen-only.');
+          setError(ui("ui.No microphone available. Joined listen-only."));
         } else {
           const stream = await navigator.mediaDevices.getUserMedia({
             audio: microphoneSettings(prefs),
@@ -552,7 +554,7 @@ export function VoiceProvider({ children }: { children: ReactNode }) {
         }
       } catch {
         if (epoch !== joinEpochRef.current) return;
-        setError('Microphone permission unavailable — joined listen-only.');
+        setError(ui("ui.Microphone permission unavailable — joined listen-only."));
       }
 
       if (epoch !== joinEpochRef.current) return;
@@ -586,7 +588,7 @@ export function VoiceProvider({ children }: { children: ReactNode }) {
           ]);
         } catch {
           teardownMediaAndPeers();
-          setError('Could not open voice connection.');
+          setError(ui("ui.Could not open voice connection."));
           setStatus('error');
           return;
         }
@@ -681,7 +683,7 @@ export function VoiceProvider({ children }: { children: ReactNode }) {
           } else if (msg.type === 'error' || msg.type === 'declined') {
             terminal = true;
             if (msg.type === 'declined') {
-              setError('Call declined.');
+              setError(ui("ui.Call declined."));
               return;
             }
             setError(msg.message || msg.code || 'Voice connection error');
@@ -693,7 +695,7 @@ export function VoiceProvider({ children }: { children: ReactNode }) {
         let frames = Promise.resolve();
         ws.onmessage = (ev) => {
           frames = frames.then(() => handleFrame(ev)).catch(() => {
-            if (wsRef.current === ws) setError('Could not establish a media connection.');
+            if (wsRef.current === ws) setError(ui("ui.Could not establish a media connection."));
           });
         };
         ws.onclose = (event) => {
@@ -704,12 +706,12 @@ export function VoiceProvider({ children }: { children: ReactNode }) {
           if (valid() && welcomed && !terminal && transient && attempts < 3) {
             disconnectPeers();
             setStatus('connecting');
-            setError('Connection lost. Rejoining with camera and screen sharing off.');
+            setError(ui("ui.Connection lost. Rejoining with camera and screen sharing off."));
             retry = window.setTimeout(retryNow, 1000 * 2 ** attempts++);
             return;
           }
           teardownMediaAndPeers();
-          if (!terminal && event.code !== 1000) setError('Voice disconnected. Join again to retry.');
+          if (!terminal && event.code !== 1000) setError(ui("ui.Voice disconnected. Join again to retry."));
           setStatus(event.code === 1000 ? 'idle' : 'error');
         };
       }

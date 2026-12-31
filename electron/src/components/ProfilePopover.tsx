@@ -1,3 +1,4 @@
+import { useInterfaceText } from '../i18n/interfaceText';
 import { embeddedStaff } from '../state/staffHandoff';
 import { useEffect, useMemo, useState, type FormEvent } from 'react';
 import {
@@ -88,6 +89,7 @@ function roleDotColor(role?: string): string {
 }
 
 export function ProfilePopover() {
+  const ui = useInterfaceText();
   const {
     account,
     client,
@@ -277,7 +279,7 @@ export function ProfilePopover() {
     if (!modMode) return;
     const reason = modReason.trim();
     if ((modMode === 'ban' || modMode === 'unban' || modMode === 'warn') && !reason) {
-      setError('Please enter a moderation reason.');
+      setError(ui("ui.Please enter a moderation reason."));
       return;
     }
     setBusy(true);
@@ -402,14 +404,14 @@ export function ProfilePopover() {
           <div className="profile-card-privacy-strip is-staff">
             <span className="profile-staff-strip-badge">
               <ShieldCheck size={12} />
-              <span>{staff.viewer_role === 'admin' ? 'Admin View' : 'Moderator View'}</span>
+              <span>{staff.viewer_role === 'admin' ? ui("ui.Admin View") : ui("ui.Moderator View")}</span>
             </span>
             <span className={`profile-staff-status ${staffStatusKind}`}>{staffStatusText}</span>
           </div>
         ) : isPrivateProfile ? (
           <div className="profile-card-privacy-strip">
             <Lock size={11} />
-            <span>Private Profile</span>
+            <span>{ui("ui.Private Profile")}</span>
           </div>
         ) : null}
 
@@ -419,8 +421,8 @@ export function ProfilePopover() {
               <button
                 type="button"
                 className="profile-banner-btn"
-                title="Add friend"
-                aria-label="Add friend"
+                title={ui("ui.Add friend")}
+                aria-label={ui("ui.Add friend")}
                 disabled={busy}
                 onClick={() => runAction(() => client.sendFriendRequest(handle, 'handle'), 'outgoing')}
               >
@@ -431,8 +433,8 @@ export function ProfilePopover() {
               <button
                 type="button"
                 className="profile-banner-btn"
-                title="Start voice call"
-                aria-label="Start voice call"
+                title={ui("ui.Start voice call")}
+                aria-label={ui("ui.Start voice call")}
                 disabled={busy}
                 onClick={() => void handleVoiceCall()}
               >
@@ -444,8 +446,8 @@ export function ProfilePopover() {
                 <button
                   type="button"
                   className="profile-banner-btn"
-                  title="More actions"
-                  aria-label="More actions"
+                  title={ui("ui.More actions")}
+                  aria-label={ui("ui.More actions")}
                   onClick={() => setMoreOpen((v) => !v)}
                 >
                   <MoreHorizontal size={14} />
@@ -455,7 +457,7 @@ export function ProfilePopover() {
                     {derivedRelationship !== 'blocked' && (
                       <button type="button" className="popover-item" onClick={handleOpenDm}>
                         <MessageSquare size={13} />
-                        Open DM
+                        {ui("ui.Open DM")}
                       </button>
                     )}
                     {isFriend && (
@@ -468,7 +470,7 @@ export function ProfilePopover() {
                         }}
                       >
                         <UserMinus size={13} />
-                        Remove friend
+                        {ui("ui.Remove friend")}
                       </button>
                     )}
                     {derivedRelationship === 'blocked' ? (
@@ -478,7 +480,7 @@ export function ProfilePopover() {
                         onClick={() => runAction(() => client.unblockAccount(accountId), 'none')}
                       >
                         <UserCheck size={13} />
-                        Unblock
+                        {ui("ui.Unblock")}
                       </button>
                     ) : (
                       <button
@@ -491,7 +493,7 @@ export function ProfilePopover() {
                         }}
                       >
                         <Ban size={13} />
-                        Block
+                        {ui("ui.Block")}
                       </button>
                     )}
                   </div>
@@ -502,7 +504,7 @@ export function ProfilePopover() {
               type="button"
               className="profile-banner-btn"
               onClick={() => setProfilePopover(null)}
-              aria-label="Close profile"
+              aria-label={ui("ui.Close profile")}
             >
               <X size={14} />
             </button>
@@ -525,8 +527,8 @@ export function ProfilePopover() {
             {isSelf && equippedBadge?.img && (
               <img
                 src={client.mediaUrl(equippedBadge.img) ?? ''}
-                alt={equippedBadge.name || 'Equipped badge'}
-                title={equippedBadge.name || 'Equipped badge'}
+                alt={equippedBadge.name || ui("ui.Equipped badge")}
+                title={equippedBadge.name || ui("ui.Equipped badge")}
                 className="profile-card-medal"
               />
             )}
@@ -547,9 +549,9 @@ export function ProfilePopover() {
 
           {isOfficial && (
             <div className="profile-card-box">
-              <div className="profile-card-box-label">Official Bot</div>
+              <div className="profile-card-box-label">{ui("ui.Official Bot")}</div>
               <div style={{ fontSize: 12.5, color: 'var(--text-secondary)', lineHeight: 1.45 }}>
-                Automated OpenPak Community assistant for release announcements, tournament alerts, service updates, and moderation support.
+                {ui("ui.Automated OpenPak Community assistant for release announcements, tournament alerts, service updates, and moderation support.")}
               </div>
             </div>
           )}
@@ -577,7 +579,7 @@ export function ProfilePopover() {
                     onClick={() => runAction(() => client.acceptFriendRequest(accountId), 'friends')}
                   >
                     <Check size={13} />
-                    Accept friend request
+                    {ui("ui.Accept friend request")}
                   </button>
                   <button
                     type="button"
@@ -585,7 +587,7 @@ export function ProfilePopover() {
                     disabled={busy}
                     onClick={() => runAction(() => client.declineFriendRequest(accountId), 'none')}
                   >
-                    Decline
+                    {ui("ui.Decline")}
                   </button>
                 </>
               )}
@@ -597,7 +599,7 @@ export function ProfilePopover() {
                   onClick={() => runAction(() => client.declineFriendRequest(accountId), 'none')}
                 >
                   <X size={13} />
-                  Cancel friend request
+                  {ui("ui.Cancel friend request")}
                 </button>
               )}
               {derivedRelationship === 'blocked' && (
@@ -608,7 +610,7 @@ export function ProfilePopover() {
                   onClick={() => runAction(() => client.unblockAccount(accountId), 'none')}
                 >
                   <UserCheck size={13} />
-                  Unblock @{handle}
+                  {ui("ui.Unblock @")}{handle}
                 </button>
               )}
             </div>
@@ -626,7 +628,7 @@ export function ProfilePopover() {
               </div>
               <div style={{ display: 'flex', gap: 6, justifyContent: 'flex-end' }}>
                 <button type="button" className="btn btn-sm" onClick={() => setConfirmAction(null)} disabled={busy}>
-                  Cancel
+                  {ui("ui.Cancel")}
                 </button>
                 <button
                   type="button"
@@ -638,7 +640,7 @@ export function ProfilePopover() {
                       : runAction(() => client.blockAccount(accountId), 'blocked')
                   }
                 >
-                  {confirmAction === 'remove' ? 'Remove' : 'Block'}
+                  {confirmAction === 'remove' ? ui("ui.Remove") : ui("ui.Block")}
                 </button>
               </div>
             </div>
@@ -646,14 +648,14 @@ export function ProfilePopover() {
 
           {isPrivateProfile && (
             <div className="profile-card-box profile-card-private-note">
-              <strong>@{handle}&apos;s</strong> profile is private, so some info is hidden. Add them as a friend to see more.
+              <strong>@{handle}&apos;s</strong> {ui("ui.profile is private, so some info is hidden. Add them as a friend to see more.")}
             </div>
           )}
 
           {activeGame && (
             <div className="profile-card-box">
               <div className="profile-card-box-label">
-                {isLobby ? 'In a Lobby' : 'Playing'}
+                {isLobby ? ui("ui.In a Lobby") : ui("ui.Playing")}
               </div>
               <div className="profile-playing-row">
                 {activeCat?.art_url ? (
@@ -685,7 +687,7 @@ export function ProfilePopover() {
                   {consoleLabel && <div className="profile-playing-sub">{consoleLabel}</div>}
                   <div className="profile-playing-live">
                     <Gamepad2 size={12} />
-                    <span>{isLobby ? 'Open lobby' : 'Online on OpenPak'}</span>
+                    <span>{isLobby ? ui("ui.Open lobby") : ui("ui.Online on OpenPak")}</span>
                   </div>
                 </div>
               </div>
@@ -696,10 +698,10 @@ export function ProfilePopover() {
             consoleLabel &&
             ['online', 'away', 'dnd'].includes((effectivePresenceStatus || '').toLowerCase()) && (
               <div className="profile-card-box">
-                <div className="profile-card-box-label">Online</div>
+                <div className="profile-card-box-label">{ui("ui.Online")}</div>
                 <div className="profile-playing-live">
                   <Gamepad2 size={14} />
-                  <span>Online on {consoleLabel}</span>
+                  <span>{ui("ui.Online on")} {consoleLabel}</span>
                 </div>
               </div>
             )}
@@ -707,17 +709,17 @@ export function ProfilePopover() {
           {(isFriend || isSelf || hasStaffView) && (
             <div className="profile-card-box">
               <div className="profile-staff-box-head">
-                <div className="profile-card-box-label">Recent Games</div>
+                <div className="profile-card-box-label">{ui("ui.Recent Games")}</div>
                 {hasStaffView && typeof staff?.total_playtime_minutes === 'number' && staff.total_playtime_minutes > 0 && (
                   <span className="badge" style={{ fontSize: 10 }}>
-                    Total {formatPlaytime(staff.total_playtime_minutes)}
+                    {ui("ui.Total")} {formatPlaytime(staff.total_playtime_minutes)}
                   </span>
                 )}
               </div>
               {loading ? (
-                <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>Loading activity…</div>
+                <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>{ui("ui.Loading activity…")}</div>
               ) : recentGames.length === 0 ? (
-                <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>No recent game activity shared.</div>
+                <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>{ui("ui.No recent game activity shared.")}</div>
               ) : (
                 <div className="profile-recent-list">
                   {recentGames.map((entry, idx) => {
@@ -758,25 +760,25 @@ export function ProfilePopover() {
           {hasStaffView && staff && (
             <div className="profile-card-box" data-testid="staff-account-info">
               <div className="profile-staff-box-head">
-                <div className="profile-card-box-label">Account Info (Staff)</div>
+                <div className="profile-card-box-label">{ui("ui.Account Info (Staff)")}</div>
                 <button
                   type="button"
                   className="profile-staff-copy-id"
                   onClick={handleCopyAccountId}
-                  title="Copy full account ID"
+                  title={ui("ui.Copy full account ID")}
                 >
                   <Copy size={10} />
-                  <span>{copiedId ? 'Copied ID' : accountId.length > 18 ? `${accountId.slice(0, 14)}…` : accountId}</span>
+                  <span>{copiedId ? ui("ui.Copied ID") : accountId.length > 18 ? `${accountId.slice(0, 14)}…` : accountId}</span>
                 </button>
               </div>
 
               <div className="profile-staff-grid">
                 <div className="profile-staff-field is-full">
-                  <span className="profile-staff-label">Email & Security</span>
+                  <span className="profile-staff-label">{ui("ui.Email & Security")}</span>
                   <span className="profile-staff-val">
                     <span>{staff.email || '—'}</span>
                     <span className={`profile-staff-pill ${staff.email_verified ? 'is-ok' : 'is-warn'}`}>
-                      {staff.email_verified ? 'Verified' : 'Unverified'}
+                      {staff.email_verified ? ui("ui.Verified") : ui("ui.Unverified")}
                     </span>
                     <span className={`profile-staff-pill ${staff.two_factor_enabled ? 'is-ok' : ''}`}>
                       {staff.two_factor_enabled ? '2FA On' : '2FA Off'}
@@ -786,25 +788,25 @@ export function ProfilePopover() {
 
                 {staff.country && (
                   <div className="profile-staff-field">
-                    <span className="profile-staff-label">Country</span>
+                    <span className="profile-staff-label">{ui("ui.Country")}</span>
                     <span className="profile-staff-val">{staff.country}</span>
                   </div>
                 )}
 
                 {staff.created_at && (
                   <div className="profile-staff-field">
-                    <span className="profile-staff-label">Joined</span>
+                    <span className="profile-staff-label">{ui("ui.Joined")}</span>
                     <span className="profile-staff-val">{formatStaffDate(staff.created_at)}</span>
                   </div>
                 )}
 
                 {staff.presence && (
                   <div className="profile-staff-field is-full">
-                    <span className="profile-staff-label">Live Visibility</span>
+                    <span className="profile-staff-label">{ui("ui.Live Visibility")}</span>
                     <span className="profile-staff-val">
-                      <span className="profile-staff-pill">Mode: {staff.presence.mode || staff.presence.status || 'offline'}</span>
+                      <span className="profile-staff-pill">{ui("ui.Mode:")} {staff.presence.mode || staff.presence.status || 'offline'}</span>
                       {staff.presence.audience && (
-                        <span className="profile-staff-pill">Audience: {staff.presence.audience}</span>
+                        <span className="profile-staff-pill">{ui("ui.Audience:")} {staff.presence.audience}</span>
                       )}
                       {staff.presence.console && <span className="profile-staff-pill">{staff.presence.console}</span>}
                     </span>
@@ -813,19 +815,19 @@ export function ProfilePopover() {
 
                 {staff.rewards && (
                   <div className="profile-staff-field is-full">
-                    <span className="profile-staff-label">Rewards</span>
+                    <span className="profile-staff-label">{ui("ui.Rewards")}</span>
                     <span className="profile-staff-val">
-                      <span>{staff.rewards.balance ?? 0} pts</span>
-                      <span>· {staff.rewards.badge_count ?? 0} badges</span>
-                      <span>· {staff.rewards.redemptions_count ?? 0} items</span>
-                      {staff.rewards.frozen && <span className="profile-staff-pill is-warn">Frozen</span>}
+                      <span>{staff.rewards.balance ?? 0} {ui("ui.pts")}</span>
+                      <span>· {staff.rewards.badge_count ?? 0} {ui("ui.badges")}</span>
+                      <span>· {staff.rewards.redemptions_count ?? 0} {ui("ui.items")}</span>
+                      {staff.rewards.frozen && <span className="profile-staff-pill is-warn">{ui("ui.Frozen")}</span>}
                     </span>
                   </div>
                 )}
 
                 {staff.linked_platforms && staff.linked_platforms.length > 0 && (
                   <div className="profile-staff-field is-full">
-                    <span className="profile-staff-label">Linked Consoles</span>
+                    <span className="profile-staff-label">{ui("ui.Linked Consoles")}</span>
                     <span className="profile-staff-val">
                       {staff.linked_platforms.map((lp, idx) => (
                         <span key={`${lp.namespace}-${lp.link_id}-${idx}`} className="profile-staff-pill">
@@ -839,7 +841,7 @@ export function ProfilePopover() {
 
                 {(staff.motto || staff.bio) && (
                   <div className="profile-staff-field is-full">
-                    <span className="profile-staff-label">Bio & Motto</span>
+                    <span className="profile-staff-label">{ui("ui.Bio & Motto")}</span>
                     <span className="profile-staff-val" style={{ color: 'var(--text-secondary)' }}>
                       {staff.motto ? `“${staff.motto}” ` : ''}
                       {staff.bio || ''}
@@ -849,7 +851,7 @@ export function ProfilePopover() {
 
                 {staff.ban_reason && (
                   <div className="profile-staff-field is-full">
-                    <span className="profile-staff-label">Ban Reason</span>
+                    <span className="profile-staff-label">{ui("ui.Ban Reason")}</span>
                     <span className="profile-staff-val" style={{ color: 'var(--danger)' }}>
                       {staff.ban_reason}
                     </span>
@@ -862,10 +864,10 @@ export function ProfilePopover() {
           {canShowModerationBox && staff && staffPerms && (
             <div className="profile-card-box" data-testid="staff-moderation-box">
               <div className="profile-staff-box-head">
-                <div className="profile-card-box-label">Moderation</div>
+                <div className="profile-card-box-label">{ui("ui.Moderation")}</div>
                 {typeof staff.community?.warnings_count === 'number' && staff.community.warnings_count > 0 && (
                   <span className="profile-staff-pill is-warn">
-                    {staff.community.warnings_count} warning{staff.community.warnings_count === 1 ? '' : 's'}
+                    {staff.community.warnings_count} {ui("ui.warning")}{staff.community.warnings_count === 1 ? '' : 's'}
                   </span>
                 )}
               </div>
@@ -882,7 +884,7 @@ export function ProfilePopover() {
                     }}
                   >
                     <AlertTriangle size={12} />
-                    Warn
+                    {ui("ui.Warn")}
                   </button>
                 )}
                 {staffPerms.can_restrict && (
@@ -896,7 +898,7 @@ export function ProfilePopover() {
                     }}
                   >
                     <MessageSquareOff size={12} />
-                    Mute
+                    {ui("ui.Mute")}
                   </button>
                 )}
                 {staffPerms.can_restore_chat && (
@@ -910,7 +912,7 @@ export function ProfilePopover() {
                     }}
                   >
                     <Check size={12} />
-                    Lift Mute
+                    {ui("ui.Lift Mute")}
                   </button>
                 )}
                 {staffPerms.can_ban && (
@@ -924,7 +926,7 @@ export function ProfilePopover() {
                     }}
                   >
                     <Ban size={12} />
-                    Ban
+                    {ui("ui.Ban")}
                   </button>
                 )}
                 {staffPerms.can_unban && (
@@ -938,7 +940,7 @@ export function ProfilePopover() {
                     }}
                   >
                     <UserCheck size={12} />
-                    Unban
+                    {ui("ui.Unban")}
                   </button>
                 )}
               </div>
@@ -953,36 +955,36 @@ export function ProfilePopover() {
                       <select
                         className="input"
                         style={{ width: 'auto', padding: '4px 8px', fontSize: 11.5 }}
-                        aria-label="Mute duration"
+                        aria-label={ui("ui.Mute duration")}
                         value={modHours}
                         onChange={(e) => setModHours(Number(e.target.value))}
                       >
-                        <option value={1}>1 hour</option>
-                        <option value={24}>24 hours</option>
-                        <option value={168}>7 days</option>
-                        <option value={720}>30 days</option>
+                        <option value={1}>{ui("ui.1 hour")}</option>
+                        <option value={24}>{ui("ui.24 hours")}</option>
+                        <option value={168}>{ui("ui.7 days")}</option>
+                        <option value={720}>{ui("ui.30 days")}</option>
                       </select>
                     )}
                   </div>
                   <input
                     type="text"
                     className="input"
-                    placeholder="Reason (required for warn/ban/unban)…"
-                    aria-label="Moderation reason"
+                    placeholder={ui("ui.Reason (required for warn/ban/unban)…")}
+                    aria-label={ui("ui.Moderation reason")}
                     value={modReason}
                     disabled={busy}
                     onChange={(e) => setModReason(e.target.value)}
                   />
                   <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 6 }}>
                     <button type="button" className="btn btn-sm" disabled={busy} onClick={() => setModMode(null)}>
-                      Cancel
+                      {ui("ui.Cancel")}
                     </button>
                     <button
                       type="submit"
                       className={`btn btn-sm ${modMode === 'ban' ? 'btn-danger' : 'btn-primary'}`}
                       disabled={busy}
                     >
-                      Confirm {modMode === 'restore' ? 'Lift Mute' : modMode.charAt(0).toUpperCase() + modMode.slice(1)}
+                      {ui("ui.Confirm")} {modMode === 'restore' ? ui("ui.Lift Mute") : modMode.charAt(0).toUpperCase() + modMode.slice(1)}
                     </button>
                   </div>
                 </form>
@@ -992,7 +994,7 @@ export function ProfilePopover() {
                 <div className="profile-staff-roles">
                   <span className="profile-staff-label" style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}>
                     <Shield size={11} />
-                    Roles
+                    {ui("ui.Roles")}
                   </span>
                   <div className="profile-staff-actions">
                     {(['moderator', 'developer'] as const).map((r) => {
@@ -1017,10 +1019,10 @@ export function ProfilePopover() {
 
           {hasStaffView && staff && (staff.community?.restricted || modActions.length > 0) && (
             <div className="profile-card-box" data-testid="staff-history-box">
-              <div className="profile-card-box-label">Moderation History</div>
+              <div className="profile-card-box-label">{ui("ui.Moderation History")}</div>
               {staff.community?.restricted && (
                 <div className="profile-staff-pill is-warn" style={{ alignSelf: 'flex-start' }}>
-                  Currently muted
+                  {ui("ui.Currently muted")}
                   {staff.community.muted_until ? ` until ${formatStaffDateTime(staff.community.muted_until)}` : ''}
                   {staff.community.muted_reason ? ` · ${staff.community.muted_reason}` : ''}
                 </div>

@@ -1,3 +1,4 @@
+import { useInterfaceText } from './i18n/interfaceText';
 import { useEffect, useState } from 'react';
 import { ArrowLeft, CalendarDays, ChevronLeft, ChevronRight, RefreshCw } from 'lucide-react';
 import './calendar.css';
@@ -42,6 +43,7 @@ function Cover({ game }: { game: string }) {
 }
 
 export default function Calendar({ api }: { api: (command: string) => Promise<any> }) {
+  const ui = useInterfaceText();
   const [events, setEvents] = useState<Entry[]>();
   const [offline, setOffline] = useState<string[]>([]);
   const [failed, setFailed] = useState(false);
@@ -107,7 +109,7 @@ export default function Calendar({ api }: { api: (command: string) => Promise<an
       <header>
         {day && (
           <button
-            aria-label={selected ? 'Back to day' : 'Back to month'}
+            aria-label={selected ? ui("ui.Back to day") : ui("ui.Back to month")}
             onClick={() => (selected ? setEvent('') : setDay(false))}
           >
             <ArrowLeft size={17} />
@@ -118,10 +120,10 @@ export default function Calendar({ api }: { api: (command: string) => Promise<an
             ? dayLabel(focus)
             : focus.toLocaleDateString(undefined, { month: 'long', year: 'numeric' })}
         </h2>
-        <button aria-label={day ? 'Previous day' : 'Previous month'} onClick={() => move(-1)}>
+        <button aria-label={day ? ui("ui.Previous day") : ui("ui.Previous month")} onClick={() => move(-1)}>
           <ChevronLeft size={17} />
         </button>
-        <button aria-label={day ? 'Next day' : 'Next month'} onClick={() => move(1)}>
+        <button aria-label={day ? ui("ui.Next day") : ui("ui.Next month")} onClick={() => move(1)}>
           <ChevronRight size={17} />
         </button>
         <button
@@ -131,32 +133,32 @@ export default function Calendar({ api }: { api: (command: string) => Promise<an
             setDay(false);
           }}
         >
-          Today
+          {ui("ui.Today")}
         </button>
         <select
-          aria-label="Filter by game"
+          aria-label={ui("ui.Filter by game")}
           value={filter}
           onChange={(e) => {
             setGame(e.target.value);
             setEvent('');
           }}
         >
-          <option value="">All games</option>
+          <option value="">{ui("ui.All games")}</option>
           {games.map((g) => (
             <option key={g}>{g}</option>
           ))}
         </select>
-        <button aria-label="Refresh events" onClick={() => setRefresh((n) => n + 1)}>
+        <button aria-label={ui("ui.Refresh events")} onClick={() => setRefresh((n) => n + 1)}>
           <RefreshCw size={15} />
         </button>
       </header>
       {failed ? (
-        <p role="alert">Couldn’t load the schedule. Check your connection and refresh.</p>
+        <p role="alert">{ui("ui.Couldn’t load the schedule. Check your connection and refresh.")}</p>
       ) : !events ? (
-        <p role="status">Loading events…</p>
+        <p role="status">{ui("ui.Loading events…")}</p>
       ) : (
         <>
-          {offline.length > 0 && <p role="status">Unavailable feeds · {offline.join(', ')}</p>}
+          {offline.length > 0 && <p role="status">{ui("ui.Unavailable feeds ·")} {offline.join(', ')}</p>}
           {selected ? (
             <article key={selected.id}>
               <Cover game={selected.game} />
@@ -169,14 +171,14 @@ export default function Calendar({ api }: { api: (command: string) => Promise<an
                 {selected.detail && <p>{selected.detail}</p>}
                 {selected.code && (
                   <p>
-                    Tournament code <strong>{selected.code}</strong>
+                    {ui("ui.Tournament code")} <strong>{selected.code}</strong>
                   </p>
                 )}
               </div>
             </article>
           ) : day ? (
             <div className="opk-agenda">
-              {!rows.length && <p>No events scheduled for this day.</p>}
+              {!rows.length && <p>{ui("ui.No events scheduled for this day.")}</p>}
               {rows.map((e) => (
                 <button key={e.id} onClick={() => setEvent(e.id)}>
                   <Cover game={e.game} />
@@ -220,14 +222,14 @@ export default function Calendar({ api }: { api: (command: string) => Promise<an
                         {Date.parse(e.start) >= +d ? clock(e.start) : '↳'} {e.title}
                       </span>
                     ))}
-                    {items.length > 2 && <small>+{items.length - 2} more</small>}
+                    {items.length > 2 && <small>+{items.length - 2} {ui("ui.more")}</small>}
                   </button>
                 );
               })}
             </div>
           )}
           <footer>
-            {visible.length} events · {Intl.DateTimeFormat().resolvedOptions().timeZone}
+            {visible.length} {ui("ui.events ·")} {Intl.DateTimeFormat().resolvedOptions().timeZone}
           </footer>
         </>
       )}

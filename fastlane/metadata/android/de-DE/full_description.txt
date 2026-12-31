@@ -1,0 +1,1 @@
+Melde dich mit OpenPak an, um mit deinen Freunden in Kontakt zu bleiben, Nachrichten zu lesen und deine Spiele im Blick zu behalten. Installiere einen UnifiedPush-Distributor wie ntfy für optionale Android-Benachrichtigungen. Kontohilfe findest du unter https://openpak.org/help.

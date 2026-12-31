@@ -1,3 +1,4 @@
+import { useInterfaceText } from '../i18n/interfaceText';
 import { mobileCompanion } from '../platform/companion';
 import { embeddedStaff } from '../state/staffHandoff';
 import { useDialogFocus } from '../hooks/useDialogFocus';
@@ -40,6 +41,7 @@ interface SwitcherItem {
 }
 
 export function QuickSwitcher() {
+  const ui = useInterfaceText();
   const {
     quickSwitcherOpen,
     setQuickSwitcherOpen,
@@ -231,7 +233,7 @@ export function QuickSwitcher() {
         ref={dialogRef}
         aria-modal="true"
         role="dialog"
-        aria-label="Quick Switcher"
+        aria-label={ui("ui.Quick Switcher")}
         onKeyDown={onKeyDown}
         style={{ width: 'min(560px, 100%)', maxHeight: 'min(74vh, 560px)' }}
       >
@@ -250,7 +252,7 @@ export function QuickSwitcher() {
             type="text"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder="Jump to a channel, game, page, or type @ for friends & groups..."
+            placeholder={ui("ui.Jump to a channel, game, page, or type @ for friends & groups...")}
             style={{
               flex: 1,
               minWidth: 0,
@@ -262,7 +264,7 @@ export function QuickSwitcher() {
             }}
           />
           {query && (
-            <button type="button" className="icon-btn" onClick={() => setQuery('')} aria-label="Clear search">
+            <button type="button" className="icon-btn" onClick={() => setQuery('')} aria-label={ui("ui.Clear search")}>
               <X size={14} />
             </button>
           )}
@@ -272,8 +274,8 @@ export function QuickSwitcher() {
           {results.length === 0 ? (
             <div className="empty-state" style={{ padding: '28px 16px' }}>
               <Gamepad2 size={22} />
-              <strong>No matches</strong>
-              <p>Try a channel name, game title, or prefix with @ to filter friends and private groups.</p>
+              <strong>{ui("ui.No matches")}</strong>
+              <p>{ui("ui.Try a channel name, game title, or prefix with @ to filter friends and private groups.")}</p>
             </div>
           ) : (
             <div style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
@@ -324,11 +326,11 @@ export function QuickSwitcher() {
           className="modal-foot"
           style={{ justifyContent: 'space-between', fontSize: 11.5, color: 'var(--text-muted)', padding: '8px 14px' }}
         >
-          <span>Prefix @ for friends &amp; groups</span>
+          <span>{ui("ui.Prefix @ for friends & groups")}</span>
           <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>
-            <span>↑↓ Navigate</span>
-            <span>↵ Open</span>
-            <span>Esc Close</span>
+            <span>{ui("ui.↑↓ Navigate")}</span>
+            <span>{ui("ui.↵ Open")}</span>
+            <span>{ui("ui.Esc Close")}</span>
           </span>
         </div>
       </div>

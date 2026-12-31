@@ -1,3 +1,4 @@
+import { useInterfaceText } from '../i18n/interfaceText';
 import { gameForFriend } from '../utils/gameActivity';
 import { useDialogFocus } from '../hooks/useDialogFocus';
 import { useEffect, useMemo, useRef, useState } from 'react';
@@ -8,6 +9,7 @@ import { GameArt } from './BrandIcons';
 import { SectionTabs } from './IonUI';
 
 export function CataloguePicker() {
+  const ui = useInterfaceText();
   const {
     cataloguePickerMode,
     setCataloguePickerMode,
@@ -212,7 +214,7 @@ export function CataloguePicker() {
             type="button"
             className="icon-btn"
             onClick={() => setCataloguePickerMode(null)}
-            aria-label="Close"
+            aria-label={ui("ui.Close")}
           >
             <X size={16} />
           </button>
@@ -271,7 +273,7 @@ export function CataloguePicker() {
 
           {isRail && (
             <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>
-              Pinned items appear as round icons in the left rail and are hidden from the sidebar list so nothing is duplicated.
+              {ui("ui.Pinned items appear as round icons in the left rail and are hidden from the sidebar list so nothing is duplicated.")}
             </div>
           )}
         </div>
@@ -280,8 +282,8 @@ export function CataloguePicker() {
           {isChannels ? (
             browseableChannels.length === 0 ? (
               <div className="empty-state">
-                <strong>No community channels found</strong>
-                <p>Try another search term.</p>
+                <strong>{ui("ui.No community channels found")}</strong>
+                <p>{ui("ui.Try another search term.")}</p>
               </div>
             ) : (
               browseableChannels.map((ch) => {
@@ -327,7 +329,7 @@ export function CataloguePicker() {
                       onClick={() => toggleSubscribedChannel(ch.name)}
                     >
                       {added ? <Check size={13} /> : <Plus size={13} />}
-                      {added ? 'Added' : 'Add'}
+                      {added ? ui("ui.Added") : ui("ui.Add")}
                     </button>
                   </div>
                 );
@@ -337,12 +339,12 @@ export function CataloguePicker() {
             filteredGames.length === 0 ? (
               <div className="empty-state">
                 <strong>
-                  {gamesSource.length === 0 ? 'All games are already in your sidebar' : 'No games found'}
+                  {gamesSource.length === 0 ? ui("ui.All games are already in your sidebar") : ui("ui.No games found")}
                 </strong>
                 <p>
                   {gamesSource.length === 0
-                    ? 'Remove a game from your sidebar or inside its channel to re-add it later.'
-                    : 'Try another search term or console filter.'}
+                    ? ui("ui.Remove a game from your sidebar or inside its channel to re-add it later.")
+                    : ui("ui.Try another search term or console filter.")}
                 </p>
               </div>
             ) : (
@@ -367,7 +369,7 @@ export function CataloguePicker() {
                       </div>
                       <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginTop: 2 }}>
                         <span style={{ fontSize: 11.5, color: 'var(--text-muted)' }}>{g.console}</span>
-                        {suggested.has(g.id) && <span className="badge badge-teal">Friends playing</span>}
+                        {suggested.has(g.id) && <span className="badge badge-teal">{ui("ui.Friends playing")}</span>}
                         {g.status && (
                           <span className={`badge${g.status === 'live' ? ' badge-teal' : ''}`} style={{ textTransform: 'capitalize' }}>
                             {g.status}
@@ -382,7 +384,7 @@ export function CataloguePicker() {
                         onClick={() => togglePinnedRailGame(g.id)}
                       >
                         {pinned ? <PinOff size={13} /> : <Pin size={13} />}
-                        {pinned ? 'Unpin' : 'Pin'}
+                        {pinned ? ui("ui.Unpin") : ui("ui.Pin")}
                       </button>
                     ) : (
                       <div style={{ display: 'inline-flex', alignItems: 'center', gap: 6, flexShrink: 0 }}>
@@ -393,7 +395,7 @@ export function CataloguePicker() {
                           onClick={() => togglePinnedRailGame(g.id)}
                         >
                           <Pin size={13} />
-                          Pin
+                          {ui("ui.Pin")}
                         </button>
                         <button
                           type="button"
@@ -401,7 +403,7 @@ export function CataloguePicker() {
                           onClick={() => toggleSubscribedGame(g.id)}
                         >
                           <Plus size={13} />
-                          Add
+                          {ui("ui.Add")}
                         </button>
                       </div>
                     )}
@@ -412,12 +414,12 @@ export function CataloguePicker() {
           ) : filteredPlatforms.length === 0 ? (
             <div className="empty-state">
               <strong>
-                {platformsSource.length === 0 ? 'All platforms are already in your sidebar' : 'No platforms found'}
+                {platformsSource.length === 0 ? ui("ui.All platforms are already in your sidebar") : ui("ui.No platforms found")}
               </strong>
               <p>
                 {platformsSource.length === 0
-                  ? 'Remove a platform from your sidebar or inside its channel to re-add it later.'
-                  : 'Try searching for Switch, Wii U, 3DS, PlayStation, or Xbox.'}
+                  ? ui("ui.Remove a platform from your sidebar or inside its channel to re-add it later.")
+                  : ui("ui.Try searching for Switch, Wii U, 3DS, PlayStation, or Xbox.")}
               </p>
             </div>
           ) : (
@@ -473,7 +475,7 @@ export function CataloguePicker() {
                       onClick={() => togglePinnedRailPlatform(p.slug)}
                     >
                       {pinned ? <PinOff size={13} /> : <Pin size={13} />}
-                      {pinned ? 'Unpin' : 'Pin'}
+                      {pinned ? ui("ui.Unpin") : ui("ui.Pin")}
                     </button>
                   ) : (
                     <div style={{ display: 'inline-flex', alignItems: 'center', gap: 6, flexShrink: 0 }}>
@@ -484,7 +486,7 @@ export function CataloguePicker() {
                         onClick={() => togglePinnedRailPlatform(p.slug)}
                       >
                         <Pin size={13} />
-                        Pin
+                        {ui("ui.Pin")}
                       </button>
                       <button
                         type="button"
@@ -492,7 +494,7 @@ export function CataloguePicker() {
                         onClick={() => toggleSubscribedPlatform(p.slug)}
                       >
                         <Plus size={13} />
-                        Add
+                        {ui("ui.Add")}
                       </button>
                     </div>
                   )}
