@@ -155,7 +155,29 @@ export function bindPush(client: OpenPakClient, owner: string, navigate: (route:
     }
     if (!current()) return;
     const binding = generation;
+    // Only the F-Droid adapter reports withdrawals. Serialize them with
+    // registration writes so a late event cannot erase a rotated endpoint.
+    const transport: typeof PushNotifications & {
+      onWithdrawal?: (callback: (token: string) => Promise<boolean>) => Promise<{remove(): Promise<void>}>;
+    } = PushNotifications;
+    const withdrawal = transport.onWithdrawal?.(async token => {
+      let handled = false;
+      await enqueueWrite(async () => {
+        if (!current()) return;
+        if (registration?.token === token && registration.owner === owner) {
+          await forget(client, token);
+          if (!current()) return;
+          await Preferences.remove({ key: storageKey });
+          if (!current()) return;
+          registration = null;
+          if (wanted) publish('error');
+        }
+        handled = true;
+      });
+      return handled;
+    });
     const results = await Promise.all([
+      ...(withdrawal ? [withdrawal] : []),
       PushNotifications.addListener('registration', async ({ value: token }) => {
         if (!token || !current() || !wanted) return;
         const request = generation;

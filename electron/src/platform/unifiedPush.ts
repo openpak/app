@@ -49,7 +49,6 @@ async function addListener<K extends keyof Events>(
   // The distributor has already displayed the encrypted notification on Android.
   const handles = await Promise.all([
     UnifiedPush.addListener('message', (e) => void UnifiedPush.ackMessages({ ids: [e.id] })),
-    UnifiedPush.addListener('unregistered', (e) => void UnifiedPush.ackUnregistrations({ ids: [e.id] })),
     UnifiedPush.addListener('notificationAction', async (e) => {
       await emit({ notification: { data: e.data } });
       await UnifiedPush.ackActions({ ids: [e.id] });
@@ -64,6 +63,22 @@ async function addListener<K extends keyof Events>(
 
 export const PushNotifications = {
   addListener,
+  onWithdrawal(callback: (token: string) => Promise<boolean>) {
+    return UnifiedPush.addListener('unregistered', async (event) => {
+      // Android replays these events until acknowledged, including after a restart.
+      try {
+        const token = event.endpoint && endpointToken(event.endpoint, event.pubKeySet);
+        if (token) {
+          const latest = await UnifiedPush.getLastEndpoint();
+          const replacement = latest.endpoint && endpointToken(latest.endpoint, latest.pubKeySet);
+          if (latest.instance === event.instance && replacement !== token && !(await callback(token))) return;
+        }
+        await UnifiedPush.ackUnregistrations({ ids: [event.id] });
+      } catch {
+        // Leave the native event queued for the next binding.
+      }
+    });
+  },
   register: registerDistributor,
   unregister: () => UnifiedPush.unregister(),
   checkPermissions: async () => ({ receive: (await UnifiedPush.checkPermissions()).notifications }),

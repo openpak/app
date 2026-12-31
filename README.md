@@ -545,6 +545,14 @@ uses source tag `fdroid-companion-v0.49.1`. This tag does not publish a
 direct-install update. The candidate still needs catalogue review. A differently signed installation of the same package
 cannot be updated in place.
 
+In the next F-Droid build, Companion handles distributor withdrawals even
+when Android replays them at startup. A matching withdrawal clears the
+saved registration and requests server removal on a best-effort basis.
+A new endpoint or key pair is retained. If delivery fails, set up the
+distributor again and turn alerts back on in Companion. Run
+`npm run test:ui -- src/test/unified_withdrawal.test.ts` in `electron`
+to check rotation, delayed events and account changes.
+
 ## Catalogue updates
 
 Use a source-only tag such as `fdroid-companion-v0.49.1` after verifying the
