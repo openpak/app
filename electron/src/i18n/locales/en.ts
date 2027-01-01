@@ -657,7 +657,7 @@ export const en = {
   "ui.Stop (": "Stop (",
   "ui.Test microphone": "Test microphone",
   "ui.Microphone input level": "Microphone input level",
-  "ui.Manage updates in F-Droid. Install a UnifiedPush distributor such as ntfy for notifications.": "Manage updates in F-Droid. Install a UnifiedPush distributor such as ntfy for notifications.",
+  "ui.Manage updates in F-Droid. OpenPak includes UnifiedPush for optional notifications.": "Manage updates in F-Droid. OpenPak includes UnifiedPush for optional notifications.",
   "ui.Updates are managed by the App Store or TestFlight. Enable automatic updates where you installed OpenPak.": "Updates are managed by the App Store or TestFlight. Enable automatic updates where you installed OpenPak.",
   "ui.Version": "Version",
   "ui.Update download progress": "Update download progress",

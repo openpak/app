@@ -2481,7 +2481,7 @@ export function PreferencesModal() {
             {tab === 'updates' && (
               <div className="surface-card" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
                 {import.meta.env.VITE_FDROID === 'true' ? (
-                  <p>{ui("ui.Manage updates in F-Droid. Install a UnifiedPush distributor such as ntfy for notifications.")}</p>
+                  <p>{ui("ui.Manage updates in F-Droid. OpenPak includes UnifiedPush for optional notifications.")}</p>
                 ) : import.meta.env.VITE_APPLE_STORE === 'true' ? (
                   <p>{ui("ui.Updates are managed by the App Store or TestFlight. Enable automatic updates where you installed OpenPak.")}</p>
                 ) : updateState?.installMode === 'play-store' ? (

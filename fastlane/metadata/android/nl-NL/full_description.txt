@@ -1,1 +1,1 @@
-Log in met OpenPak om op de hoogte te blijven van je vrienden, berichten te lezen en je games te bekijken. Installeer een UnifiedPush-provider zoals ntfy om optionele Android-meldingen te ontvangen. Ga naar https://openpak.org/help voor hulp bij je account.
+Log in met OpenPak om op de hoogte te blijven van je vrienden, berichten te lezen en je games te bekijken. OpenPak heeft ingebouwde ondersteuning voor optionele meldingen via UnifiedPush. Ga naar https://openpak.org/help voor hulp bij je account.

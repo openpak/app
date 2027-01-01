@@ -1,1 +1,1 @@
-Zaloguj się przez OpenPak, aby być na bieżąco ze znajomymi, sprawdzać wiadomości i przeglądać swoje gry. Zainstaluj dystrybutor UnifiedPush, taki jak ntfy, aby otrzymywać opcjonalne powiadomienia na Androidzie. Pomoc dotyczącą konta znajdziesz na stronie https://openpak.org/help.
+Zaloguj się przez OpenPak, aby być na bieżąco ze znajomymi, sprawdzać wiadomości i przeglądać swoje gry. OpenPak ma wbudowaną obsługę opcjonalnych powiadomień przez UnifiedPush. Pomoc dotyczącą konta znajdziesz na stronie https://openpak.org/help.

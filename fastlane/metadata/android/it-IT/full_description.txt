@@ -1,1 +1,1 @@
-Accedi con OpenPak per restare in contatto con i tuoi amici, leggere i messaggi e visualizzare i tuoi giochi. Installa un distributore UnifiedPush come ntfy per ricevere notifiche Android facoltative. Per assistenza sull'account visita https://openpak.org/help.
+Accedi con OpenPak per restare in contatto con i tuoi amici, leggere i messaggi e visualizzare i tuoi giochi. OpenPak integra UnifiedPush per le notifiche facoltative. Per assistenza sull'account visita https://openpak.org/help.

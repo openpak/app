@@ -1,1 +1,1 @@
-Sign in with OpenPak to keep up with your friends, check messages and view your games. Install a UnifiedPush distributor such as ntfy to receive optional Android notifications. Get account help at https://openpak.org/help.
+Sign in with OpenPak to keep up with your friends, check messages and view your games. OpenPak includes UnifiedPush for optional notifications. Get account help at https://openpak.org/help.

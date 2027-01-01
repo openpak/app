@@ -644,7 +644,7 @@ export const ko: TranslationTable = {
   "ui.Stop (": "중지 (",
   "ui.Test microphone": "마이크 테스트",
   "ui.Microphone input level": "마이크 입력 음량",
-  "ui.Manage updates in F-Droid. Install a UnifiedPush distributor such as ntfy for notifications.": "F-Droid에서 업데이트를 관리하세요. 알림을 받으려면 ntfy 같은 UnifiedPush 배포 앱을 설치하세요.",
+  "ui.Manage updates in F-Droid. OpenPak includes UnifiedPush for optional notifications.": "F-Droid에서 업데이트를 관리하세요. OpenPak에 내장된 UnifiedPush로 원하는 경우 알림을 받을 수 있습니다.",
   "ui.Updates are managed by the App Store or TestFlight. Enable automatic updates where you installed OpenPak.": "업데이트는 App Store 또는 TestFlight에서 관리됩니다. OpenPak을 설치한 곳에서 자동 업데이트를 활성화하세요.",
   "ui.Version": "버전",
   "ui.Update download progress": "업데이트 다운로드 진행률",

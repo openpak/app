@@ -1,1 +1,1 @@
-OpenPakにサインインして、フレンドの近況やメッセージの確認、ゲームの閲覧ができます。任意のAndroid通知を受け取るには、ntfyなどのUnifiedPush配信アプリをインストールしてください。アカウントに関するヘルプは https://openpak.org/help をご覧ください。
+OpenPakにサインインして、フレンドの近況やメッセージの確認、ゲームの閲覧ができます。OpenPakには通知用のUnifiedPushが組み込まれており、必要に応じて有効にできます。アカウントに関するヘルプは https://openpak.org/help をご覧ください。

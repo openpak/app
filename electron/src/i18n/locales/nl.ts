@@ -644,7 +644,7 @@ export const nl: TranslationTable = {
   "ui.Stop (": "Stoppen (",
   "ui.Test microphone": "Microfoon testen",
   "ui.Microphone input level": "Invoerniveau microfoon",
-  "ui.Manage updates in F-Droid. Install a UnifiedPush distributor such as ntfy for notifications.": "Beheer updates in F-Droid. Installeer een UnifiedPush-provider zoals ntfy voor meldingen.",
+  "ui.Manage updates in F-Droid. OpenPak includes UnifiedPush for optional notifications.": "Beheer updates in F-Droid. OpenPak heeft ingebouwde ondersteuning voor optionele meldingen via UnifiedPush.",
   "ui.Updates are managed by the App Store or TestFlight. Enable automatic updates where you installed OpenPak.": "Updates worden beheerd door de App Store of TestFlight. Schakel automatische updates in waar je OpenPak hebt geïnstalleerd.",
   "ui.Version": "Versie",
   "ui.Update download progress": "Voortgang van updatedownload",

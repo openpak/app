@@ -13,6 +13,7 @@ if [[ ! -x android/gradlew || ! -f android/gradle/wrapper/gradle-wrapper.jar ]];
 fi
 export OPENPAK_BUILD=197310481
 export VITE_FDROID=true VITE_ANDROID_DISTRIBUTION=play VITE_COMPANION_ONLY=true
+cp -R android/app/src/fdroid/. android/app/src/play/
 # Reuse the store layout with no sideload updater or installation permission.
 node --input-type=module <<'JS'
 import fs from 'node:fs';

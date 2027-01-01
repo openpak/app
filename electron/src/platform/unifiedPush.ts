@@ -13,6 +13,13 @@ export async function registerDistributor() {
   const { publicKey } = await response.json();
   if (typeof publicKey !== 'string' || !/^[\w-]{87}$/.test(publicKey))
     throw new Error('Web Push unavailable');
+  // Preserve the saved choice. Only fresh opt-ins prefer the bundled provider.
+  const { distributor } = await UnifiedPush.getSavedDistributor();
+  if (!distributor) {
+    const embedded = 'org.openpak.companion';
+    const { distributors } = await UnifiedPush.getDistributors();
+    if (distributors.includes(embedded)) await UnifiedPush.saveDistributor({ distributor: embedded });
+  }
   await UnifiedPush.register({ vapid: publicKey });
 }
 

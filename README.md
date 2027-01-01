@@ -538,8 +538,8 @@ the Node archive against its SHA-256 digest. If the F-Droid scanner has
 removed the Gradle wrapper, provide Gradle 8.11.1 on PATH. The script rewrites build inputs
 inside the export. It shares the store package and updater restrictions,
 excludes the Firebase plugin, verifies the runtime dependencies and outputs
-an unsigned APK. Install a UnifiedPush distributor such as ntfy and opt in
-to notifications in Companion. Delivery requires a configured OpenPak Web
+an unsigned APK. Opt in to alerts in Companion. The F-Droid build includes the
+OpenPak distributor and preserves a saved UnifiedPush provider. Delivery requires a configured OpenPak Web
 Push sender. The candidate recipe in `fdroid/org.openpak.companion.yml`
 uses source tag `fdroid-companion-v0.49.2`. This tag does not publish a
 direct-install update. The candidate still needs catalogue review. A differently signed installation of the same package
@@ -580,3 +580,13 @@ Capacitor loads it when the embedded browser is unsupported or the main page
 fails to load. Keep its script compatible with older browsers and independent
 of the main module bundle. Check its eleven messages alongside the sign-in
 headings whenever adding a language.
+
+### Built-in Android notification delivery
+
+The embedded distributor connects to push.openpak.org over HTTPS while
+registered. Android shows an ongoing connection notification. Registration
+topics are random, stored outside device backups and removed on unregister.
+The app's UnifiedPush connector handles decryption. A new endpoint needs a
+matching sender route. Changing the provider must use a fresh registration,
+never a rewritten endpoint. Test with an empty selection, a saved external
+provider and alerts off. Confirm the last unregister stops the service.
