@@ -1,0 +1,1 @@
+Activa las notificaciones para recibir avisos a través de OpenPak sin instalar otra aplicación. Se conserva el proveedor que ya hayas elegido.

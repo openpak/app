@@ -1,0 +1,1 @@
+Attiva le notifiche per ricevere gli avvisi tramite OpenPak senza installare altre app. Il fornitore già selezionato viene mantenuto.

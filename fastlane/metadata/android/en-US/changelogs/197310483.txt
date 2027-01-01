@@ -1,0 +1,1 @@
+Turn on notifications to receive alerts through OpenPak without a separate delivery app. Your existing provider selection stays in place.

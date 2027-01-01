@@ -11,7 +11,7 @@ gradle_cmd=./gradlew
 if [[ ! -x android/gradlew || ! -f android/gradle/wrapper/gradle-wrapper.jar ]]; then
   gradle_cmd=$(command -v gradle) || { echo "Install Gradle 8.11.1 on PATH" >&2; exit 1; }
 fi
-export OPENPAK_BUILD=197310481
+export OPENPAK_BUILD=197310482
 export VITE_FDROID=true VITE_ANDROID_DISTRIBUTION=play VITE_COMPANION_ONLY=true
 cp -R android/app/src/fdroid/. android/app/src/play/
 # Reuse the store layout with no sideload updater or installation permission.

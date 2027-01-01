@@ -541,7 +541,7 @@ excludes the Firebase plugin, verifies the runtime dependencies and outputs
 an unsigned APK. Opt in to alerts in Companion. The F-Droid build includes the
 OpenPak distributor and preserves a saved UnifiedPush provider. Delivery requires a configured OpenPak Web
 Push sender. The candidate recipe in `fdroid/org.openpak.companion.yml`
-uses source tag `fdroid-companion-v0.49.2`. This tag does not publish a
+uses source tag `fdroid-companion-v0.49.3`. This tag does not publish a
 direct-install update. The candidate still needs catalogue review. A differently signed installation of the same package
 cannot be updated in place.
 
@@ -555,7 +555,7 @@ to check rotation, delayed events and account changes.
 
 ## Catalogue updates
 
-Use a source-only tag such as `fdroid-companion-v0.49.2` after verifying the
+Use a source-only tag such as `fdroid-companion-v0.49.3` after verifying the
 Android version name and code against the finished APK. Keep the listing,
 screenshots and versioned release notes under `fastlane/metadata/android/en-US`.
 Submit only `metadata/org.openpak.companion.yml` to fdroiddata.
