@@ -1,5 +1,6 @@
 // Bundle a fixture client in memory. All external requests stay blocked in fixture mode.
 import assert from 'node:assert/strict';
+import { join } from 'node:path';
 import { build } from 'esbuild';
 import { chromium } from 'playwright-core';
 
@@ -136,6 +137,12 @@ try {
     assert.equal(await tabs.getByRole('button').count(),5);
     await page.getByText('Recently played').waitFor();
     assert.equal(await page.locator('.cp-community,.app-sidebar,.app-mobile-tabbar').count(),0);
+    const capture = async (label) => {
+      const dir = process.env.COMPANION_SCREENSHOT_DIR;
+      if (width === 390 && dir && label !== 'Invitations') {
+        await page.screenshot({path: join(dir, label.toLowerCase() + '.png'), animations: 'disabled'});
+      }
+    };
     for(const label of ['Invitations','Titles','Saves','Account','Home']){
       if(label==='Invitations') await page.locator('.cp-shortcuts').getByText(label,{exact:true}).click();
       else await tabs.getByRole('button',{name:label,exact:true}).click();
@@ -167,6 +174,7 @@ try {
       }
       if(label==='Account') {
         await page.getByText('Parental controls',{exact:true}).waitFor();
+        await capture(label);
         const privateDetails=page.getByRole('button',{name:'Private details'});
         assert.equal(await page.getByText('SW-4821-1904-3312').count(),0);
         await privateDetails.click();
@@ -186,6 +194,7 @@ try {
       }
       if(label==='Home') await page.getByText('Recently played').waitFor();
       const clipped=await page.locator('.cp-nav,.cp-bar,.cp-page,.cp-shortcuts').evaluateAll(elements=>elements.filter(el=>el.scrollWidth>el.clientWidth+1).map(el=>el.className));
+      if (label !== 'Account') await capture(label);
       assert.deepEqual(clipped,[], 'Companion overflow at '+width+' on '+label+': '+clipped);
     }
     if (width===390) {
@@ -193,6 +202,7 @@ try {
       const filter=page.getByRole('combobox',{name:'Friends filter'});
       await filter.selectOption('all');
       await page.locator('.cp-contact').first().waitFor();
+      await capture('Friends');
       assert.equal(await page.locator('.cp-bar button:has(.lucide-gift)').count(), 0);
       assert.equal(await page.getByRole('button', {name: /rewards/i}).count(), 0);
     }

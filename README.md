@@ -89,6 +89,8 @@ Run `npm run check`, `npm run test:ui` and `npm run test:browser` in `electron/`
 Before a release, exercise device authentication, cancellation, missing screen
 locks, background expiry and console sync on Android and iOS with test accounts.
 
+Set `COMPANION_SCREENSHOT_DIR` to an output directory when running `npm run test:browser` to save the five mobile tabs as PNGs. The screenshots use demo data at 390 × 844. Leave `COMMUNITY_STAGING_URL` unset for an offline run.
+
 ## OpenPak Community
 
 Mobile Companion's shared Messages screen uses the authenticated
