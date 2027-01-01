@@ -140,7 +140,14 @@ try {
     const capture = async (label) => {
       const dir = process.env.COMPANION_SCREENSHOT_DIR;
       if (width === 390 && dir && label !== 'Invitations') {
-        await page.screenshot({path: join(dir, label.toLowerCase() + '.png'), animations: 'disabled'});
+        // Keep the 320px layout checks independent of the catalogue captures.
+        const prior = page.viewportSize();
+        await page.setViewportSize({ width, height });
+        try {
+          await page.screenshot({ path: join(dir, label.toLowerCase() + '.png'), animations: 'disabled' });
+        } finally {
+          await page.setViewportSize(prior);
+        }
       }
     };
     for(const label of ['Invitations','Titles','Saves','Account','Home']){
