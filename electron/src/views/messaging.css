@@ -928,11 +928,12 @@
 
 @media (hover: none), (pointer: coarse) {
   .msg-actions {
-    position: static;
-    display: inline-flex;
-    align-self: flex-start;
-    margin-top: 6px;
-    box-shadow: none;
+    position: absolute;
+    top: 2px;
+    right: 6px;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    max-width: calc(100% - 52px);
   }
   .msg-actions .icon-btn {
     width: 34px;

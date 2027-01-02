@@ -11,21 +11,16 @@
 Generated from git history on 2026-09-15. `git log` stays the source
 of truth; this file is the readable summary.
 
-## Unreleased
+## v0.50.0 — 2027-01-02
 
-- Android and iOS now open directly in Companion with five bottom tabs, invitations under Friends and on Home, and shortcuts for messages, Rewards and mentions. Public chats stay on Discord.
+**OpenPak Companion v0.50.0** ships the mobile Companion experience on Android and iOS and fixes message text wrapping on touch devices.
 
-- Package Android and iOS only. Prior desktop downloads remain available on their original releases.
-
-- Open staff tools in the separate OpenPak Staff site with two-step verification. Player support tickets remain in the app.
-
-- Link Discord from Account preferences, choose optional roles on the website and refresh your status on return.
-
-- Open Companion by default when there is no saved layout choice. Switch back to Community at any time. Companion comes with event and activity shortcuts, game
-  requests, console invitations, a profile preview and quick access to account settings.
-- Added device verification for mobile parental controls, fresh PIN checks,
-  weekday schedules, rating systems and the last reported console sync time.
-  Check settings on the Switch after syncing. Show alarm allows continued play, while Suspend software pauses play at the limit.
+- **Fix message wrapping on phones and tablets:** Kept message action buttons floating outside the message row so long and short messages always use the full width instead of wrapping one character per line.
+- **Dedicated mobile Companion layout:** Android and iOS open directly in Companion with five bottom tabs (`Home`, `Friends`, `Titles`, `Saves`, `Account`), invitations under Friends and on Home, and header shortcuts for messages and mentions.
+- **Shared Community messages and notifications:** Send and receive direct messages seamlessly with OpenPak Community and opt in to notifications across supported Android and iOS builds.
+- **Localized in 11 languages:** Companion interface and store metadata now support all 11 OpenPak languages.
+- **Switch parental controls & Discord linking:** Added device-lock verification for mobile parental controls with weekday schedules, rating systems and last sync time, plus optional Discord account linking from Account preferences.
+- **Mobile-only packaging:** Releases package signed Android builds and unsigned iOS builds; prior desktop downloads remain available on earlier releases. Staff tools live on the separate OpenPak Staff site with two-step verification.
 
 ## v0.49.0 — 2026-12-21
 

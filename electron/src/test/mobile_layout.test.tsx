@@ -3,6 +3,14 @@ import { act, fireEvent, render, screen, waitFor, within } from '@testing-librar
 import App from '../App';
 import { DemoOpenPakClient } from '../api/mock';
 
+async function readSrc(rel: string): Promise<string> {
+  const fsMod = 'node:' + 'fs';
+  const fs = (await import(/* @vite-ignore */ fsMod)) as {
+    readFileSync: (path: URL, encoding: string) => string;
+  };
+  return fs.readFileSync(new URL(rel, import.meta.url), 'utf8');
+}
+
 const originalMatchMedia = window.matchMedia;
 const originalWidth = window.innerWidth;
 
@@ -89,6 +97,16 @@ describe('Phone layout (Discord-style)', () => {
     await screen.findByRole('complementary', { name: 'Primary navigation' });
     expect(container.querySelector('.app-root')).not.toHaveClass('is-phone');
     expect(screen.queryByRole('navigation', { name: 'Primary mobile navigation' })).not.toBeInTheDocument();
+  });
+
+  it('keeps message actions out of flex flow on touch screens so message text never wraps per character', async () => {
+    const messagingCss = await readSrc('../views/messaging.css');
+    const blocks = [...messagingCss.matchAll(/\.msg-actions\s*\{([^}]*)\}/g)].map((m) => m[1]);
+    expect(blocks.length).toBeGreaterThan(0);
+    for (const block of blocks) {
+      expect(block).not.toMatch(/position\s*:\s*static/);
+      expect(block).not.toMatch(/display\s*:\s*inline-flex/);
+    }
   });
 });
 
